@@ -109,6 +109,8 @@ bool SignMagIsSmaller(uint32_t C, uint32_t D) {
 
 If `SFPSWAP` is used, then on the next cycle, the only instruction that the Vector Unit (SFPU) can accept is `SFPNOP`. If a thread presents any other Vector Unit (SFPU) instruction, then hardware will automatically stall the thread for one cycle. As such, software does not _need_ to insert an `SFPNOP` instruction after `SFPSWAP`, but if it does regardless, the sequence of `SFPSWAP` and `SFPNOP` only requires two cycles rather than three.
 
+Unlike on Wormhole, that stall is all the instruction after `SFPSWAP` needs: its writes never collide with the `SFPSWAP`'s second write, whether it is [`SFPSTOCHRND`](SFPSTOCHRND.md), [`SFPSHFT2`](SFPSHFT2.md), an instruction whose `VD` comes from `LReg[7]`, or a write of half an `LReg`, so no `SFPNOP` is needed before any of these.
+
 > [!CAUTION]
 > Automatic stalling does not apply to `SFPSWAP` instructions executed as part of an [`SFPLOADMACRO`](SFPLOADMACRO.md) sequence. When constructing such sequences, software should be aware that `SFPSWAP` executes for two cycles: it reads `VC` and `VD` on its 1<sup>st</sup> cycle to compare them, and then if a swap is to be performed, the 2<sup>nd</sup> cycle involves reading `VC` and `VD` again and then writing them (swapped around).
 
