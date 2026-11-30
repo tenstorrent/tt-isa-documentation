@@ -20,6 +20,9 @@ TT_SFP_STOCH_RND(/* bool */ StochasticRounding,
                  /* u3 */ Mod1)
 ```
 
+> [!NOTE]
+> When `UseImm5` is `true`, `VB` is not used, and software should set it to 9, as for the [floating-point flavors](SFPSTOCHRND_FloatFloat.md).
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPSTOCHRNDi.svg)

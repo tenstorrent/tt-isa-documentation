@@ -22,10 +22,12 @@ Due to a hardware bug, inputs in range `|x| < 0.5` are always rounded determinis
 ## Syntax
 
 ```c
-TT_SFP_STOCH_RND(/* bool */ StochasticRounding,
-                 0, 0,
+TT_SFP_STOCH_RND(/* bool */ StochasticRounding, 0, 9,
                  /* u4 */ VC, /* u4 */ VD, /* u3 */ Mod1)
 ```
+
+> [!NOTE]
+> `VB` is not used by this flavor of `SFPSTOCHRND`. Software should set it to 9, as on Blackhole, where the automatic stalling logic treats `VB` as an input and a `VB` naming an `LReg` still being written stalls for no reason. Wormhole does not stall on `LReg` dependencies (software spaces an [`SFPMAD`](SFPMAD.md) and a reader of its result itself), so on Wormhole the value of `VB` has no effect; 9 keeps one rule across chips.
 
 ## Encoding
 
