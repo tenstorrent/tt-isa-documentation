@@ -120,3 +120,13 @@ The 11-bit bitmasks consist of:
 |22|10|Reserved||
 
 The 11-bit bitmasks have the same layout as for `tt_cfg_qstatus` above.
+
+Due to a hardware bug, bit 8 of these bitmasks does not report backend work as the table above says. An instruction for the Miscellaneous Unit, Mover, Scalar Unit (ThCon), Packer or Unpacker sets bit 8 while it is still occupying queue space in the frontend, as in `tt_cfg_qstatus`, but not while it executes in the backend. Instead, the backend part of bit 8 of `tensix_busy_status` follows one unit busy with RISCV T<sub>0</sub>'s instructions, a different one for each thread:
+
+|Thread|Backend part of bit 8|
+|---|---|
+|RISCV T<sub>0</sub>|Scalar Unit (ThCon) busy with RISCV T<sub>0</sub>'s instructions|
+|RISCV T<sub>1</sub>|Unpacker 0 busy with RISCV T<sub>0</sub>'s instructions|
+|RISCV T<sub>2</sub>|Unpacker 1 busy with RISCV T<sub>0</sub>'s instructions|
+
+So the backend part of bit 8 of `or_reduced_tensix_busy_status` (bit 19, and bit 8 as RISCV B and RISCV NC see it) is set while RISCV T<sub>0</sub>'s Scalar Unit or unpacker work executes, and never for packer or Mover work, nor for any other thread's work. Software that needs to know whether these units are busy should test bits 2 through 5 (Scalar Unit, Mover, Unpacker, Packer), or bits 13 through 16 for all threads together, rather than bit 8 or bit 19. This is erratum TEN-3029.
