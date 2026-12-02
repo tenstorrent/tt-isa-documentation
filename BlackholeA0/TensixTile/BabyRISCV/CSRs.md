@@ -4,7 +4,7 @@ The baby RISCV cores recognize the following CSRs:
 
 |Address|Name|Specification|Notes|
 |---|---|---|---|
-|`0x003`|`fcsr`|`F` Extension|Hardware ignores rounding mode bits.|
+|`0x003`|`fcsr`|`F` Extension|Hardware ignores rounding mode bits, and floating-point instructions never set the exception flag bits. All eight bits can be written and read back.|
 |`0x008`|`vstart`|`V` Extension|Read-only, always zero. Not strictly conformant, as should be writable. Hardware never takes an interrupt in the middle of a vector instruction, so it would be conformant if this was writable but subsequently executing a vector instruction with non-zero `vstart` caused an illegal instruction exception.|
 |`0x009`|`vxsat`|`V` Extension||
 |`0x00a`|`vxrm`|`V` Extension||

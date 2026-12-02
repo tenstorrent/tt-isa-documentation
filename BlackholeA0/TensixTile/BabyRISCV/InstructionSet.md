@@ -16,8 +16,9 @@ The "baby" RISCV cores implement 32-bit RISCV with some extensions:
 * Some, but not all, of "Zicntr" Extension for Base Counters and Timers, Version 2.0:
   * `cycle` and `instret` are available, but `time` is not
 * Some, but not all, of `F` Extension for Single-Precision Floating-Point, Version 2.2:
-  * Rounding mode bits are ignored; rounding mode is always RNE (round to nearest, ties to even)
+  * Rounding mode bits are ignored; rounding mode is always RNE (round to nearest, ties to even). This includes `fcvt.w.s` and `fcvt.wu.s`: when software is compiled with the `F` extension enabled, a C cast from `float` to an integer type becomes `fcvt.w.s ..., rtz`, which on this hardware rounds to nearest even instead of truncating (e.g. 2.7 becomes 3, and -2.5 becomes -2).
   * `fflags` and `frm` CSRs are not implemented (though `fcsr` _is_, and contains all the relevant bits)
+  * Floating-point instructions never set any of the exception flags in `fcsr`: the flags read back as whatever software last wrote to `fcsr` (zero after reset), whether or not an instruction was inexact, overflowed, or was invalid
   * `fdiv.s` and `fsqrt.s` are not implemented
   * `fadd.s` / `fsub.s` / `fmul.s` _are_ implemented, but treat denormal inputs as zero, and flush denormals to zero on output
   * `fmadd.s` / `fmsub.s` / `fnmsub.s` / `fnmadd.s` _will execute_, but treat denormal inputs as zero, and flush denormals to zero on output, [and have semantics somewhere between separate multiply/add and fused multiply/add](../../../Miscellaneous/FMA/README.md) (i.e. even aside from denormals, they do _not_ conform to the IEEE754 definition of fused multiply/add)
