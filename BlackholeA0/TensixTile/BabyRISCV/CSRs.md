@@ -10,9 +10,9 @@ The baby RISCV cores recognize the following CSRs:
 |`0x00a`|`vxrm`|`V` Extension||
 |`0x300`|`mstatus`|Machine-level&nbsp;ISA|Read-only, always `0x80006600` (indicating FP register state and vector register state permanently dirty). Non-conformant, as not writable.|
 |`0x301`|`misa`|Machine-level&nbsp;ISA|Read-only, always `0x40201123` (indicating RV32IMABFV). Non-conformant, as each of `A` / `B` / `F` / `V` are at best only partially implemented, and bit 23 should be set to indicate presence of non-standard extensions.|
-|`0x320`|`mcountinhibit`|Machine-level&nbsp;ISA|Non-conformant, as cannot be used to inhibit incrementing of `mcycle` or `minstret` counters (but can be used to inhibit other counters).|
-|`0x323`|`mhpmevent3`|Machine-level&nbsp;ISA||
-|`0x324`|`mhpmevent4`|Machine-level&nbsp;ISA||
+|`0x320`|`mcountinhibit`|Machine-level&nbsp;ISA|Non-conformant, as cannot be used to inhibit incrementing of `mcycle` or `minstret` counters (but can be used to inhibit other counters). Due to a hardware bug, bit 3 inhibits `mhpmcounter4` as well as `mhpmcounter3`. See [performance counters](#performance-counters).|
+|`0x323`|`mhpmevent3`|Machine-level&nbsp;ISA|See [performance counters](#performance-counters).|
+|`0x324`|`mhpmevent4`|Machine-level&nbsp;ISA|See [performance counters](#performance-counters).|
 |`0x7c0`|`cfg0`|Custom|Various configuration / chicken bits.|
 |`0x7c1`|`pmacfg0`|Custom||
 |`0x7c2`|`pmacfg1`|Custom||
@@ -48,6 +48,168 @@ The baby RISCV cores recognize the following CSRs:
 |`0xc82`|`instreth`|Zicntr|Read/write alias of `minstreth`. Not strictly conformant, as should be a read-only alias.|
 |`0xf14`|`mhartid`|Machine&#8209;level&nbsp;ISA|Read-only, always zero. Non-conformant, as should be unique per hart.|
 
+A CSR instruction naming any other address, such as `mhpmcounter5` or `mhpmevent5`, does not raise an exception: reads
+return zero, and writes have no effect.
+
+## Performance counters
+
+`mcycle` increments every cycle, and `minstret` increments once per instruction retired. Both are 64 bits wide, and
+neither can be stopped by `mcountinhibit`.
+
+`mhpmcounter3` and `mhpmcounter4` are 64-bit event counters, each with a 65<sup>th</sup> bit which software cannot read
+directly. All of `mhpmcounter3`, `mhpmcounter4`, `mhpmevent3`, `mhpmevent4` and `mcountinhibit` are zero at reset.
+`mhpmevent3` selects the events counted by `mhpmcounter3`, and `mhpmevent4` those counted by `mhpmcounter4`. Each
+`mhpmevent` consists of eight 4-bit fields, one per group of events:
+
+|First&nbsp;bit|#&nbsp;Bits|Event group|
+|--:|--:|---|
+|0|4|Branch predictor and fetch addresses|
+|4|4|Instruction fetch|
+|8|4|Decode, part 1|
+|12|4|Decode, part 2|
+|16|4|Execute|
+|20|4|Load/Store Unit|
+|24|4|`tt_cfg_*status*` CSRs|
+|28|4|Memory requests|
+
+A field value of `0` selects nothing from that group; a value `i` between `1` and `15` selects event `i` of the group
+(listed below). In any cycle in which at least one of the selected events occurs, the counter increments by one: the
+selected events are OR-ed together, so a counter never increments by more than one per cycle. The counters' behavior,
+as pseudocode run once per cycle:
+
+```c
+bool Selected(uint32_t mhpmevent, uint16_t events[8]) {
+  for (unsigned g = 0; g < 8; ++g) {
+    uint4_t i = (mhpmevent >> (g * 4)) & 15;
+    if (i != 0 && ((events[g] >> i) & 1)) return true;
+  }
+  return false;
+}
+
+// mcountinhibit bit 3 gates both counters (hardware bug)
+bool enabled = (mhpmevent3 != 0 || mhpmevent4 != 0) && !(mcountinhibit & (1u << 3));
+if (enabled && Selected(mhpmevent3, events)) {
+  // A carry out of the low 64 bits sets bit64; a carry out of bit64 wraps the whole 65 bits to zero
+  if (!(cfg0.DisPmcWrapArnd && mhpmcounter3.bit64)) mhpmcounter3 += 1;
+}
+if (enabled && !(mcountinhibit & (1u << 4)) && Selected(mhpmevent4, events)) {
+  if (!(cfg0.DisPmcWrapArnd && mhpmcounter4.bit64)) mhpmcounter4 += 1;
+}
+```
+
+Note that bit 3 of `mcountinhibit` stops both counters, due to a hardware bug: software can stop `mhpmcounter4` alone
+by setting bit 4, but cannot stop `mhpmcounter3` alone. All 32 bits of `mcountinhibit`, `mhpmevent3` and `mhpmevent4`
+are writable and read back what was written; bits of `mcountinhibit` other than 3 and 4 have no effect.
+
+The 65<sup>th</sup> bit of a counter is set whenever the counter carries out of its low 64 bits, whether or not
+`DisPmcWrapArnd` is set. Writes to `mhpmcounter3` / `mhpmcounter3h` (or `mhpmcounter4` / `mhpmcounter4h`) leave it
+unchanged; short of another 2<sup>64</sup> increments, only a read of `mhpmcounter3h` (or `mhpmcounter4h`) while
+`PmcClrOnRd` is set clears it. While
+`DisPmcWrapArnd` is set, a counter whose 65<sup>th</sup> bit is set doesn't count at all, even after software has
+written new values to its low 64 bits: a counter which wrapped at any point before `DisPmcWrapArnd` was set stays
+frozen until a `PmcClrOnRd` read of its high half.
+
+While `PmcClrOnRd` is set:
+* A CSR instruction naming `mhpmcounter3`, `mhpmcounter4`, `mhpmcounter3h` or `mhpmcounter4h` clears the named half
+  of the counter, whether or not it writes a register, and any value it writes to the counter is ignored: `csrw` to
+  these CSRs sets the named half to zero rather than to the written value.
+* The clearing repeats in every cycle until the next instruction reaches the execute stage, so events which occur in
+  the few cycles after the read are not counted. A sequence of such reads therefore undercounts slightly; reading
+  without `PmcClrOnRd` and taking the difference between two reads does not.
+
+The events in each group are:
+
+|Group|Event&nbsp;index|Counts|
+|---|--:|---|
+|Branch predictor and fetch addresses|1|Cycles in which the fetch address can't advance, for any reason|
+|Branch predictor and fetch addresses|2|Cycles in which the fetch address is held because decode can't accept more instructions|
+|Branch predictor and fetch addresses|3|Cycles in which the fetch address is held because instruction memory can't accept a request|
+|Branch predictor and fetch addresses|4|Cycles in which the fetch address is held because the fetch address queue is full (or about to be)|
+|Branch predictor and fetch addresses|5|Cycles in which the fetch address is held because the branch prediction queue is full (or about to be)|
+|Branch predictor and fetch addresses|6|Branch target buffer hits|
+|Branch predictor and fetch addresses|7|Fetched `jalr` instructions|
+|Branch predictor and fetch addresses|8|Fetched `jal` instructions|
+|Branch predictor and fetch addresses|9|Fetched conditional branch instructions|
+|Instruction fetch|1|Cycles in which no instruction passes from fetch to decode|
+|Instruction fetch|2|Cycles in which fetch has an instruction which decode can't accept|
+|Instruction fetch|3|Cycles in which fetch has an instruction, and the load queue is full|
+|Instruction fetch|4|Cycles in which fetch has an instruction, and the Load/Store Unit's skid buffer is full|
+|Instruction fetch|5|Cycles in which an instruction fetch request is stalled|
+|Instruction fetch|6|Cycles in which an instruction fetch request is stalled because instruction memory can't accept it|
+|Decode, part 1|1|Cycles in which decode has an instruction which it can't dispatch, for any reason|
+|Decode, part 1|2|Cycles in which decode has an instruction which it can't dispatch because an execution unit can't accept it|
+|Decode, part 1|3|Cycles in which decode has no instruction|
+|Decode, part 1|4|Cycles in which decode waits for an earlier instruction to retire, as required by `SyncAllOps`, `DisCsrSync` or `DisMultiMemLdOps`|
+|Decode, part 1|5|Cycles in which decode waits for a register operand|
+|Decode, part 1|6|Cycles in which decode waits for an integer register operand|
+|Decode, part 1|7|Cycles in which decode waits for a floating-point register operand|
+|Decode, part 1|8|Cycles in which decode waits for a vector register operand|
+|Decode, part 1|9|Cycles in which an operand is forwarded|
+|Decode, part 1|10|Load instructions dispatched (integer, floating-point and atomic)|
+|Decode, part 1|11|Store instructions dispatched (integer and floating-point)|
+|Decode, part 1|12|Vector load instructions dispatched|
+|Decode, part 1|13|Vector store instructions dispatched|
+|Decode, part 1|14|Multiply instructions dispatched|
+|Decode, part 1|15|Divide and remainder instructions dispatched|
+|Decode, part 2|1|CSR instructions, `ecall` and `ebreak` dispatched|
+|Decode, part 2|2|Base integer instructions dispatched|
+|Decode, part 2|3|"M" instructions dispatched|
+|Decode, part 2|4|"Zaamo" instructions dispatched|
+|Decode, part 2|5|"Zba" and "Zbb" instructions dispatched|
+|Decode, part 2|6|Single-precision `F` instructions dispatched|
+|Decode, part 2|7|"Zfh" instructions dispatched|
+|Decode, part 2|8|`vset{i}vl{i}` instructions dispatched|
+|Decode, part 2|9|Vector integer instructions dispatched|
+|Decode, part 2|10|Vector fixed-point instructions dispatched|
+|Decode, part 2|11|Vector floating-point instructions dispatched|
+|Decode, part 2|12|Vector load and store instructions dispatched|
+|Decode, part 2|13|`.ttinsn` instructions dispatched|
+|Decode, part 2|14|Vector instructions replayed|
+|Decode, part 2|15|Instructions dispatched whose encoding is all zeros|
+|Execute|1|Cycles in which execute has an instruction which can't proceed|
+|Execute|2|Cycles in which execute has no instruction|
+|Execute|3|Branch mispredictions of any kind, plus redirects to an interrupt handler|
+|Execute|4|Taken branches and jumps for which the branch predictor made no prediction|
+|Execute|5|Taken branches and jumps which the branch predictor predicted not taken (branches predicted taken but not taken are not included)|
+|Execute|6|Conditional branches predicted taken with the wrong target|
+|Execute|7|`jal` and `jalr` instructions predicted taken with the wrong target|
+|Execute|8|Instructions retired (the same as `minstret`)|
+|Load/Store Unit|1|Cycles in which the Load/Store Unit has a request it can't issue|
+|Load/Store Unit|2|Cycles in which a load waits for memory to accept it|
+|Load/Store Unit|3|Cycles in which the load queue is full|
+|Load/Store Unit|4|Cycles in which a store waits because the store queue is full|
+|Load/Store Unit|5|Cycles in which the skid buffer is full|
+|Load/Store Unit|6|`fence` instructions|
+|Load/Store Unit|7|Cycles in which a load waits for its data|
+|Load/Store Unit|8|Results leaving the load queue (approximately one per instruction)|
+|Load/Store Unit|9|Cycles in which a store takes the data interface ahead of a waiting load|
+|Load/Store Unit|10|Loads which hit a store still in the store queue|
+|Load/Store Unit|11|Never counts|
+|Load/Store Unit|12|Load instructions (not including vector loads, atomics or `fence`)|
+|Load/Store Unit|13|Store instructions (not including vector stores)|
+|Load/Store Unit|14|Vector load instructions|
+|Load/Store Unit|15|Vector store instructions|
+|`tt_cfg_*status*` CSRs|1 to 8|Cycles in which `tt_cfg_sstatus7` (for index 1) down to `tt_cfg_sstatus0` (for index 8) is non-zero|
+|`tt_cfg_*status*` CSRs|9|Cycles in which `tt_cfg_bstatus` is non-zero|
+|`tt_cfg_*status*` CSRs|10|Cycles in which `tt_cfg_qstatus` is non-zero|
+|Memory requests|1|Cycles in which a memory request from the Load/Store Unit waits to be accepted|
+|Memory requests|2|Cycles in which a read of a local register is outstanding|
+|Memory requests|3|Cycles in which a read of a mailbox is outstanding|
+|Memory requests|4|Cycles in which a read of L1 is outstanding|
+|Memory requests|5|Cycles in which a read of a Tensix backend configuration register is outstanding|
+|Memory requests|6|Cycles in which a read of a Tensix GPR is outstanding|
+|Memory requests|7|Cycles in which a read of a TDMA-RISC register is outstanding|
+|Memory requests|8|Cycles in which a read of a PC buffer is outstanding|
+|Memory requests|9|Accesses to local data RAM|
+|Memory requests|10|Writes to the Tensix instruction buffer|
+|Memory requests|11|Writes to the Tensix instruction buffer which push more than one instruction|
+|Memory requests|12|Read requests to L1|
+|Memory requests|13|Read requests to L1 which are served by the L0 data cache|
+|Memory requests|14|Instruction cache accesses|
+|Memory requests|15|Instruction cache hits|
+
+Event indices not listed never count.
+
 ## `cfg0`
 
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
@@ -58,8 +220,8 @@ The baby RISCV cores recognize the following CSRs:
 |3|1|`DisLowCash`|If set, the L0 data cache is disabled|
 |4|1|`DisableDataEcc`||
 |5|2|Reserved|Mutable, but no effect on execution|
-|7|1|`DisPmcWrapArnd`|If set, HPM counters will stop counting once their value is ≥ 2<sup>64</sup>|
-|8|1|`PmcClrOnRd`|If set, reading any of `mhpmcounter3` or `mhpmcounter4` or `mhpmcounter3h` or `mhpmcounter4h` will also write zero to whichever CSR was read, and write zero to the 65<sup>th</sup> bit of the containing counter|
+|7|1|`DisPmcWrapArnd`|If set, `mhpmcounter3` and `mhpmcounter4` stop counting while the 65<sup>th</sup> bit of the counter is set. See [performance counters](#performance-counters)|
+|8|1|`PmcClrOnRd`|If set, reading any of `mhpmcounter3` or `mhpmcounter4` or `mhpmcounter3h` or `mhpmcounter4h` will also write zero to whichever CSR was read, and reading `mhpmcounter3h` or `mhpmcounter4h` will also write zero to the 65<sup>th</sup> bit of the containing counter. See [performance counters](#performance-counters)|
 |9|1|`SyncAllOps`|If set, once any RISCV instruction leaves the frontend, the next instruction will not leave the frontend until the previous instruction has retired|
 |10|1|`DisCsrSync`|If clear, once an `csrrw` / `csrrs` / `csrrc` / `csrrwi` / `csrrsi` / `csrrci` / `vsetvl` / `vsetvli` / `vsetivli` / `fence` / `ecall` / `ebreak` instruction leaves the frontend, the next instruction will not leave the frontend until the previous instruction has retired|
 |11|1|`DisVec128b`||
