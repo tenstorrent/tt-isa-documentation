@@ -17,6 +17,10 @@ The baby RISCV cores in every Ethernet tile are very similar to [the baby RISCV 
 
 The full RV32IM instruction set is implemented, plus all of "Zicsr" / "Zaamo" / "Zba" / "Zbb", plus some (but not all) of "Zicntr" / `F` / "Zfh". See [instruction set](../../TensixTile/BabyRISCV/InstructionSet.md) for details.
 
+The cores have the same [CSRs](../../TensixTile/BabyRISCV/CSRs.md) as the baby cores in Tensix tiles, including
+`mcycle`, `minstret` and the [performance counters](../../TensixTile/BabyRISCV/CSRs.md#performance-counters)
+(`mhpmcounter3`, `mhpmcounter4`, `mhpmevent3`, `mhpmevent4` and `mcountinhibit`).
+
 ## Memory map
 
 The "NoC" column indicates which parts of the address space are made available to the NoC in addition to being available to the RISCV core.
