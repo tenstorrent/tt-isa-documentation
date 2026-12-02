@@ -61,6 +61,13 @@ The peripherals in this range exist so that firmware on the [ARC CPU](../ARCTile
 |`0xB_0000` to `0xC_7FFF`|96 KiB|Additional GDDR6 configuration / status|
 |`0xC_8000` to `0xF_FFFF`|224 KiB|Reserved|
 
+Each DRAM tile in a group holds one NoC #0 NIU and one NoC #1 NIU (at the same position in the group), and a request
+arriving at a DRAM tile over a NoC is handled by that tile's NIU for that NoC, so it is that NIU's
+[counters](../NoC/Counters.md) which count the request. Which of the group's three NIU pairs a DRAM tile holds
+follows from its NoC #0 coordinate `y`: the DRAM tile at NoC #0 coordinates `(x, y)` holds the 1<sup>st</sup> pair
+if `(y + 2) % 3` is `0`, the 2<sup>nd</sup> pair if it is `1`, and the 3<sup>rd</sup> pair if it is `2`. In terms of
+the tile's NoC #1 coordinate `y' = 11 - y`, the same rule is `(13 - y') % 3`.
+
 ## Performance
 
 Running at the typical speed of 12 GT/s (†), each GDDR6 channel is theoretically capable of reading at 24 GB/s or writing at 24 GB/s (or performing a mixture of the two, though the combined bandwidth cannot exceed 24 GB/s). With twelve channels per Wormhole ASIC, this is 288 GB/s in aggregate. Some products have two such ASICs per board, giving 576 GB/s in aggregate across the entire board. Self-refresh and other overheads consume some of the theoretical bandwidth; in practice well-written software can expect to achieve approximately 92% of the theoretical maximum bandwidth.
