@@ -44,6 +44,8 @@ This is almost identical to `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, except that th
 |2.0 ≤ `Abs(LReg[3])` < 4.0|`VD = Lut16ToFp32(LReg[2]      ) * Abs(LReg[3]) + Lut16ToFp32(LReg[6]      )`|
 |4.0 ≤ `Abs(LReg[3])`      |`VD = Lut16ToFp32(LReg[2] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[6] >> 16)`|
 
+Only `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, with or without `SFPLUTFP32_MOD1_SGN_RETAIN` (so `Mod1` equal to 2 or 6), with `VD` below 8, is supported. Any other `Mod1` or `VD` is `UnsupportedFunctionality`, and its use is strongly discouraged: it has no known usage.
+
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
 ## Syntax
@@ -59,6 +61,11 @@ TT_SFPLUTFP32(/* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
+if ((Mod1 != SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1 &&
+     Mod1 != (SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1 | SFPLUTFP32_MOD1_SGN_RETAIN)) || VD >= 8) {
+  UnsupportedFunctionality(); // No known usage
+  // The model below continues to describe these forms
+}
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
