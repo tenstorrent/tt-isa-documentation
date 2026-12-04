@@ -7,6 +7,8 @@ The PIC (programmable interrupt controller) can:
 > [!NOTE]
 > There is no support in Wormhole for actually interrupting any RISCV core in response to an IRQ. Instead, RISCV cores need to poll for pending IRQs. In the case of RISCV NC or RISCV E, this polling can optionally be combined with stopping of the RISCV clock when there are no IRQs pending.
 
+The PIC is held in reset whenever RISCV NC is in [soft reset](SoftReset.md#riscv-soft-reset) (bit 18 of `RISCV_DEBUG_REG_SOFT_RESET_0`, which is set from power-on): while it is, writes to the PIC's registers have no effect and reads of them return their reset values, and each time RISCV NC enters soft reset, every PIC register returns to its reset value.
+
 ## IRQs
 
 The 11 recognized IRQs are:
