@@ -105,6 +105,8 @@ The "NoC" column indicates which parts of the address space are made available t
 <tr><td><code>TENSIX_CFG_BASE</code><br/><code>0xFFEF_0000</code> to <code>0xFFEF_FFFF</code></td><td colspan="4"><a href="../TensixCoprocessor/BackendConfiguration.md">Tensix backend configuration</a> (also includes some RISCV control registers)</td><td colspan="2">Unmapped</td></tr>
 </table>
 
+RISCV T<sub>i</sub>'s side of `PC_BUF_BASE` decodes only address bits 2 through 9: the eight Tensix semaphores are the words at `0xFFE8_0020` to `0xFFE8_003F`, and the 1 KiB from `0xFFE8_0000` repeats up to `0xFFE8_FFFF` (reaching a word through one of the repeats is `NonContractualBehavior`). Within the 1 KiB, a load from `0xFFE8_000C` to `0xFFE8_001F` or from `0xFFE8_0040` to `0xFFE8_03FF` is never answered, so the core hangs: this is `UndefinedBehavior`.
+
 ## Faults / exceptions
 
 The baby RISCV cores cannot fault. Scenarios which might be expected to cause a fault are instead handled in some way:
