@@ -135,6 +135,11 @@ The "NoC" column indicates which parts of the address space are made available t
 <tr><td><code>TENSIX_CFG_BASE</code><br/><code>0xFFEF_0000</code> to <code>0xFFEF_FFFF</code></td><td colspan="4"><a href="../TensixCoprocessor/BackendConfiguration.md">Tensix backend configuration</a></td><td colspan="2">Unmapped</td></tr>
 </table>
 
+A load or store to an address that the table leaves unmapped for the core is never accepted, so the core stalls forever; this is `UndefinedBehavior`. Some unmapped addresses stall more than the core: `0xFFB1_E000` to `0xFFB1_FFFF`, `0xFFB9_0000` to `0xFFBC_0FFF`, `0xFFBD_0000` to `0xFFBD_3FFF`, `0xFB00_0000` to `0xFB00_0FFF` and `0xFC00_0000` to `0xFEFF_FFFF`. A load or store there goes to the bus the tile's registers share (the rows mapped for every RISCV and the NoC, from `RISCV_DEBUG_REGS_START_ADDR` to the NoC overlay), where nothing ever answers it, so every later access to those registers also stalls forever, whichever RISCV core makes it. This too is `UndefinedBehavior`.
+
+> [!TIP]
+> In Wormhole, an address in its local-register ranges that no register occupies reads as zero and ignores stores.
+
 ## L0 Data Cache
 
 Each baby RISCV has a tiny L0 data cache between it and L1. The capacity of this L0 data cache is a mere 64 bytes: 4 lines of 16 bytes each. The entire L0 data cache will be flushed by any `fence` or atomic instruction, and every request the RISCV sends to memory (load or store, hit or miss, any address) also has a ~0.8% chance of flushing the entire cache (though see the [`cfg0` CSR](CSRs.md#cfg0) `DisLowCachePeriodicFlush` bit to disable this). The cache is _not_ coherent: if other clients write to L1, doing so will not invalidate the L0 of any baby RISCV.
