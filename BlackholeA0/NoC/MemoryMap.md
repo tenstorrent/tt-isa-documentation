@@ -36,6 +36,8 @@ The high-level contents at this address are:
 |`NIU_BASE + 0x1844`|`0xFFB2_1844` to `0xFFB2_184B`|[NIU identification details](#niu-identification-details) (again)|Read only|
 |`NIU_BASE + 0x1864`|`0xFFB2_1864` to `0xFFB2_186B`|[NIU request FIFO status](#niu-request-fifos) (again)|Read only|
 
+An NIU decodes only the low 13 bits of an address in its 64 KiB window, so `NIU_BASE + 0x2000` through `NIU_BASE + 0xFFFF` repeat `NIU_BASE + 0x0000` through `NIU_BASE + 0x1FFF`; within that, `NIU_BASE + 0x0180` through `NIU_BASE + 0x01FF` repeat the configuration registers at `NIU_BASE + 0x0100` through `NIU_BASE + 0x017F`. Accessing a register through one of these other addresses is `NonContractualBehavior`; software should use the addresses given here.
+
 ## NIU Request Initiators
 
 Each NIU has four request initiators, starting at addresses `NIU_BASE + i * NOC_CMD_BUF_OFFSET` (`0 ≤ i ≤ 3`). The four initiators are functionally identical, so software is free to use any initiator for any purpose, though it can avoid the need to repeatedly reprogram certain registers by statically assigning particular purposes to particular initiators.
@@ -53,7 +55,7 @@ Each NIU has four request initiators, starting at addresses `NIU_BASE + i * NOC_
 |[`NOC_AT_LEN_BE`](#noc_at_len_be)|`0xFFB2_0020`|Depending on the request type, either contains [the atomic opcode and operands](Atomics.md), or the length (in bytes) of a read or write, or a byte-enable mask for short writes|
 |`NOC_AT_LEN_BE_1`|`0xFFB2_0024`|High 32 bits of `NOC_AT_LEN_BE`, to form either a 64-bit length or a 64-bit byte-enable mask|
 |`NOC_AT_DATA`|`0xFFB2_0028`|For inline writes, and most types of atomics, contains the 32 bits of immediate data|
-|`NOC_BRCST_EXCLUDE`|`0xFFB2_002C`|For broadcast requests, additional configuration allowing for non-rectangular broadcasts|
+|`NOC_BRCST_EXCLUDE`|`0xFFB2_002C`|For broadcast requests, additional configuration allowing for non-rectangular broadcasts (24 bits: the high 8 bits are not stored and always read as zero)|
 |[`NOC_CMD_CTRL`](#noc_cmd_ctrl)|`0xFFB2_0040`|Writing `1` to the low bit indicates that software wishes to initiate a request using the fields of this initiator; hardware will transition the bit back to `0` once the request has been initiated|
 
 > [!WARNING]
@@ -251,7 +253,7 @@ Each NIU has a handful of configuration registers in its memory map. Some of the
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
 |0|1|NIU clock gating enable; if set to `true`, the NIU's clock stops while the NIU is idle, and restarts when it has work to do|
-|1|11|Reserved; software should preserve the values of these bits when modifying other bits|
+|1|11|Reserved; software should preserve the values of these bits when modifying other bits (their reset value makes `NIU_CFG_0` read `0x0000_0004` after reset)|
 |12|1|Tile clock disable; if set to `true`, then the tile attached to the NIU will be disabled (firmware will set this to `true` for fused-off tiles); see [tile clock disable](#tile-clock-disable)|
 |13|1|Double store disable; has no effect in Tensix tiles and Ethernet tiles, but if set to `true` in other types of tile, the tile will ignore the `NOC_PACKET_TAG_HEADER_STORE` flag|
 |14|1|Coordinate translation enable; if set to `true`, various other registers [define a coordinate translation scheme](Coordinates.md#coordinate-translation)|
@@ -270,7 +272,7 @@ That holds only if nothing addressed the tile while its clock was off. Any other
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
 |0|1|Router clock gating enable; if set to `true`, the router's clock stops while the router is idle, and restarts when it has work to do|
-|1|18|Reserved; software should preserve the values of these bits when modifying other bits|
+|1|18|Reserved; software should preserve the values of these bits when modifying other bits (their reset value makes `ROUTER_CFG_0` read `0x0000_5804` after reset)|
 |19|13|Available for general use|
 
 ### `ROUTER_CFG_1`
