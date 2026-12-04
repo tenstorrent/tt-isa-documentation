@@ -111,8 +111,7 @@ RISCV T<sub>i</sub>'s side of `PC_BUF_BASE` decodes only address bits 2 through 
 
 The baby RISCV cores cannot fault. Scenarios which might be expected to cause a fault are instead handled in some way:
 * Unaligned memory accesses are silently rounded down to the nearest aligned address. This is a `NonContractualBehavior`.
-* Loads from unmapped memory will usually stall forever waiting for a read-response to come back from the memory subsystem.
-* Stores to unmapped memory might stall forever, or might be silently discarded.
+* A load or store to an address that the [memory map](#memory-map) leaves unmapped for the core is never accepted, so the core stalls forever; this is `UndefinedBehavior`. The exception is the local-register ranges `0xFFB1_0000` to `0xFFB7_FFFF` and `0xFFB9_0000` to `0xFFBB_FFFF`: there, a load from an address no register occupies returns `0` and a store to one is discarded, which is `NonContractualBehavior`.
 * RISCV `ecall` / `ebreak` instructions will pause the core, [as if a pause was requested via the GDB/Debug interface](DebugInterface.md#ebreak-and-ecall-instructions).
 * Invalid/unsupported RISCV instructions result in `UndefinedBehavior`.
 
