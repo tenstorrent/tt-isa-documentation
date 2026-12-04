@@ -4,6 +4,18 @@ Software can instruct the NIU to perform certain atomic operations against L1 of
 
 The Blackhole hardware bug that makes inline writes to L1 unsafe (see `NOC_CMD_WR_INLINE` in [the memory map](MemoryMap.md#noc_ctrl)) does not affect atomic requests: an atomic to L1 waits until its 16 bytes' L1 port can take it, posted or not, however busy that port is.
 
+## Hardware bug: a response can carry the wrong `Result`
+
+The value that a request with `NOC_CMD_RESP_MARKED` writes back to `NOC_RET_ADDR_LO` is sometimes not its own `Result`. The atomic operation itself is always performed correctly at the target, and the response is still counted in `NIU_MST_ATOMIC_RESP_RECEIVED` and `NIU_MST_REQS_OUTSTANDING_ID`; only the value written back is wrong.
+
+This happens at the target tile, when another atomic that sends no response is still being performed against the target's L1, by the same NIU (so on the same NoC), as the request's own operation starts. Such atomics are:
+* Atomic requests without `NOC_CMD_RESP_MARKED`, from any tile, unicast or broadcast.
+* The writes of `Result` for atomic requests that the target tile itself issued with `NOC_CMD_RESP_MARKED` on that NoC: the NIU performs each of these writes against its own tile's L1 as an atomic operation.
+
+The value written back is then either a 32-bit word from the 16 bytes that the other atomic operated on (the word at the same position within its 16 bytes as the request's own word), or that word bitwise-ORed with the correct `Result`. Requests with `NOC_CMD_RESP_MARKED` are performed at a target one at a time, so they don't corrupt each other's `Result`. The window is a few cycles, and other traffic into the target's L1 (from its RISC-V cores, its Tensix coprocessor, or NoC writes) makes the bug more likely, as it delays some L1 accesses more than others. The tile's other NIU, on the other NoC, doesn't take part.
+
+So software that uses `Result` must ensure that, while the request can be in progress at the target, nothing else performs an atomic against the target tile's L1 through the same NoC: the target tile has no atomic request of its own with `NOC_CMD_RESP_MARKED` outstanding on that NoC, and no tile sends it an atomic request without `NOC_CMD_RESP_MARKED` on that NoC. Limiting the initiating tile to one outstanding atomic request is not sufficient. Software that never uses `Result` (counters and semaphores that only add) is unaffected.
+
 ## Atomic increment
 
 To perform this operation, software should populate `NOC_AT_LEN_BE` with:
