@@ -24,7 +24,7 @@ The high-level contents at this address are:
 |`NIU_BASE + 0x0300`|`0xFFB2_0300` to `0xFFB2_0377`|NoC router debug information|Read only|
 |`NIU_BASE + 0x0378`|`0xFFB2_0378` to `0xFFB2_037F`|[NIU interrupt status](#interrupt-status)|Read only|
 |`NIU_BASE + 0x0380`|`0xFFB2_0380` to `0xFFB2_03FF`|NIU debug information|Read only|
-|`NIU_BASE + 0x0400`|`0xFFB2_0400` to `0xFFB2_04FF`|NIU security fence configuration|Read / write|
+|`NIU_BASE + 0x0400`|`0xFFB2_0400` to `0xFFB2_04FF`|NIU security fence configuration; in DRAM tiles, the NoC can't reach it while bit 15 of [`NIU_CFG_0`](#niu_cfg_0) is set (see [Security and Isolation at the System Level](../../SystemSecurity.md#on-chip-fences-are-not-an-isolation-boundary))|Read / write|
 |`NIU_BASE + 0x0500`|`0xFFB2_0500` to `0xFFB2_05FF`|NoC router per-port per-VC packet counters|Read only|
 |`NIU_BASE + 0x0800`|`0xFFB2_0800` to `0xFFB2_0843`|[NIU request initiator](#niu-request-initiators) #1|Read / write|
 |`NIU_BASE + 0x0844`|`0xFFB2_0844` to `0xFFB2_084B`|[NIU identification details](#niu-identification-details) (again)|Read only|
@@ -257,7 +257,7 @@ Each NIU has a handful of configuration registers in its memory map. Some of the
 |12|1|Tile clock disable; if set to `true`, then the tile attached to the NIU will be disabled (firmware will set this to `true` for fused-off tiles); see [tile clock disable](#tile-clock-disable)|
 |13|1|Double store disable; has no effect in Tensix tiles and Ethernet tiles, but if set to `true` in other types of tile, the tile will ignore the `NOC_PACKET_TAG_HEADER_STORE` flag|
 |14|1|Coordinate translation enable; if set to `true`, various other registers [define a coordinate translation scheme](Coordinates.md#coordinate-translation)|
-|15|1|AXI subordinate enable; only has an effect in DRAM tiles, where it switches the NoC-visible address space between being GDDR-based and being RISCV/L1-based|
+|15|1|AXI subordinate enable; only has an effect in DRAM tiles, where it switches the NoC-visible address space between being GDDR-based and being RISCV/L1-based; while it is set, NoC accesses to the NIU security fence don't reach the fence (see [Security and Isolation at the System Level](../../SystemSecurity.md#on-chip-fences-are-not-an-isolation-boundary))|
 |16|1|Request FIFO enable; see [NIU request FIFOs](#niu-request-fifos)|
 |17|15|Available for general use|
 
