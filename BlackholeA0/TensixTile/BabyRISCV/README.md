@@ -84,6 +84,16 @@ The latency of a load instruction depends upon the memory region being accessed.
 
 Throughput of sustained stores to L1 depends on whether the store queue can coalesce a sequence of small stores to form entire aligned 128-bit blocks; if it can, the constituent stores have a throughput of one store every cycle, otherwise the throughput is one coalesced store every five cycles (which can mean one store every five cycles if the stores are not amenable to coalescing). Other memory regions can achieve a throughput of one store every cycle (notwithstanding access conflicts or attempting to write to a full FIFO).
 
+Misaligned memory accesses do not fault; they are handled as follows, which is `NonContractualBehavior`:
+* A misaligned load (`lh`, `lhu`, `lw`, `flw`) reads from its address rounded down to a multiple of its size.
+* A misaligned atomic reads and writes the 4 bytes at its address rounded down to a multiple of 4.
+* A misaligned store (`sh`, `sw`, `fsw`) of `N` bytes to address `A` writes those of the bytes `A` to `A + N - 1` that lie within the aligned 16-byte block of L1 containing `A` (within the aligned 4-byte word containing `A` for the local data RAM via `MEM_LOCAL_BASE`), and the byte at address `X` receives byte `X % N` of the value, as an aligned store would place it. Bytes past the end of the block or word are not written. For example, `sw` of `0x44332211` to L1 address `0x1006` writes `0x33` to `0x1006`, `0x44` to `0x1007`, `0x11` to `0x1008` and `0x22` to `0x1009`; to local data RAM address `MEM_LOCAL_BASE + 6`, it writes only the `0x33` and the `0x44`.
+
+Misaligned accesses to any other address are `UndefinedBehavior`.
+
+> [!TIP]
+> In Wormhole, a misaligned store is instead rounded down to an aligned address, like a misaligned load.
+
 ## Retire Unit
 
 The Retire Unit contains an eight-entry retire-order queue. An instruction reserves space in this queue as it enters EX1, and then populates that reservation some number of cycles later once the instruction's computation is complete. If the front of the queue is populated, then the Retire Unit can pop one queue entry per cycle and commit the popped value to the register file. An instruction is said to have "retired" once its queue entry has been popped. Notably, instructions retire in order, even if queue entries are populated out of order.
