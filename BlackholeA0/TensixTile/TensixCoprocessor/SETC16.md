@@ -2,6 +2,8 @@
 
 **Summary:** Write 16 bits to thread-specific backend configuration. Writes are always performed against the configuration bank specific to the thread issuing the instruction.
 
+Setting `CFG_STATE_ID_StateID` to 1 (so that the thread's instructions use `Config[1]`) is `UnsupportedFunctionality`, and its use is strongly discouraged: keep every thread at state 0, programming `Config[0]` alone.
+
 **Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
 
 ## Syntax
@@ -33,6 +35,10 @@ if (CfgIndex >= THD_STATE_SIZE) {
   }
 }
 
+if (CfgIndex == CFG_STATE_ID_StateID_ADDR32 && ((NewValue & CFG_STATE_ID_StateID_MASK) >> CFG_STATE_ID_StateID_SHAMT) != 0) {
+  UnsupportedFunctionality(); // Configuration state 1
+  // The model below continues to describe this form
+}
 ThreadConfig[CurrentThread][CfgIndex].Value = NewValue;
 ```
 
