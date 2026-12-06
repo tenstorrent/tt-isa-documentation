@@ -38,6 +38,8 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_ELWMUL_BH.svg)
 
+`ELWMUL` always adds to `Dst`, and the second argument of `TT_ELWMUL` (the bit that is `AddDst` in [`ELWADD`](ELWADD.md)) should be `false`. On Wormhole, setting it to `true` changes nothing; this is `NonContractualBehavior`.
+
 ## Functional model
 
 This instruction will, if necessary, spend time waiting at the Wait Gate before being dispatched to the Matrix Unit (FPU):
