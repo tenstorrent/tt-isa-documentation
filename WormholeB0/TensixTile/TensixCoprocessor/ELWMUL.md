@@ -80,8 +80,10 @@ if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
     SrcAStyle = BF16;
   } else if (SrcAFmt in {FP16, FP8, BFP8a, BFP4a, BFP2a, INT8}) {
     SrcAStyle = FP16;
-  } else /* SrcAFmt == TF32 */ {
+  } else if (SrcAFmt == TF32) {
     SrcAStyle = TF32;
+  } else {
+    UnsupportedFunctionality(); // SrcAFmt is not a data format
   }
   UseDst32b = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
 }

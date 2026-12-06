@@ -104,9 +104,11 @@ if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
     } else {
       DstStyle = UseDst32b ? TF32 : FP16;
     }
-  } else /* SrcAFmt == TF32 */ {
+  } else if (SrcAFmt == TF32) {
     SrcAStyle = TF32;
     DstStyle = UseDst32b ? TF32 : BF16; // With ArgMax, only the index is returned.
+  } else {
+    UnsupportedFunctionality(); // SrcAFmt is not a data format
   }
 }
 bool IndexOnly = (DstStyle == INT32 || SrcAStyle == TF32);

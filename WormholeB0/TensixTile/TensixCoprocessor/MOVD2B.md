@@ -46,8 +46,10 @@ if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
     SrcBStyle = BF16;
   } else if (SrcAFmt in {FP16, FP8, BFP8a, BFP4a, BFP2a, INT8}) {
     SrcBStyle = FP16;
-  } else /* SrcAFmt == TF32 */ {
+  } else if (SrcAFmt == TF32) {
     SrcBStyle = TF32;
+  } else {
+    UnsupportedFunctionality(); // SrcAFmt is not a data format
   }
 }
 
