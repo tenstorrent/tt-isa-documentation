@@ -71,6 +71,8 @@ If `PIC_STATUS` is zero, then reading from `PIC_NEXT_IRQ` will return zero. When
 
 `PIC_ENABLE` is a bitmask of enabled IRQs. It is initially zero, and then software can set bits corresponding to the IRQs it cares about.
 
+Writing to `PIC_ENABLE` also clears, from the bitmask of pending IRQs, every IRQ that the write disables. Such an IRQ becomes pending again only when its condition next transitions from `false` to `true` while it is enabled; enabling it again does not restore it.
+
 ### `PIC_CLKGT_EN`
 
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
