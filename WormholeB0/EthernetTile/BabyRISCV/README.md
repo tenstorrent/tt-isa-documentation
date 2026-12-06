@@ -81,6 +81,8 @@ The "Ethernet" column indicates what kind(s) of packets can be used to write to 
 <tr><td><code>ERISC_IRAM_BASE</code><br/><code>0xFFC0_0000</code> to <code>0xFFC0_FFFF</code></td><td><a href="InstructionRAM.md">RISCV E local IRAM</a><br/>(Not accessible by Load/Store Unit)</td><td colspan="2">Unmapped</td></tr>
 </table>
 
+A byte or halfword load or store (`lb`, `lbu`, `lh`, `lhu`, `sb`, `sh`) to any address in the table other than L1 and the local data RAM is `UnsupportedFunctionality`: use `lw` and `sw` for memory-mapped registers.
+
 ## Faults / exceptions
 
 Identical to that of [the baby RISCV cores in Tensix tiles](../../TensixTile/BabyRISCV/README.md#faults--exceptions).
