@@ -96,3 +96,7 @@ uint32_t SignExtend(uint16_t x) {
   return (uint32_t)(int32_t)(int16_t)x;
 }
 ```
+
+## Instruction scheduling
+
+`SFPLOADI_MOD0_UPPER` and `SFPLOADI_MOD0_LOWER` read `LReg[VD]` to keep the half of it that they do not write. They are therefore subject to the scheduling rule of [`SFPMAD`](SFPMAD.md) and the other instructions whose pages say that the Vector Unit (SFPU) must not execute an instruction which reads from their result on the next cycle: if such an instruction writes `LReg[VD]` and `SFPLOADI_MOD0_UPPER` or `SFPLOADI_MOD0_LOWER` executes on the next cycle, the half of `LReg[VD]` that should be kept is instead an `UnpredictableValue()`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted between the two to avoid this.
