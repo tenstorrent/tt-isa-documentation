@@ -74,7 +74,12 @@ for (; NumRows; --NumRows, ++SrcARow, ++SrcBRow) {
 if (TTArchitecture == Blackhole) {
   // Blackhole erratum: SrcA rows FirstSrcARow + 4 through FirstSrcARow + 7 that are in the same
   // aligned group of 16 rows as FirstSrcARow can also become zero, for one-row and four-row moves
-  // alike (in practice, after a four-row move they always do).
+  // alike (so none when FirstSrcARow % 16 == 12). In practice, they become zero when the last
+  // Matrix Unit (FPU) instruction to read Dst read eight rows of it at once (MVMUL, ELWMUL, or
+  // ELWADD / ELWSUB accumulating onto Dst), or when no such instruction has read Dst since reset;
+  // they keep their contents when it was MOVD2A, MOVD2B, GAPOOL or GMPOOL. Instructions that
+  // don't read Dst (e.g. ELWADD without accumulation, MOVA2D, MOVB2D, MOVB2A, TRNSPSRCB, ZEROACC)
+  // don't change which.
   for (unsigned Row = FirstSrcARow + 4; Row < FirstSrcARow + 8 && (Row & ~15) == (FirstSrcARow & ~15); ++Row) {
     for (unsigned Column = 0; Column < 16; ++Column) {
       if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
@@ -86,6 +91,8 @@ if (TTArchitecture == Blackhole) {
 // Advance the RWCs.
 ApplyAddrMod(AddrMod);
 ```
+
+On Blackhole, to keep SrcA rows `FirstSrcARow + 4` through `FirstSrcARow + 7` intact, software should issue a `MOVD2A`, `MOVD2B`, `GAPOOL` or `GMPOOL` after the last `MVMUL`, `ELWMUL`, or accumulating `ELWADD` / `ELWSUB` (or after reset, if there was none), and before the `MOVB2A`.
 
 ## Instruction scheduling
 
