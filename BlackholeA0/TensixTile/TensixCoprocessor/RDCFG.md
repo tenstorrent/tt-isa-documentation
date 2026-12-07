@@ -39,3 +39,5 @@ This instruction requires at least two cycles to execute, and then additional cy
 ## Instruction scheduling
 
 Software must ensure that the instruction(s) immediately after `RDCFG` are not trying to consume the GPR written by the `RDCFG` instruction. In _most_ cases, this applies to the one instruction after `RDCFG`, but it can apply to more than one instruction if there is contention for the GPR write. After issuing one or more `RDCFG` instructions, software is encouraged to use `STALLWAIT` to wait for the Configuration Unit to no longer be busy.
+
+Software must also ensure that no [Scalar Unit (ThCon)](ScalarUnit.md) instruction which writes the same GPR is still executing when `RDCFG` starts, for example by placing a `STALLWAIT` with condition C0 and block mask B7 between the two. The thread can start `RDCFG` while an earlier `ADDDMAREG`, `SUBDMAREG`, `MULDMAREG`, `BITWOPDMAREG`, `SHIFTDMAREG` or `CMPDMAREG` is still executing, and the Scalar Unit's write to the GPR can then land after `RDCFG`'s, so the GPR ends up holding the Scalar Unit's result rather than the configuration value. Inserting NOPs is not a reliable alternative.
