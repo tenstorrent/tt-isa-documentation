@@ -594,6 +594,9 @@ for (unsigned i = 0; i < 3; ++i) {
 }
 uint6_t SrcRowBase = (WhichUnpacker ? ThreadConfig[CurrentThread].SRCB_SET_Base : ThreadConfig[CurrentThread].SRCA_SET_Base) << 4;
 if (WhichUnpacker == 0) {
+  if (TTArchitecture == Blackhole && UnpackToDst != Unpackers[0].WroteDst && /* this thread's previous UNPACR on unpacker 0 can still be writing */) {
+    UndefinedBehavior(); // Hardware bug; see "back-to-back UNPACR to Dst and to SrcA" in SrcASrcB.md
+  }
   Unpackers[0].WroteDst = UnpackToDst;
 }
 if (TTArchitecture == Wormhole) {

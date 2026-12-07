@@ -49,6 +49,16 @@ The hardware keeps two copies of `Unpackers[0].SrcBank`: one picks the bank that
 
 To avoid the bug, software executes one `UNPACR` to `SrcA` after the last `UNPACR` to `Dst` and before giving `SrcA` to the Matrix Unit by `UNPACR_NOP` or `SETDVALID`. That `UNPACR` need not give the bank to the Matrix Unit, but it is an ordinary `UNPACR` to `SrcA` in every other respect (it writes its datums into the unpacker's `SrcA` bank, and every rule for `UNPACR` to `SrcA` applies to it). On Blackhole, giving `SrcA` with an `UNPACR_NOP` that also clears it avoids the bug without that `UNPACR`.
 
+### Hardware bug: back-to-back `UNPACR` to `Dst` and to `SrcA` on Blackhole
+
+On Blackhole, unpacker 0 can start writing the datums of one [`UNPACR`](UNPACR_Regular.md) in the cycle right after it writes the last datums of the previous one. When one of the two writes to `Dst` and the other to `SrcA`, the switch between the two takes effect one cycle late:
+* An `UNPACR` to `Dst` followed at once by an `UNPACR` to `SrcA`: besides the datums the second `UNPACR` writes, some rows of the `SrcA` bank it writes to (`Unpackers[0].SrcBank`) are overwritten with values that are not datums (four rows, in the cases seen). The datums written to `Dst` are correct.
+* An `UNPACR` to `SrcA` followed at once by an `UNPACR` to `Dst`: the last group of datums the first `UNPACR` writes (four rows, for 16-bit output formats) is not written; those positions of `SrcA` keep their previous values.
+
+Whether two `UNPACR`s come that close depends on how fast they reach the unpacker and on how many datums the first one writes: it has been seen when both come from a [`REPLAY`](REPLAY.md) buffer and the first writes more than one group of 64 datums, and not when each `UNPACR` is pushed by a RISCV store. `NOP`s between the two do not avoid it: depending on the length of the first `UNPACR`, adding `NOP`s can turn a sequence that was safe into one that is not.
+
+To avoid the bug, when consecutive `UNPACR`s on unpacker 0 differ in whether they write to `Dst`, software puts a [`STALLWAIT`](STALLWAIT.md) between them that blocks unpacker instructions (block bit B3) until the thread has no instruction left in unpacker 0 (condition C1). This includes the `UNPACR` to `SrcA` that avoids the bug in the previous section, when it comes right after the last `UNPACR` to `Dst`. `STALLWAIT` sees only the issuing thread's instructions: if the two `UNPACR`s come from different threads, the first thread waits on C1 before it lets the second go ahead.
+
 ## Implied data format (Blackhole only)
 
 On Blackhole, each `SrcA` and `SrcB` bank can carry an "implied" data format which (when enabled) overrides the configured `SrcAFmt` / `SrcBFmt` for Matrix Unit (FPU) instructions consuming that bank. The implied format is written by the Unpackers as part of populating a bank.
