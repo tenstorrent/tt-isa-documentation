@@ -58,6 +58,8 @@ The Tensix instruction frontend's gater also clocks the [Sync Unit](TensixCoproc
 
 The reset value is `0xFFFF_FF01`: unlike the other gaters on this page, the `Dst` gaters are enabled from reset, with a hysteresis of 1. Writing `0` disables them.
 
+While they are enabled, a [`MOVA2D`](../../WormholeB0/TensixTile/TensixCoprocessor/MOVA2D.md) or [`MOVB2D`](../../WormholeB0/TensixTile/TensixCoprocessor/MOVB2D.md) that writes the low halves of `Dst32b` rows with a 16-bit `Dst` configured can lose its writes; see those pages.
+
 ## `RISCV_TDMA_REG_CLK_GATE_EN`
 
 Bits 0 to 6 of [`RISCV_TDMA_REG_CLK_GATE_EN`](TDMA-RISC.md) (`0xFFB1_1024`) are further enables, each ORed with an enable in `RISCV_DEBUG_REG_CG_CTRL_EN`, except for bit 6, which has none:
