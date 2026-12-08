@@ -15,6 +15,8 @@ Frames which survive all seven stages will be delivered to the RX queue chosen b
 
 Software has no control over this stage; it always happens.
 
+The Ethernet CRC is the only checksum the classifier checks: IPv4 header checksums and TCP and UDP checksums are never checked, so frames with bad ones are delivered like any other (BH-80). Software that needs them checked has to check them itself.
+
 ## 2. Optionally drop malformed frames
 
 All frames are assigned one of the following EOP codes:
@@ -43,6 +45,8 @@ All frames are assigned one of the following EOP codes:
 |≥&nbsp;19|Drop|Reserved|
 
 The `EOP_STATUS_GOOD_LO` register contains a bitmask, with one bit per EOP code. A value of `true` corresponds to "Keep", whereas a value of `false` corresponds to "Drop". The default value of `EOP_STATUS_GOOD_LO` is `0x1f`, corresponding to the "Default" column in the above table.
+
+Codes 32 and above are meant to be kept or dropped by `EOP_STATUS_GOOD_HI` (`0xFFB9_8124`, default `0`), but due to a hardware bug (BH-148), hardware doesn't select bit `code - 32` of it, so such frames are not reliably dropped. The MAC reports code 32 for a frame that took two ECC errors on its receive path. Also from the hardware team's errata: frames longer than 4608 bytes (the MAC can merge errored frames into one under line noise) may not be dropped either (BH-148), frames marked bad shortly after an overflow of the RX AFIFO can reach L1 (BH-149), and the TX and RX packet buffers' parity is never generated or checked, so parity errors they report are spurious (BH-81). Software that must not act on corrupt data should check its payloads end to end.
 
 ### `EOP_STATUS_GOOD_LO`
 
@@ -356,6 +360,8 @@ In addition to the pattern to match on, all kinds of TCAM row have:
 
 A disabled TCAM row never matches anything. If multiple enabled TCAM rows match, then the match priority bits are used to resolve ties, with highest priority winning. If there are still ties, then the TCAM row index is used to resolve ties, with the lowest row index winning. If no enabled TCAM rows match, then the flow table index `64` is used (whereas if there is a match, the 6-bit index will be between `0` and `63` inclusive).
 
+Due to a hardware bug (BH-113), an "IPv4" or "IPv6" row can match a frame that isn't IP: for such a frame the TCAM compares only the columns that "Not IP" rows use (MAC addresses, EtherType, L2 priority, and their augmentations), not the bit that tells the row kinds apart, so an IP row matches whenever its pattern bits in those column positions happen to match the frame's. Software that has IP rows and also receives non-IP frames should give each non-IP frame it expects a "Not IP" row with a higher match priority than any IP row, or make the IP rows' patterns specific enough that no expected non-IP frame matches them.
+
 Different parts of the TCAM row are updated in different ways:
 * The `TCAM_ROW_UPDATE` register is used to read or write "Enable/disable".
 * The array of `TCAM_ROW_MAPPING[i]` registers are used to read or write "Match priority" and "Flow table index".
@@ -632,6 +638,8 @@ The `FTABLE_UPDATE` register is used to read/write rows `0` through `63`, and th
 |5|1|Whether to byte-swap `SW_METADATA` and then prepend it to the frame (this is intended for RX queues operating in raw mode)|
 |6|1|Whether to byte-swap 32 bits of hardware metadata and then prepend it to the frame (this is intended for RX queues operating in raw mode)|
 |7|25|Reserved|
+
+Removal of VLAN tags and IP/UDP headers only works on IPv4 and IPv6 frames: due to a hardware bug (BH-110), on any other frame (with or without VLAN tags) hardware doesn't find where the TT-link packet starts, and the frame delivered to the RX queue is corrupt. Flow table rows that can be reached by frames other than IPv4 or IPv6 should not request removal.
 
 Removal of VLAN tags and IP/UDP headers cannot be combined with metadata prepending: _either_ removal can be done, _or_ prepending can be done, but not both. If prepending _both_ `SW_METADATA` and hardware metadata, then `SW_METADATA` comes first: the frame as delivered to the RX queue will consist of `SW_METADATA` (32 bits), followed by the hardware metadata (another 32 bits), followed by the MAC addresses, followed by the remainder of the Ethernet frame.
 
