@@ -29,7 +29,7 @@ uint32_t ResultVal;
 switch (Mode) {
 case SHIFTDMAREG_MODE_LEFT:  ResultVal = LeftVal << RightVal; break;
 case SHIFTDMAREG_MODE_RIGHT: ResultVal = LeftVal >> RightVal; break;
-default: UndefinedBehavior(); break;
+default: NonContractualBehavior { ResultVal = LeftVal << RightVal; } break; // Current silicon shifts left (not architecturally guaranteed)
 }
 GPRs[CurrentThread][ResultReg] = ResultVal;
 ```

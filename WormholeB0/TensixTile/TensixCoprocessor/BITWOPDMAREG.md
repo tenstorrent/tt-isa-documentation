@@ -30,7 +30,7 @@ switch (Mode) {
 case BITWOPDMAREG_MODE_AND: ResultVal = LeftVal & RightVal; break;
 case BITWOPDMAREG_MODE_OR : ResultVal = LeftVal | RightVal; break;
 case BITWOPDMAREG_MODE_XOR: ResultVal = LeftVal ^ RightVal; break;
-default: UndefinedBehavior(); break;
+default: NonContractualBehavior { ResultVal = LeftVal & RightVal; } break; // Current silicon does AND (not architecturally guaranteed)
 }
 GPRs[CurrentThread][ResultReg] = ResultVal;
 ```

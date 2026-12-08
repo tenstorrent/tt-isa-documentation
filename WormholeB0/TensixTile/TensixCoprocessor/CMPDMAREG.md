@@ -30,7 +30,7 @@ switch (Mode) {
 case CMPDMAREG_MODE_GT: ResultVal = LeftVal  > RightVal; break;
 case CMPDMAREG_MODE_LT: ResultVal = LeftVal <  RightVal; break;
 case CMPDMAREG_MODE_EQ: ResultVal = LeftVal == RightVal; break;
-default: UndefinedBehavior(); break;
+default: NonContractualBehavior { ResultVal = LeftVal > RightVal; } break; // Current silicon compares greater than (not architecturally guaranteed)
 }
 GPRs[CurrentThread][ResultReg] = ResultVal ? 1 : 0;
 ```
