@@ -49,6 +49,11 @@ This mode does not actually involve any cross-lane data movement (merely lanewis
 ## Functional model
 
 ```c
+if (Mod1 > SFPSHFT2_MOD1_SHFT_IMM) { // Mod1 7 - 15
+  NonContractualBehavior {
+    Mod1 = SFPSHFT2_MOD1_SHFT_LREG; // Current silicon behavior (not architecturally guaranteed)
+  }
+}
 switch (Mod1) {
 case SFPSHFT2_MOD1_COPY4: // (Mod1 == 0)
   // Within each lane, shuffle L0 / L1 / L2 / L3.
@@ -143,23 +148,6 @@ case SFPSHFT2_MOD1_SHFT_IMM:
           LReg[VD].u32 = LReg[VB].u32 << (Imm12 & 31);
         } else {
           LReg[VD].u32 = LReg[VB].u32 >> ((-Imm12) & 31);
-        }
-      }
-    }
-  }
-  break;
-default: // Mod1 7 - 15
-  NonContractualBehavior {
-    // Current silicon behavior (not architecturally guaranteed): as SFPSHFT2_MOD1_SHFT_LREG.
-    if (VD < 8 || VD == 16) {
-      lanewise {
-        if (LaneEnabled) {
-          int32_t vc = LReg[VC].i32;
-          if (vc >= 0) {
-            LReg[VD].u32 = LReg[VB].u32 << (vc & 31);
-          } else {
-            LReg[VD].u32 = LReg[VB].u32 >> ((-vc) & 31);
-          }
         }
       }
     }
