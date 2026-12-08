@@ -38,6 +38,8 @@ The high-level contents at this address are:
 
 An NIU decodes only the low 13 bits of an address in its 64 KiB window, so `NIU_BASE + 0x2000` through `NIU_BASE + 0xFFFF` repeat `NIU_BASE + 0x0000` through `NIU_BASE + 0x1FFF`; within that, `NIU_BASE + 0x0180` through `NIU_BASE + 0x01FF` repeat the configuration registers at `NIU_BASE + 0x0100` through `NIU_BASE + 0x017F`. Accessing a register through one of these other addresses is `NonContractualBehavior`; software should use the addresses given here.
 
+:warning: Due to a hardware bug in Blackhole (BH-50), a DRAM tile answers only one NoC read of its NIU registers at a time: if a second read of them arrives while the first is outstanding, the second gets the first's data (both responses arrive, and both count as received). Software reading a DRAM tile's NIU registers over the NoC should wait for each read's response before issuing the next.
+
 ## NIU Request Initiators
 
 Each NIU has four request initiators, starting at addresses `NIU_BASE + i * NOC_CMD_BUF_OFFSET` (`0 ≤ i ≤ 3`). The four initiators are functionally identical, so software is free to use any initiator for any purpose, though it can avoid the need to repeatedly reprogram certain registers by statically assigning particular purposes to particular initiators.
@@ -257,7 +259,7 @@ Each NIU has a handful of configuration registers in its memory map. Some of the
 |12|1|Tile clock disable; if set to `true`, then the tile attached to the NIU will be disabled (firmware will set this to `true` for fused-off tiles); see [tile clock disable](#tile-clock-disable)|
 |13|1|Double store disable; has no effect in Tensix tiles and Ethernet tiles, but if set to `true` in other types of tile, the tile will ignore the `NOC_PACKET_TAG_HEADER_STORE` flag|
 |14|1|Coordinate translation enable; if set to `true`, various other registers [define a coordinate translation scheme](Coordinates.md#coordinate-translation)|
-|15|1|AXI subordinate enable; only has an effect in DRAM tiles, where it switches the NoC-visible address space between being GDDR-based and being RISCV/L1-based; while it is set, NoC accesses to the NIU security fence don't reach the fence (see [Security and Isolation at the System Level](../../SystemSecurity.md#on-chip-fences-are-not-an-isolation-boundary))|
+|15|1|AXI subordinate enable; only has an effect in DRAM tiles, where it switches the NoC-visible address space between being GDDR-based and being RISCV/L1-based; while it is set, NoC accesses to the NIU security fence don't reach the fence (see [Security and Isolation at the System Level](../../SystemSecurity.md#on-chip-fences-are-not-an-isolation-boundary))<br/><br/>Either way, the NoC can't reach the DRAM tile's RISCV local data RAM (`0xFFB0_0000` to `0xFFB0_1FFF`).<br/><br/>:warning: Due to a hardware bug in Blackhole (BH-56), while this bit is set, NoC read requests that the DRAM tile itself initiates never receive their responses (its write requests work)|
 |16|1|Request FIFO enable; see [NIU request FIFOs](#niu-request-fifos)|
 |17|15|Available for general use|
 
