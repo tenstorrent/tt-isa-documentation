@@ -48,3 +48,13 @@ A byte or halfword load or store (`lb`, `lbu`, `lh`, `lhu`, `sb`, `sh`) to any a
 ## Local data RAM
 
 Each of RISCV E0 and RISCV E1 have 8 KiB of local data RAM, starting at address `MEM_LOCAL_BASE`. Each one of these two RAMs is only accessible using load or store instructions from the one RISCV associated with it. Access to this RAM is low latency, and accesses never suffer from contention. A load from local RAM has a latency of two cycles, meaning that so long as the one instruction immediately after the load is independent of the load result, the latency of the load is entirely hidden. In contrast, a load from L1 has a latency of at least seven cycles: six independent instructions are required to fully hide the latency. Software is _strongly_ encouraged to place the call stack in this RAM, along with any thread-local variables and any frequently-used read-only global variables.
+
+## Soft reset and interrupts
+
+RISCV E0 and E1 are held in soft reset by bits 11 and 12 of `RISCV_DEBUG_REG_SOFT_RESET_0` (`0xFFB1_21B0`, as in [Tensix tiles](../../TensixTile/SoftReset.md)). Bit 11 resets to `0` and bit 12 to `1` (BH-83), so RISCV E0 starts running as soon as the Ethernet tile leaves reset, while RISCV E1 is held until software clears bit 12. Firmware loaded for RISCV E0 has to expect it to be running already.
+
+Due to a hardware bug (BH-82), RISCV E1 cannot take interrupts: its interrupt logic is not built, so an interrupt routed to RISCV E1 is never taken. Software should route Ethernet interrupts to RISCV E0, or have RISCV E1 poll.
+
+## Instruction cache
+
+Each of RISCV E0 and RISCV E1 fetches through an 8 KiB [instruction cache](../../TensixTile/BabyRISCV/InstructionCache.md). Due to a hardware bug (BH-33), nothing can invalidate it other than a soft reset of the core: Ethernet tiles have no `RISCV_IC_INVALIDATE` (the Tensix tile's is in the [Tensix backend configuration](../../TensixTile/TensixCoprocessor/BackendConfiguration.md)), so a core that runs code at an address after new code has been written there can execute the old instructions. Software that loads new code for a running RISCV E0 or E1 should either put the core in soft reset and release it, or evict the old lines before jumping to the new code, by executing enough other straight-line instructions to replace every line (tt-metal runs 3072 `nop` instructions: 2048, one cache's worth, was not always enough after the base firmware had run).
