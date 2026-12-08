@@ -30,3 +30,5 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 Use of this instruction is `UnsupportedFunctionality`.
 
 `DOTPV`'s functional model is identical to [`MVMUL`'s functional model](MVMUL.md#functional-model), except that `BroadcastSrcBRow` is always `false`.
+
+The note on bit 2 of `DstRow` that follows `MVMUL`'s functional model applies to `DOTPV` too.
