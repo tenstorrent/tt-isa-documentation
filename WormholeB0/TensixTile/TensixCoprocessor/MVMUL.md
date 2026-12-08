@@ -108,6 +108,7 @@ if (BroadcastSrcBRow && (DstRow & 6)) {
   // marks no row of the lower half of the block as valid at all.
   UnsupportedFunctionality();
 }
+bool DstRowBit2 = DstRow & 4; // Before DstRow is aligned down
 DstRow &= (0x400 - NumRows);
 
 // Determine the fidelity phase.
@@ -187,8 +188,8 @@ for (unsigned i = 0; i < NumRows; i += BroadcastSrcBRow ? 2 : 1) {
   }
 }
 
-// Mark rows of Dst as valid. Without BroadcastSrcBRow, this is exactly the set of rows written
-// above. With BroadcastSrcBRow, it is instead the whole upper half of the aligned 8x16 block of
+// Mark rows of Dst as valid. Without BroadcastSrcBRow, this is the set of rows written above,
+// less rows 0 through 3 if bit 2 of DstRow was set (see below). With BroadcastSrcBRow, it is instead the whole upper half of the aligned 8x16 block of
 // Dst, plus the single row DstRow, which is neither a subset nor a superset of the rows written
 // above.
 if (BroadcastSrcBRow) {
@@ -199,7 +200,7 @@ if (BroadcastSrcBRow) {
     }
   }
 } else {
-  for (unsigned i = 0; i < NumRows; ++i) {
+  for (unsigned i = DstRowBit2 ? 4 : 0; i < NumRows; ++i) {
     DstRowValid[UseDst32b ? Adj32(DstRow + i) : DstRow + i] = true;
   }
 }
@@ -226,4 +227,4 @@ For floating-point computation, the functional model should be taken as a rough 
 
 On Blackhole, `DstRowValid` is indexed as described in [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md): the valid bit of `Row` is `DstRowValid[UseDst32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`. This differs from the indices in the functional model only when `DEST_ACCESS_CFG_remap_addrs` or `DEST_ACCESS_CFG_swizzle_32b` is set, and it holds for every Matrix Unit instruction that reads or writes `Dst`.
 
-If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8 (and `BroadcastSrcBRow` is not used), rows 0 through 3 of the aligned 8x16 block of `Dst` are handled differently: they are read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero), and their `DstRowValid` bits are left unchanged after they are written. Rows 4 through 7 behave as described above. Software should keep bit 2 of `DstRow` clear.
+If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8 (and `BroadcastSrcBRow` is not used), rows 0 through 3 of the aligned 8x16 block of `Dst` are also read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero), and, as the model shows, keep their `DstRowValid` bits after they are written. This is `NonContractualBehavior`: software should keep bit 2 of `DstRow` clear.
