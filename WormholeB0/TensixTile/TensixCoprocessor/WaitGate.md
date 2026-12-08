@@ -10,14 +10,38 @@ The Tensix frontend contains one so-called Wait Gate per Tensix thread. It is th
 
 > (†) The other side of [`SrcA` and `SrcB`](SrcASrcB.md) `AllowedClient` is [Unpackers](Unpackers/README.md): unlike Matrix Unit (FPU) instructions, [`UNPACR`](UNPACR.md) can _start_ executing regardless of `AllowedClient`, but then waits mid way through execution for `AllowedClient` to be appropriate.
 
-Most of these reasons are fairly self-explanatory, with the exception being [`STALLWAIT`](STALLWAIT.md) and [`SEMWAIT`](SEMWAIT.md). The functional model for these instructions assigns to `WaitGate[CurrentThread].LatchedWaitInstruction`. Logic within the Wait Gate then inspects this state every cycle:
+Most of these reasons are fairly self-explanatory, with the exception being [`STALLWAIT`](STALLWAIT.md) and [`SEMWAIT`](SEMWAIT.md). The functional model for these instructions assigns to `WaitGate[CurrentThread].LatchedWaitInstruction`. Logic within the Wait Gate then inspects this state every cycle, where `Instruction` is the instruction wanting to pass through `WaitGate[CurrentThread]`:
+```c
+auto& Wait = WaitGate[CurrentThread].LatchedWaitInstruction;
+if (Wait.Opcode != NOP) {
+  if (Wait.BlockMask == 0x1FF || (BlockMaskBits(Instruction.Opcode) & Wait.BlockMask)) {
+    // Instruction waits at the gate for this cycle.
+  }
+  if (WaitConditionsMet(Wait)) {
+    Wait.Opcode = NOP; // Instructions are no longer held, from the next cycle on.
+  }
+}
 ```
-if (WaitGate[CurrentThread].LatchedWaitInstruction.Opcode != NOP) {
-  if (WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask catches the instruction wanting to pass through WaitGate[CurrentThread]) {
-    MakeTheInstructionWaitAtTheGate;
+
+Supporting definitions:
+```c
+uint9_t BlockMaskBits(uint8_t Opcode) {
+  // The bits marked in Opcode's row of STALLWAIT's block mask table (none for NOP, all nine for STALLWAIT).
+}
+
+bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
+  if (Wait.Opcode == SEMWAIT) {
+    for (unsigned i = 0; i < 8; ++i) {
+      if (!Wait.SemaphoreMask.Bit[i]) continue;
+      if (Wait.ConditionMask.Bit[0] && Semaphores[i].Value == 0) return false;
+      if (Wait.ConditionMask.Bit[1] && Semaphores[i].Value >= Semaphores[i].Max) return false;
+    }
+  } else {
+    for (unsigned c = 0; c < 15; ++c) {
+      // KeepWaiting(c) is row Cc of STALLWAIT's condition mask table.
+      if (Wait.ConditionMask.Bit[c] && KeepWaiting(c)) return false;
+    }
   }
-  if (WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask is fully satisfied) {
-    WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = NOP;
-  }
+  return true;
 }
 ```
