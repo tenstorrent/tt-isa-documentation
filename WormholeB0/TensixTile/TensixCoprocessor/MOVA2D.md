@@ -84,6 +84,7 @@ unsigned NumRows;
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 SrcRow += RWCs[CurrentThread].SrcA;
+bool DstRowBit2 = DstRow & 4; // Before DstRow is aligned down
 if (Move8Rows) {
   NumRows = 8;
   DstRow &= 0x3f8;
@@ -106,6 +107,7 @@ if (Move8Rows) {
 }
 
 // Actually copy the row(s).
+uint10_t FirstDstRow = DstRow;
 for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
@@ -144,11 +146,24 @@ for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
   }
 }
 
+// Mark rows of Dst as valid. The width of the valid bits follows the configuration, whatever
+// width the move writes (see below), and columns that BLOCK_DEST_MOV skips make no difference.
+bool ValidIs32b = ConfigState.ALU_ACC_CTRL_Fp32_enabled || ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
+if (!Move8Rows) {
+  DstRowValid[ValidIs32b ? Adj32(FirstDstRow) : FirstDstRow] = true;
+} else {
+  for (unsigned i = DstRowBit2 ? 4 : 0; i < 8; ++i) {
+    DstRowValid[ValidIs32b ? Adj32(FirstDstRow + i) : FirstDstRow + i] = true;
+  }
+}
+
 // Advance the RWCs.
 ApplyAddrMod(AddrMod);
 ```
 
-On Wormhole and Blackhole, the rows whose `DstRowValid` an eight-row `MOVA2D` sets to `true` are rows 4 through 7 of the aligned block of eight rows that it writes, and rows 0 through 3 too only if bit 2 of `DstRow` is clear before it is aligned down. With bit 2 set, rows 0 through 3 are written but keep their old `DstRowValid`, so a row that was undefined still reads as undefined (see [`ZEROACC`](ZEROACC.md)). This is `NonContractualBehavior`; software should keep bit 2 of `DstRow` clear for eight-row moves.
+An eight-row `MOVA2D` with bit 2 of `DstRow` set (before it is aligned down) writes rows 0 through 3 of its block but leaves their `DstRowValid` unchanged, so a row that was undefined still reads as undefined (see [`ZEROACC`](ZEROACC.md)). This is `NonContractualBehavior`; software should keep bit 2 of `DstRow` clear for eight-row moves.
+
+On Blackhole, `DstRowValid` is indexed as described in [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md): the valid bit of `Row` is `DstRowValid[ValidIs32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`.
 
 On Blackhole, a `MOVA2D` with `UseDst32bLo` set while neither `ALU_ACC_CTRL_Fp32_enabled` nor `ALU_ACC_CTRL_INT8_math_enabled` is set, and `UseDst32b` is `false`, writes the low 16 bits of each `Dst32b` row as the functional model shows, but the `DstRowValid` bit it sets for each row is the one for a `Dst16b` access to that row, `DstRowValid[Adj16(Row)]`, rather than `DstRowValid[Adj32NoSwizzle(Row)]` (both as described in [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md)). So the `Dst32b` row keeps its old valid bit, and the valid bit of some other row is set instead. Its data writes are also clocked like a `Dst16b` access to `Row`: while the clock gaters of `Dst` are enabled (as they are from reset; see [`RISCV_DEBUG_REG_DEST_CG_CTRL`](../../../BlackholeA0/TensixTile/ClockGating.md#riscv_debug_reg_dest_cg_ctrl)), the move clocks the quarter of `Dst` that a `Dst16b` access to `Row` would write, so with `DEST_ACCESS_CFG` at zero its writes to `Dst32b` rows 128 and above are lost, unless that part of `Dst` happens to be clocked by another write at the time. This is `NonContractualBehavior`; to write the low halves of `Dst32b` rows, software should set `ALU_ACC_CTRL_INT8_math_enabled` (which, unlike `ALU_ACC_CTRL_Fp32_enabled`, does not turn the move into a TF32 move).
 
