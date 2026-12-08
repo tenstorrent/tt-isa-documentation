@@ -188,6 +188,9 @@ for (unsigned j = 0; j < 16; ++j) {
     }
   } else {
     DstVal = WriteDst(Max, DstStyle);
+    if (DstStyle == TF32 && SrcAFmt == TF32) {
+      DstVal |= ((DstVal >> 13) & 7) << 10; // The low three mantissa bits again, at bits 12 through 10
+    }
   }
   if (UseDst32b) {
     Dst32b[DstRow][j] = DstVal;
@@ -219,8 +222,6 @@ if (FlipSrcB) {
 // Advance the RWCs.
 ApplyAddrMod(AddrMod);
 ```
-
-When `SrcAFmt` is `TF32`, `ArgMax` is false and `UseDst32b` is true, bits 12 through 10 of each value written to `Dst32b[DstRow][j]` are a copy of bits 15 through 13 (the low three mantissa bits of the result), rather than zero.
 
 Supporting definitions:
 ```c
