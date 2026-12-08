@@ -39,3 +39,5 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 `ELWSUB`'s functional model is identical to [`ELWADD`'s functional model](ELWADD.md#functional-model), except that:
 * `int32_t Result = SrcAValInt + SrcBValInt;` changes to `int32_t Result = SrcAValInt - SrcBValInt;`
 * `float Result = SrcAValFP + SrcBValFP;` changes to `float Result = SrcAValFP - SrcBValFP;`
+
+The note on bit 2 of `DstRow` that follows `ELWADD`'s functional model applies to `ELWSUB` too.
