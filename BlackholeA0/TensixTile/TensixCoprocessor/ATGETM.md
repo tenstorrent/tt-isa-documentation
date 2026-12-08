@@ -37,8 +37,8 @@ if (Mutex[Index].HeldBy == CurrentThread) {
   }
 } else {
   // Wait for mutex to become available if it is held
-  // by some other thread.
-  while (Mutex[Index].HeldBy != Nobody) {
+  // by some other thread, or for ATRELM to hand it to this thread.
+  while (Mutex[Index].HeldBy != Nobody && Mutex[Index].HeldBy != CurrentThread) {
     wait;
   }
 }
@@ -50,4 +50,4 @@ Once the wait is complete, if the current thread already holds the mutex, or is 
 Mutex[Index].HeldBy = CurrentThread;
 ```
 
-If multiple threads are trying to acquire a mutex not held by anyone, then one thread is chosen to acquire the mutex, and the other threads continue waiting. Once the acquirer subsequently uses [`ATRELM`](ATRELM.md) to release the mutex, the behavior of `ATRELM` ensures fairness.
+If multiple threads are trying to acquire a mutex not held by anyone, then one thread is chosen to acquire the mutex, and the other threads continue waiting. Once the acquirer subsequently uses [`ATRELM`](ATRELM.md) to release the mutex, `ATRELM` hands it to a waiting thread in round-robin order, which ensures fairness.

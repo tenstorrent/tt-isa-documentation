@@ -34,7 +34,17 @@ Once the wait is complete, if the current thread already holds the mutex, it pro
 
 ```c
 if (Mutex[Index].HeldBy == CurrentThread) {
-  Mutex[Index].HeldBy = Nobody;
+  // Hand the mutex straight to a thread whose ATGETM is waiting for it,
+  // trying the other threads in round-robin order.
+  unsigned Next = (CurrentThread + 1) % 3;
+  unsigned Last = (CurrentThread + 2) % 3;
+  if (WaitingToAcquire(Next, Index)) {
+    Mutex[Index].HeldBy = Next;
+  } else if (WaitingToAcquire(Last, Index)) {
+    Mutex[Index].HeldBy = Last;
+  } else {
+    Mutex[Index].HeldBy = Nobody;
+  }
 } else {
   NonContractualBehavior {
     // Current silicon completes the instruction and changes no state (not architecturally guaranteed)
@@ -42,4 +52,4 @@ if (Mutex[Index].HeldBy == CurrentThread) {
 }
 ```
 
-If a mutex is released by thread `i`, and _both_ of the other threads are trying to acquire it using [`ATGETM`](ATGETM.md), then thread `(i + 1) % 3` is always chosen to be the acquirer. This ensures round-robin fairness when all threads are trying to acquire the same mutex.
+`WaitingToAcquire(Thread, Index)` is true when an [`ATGETM`](ATGETM.md) of mutex `Index` is waiting at the Wait Gate of Tensix thread `Thread`. So a waiting thread gets the mutex ahead of the releasing thread's own next `ATGETM` of it, and when both other threads are waiting, thread `(CurrentThread + 1) % 3` gets it. This ensures round-robin fairness when all threads are trying to acquire the same mutex.
