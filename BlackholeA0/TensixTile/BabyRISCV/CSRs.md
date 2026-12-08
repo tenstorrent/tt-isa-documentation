@@ -99,7 +99,7 @@ if (enabled && !(mcountinhibit & (1u << 4)) && Selected(mhpmevent4, events)) {
 
 Note that bit 3 of `mcountinhibit` stops both counters, due to a hardware bug: software can stop `mhpmcounter4` alone
 by setting bit 4, but cannot stop `mhpmcounter3` alone. All 32 bits of `mcountinhibit`, `mhpmevent3` and `mhpmevent4`
-are writable and read back what was written; bits of `mcountinhibit` other than 3 and 4 have no effect.
+are writable and read back what was written; bits of `mcountinhibit` other than 3 and 4 have no effect. An [interrupt handler](../PIC.md#interrupt-handlers) must not access `mcountinhibit`, `mhpmevent3` or `mhpmevent4`: the CSR instruction never completes.
 
 The 65<sup>th</sup> bit of a counter is set whenever the counter carries out of its low 64 bits, whether or not
 `DisPmcWrapArnd` is set. Writes to `mhpmcounter3` / `mhpmcounter3h` (or `mhpmcounter4` / `mhpmcounter4h`) leave it
