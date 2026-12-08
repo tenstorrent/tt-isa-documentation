@@ -75,8 +75,8 @@ if (TTArchitecture == Blackhole) {
   // Blackhole erratum: SrcA rows FirstSrcARow + 4 through FirstSrcARow + 7 that are in the same
   // aligned group of 16 rows as FirstSrcARow can also become zero, for one-row and four-row moves
   // alike (so none when FirstSrcARow % 16 == 12). In practice, they become zero when the last
-  // Matrix Unit (FPU) instruction to read Dst read eight rows of it at once (MVMUL, ELWMUL, or
-  // ELWADD / ELWSUB accumulating onto Dst), or when no such instruction has read Dst since reset;
+  // Matrix Unit (FPU) instruction to read Dst read eight rows of it at once (MVMUL, DOTPV, ELWMUL,
+  // or ELWADD / ELWSUB accumulating onto Dst), or when no such instruction has read Dst since reset;
   // they keep their contents when it was MOVD2A, MOVD2B, GAPOOL or GMPOOL. Instructions that
   // don't read Dst (e.g. ELWADD without accumulation, MOVA2D, MOVB2D, MOVB2A, TRNSPSRCB, ZEROACC)
   // don't change which.
@@ -92,7 +92,7 @@ if (TTArchitecture == Blackhole) {
 ApplyAddrMod(AddrMod);
 ```
 
-On Blackhole, to keep SrcA rows `FirstSrcARow + 4` through `FirstSrcARow + 7` intact, software should issue a `MOVD2A`, `MOVD2B`, `GAPOOL` or `GMPOOL` after the last `MVMUL`, `ELWMUL`, or accumulating `ELWADD` / `ELWSUB` (or after reset, if there was none), and before the `MOVB2A`.
+On Blackhole, to keep SrcA rows `FirstSrcARow + 4` through `FirstSrcARow + 7` intact, software should issue a `MOVD2A`, `MOVD2B`, `GAPOOL` or `GMPOOL` after the last `MVMUL`, `DOTPV`, `ELWMUL`, or accumulating `ELWADD` / `ELWSUB` (or after reset, if there was none), and before the `MOVB2A`.
 
 ## Instruction scheduling
 
