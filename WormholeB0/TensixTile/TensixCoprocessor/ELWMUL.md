@@ -97,6 +97,7 @@ uint6_t SrcARow = RWCs[CurrentThread].SrcA & 0x38;
 uint6_t SrcBRow = RWCs[CurrentThread].SrcB & (BroadcastSrcBRow ? 0x3f : 0x38);
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+bool DstRowBit2 = DstRow & 4; // Before DstRow is aligned down
 DstRow &= 0x3f8;
 
 // Determine the fidelity phase.
@@ -104,7 +105,8 @@ uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase;
 FidelityPhase += ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
 FidelityPhase &= 3;
 
-// Perform the element-wise computation.
+// Perform the element-wise computation. Note that, unusually, these writes do not themselves
+// update DstRowValid; that is done as a separate step below.
 for (unsigned i = 0; i < 8; ++i) {
   for (unsigned j = 0; j < 16; ++j) {
     uint19_t SrcAVal = TruncateSrc(SrcA[MatrixUnit.SrcABank][SrcARow + i][j], SrcAFmt);
@@ -141,6 +143,12 @@ for (unsigned i = 0; i < 8; ++i) {
   }
 }
 
+// Mark rows of Dst as valid: the rows written above, less rows 0 through 3 if bit 2 of DstRow
+// was set (see below).
+for (unsigned i = DstRowBit2 ? 4 : 0; i < 8; ++i) {
+  DstRowValid[UseDst32b ? Adj32(DstRow + i) : DstRow + i] = true;
+}
+
 // Possibly flip source banks.
 if (FlipSrcA) {
   if (!ThreadConfig[CurrentThread].CLR_DVALID_SrcA_Disable) {
@@ -161,4 +169,6 @@ ApplyAddrMod(AddrMod);
 
 For floating-point computation, the functional model should be taken as a rough guide rather than an exact description: operations might be performed in a different order to that shown, various operations might be fused together, and precision could be either lower or higher than what is shown. Denormals will be flushed to zero, and handling of NaN/infinity does _not_ conform to IEEE754. The exact arithmetic is given in [Matrix Unit floating-point arithmetic](MatrixUnitArithmetic.md).
 
-If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8, rows 0 through 3 of the aligned 8x16 block of `Dst` are handled differently: they are read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero), and their `DstRowValid` bits are left unchanged after they are written. Rows 4 through 7 behave as described above. Software should keep bit 2 of `DstRow` clear.
+On Blackhole, `DstRowValid` is indexed as described in [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md): the valid bit of `Row` is `DstRowValid[UseDst32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`. This differs from the indices in the functional model only when `DEST_ACCESS_CFG_remap_addrs` or `DEST_ACCESS_CFG_swizzle_32b` is set, and it holds for every Matrix Unit instruction that reads or writes `Dst`.
+
+If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8, rows 0 through 3 of the aligned 8x16 block of `Dst` are also read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero), and, as the model shows, keep their `DstRowValid` bits after they are written. This is `NonContractualBehavior`: software should keep bit 2 of `DstRow` clear.
