@@ -112,11 +112,18 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
   }
 }
 
+// Mark all four rows of the group as defined (see ZEROACC), however many lanes are enabled.
+bool Is32b = Mod0 in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM, MOD0_FMT_LO16, MOD0_FMT_HI16};
+for (unsigned i = 0; i < 4; ++i) {
+  uint10_t Row = (Addr & ~3) + i;
+  DstRowValid[Is32b ? Adj32(Row) : Row] = true;
+}
+
 // Advance Dst / SrcA / SrcB RWCs (but _not_ Fidelity RWC).
 ApplyPartialAddrMod(AddrMod);
 ```
 
-When it writes `Dst`, an `SFPSTORE` marks all four rows of its group (`Addr & ~3` through `(Addr & ~3) + 3`) as defined (see [`ZEROACC`](ZEROACC.md)), including a row for which no lane is enabled, and even when no lane is enabled at all. The cells it doesn't write keep their previous contents, so a row that [`ZEROACC`](ZEROACC.md) marked undefined then reads as whatever it held before the `ZEROACC`, not as zero. Software storing under lane flags to rows that may be undefined should store to every column of the group's rows, or write them first.
+The rows are marked as defined even when no lane is enabled, and when the instruction is written to `InstructionTemplate` (`VD ≥ 12`) instead of writing `Dst`. The cells it doesn't write keep their previous contents, so a row that [`ZEROACC`](ZEROACC.md) marked undefined then reads as whatever it held before the `ZEROACC`, not as zero. Software storing under lane flags to rows that may be undefined should store to every column of the group's rows, or write them first.
 
 See [RWCs](RWCs.md) for the definition of `ApplyPartialAddrMod`.
 
