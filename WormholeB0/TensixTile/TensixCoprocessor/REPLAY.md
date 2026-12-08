@@ -26,6 +26,9 @@ async def ReplayExpander():
     if Instruction.Opcode != REPLAY:
       yield Instruction # Just pass through everything other than REPLAY
       continue
+    if (Instruction.Bits & 0x00F83C0C) or (Instruction.Exec and not Instruction.Load):
+      # Current silicon ignores bits 2-3, 10-13 and 19-23, and Exec without Load (not architecturally guaranteed)
+      NonContractualBehavior()
     Index = Instruction.Index
     Count = Instruction.Count
     if Count == 0:
@@ -52,8 +55,6 @@ async def ReplayExpander():
       for i in range(Count):
         yield ReplayBuffer[(Index + i) % 32]
 ```
-
-Bits 2-3, 10-13 and 19-23 of a `REPLAY` instruction are ignored, and so is `Exec` when `Load` is clear; setting any of these is `NonContractualBehavior`.
 
 On Blackhole, a `REPLAY` with `Load` set and `Exec` clear is further restricted by the tracking of in-flight instructions pushed by RISCV T0 / T1 / T2; see [Push Tensix Instruction](../../../BlackholeA0/TensixTile/BabyRISCV/PushTensixInstruction.md).
 
