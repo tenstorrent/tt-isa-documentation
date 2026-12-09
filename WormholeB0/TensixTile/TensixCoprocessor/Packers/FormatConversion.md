@@ -185,34 +185,37 @@ For all BFP4 formats, two datums are packed into each byte of L1. For all BFP2 f
 
 ## Configuring the conversions
 
-The early format conversion is configured by these variables, which map to concrete configuration fields as:
+The early format conversion is configured by these variables, set from configuration fields as:
 
 ```c
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 
-Read_32b_data  is ConfigState.PCK_DEST_RD_CTRL_Read_32b_data;
-Round_10b_mant is ConfigState.PCK_DEST_RD_CTRL_Round_10b_mant;
-Read_raw       is ConfigState.PCK_DEST_RD_CTRL_Read_int8;
-Read_unsigned  is ConfigState.PCK_DEST_RD_CTRL_Read_unsigned;
+bool Read_32b_data  = ConfigState.PCK_DEST_RD_CTRL_Read_32b_data;
+bool Round_10b_mant = ConfigState.PCK_DEST_RD_CTRL_Round_10b_mant;
+bool Read_raw       = ConfigState.PCK_DEST_RD_CTRL_Read_int8;
+bool Read_unsigned  = ConfigState.PCK_DEST_RD_CTRL_Read_unsigned;
+
+uint4_t IntermediateFormat;
 
 if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
   UnsupportedFunctionality(); // No known usage
-  IntermediateFormat is ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
+  IntermediateFormat = ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
 } else if (TTArchitecture == Blackhole) {
-  IntermediateFormat is CurrentPacker.Config[StateID].In_data_format; // ALU_FORMAT_SPEC_REG2_Dstacc has no effect on Blackhole
+  IntermediateFormat = CurrentPacker.Config[StateID].In_data_format; // ALU_FORMAT_SPEC_REG2_Dstacc has no effect on Blackhole
 } else {
-  IntermediateFormat is ConfigState.ALU_FORMAT_SPEC_REG2_Dstacc;
+  IntermediateFormat = ConfigState.ALU_FORMAT_SPEC_REG2_Dstacc;
 }
 
+uint32_t ShiftAmount;
 if (ConfigState.INT_DESCALE_Enable) {
   if (ConfigState.INT_DESCALE_Mode) {
-    ShiftAmount is Config.INT_DESCALE_VALUES_SEC[(z & 63) >> 2].Value >> ((z & 3) * 8); // z is the packer's Z position (see below)
+    ShiftAmount = Config.INT_DESCALE_VALUES_SEC[(z & 63) >> 2].Value >> ((z & 3) * 8); // z is the packer's Z position (see below)
   } else {
-    ShiftAmount is Config.INT_DESCALE_VALUES_SEC0_Value;
+    ShiftAmount = Config.INT_DESCALE_VALUES_SEC0_Value;
   }
 } else {
-  ShiftAmount is 0;
+  ShiftAmount = 0;
 }
 ```
 
