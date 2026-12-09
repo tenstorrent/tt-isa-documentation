@@ -224,15 +224,23 @@ In `INT_DESCALE_Mode`, `z` is the Z position of the packer's tile position gener
 The conversion these variables select is a cell of the tables above: a row (the format converted to) and how. `Read_32b_data` decides whether `Dst` is read as 32-bit or 16-bit datums, but no variable says which format the datums in `Dst` are, so each 16-bit case below names the `Dst` format it is described for. Combinations for which `SelectEarlyConversion` gives `NotDescribed` are not described here:
 
 ```c
-EarlyConversion SelectEarlyConversion() {
+enum Conversion { Identity, Bitcast, Rounding, Truncation, ExponentNarrowing, RoundingToTF32ThenExponentNarrowing,
+                  TruncationToTF32ThenExponentNarrowing, Top16Bits, SignBitOnly, ViaPackInt8 };
+struct EarlyConversion {
+  Format To;      // A row of the tables above: a data format, or E8M6, E5M7 or E5M6
+  Conversion How; // How the datum gets there
+};
+constexpr std::nullopt_t NotDescribed = std::nullopt;
+
+std::optional<EarlyConversion> SelectEarlyConversion() {
   if (Read_32b_data) { // Dst holds FP32 or INT32 datums
     switch (IntermediateFormat) {
-    case INT32: return {FP32 or INT32, Identity or Bitcast};
+    case INT32: return {FP32, Identity}; // Or {INT32, Bitcast}: the bits pass unchanged either way
     case FP32:
-      if (Read_raw || !Round_10b_mant) return {FP32 or INT32, Identity or Bitcast};
+      if (Read_raw || !Round_10b_mant) return {FP32, Identity}; // Or {INT32, Bitcast}: the bits pass unchanged either way
       else return {TF32, Rounding};
     case TF32:
-      if (Read_raw) return {FP32 or INT32, Identity or Bitcast};
+      if (Read_raw) return {FP32, Identity}; // Or {INT32, Bitcast}: the bits pass unchanged either way
       else return {TF32, Rounding};
     case BF16:
       if (Read_raw) return {BF16, Truncation};
@@ -243,15 +251,15 @@ EarlyConversion SelectEarlyConversion() {
       else return {E8M6, Rounding};
     case FP16:
       if (TTArchitecture == Blackhole && Round_10b_mant) {
-        if (Read_raw) return {FP16, Truncation to TF32 then exponent narrowing};
-        else return {FP16, Rounding to TF32 then exponent narrowing};
+        if (Read_raw) return {FP16, TruncationToTF32ThenExponentNarrowing};
+        else return {FP16, RoundingToTF32ThenExponentNarrowing};
       }
       // On Wormhole, Round_10b_mant has no effect here, and the exponent is not narrowed: the datum keeps only the low
       // five bits of its 8-bit exponent field, so this does not give FP16 values. Keep the datum as FP32 instead (or
       // round it to TF32), and let the late conversion narrow it.
       return NotDescribed;
-    case INT16: return {INT16, Top 16 bits}; // Opaque data: no conversion, rounding or saturation
-    case INT8: return {Read_unsigned ? UINT8 : INT8, PackInt8}; // PackInt8 is below
+    case INT16: return {INT16, Top16Bits}; // Opaque data: no conversion, rounding or saturation
+    case INT8: return {Read_unsigned ? UINT8 : INT8, ViaPackInt8}; // PackInt8 is below
     default: return NotDescribed;
     }
   } else { // Dst holds BF16, FP16 or INT16 datums
@@ -273,7 +281,7 @@ EarlyConversion SelectEarlyConversion() {
       if (Read_raw) return {BF16, Identity}; // Except that it turns -0 into -infinity, so not actually an identity
       else return {E8M6, Rounding};
     case FP16:
-      if (TTArchitecture == Blackhole && Round_10b_mant) return {FP16, Exponent narrowing}; // From BF16, with no rounding
+      if (TTArchitecture == Blackhole && Round_10b_mant) return {FP16, ExponentNarrowing}; // From BF16, with no rounding
       else if (Read_raw) return {FP16, Identity}; // From FP16
       else return {FP16, Rounding}; // From FP16
     case BFP8a: // From FP16
@@ -283,7 +291,7 @@ EarlyConversion SelectEarlyConversion() {
       if (Read_raw) return {FP8, Truncation};
       return NotDescribed;
     case INT8: // From BF16 or FP16
-      if (Read_raw && !Read_unsigned) return {INT8, Sign bit only};
+      if (Read_raw && !Read_unsigned) return {INT8, SignBitOnly};
       return NotDescribed;
     case INT16: return {INT16, Identity}; // From INT16
     default: return NotDescribed;
