@@ -91,39 +91,42 @@ Coordinate translation is configured using various [32-bit NIU registers](Memory
 
 When translation is enabled (via bit 14 of `NIU_CFG_0`), the logic implemented in hardware for converting an `X, Y` pair to raw NoC coordinates is equivalent to:
 
-```py
-def translate_coords(x, y):
-  x_table = parse_table(NOC_X_ID_TRANSLATE_TABLE_0, NOC_X_ID_TRANSLATE_TABLE_1, NOC_X_ID_TRANSLATE_TABLE_2,
-                        NOC_X_ID_TRANSLATE_TABLE_3, NOC_X_ID_TRANSLATE_TABLE_4, NOC_X_ID_TRANSLATE_TABLE_5)
-  y_table = parse_table(NOC_Y_ID_TRANSLATE_TABLE_0, NOC_Y_ID_TRANSLATE_TABLE_1, NOC_Y_ID_TRANSLATE_TABLE_2,
-                        NOC_Y_ID_TRANSLATE_TABLE_3, NOC_Y_ID_TRANSLATE_TABLE_4, NOC_Y_ID_TRANSLATE_TABLE_5)
-  ddr_table = parse_table(DDR_COORD_TRANSLATE_TABLE_0, DDR_COORD_TRANSLATE_TABLE_1, DDR_COORD_TRANSLATE_TABLE_2,
-                          DDR_COORD_TRANSLATE_TABLE_3, DDR_COORD_TRANSLATE_TABLE_4, DDR_COORD_TRANSLATE_TABLE_5)
-  ddr_x = set()
-  if DDR_COORD_TRANSLATE_TABLE_5 & (1 << 10): ddr_x.add(9)
-  if DDR_COORD_TRANSLATE_TABLE_5 & (1 << 11): ddr_x.add(0)
-  x31 = x & 31
-  y31 = y & 31
-  # X
-  if (DDR_COORD_TRANSLATE_COL_SWAP & (1 << y31)) and ((x31 ^ 9) in ddr_x): x = x31 ^ 9
-  elif NOC_ID_TRANSLATE_ROW_MASK & (1 << y31): x = x
-  else: x = x_table[x31]
-  # Y
-  if x31 in ddr_x: y = ddr_table[y31]
-  elif NOC_ID_TRANSLATE_COL_MASK & (1 << x31): y = y
-  else: y = y_table[y31]
-  # Finished
-  return x, y
+```c
+std::pair<unsigned, unsigned> translate_coords(unsigned x, unsigned y) {
+  uint5_t x_table[32], y_table[32], ddr_table[32];
+  parse_table(x_table, NOC_X_ID_TRANSLATE_TABLE_0, NOC_X_ID_TRANSLATE_TABLE_1, NOC_X_ID_TRANSLATE_TABLE_2,
+                       NOC_X_ID_TRANSLATE_TABLE_3, NOC_X_ID_TRANSLATE_TABLE_4, NOC_X_ID_TRANSLATE_TABLE_5);
+  parse_table(y_table, NOC_Y_ID_TRANSLATE_TABLE_0, NOC_Y_ID_TRANSLATE_TABLE_1, NOC_Y_ID_TRANSLATE_TABLE_2,
+                       NOC_Y_ID_TRANSLATE_TABLE_3, NOC_Y_ID_TRANSLATE_TABLE_4, NOC_Y_ID_TRANSLATE_TABLE_5);
+  parse_table(ddr_table, DDR_COORD_TRANSLATE_TABLE_0, DDR_COORD_TRANSLATE_TABLE_1, DDR_COORD_TRANSLATE_TABLE_2,
+                         DDR_COORD_TRANSLATE_TABLE_3, DDR_COORD_TRANSLATE_TABLE_4, DDR_COORD_TRANSLATE_TABLE_5);
+  bool ddr_x[32] = {};
+  if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 10)) ddr_x[9] = true;
+  if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 11)) ddr_x[0] = true;
+  unsigned x31 = x & 31;
+  unsigned y31 = y & 31;
+  // X
+  if ((DDR_COORD_TRANSLATE_COL_SWAP & (1u << y31)) && ddr_x[x31 ^ 9]) x = x31 ^ 9;
+  else if (NOC_ID_TRANSLATE_ROW_MASK & (1u << y31)) x = x;
+  else x = x_table[x31];
+  // Y
+  if (ddr_x[x31]) y = ddr_table[y31];
+  else if (NOC_ID_TRANSLATE_COL_MASK & (1u << x31)) y = y;
+  else y = y_table[y31];
+  // Finished
+  return {x, y};
+}
 
-def parse_table(*args):
-  """Input is 6x 32-bit registers, output is 32x 5-bit"""
-  result = []
-  for a in args:
-    for _ in range(6): # Consume up to 30 bits from each register
-      result.append(a & 0x1f)
-      if len(result) == 32: return result
-      a >>= 5
-  return result
+void parse_table(uint5_t result[32], uint32_t r0, uint32_t r1, uint32_t r2, uint32_t r3, uint32_t r4, uint32_t r5) {
+  // Input is 6x 32-bit registers, output is 32x 5-bit
+  unsigned n = 0;
+  for (uint32_t a : {r0, r1, r2, r3, r4, r5}) {
+    for (unsigned i = 0; i < 6 && n < 32; ++i) { // Consume up to 30 bits from each register
+      result[n++] = a & 0x1f;
+      a >>= 5;
+    }
+  }
+}
 ```
 
 Note that the logic involving `ddr_x` is only useful for NoC 0: NoC 0 has columns of GDDR tiles at `x == 0` and `x == 9`, but NoC 1 has columns of Tensix tiles at `x == 0` and `x == 9`. As such, firmware does not make use of the `ddr_x` feature.
