@@ -25,15 +25,15 @@ For example, while a load from `CoprocessorDoneCheck` is still waiting, a load f
 ## `CoprocessorDoneCheck`
 
 Loads from this address allow RISCV T<sub>i</sub> to determine when the Tensix coprocessor has finished executing all instructions from Tensix thread T<sub>i</sub>. The logic for determining the result of the read-request is:
-```
-while (Tensix coprocessor has any in-flight instructions from thread i) {
+```c
+while (TensixHasInFlightInstructions(i)) { // Any instruction from Tensix thread i not yet finished
   if (PCBuf[i].OverrideEn && PCBuf[i].OverrideBusy) {
     break;
   } else {
     wait;
   }
 }
-return undefined;
+return UnpredictableValue();
 ```
 Note that the `wait` in the above happens _within_ the memory subsystem; it doesn't _by itself_ block execution of subsequent RISCV instructions. Use the instruction sequence at the top of this page to block execution of subsequent RISCV instructions.
 
@@ -44,16 +44,16 @@ Per the usual [RISCV memory ordering](MemoryOrdering.md) rules, a small amount o
 ## `MOPExpanderDoneCheck`
 
 Loads from this address allow RISCV T<sub>i</sub> to determine when it is safe to change the MOP Expander configuration of Tensix thread T<sub>i</sub>. The logic for determining the result of the read-request is:
-```
-while (Any MOP instruction is queued up in the FIFO before thread i MOP Expander
-    || Thread i MOP Expander is actively expanding a MOP instruction) {
+```c
+while (MOPQueuedBeforeExpander(i) // Any MOP instruction queued in the FIFO before thread i's MOP Expander
+    || MOPExpanderBusy(i)) {      // Thread i's MOP Expander is expanding a MOP instruction
   if (PCBuf[i].OverrideEn && PCBuf[i].OverrideBusy) {
     break;
   } else {
     wait;
   }
 }
-return undefined;
+return UnpredictableValue();
 ```
 
 Note that the `wait` in the above happens _within_ the memory subsystem; it doesn't _by itself_ block execution of subsequent RISCV instructions. Use the instruction sequence at the top of this page to block execution of subsequent RISCV instructions.
