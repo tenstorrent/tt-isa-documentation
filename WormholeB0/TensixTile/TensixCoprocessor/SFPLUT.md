@@ -46,7 +46,7 @@ lanewise {
                         LReg[2].u32;
       uint32_t a = Lut8ToFp32((coeffs >> 8) & 0xFF);
       uint32_t c = Lut8ToFp32( coeffs       & 0xFF);
-      uint32_t d = fma_model_wh(a, b, c); // compute a * b + c
+      uint32_t d = TTArchitecture == Blackhole ? fma_model_bh(a, b, c) : fma_model_wh(a, b, c); // compute a * b + c
       if (Mod0 & SFPLUT_MOD0_SGN_RETAIN) {
         d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }
@@ -93,8 +93,10 @@ Note that the 256 possible values of `Lut8ToFp32` are:
 
 ## IEEE754 conformance / divergence
 
-The evaluation of `a * b + c` is as per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
+The evaluation of `a * b + c` is as per `SFPMAD` ([Wormhole](SFPMAD.md#ieee754-conformance--divergence), [Blackhole](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#ieee754-conformance--divergence)).
 
 ## Instruction scheduling
 
-If `SFPLUT` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPLUT`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+On Wormhole, if `SFPLUT` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPLUT`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+
+On Blackhole, as per [`SFPMAD` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling).
