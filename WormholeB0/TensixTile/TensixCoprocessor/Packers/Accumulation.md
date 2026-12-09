@@ -101,7 +101,7 @@ int64_t SignMagnitudeToInt(uint32_t x, unsigned MagnitudeBits) {
 }
 
 uint32_t L1AccumulateINT32(uint32_t L1, uint32_t Datum) {
-  if (IsBlackhole) {
+  if (TTArchitecture == Blackhole) {
     // A term at the largest magnitude saturates the result, with its sign (the datum's when both are)
     if ((Datum & 0x7fffffff) == 0x7fffffff) return Datum;
     if ((L1 & 0x7fffffff) == 0x7fffffff) return L1;
