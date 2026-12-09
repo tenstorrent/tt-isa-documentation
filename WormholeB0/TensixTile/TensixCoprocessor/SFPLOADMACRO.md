@@ -65,7 +65,7 @@ struct {
 With this state in mind, the remaining part of `SFPLOADMACRO` is:
 
 ```c
-for (auto [i, SubUnit] in enumerate({SimpleSubUnit, MADSubUnit, RoundSubUnit, StoreSubUnit}) {
+for (auto [i, SubUnit] : std::views::enumerate({SimpleSubUnit, MADSubUnit, RoundSubUnit, StoreSubUnit})) {
   uint8_t SequenceBits = LoadMacroConfig[Lane].Sequence[MacroIndex] >> (i * 8);
   uint3_t Delay = (SequenceBits >> 3) & 7;
 
@@ -102,12 +102,12 @@ for (auto [i, SubUnit] in enumerate({SimpleSubUnit, MADSubUnit, RoundSubUnit, St
     // VD (result LReg index) is overridden, as is either VB or VC (input LReg indices).
     if (SequenceBits & 0x80) {
       Insn.VB = VD;
-      if (Insn.VC is None) {
+      if (!Insn.VC.has_value()) { // The template has no VC field
         Insn.VC = Insn.VD;
       }
     } else {
       Insn.VC = VD;
-      if (Insn.VB is None) {
+      if (!Insn.VB.has_value()) { // The template has no VB field
         Insn.VB = Insn.VD;
       }
     }
