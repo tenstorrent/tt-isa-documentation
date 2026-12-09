@@ -10,105 +10,130 @@ The [`MOP`](MOP.md) and [`MOP_CFG`](MOP_CFG.md) instructions execute at the MOP 
 
 ## Functional model
 
-The MOP Expander sits at the start of the frontend of the Tensix coprocessor, before the Replay Expander. It is the sole place where `MOP` and `MOP_CFG` instructions are handled, and the only things it handles are `MOP` and `MOP_CFG` instructions. The behavior of the MOP Expander can be described as an asynchronous generator acting on the instruction stream:
+The MOP Expander sits at the start of the frontend of the Tensix coprocessor, before the Replay Expander. It is the sole place where `MOP` and `MOP_CFG` instructions are handled, and the only things it handles are `MOP` and `MOP_CFG` instructions. The behavior of the MOP Expander can be described as a loop that takes each incoming instruction with `GetNextIncomingInstruction()` and passes instructions on to the Replay Expander with `Emit()`:
 
-```py
-async def MOPExpander(MopCfg): # MopCfg is per-thread state
-  MaskHi = 0 # This is per-thread state, as there's an expander per thread
-  while True:
-    Instruction = await GetNextIncomingInstruction()
-    if Instruction.Opcode == MOP_CFG:
-      MaskHi = Instruction.MaskHi
-    elif Instruction.Opcode == MOP:
-      if Instruction.Template == 0:
-        async for x in ExpandTemplate0((MaskHi << 16) + Instruction.MaskLo, Instruction.Count1, MopCfg):
-          yield x
-      else:
-        async for x in ExpandTemplate1(Instruction, MopCfg):
-          yield x
-    else:
-      yield Instruction # Just pass through everything other than MOP and MOP_CFG
+```c
+void MOPExpander(uint32_t MopCfg[9]) { // MopCfg is per-thread state
+  uint16_t MaskHi = 0; // This is per-thread state, as there's an expander per thread
+  for (;;) {
+    Instruction Insn = GetNextIncomingInstruction();
+    if (Insn.Opcode == MOP_CFG) {
+      MaskHi = Insn.MaskHi;
+    } else if (Insn.Opcode == MOP) {
+      if (Insn.Template == 0) {
+        ExpandTemplate0((uint32_t(MaskHi) << 16) + Insn.MaskLo, Insn.Count1, MopCfg);
+      } else {
+        ExpandTemplate1(Insn, MopCfg);
+      }
+    } else {
+      Emit(Insn); // Just pass through everything other than MOP and MOP_CFG
+    }
+  }
+}
 
-async def ExpandTemplate0(Mask, Count1, MopCfg):
-  Flags  = MopCfg[1]
-  InsnB  = MopCfg[2]
-  InsnA0 = MopCfg[3]
-  InsnA1 = MopCfg[4]
-  InsnA2 = MopCfg[5]
-  InsnA3 = MopCfg[6]
-  SkipA0 = MopCfg[7]
-  SkipB  = MopCfg[8]
-  HasB    = Flags & 1
-  HasA123 = Flags & 2
-  for i in range(Count1+1):
-    if (Mask & 1) == 0:
-      yield InsnA0
-      if HasA123:
-        yield InsnA1
-        yield InsnA2
-        yield InsnA3
-      if HasB:
-        yield InsnB
-    else:
-      yield SkipA0
-      if HasB:
-        yield SkipB
-    Mask >>= 1
+void ExpandTemplate0(uint32_t Mask, unsigned Count1, uint32_t MopCfg[9]) {
+  uint32_t Flags  = MopCfg[1];
+  uint32_t InsnB  = MopCfg[2];
+  uint32_t InsnA0 = MopCfg[3];
+  uint32_t InsnA1 = MopCfg[4];
+  uint32_t InsnA2 = MopCfg[5];
+  uint32_t InsnA3 = MopCfg[6];
+  uint32_t SkipA0 = MopCfg[7];
+  uint32_t SkipB  = MopCfg[8];
+  bool HasB    = Flags & 1;
+  bool HasA123 = Flags & 2;
+  for (unsigned i = 0; i < Count1 + 1; ++i) {
+    if ((Mask & 1) == 0) {
+      Emit(InsnA0);
+      if (HasA123) {
+        Emit(InsnA1);
+        Emit(InsnA2);
+        Emit(InsnA3);
+      }
+      if (HasB) {
+        Emit(InsnB);
+      }
+    } else {
+      Emit(SkipA0);
+      if (HasB) {
+        Emit(SkipB);
+      }
+    }
+    Mask >>= 1;
+  }
+}
 
-async def ExpandTemplate1(Instruction, MopCfg):
-  if TTArchitecture == Blackhole:
-    OuterCount = MopCfg[0] & 1023
-    InnerCount = MopCfg[1] & 1023
-    if OuterOverride := (Instruction.Bits >> 10) & 1023: # instruction bits [19:10]
-      UnsupportedFunctionality() # No known usage, confidence in specification below is weak
-      OuterCount = OuterOverride
-    if InnerOverride := Instruction.Bits & 1023: # instruction bits [9:0]
-      UnsupportedFunctionality() # No known usage, confidence in specification below is weak
-      InnerCount = InnerOverride
-  else:
-    OuterCount = MopCfg[0] & 127
-    InnerCount = MopCfg[1] & 127
-  StartOp    = MopCfg[2]
-  EndOp0     = MopCfg[3]
-  EndOp1     = MopCfg[4]
-  LoopOp     = MopCfg[5]
-  LoopOp1    = MopCfg[6]
-  Loop0Last  = MopCfg[7] # Overrides LoopOp or LoopOp1 on last iteration of inner loop, if also last iteration of outer loop
-  Loop1Last  = MopCfg[8] # Overrides LoopOp or LoopOp1 on last iteration of inner loop, if not last iteration of outer loop
-  if IsNop(LoopOp1):
-    LoopOpFlip = 0
-  else:
-    LoopOpFlip = LoopOp ^ LoopOp1 # Inner loop will alternate between the two instructions and will
-    InnerCount *= 2               # execute for twice as many iterations. It is expressed like this
-                                  # because Loop0Last / Loop1Last override the last iteration.
-  if IsNop(StartOp) and InnerCount == 0 and not IsNop(EndOp0):
-    UnsupportedFunctionality() # No plausible utility, confidence in specification below is weak
-    if not IsNop(EndOp1):
-      if OuterCount == 1:
-        OuterCount += (1024 if TTArchitecture == Blackhole else 128) # Hardware bug
-    else:
-      OuterCount += 1 # Hardware bug
-  elif TTArchitecture == Blackhole and IsNop(StartOp) and InnerCount == 0 and not IsNop(EndOp1):
-    UnsupportedFunctionality() # Expands to nothing on its own, but straight after another MOP the inner loop runs anyway
-  for j in range(OuterCount):
-    if not IsNop(StartOp):
-      yield StartOp
-    for i in range(InnerCount):
-      if i != InnerCount-1:
-        yield LoopOp
-      elif j != OuterCount-1:
-        yield Loop1Last
-      else:
-        yield Loop0Last
-      LoopOp ^= LoopOpFlip
-    if not IsNop(EndOp0):
-      yield EndOp0
-      if not IsNop(EndOp1):
-        yield EndOp1
+void ExpandTemplate1(Instruction Insn, uint32_t MopCfg[9]) {
+  unsigned OuterCount, InnerCount;
+  if (TTArchitecture == Blackhole) {
+    OuterCount = MopCfg[0] & 1023;
+    InnerCount = MopCfg[1] & 1023;
+    if (uint10_t OuterOverride = (Insn.Bits >> 10) & 1023) { // instruction bits [19:10]
+      UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+      OuterCount = OuterOverride;
+    }
+    if (uint10_t InnerOverride = Insn.Bits & 1023) { // instruction bits [9:0]
+      UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+      InnerCount = InnerOverride;
+    }
+  } else {
+    OuterCount = MopCfg[0] & 127;
+    InnerCount = MopCfg[1] & 127;
+  }
+  uint32_t StartOp   = MopCfg[2];
+  uint32_t EndOp0    = MopCfg[3];
+  uint32_t EndOp1    = MopCfg[4];
+  uint32_t LoopOp    = MopCfg[5];
+  uint32_t LoopOp1   = MopCfg[6];
+  uint32_t Loop0Last = MopCfg[7]; // Overrides LoopOp or LoopOp1 on last iteration of inner loop, if also last iteration of outer loop
+  uint32_t Loop1Last = MopCfg[8]; // Overrides LoopOp or LoopOp1 on last iteration of inner loop, if not last iteration of outer loop
+  uint32_t LoopOpFlip;
+  if (IsNop(LoopOp1)) {
+    LoopOpFlip = 0;
+  } else {
+    LoopOpFlip = LoopOp ^ LoopOp1; // Inner loop will alternate between the two instructions and will
+    InnerCount *= 2;               // execute for twice as many iterations. It is expressed like this
+                                   // because Loop0Last / Loop1Last override the last iteration.
+  }
+  if (IsNop(StartOp) && InnerCount == 0 && !IsNop(EndOp0)) {
+    UnsupportedFunctionality(); // No plausible utility, confidence in specification below is weak
+    if (!IsNop(EndOp1)) {
+      if (OuterCount == 1) {
+        OuterCount += (TTArchitecture == Blackhole ? 1024 : 128); // Hardware bug
+      }
+    } else {
+      OuterCount += 1; // Hardware bug
+    }
+  } else if (TTArchitecture == Blackhole && IsNop(StartOp) && InnerCount == 0 && !IsNop(EndOp1)) {
+    UnsupportedFunctionality(); // Expands to nothing on its own, but straight after another MOP the inner loop runs anyway
+  }
+  for (unsigned j = 0; j < OuterCount; ++j) {
+    if (!IsNop(StartOp)) {
+      Emit(StartOp);
+    }
+    for (unsigned i = 0; i < InnerCount; ++i) {
+      if (i != InnerCount - 1) {
+        Emit(LoopOp);
+      } else if (j != OuterCount - 1) {
+        Emit(Loop1Last);
+      } else {
+        Emit(Loop0Last);
+      }
+      LoopOp ^= LoopOpFlip;
+    }
+    if (!IsNop(EndOp0)) {
+      Emit(EndOp0);
+      if (!IsNop(EndOp1)) {
+        Emit(EndOp1);
+      }
+    }
+  }
+}
 
-def IsNop(Instruction):
-  # This only recognizes plain NOP (opcode 0x02), not DMANOP nor SFPNOP.
-  return Instruction.Opcode == NOP
+bool IsNop(uint32_t Insn) {
+  // This only recognizes plain NOP (opcode 0x02), not DMANOP nor SFPNOP.
+  return (Insn >> 24) == 0x02;
+}
 ```
 
 ## Configuration
@@ -132,7 +157,7 @@ Though the functional model shows `MopCfg` being sampled at the start of `Expand
 
 ## Performance
 
-While not processing `MOP` or `MOP_CFG` instructions, each MOP Expander can ingest one instruction per cycle and emit one instruction per cycle. When emitting instructions, the MOP Expander will resolve as much control flow as necessary to find the next `yield` statement, so the control flow is effectively free.
+While not processing `MOP` or `MOP_CFG` instructions, each MOP Expander can ingest one instruction per cycle and emit one instruction per cycle. When emitting instructions, the MOP Expander will resolve as much control flow as necessary to find the next `Emit` call, so the control flow is effectively free.
 
 Upon receiving a `MOP` instruction, a MOP Expander will ingest the `MOP` instruction and then emit a different sequence of instructions, at a rate of one instruction per cycle, only slowing down if backpressured from downstream.
 
