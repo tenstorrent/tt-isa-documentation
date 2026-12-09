@@ -30,7 +30,7 @@ if (VD < 8 || VD == 16) {
         // Mask off top bit (i.e. sign bit) of c.
         c &= 0x7fffffffu;
       }
-      LReg[VD].u32 = (c != 0) ? __builtin_clz(c) : 32; // Any kind of integer.
+      LReg[VD].u32 = std::countl_zero(c); // Any kind of integer; 32 when c is 0.
       if (VD < 8) {
         if (Mod1 & SFPLZ_MOD1_CC_NE0) {
           LaneFlags = (c != 0);
