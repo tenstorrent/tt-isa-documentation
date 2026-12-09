@@ -56,8 +56,8 @@ If a `ZEROACC` executes in the same cycle as a Vector Unit or unpacker write to 
 ## Data types
 
 Each datum in `Dst16b` is up to 16 bits wide, holding one of:
-* **BF16 (1 sign bit, 8 bit exponent, 7 bit mantissa)**. Unpackers can losslessly convert BFP8 / BFP4 / BFP2 to BF16.
-* **FP16 (1 sign bit, 5 bit exponent, 10 bit mantissa)**. Unpackers can losslessly convert FP8 (1 sign bit, 5 bit exponent, 2 bit mantissa) to FP16. They can also losslessly convert BFP8a / BFP4a / BFP2a to FP16.
+* **BF16 (1 sign bit, 8 bit exponent, 7 bit mantissa)**. Unpackers can convert BFP8 / BFP4 / BFP2 to BF16, exactly for magnitudes of at least 2<sup>-126</sup>.
+* **FP16 (1 sign bit, 5 bit exponent, 10 bit mantissa)**. Unpackers can convert FP8 (1 sign bit, 5 bit exponent, 2 bit mantissa) to FP16 exactly. They can also convert BFP8a / BFP4a / BFP2a to FP16, exactly for magnitudes of at least 2<sup>-14</sup>. The FP8 datums whose bits other than the sign are all ones, the BFP8a / BFP4a / BFP2a negative zero, and BFP8a / BFP4a / BFP2a datums whose magnitude bits are all ones under a block exponent of 31 are exceptions; the exact conversions are in [`UNPACR`'s functional model](../../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_Regular.md#functional-model).
 * **Integer "8" (1 sign bit, 10 bit magnitude)**. The range of this type is -1023 through +1023, albeit the majority of hardware conversions to/from this type involve a range of -127 through +127 or 0 through 255. Internally, this type is overlaid onto FP16, using a fixed raw exponent of 16 (or sometimes a raw exponent of 0 when the magnitude is zero).
 * **Integer "16" (1 sign bit, 15 bit magnitude)**. This type is intended only for opaque data transfer of 16 bits; there are no computation instructions involving this type. If used for opaque data transfer, this type can be used to contain _any_ 16 bits, including unsigned 16-bit data.
 
