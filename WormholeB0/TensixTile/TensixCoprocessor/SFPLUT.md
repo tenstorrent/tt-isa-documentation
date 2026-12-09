@@ -46,7 +46,7 @@ lanewise {
                         LReg[2].u32;
       uint32_t a = Lut8ToFp32((coeffs >> 8) & 0xFF);
       uint32_t c = Lut8ToFp32( coeffs       & 0xFF);
-      uint32_t d = fma_model(a, b, c); // compute a * b + c
+      uint32_t d = fma_model_wh(a, b, c); // compute a * b + c
       if (Mod0 & SFPLUT_MOD0_SGN_RETAIN) {
         d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }
