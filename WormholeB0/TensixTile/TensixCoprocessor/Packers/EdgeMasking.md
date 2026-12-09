@@ -8,23 +8,30 @@ Edge masking is performed on datums coming from `Dst`, which can selectively rep
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 
-Datum FetchFromDst(uint32_t PackerIndex, uint32_t addr) {
-  auto& TPG = Packers[PackerIndex].TilePositionGenerator;
-  uint2_t b;
-  if (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_enable) {
-    unsigned Z = Config.DEST_TARGET_REG_CFG_PACK_SEC[PackerIndex].ZOffset + TPG.Z;
-    uint2_t a = (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_select >> (2 * PackerIndex)) & 3;
-    b = ConfigState.TILE_FACE_SET_MAPPING[a].face_set_mapping[Z & 0xf];
-  } else {
-    b = (ConfigState.PCK_EDGE_TILE_ROW_SET_SELECT_select >> (2 * PackerIndex)) & 3;
+Datum FetchFromDst(uint32_t PackerIndex, uint32_t addr, bool FirstOfPacr) {
+  auto& Packer = Packers[PackerIndex];
+  auto& TPG = Packer.TilePositionGenerator;
+  uint4_t InFmt = Packer.Config[StateID].In_data_format;
+  unsigned DatumsPerWord = (InFmt & 3) == 0 ? 4 : (InFmt & 3) == 1 ? 8 : 16; // A 16-byte word of Dst
+  if (FirstOfPacr || addr % DatumsPerWord == 0) {
+    // Each 16-byte word of Dst that the packer reads, even partly, gets the edge mask in effect
+    // as it is read, and steps the tile position generator once.
+    uint2_t b;
+    if (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_enable) {
+      unsigned Z = Config.DEST_TARGET_REG_CFG_PACK_SEC[PackerIndex].ZOffset + TPG.Z;
+      uint2_t a = (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_select >> (2 * PackerIndex)) & 3;
+      b = ConfigState.TILE_FACE_SET_MAPPING[a].face_set_mapping[Z & 0xf];
+    } else {
+      b = (ConfigState.PCK_EDGE_TILE_ROW_SET_SELECT_select >> (2 * PackerIndex)) & 3;
+    }
+    uint2_t c = ConfigState.TILE_ROW_SET_MAPPING[b].row_set_mapping[TPG.Y & 0xf];
+    Packer.EdgeMask = ConfigState.PCK_EDGE_OFFSET_SEC[c].mask;
+    TPG.Advance(InFmt);
   }
-  uint2_t c = ConfigState.TILE_ROW_SET_MAPPING[b].row_set_mapping[TPG.Y & 0xf];
-  uint16_t EdgeMask = ConfigState.PCK_EDGE_OFFSET_SEC[c].mask;
-  TPG.Advance();
 
   uint10_t Row = addr >> 4;
   uint4_t Column = addr & 0xf;
-  if (EdgeMask.Bit[Column]) {
+  if (Packer.EdgeMask.Bit[Column]) {
     if (ConfigState.PCK_DEST_RD_CTRL_Read_32b_data) {
       // NB: Row will be reduced from 10 bits to 9
       return EarlyFormatConversion(Dst32b[Row][Column]); // As SelectEarlyConversion() picks (see format conversion)
@@ -46,15 +53,16 @@ struct TilePositionGenerator {
   unsigned Y = 0;
   unsigned Z = 0;
 
-  void Advance() {
+  void Advance(uint4_t InFmt) { // Once per 16-byte word of Dst
     uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
     auto& ConfigState = Config[StateID];
+    unsigned WordsPerRow = InFmt in {FP32, TF32, INT32} ? 4 : InFmt in {FP16, BF16} ? 2 : 1; // INT16 is 1
     unsigned ReadsPerXYPlane = ConfigState.PACK_COUNTERS_SEC[PackerIndex].pack_reads_per_xy_plane;
     if (ReadsPerXYPlane == 0 || ReadsPerXYPlane > 16) UnsupportedFunctionality(); // No known usage
     if (ReadsPerXYPlane == 0) ReadsPerXYPlane = 256; // The count is 8 bits wide
 
     X += 1;
-    if (X == 16) {
+    if (X == WordsPerRow) {
       X = 0;
       if (ConfigState.PACK_COUNTERS_SEC[PackerIndex].pack_yz_transposed) {
         UnsupportedFunctionality(); // No known usage
@@ -74,8 +82,6 @@ struct TilePositionGenerator {
   }
 };
 ```
-
-On Wormhole, the tile position generator counts the 16-byte words of `In_data_format` that the packer reads from `Dst`, not datums: `Advance` runs once per word, and `X` reaches the end of a row after 4 words for FP32, TF32 and INT32, 2 words for FP16 and BF16, and 1 word for every other format, INT16 included. So an INT16 pack moves on to the next `Y` every 8 datums, and a word the packer reads only part of (a run of datums that starts or ends inside a word) counts as a whole word. Every datum of a word gets the `EdgeMask` in effect when the word is read, at the datum's column in `Dst`.
 
 On Wormhole, a pack instruction with `Last` set does not reset the tile position generator: `X`, `Y` and `Z` run on from one tile to the next, `Y` wrapping to 0 at `pack_reads_per_xy_plane` as above. A tile whose number of rows is not a multiple of `pack_reads_per_xy_plane` therefore leaves the next tile starting partway through `TILE_ROW_SET_MAPPING`. On Blackhole, the first pack instruction after one with `Last` set starts the tile position generator again from position 0.
 

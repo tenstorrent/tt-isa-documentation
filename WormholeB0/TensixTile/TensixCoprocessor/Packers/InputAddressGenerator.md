@@ -97,14 +97,14 @@ Each packer then reads its input datums and passes them on through the rest of t
 
 ```c
 for (unsigned i = 0; i < InputNumDatums; ++i) {
-  ProcessInputDatum(FetchInputDatum(InputSourceAddr + i * InputSourceStride));
+  ProcessInputDatum(FetchInputDatum(InputSourceAddr + i * InputSourceStride, i == 0));
 }
 
-Datum FetchInputDatum(uint32_t Addr) {
+Datum FetchInputDatum(uint32_t Addr, bool First) {
   switch (InputSource) {
   case INPUT_SOURCE_DEV_NULL: return 0; // All-zero bits (ZeroWrite or Flush)
   case INPUT_SOURCE_L1: UnsupportedFunctionality(); // Not described here; see above
-  case INPUT_SOURCE_Dst: return FetchFromDst(PackerIndex, Addr); // Defined in EdgeMasking.md
+  case INPUT_SOURCE_Dst: return FetchFromDst(PackerIndex, Addr, First); // Defined in EdgeMasking.md
   }
 }
 ```

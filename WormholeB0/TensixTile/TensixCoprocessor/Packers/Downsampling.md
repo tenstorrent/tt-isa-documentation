@@ -10,7 +10,7 @@ uint16_t mask = CurrentPacker.Config[StateID].Downsample_mask;
 if (mask != 0) UnsupportedFunctionality(); // No known usage
 if (mask == 0) mask = 0xffff;
 for (unsigned i = 0; i < CurrentPacker.InputNumDatums; ++i) {
-  auto Datum = CurrentPacker.FetchInputDatum(CurrentPacker.InputSourceAddr + i * CurrentPacker.InputSourceStride);
+  auto Datum = CurrentPacker.FetchInputDatum(CurrentPacker.InputSourceAddr + i * CurrentPacker.InputSourceStride, i == 0);
   if (mask & 1) {
     CurrentPacker.ProcessInputDatum(Datum);
   } else {

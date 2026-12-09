@@ -2,7 +2,7 @@
 
 Edge masking is performed on datums coming from `Dst`, which can selectively replace datums with 0 or with -∞, based on their _position_ within the tile being packed. This can be useful when manipulating tiles smaller than 16x16 which have been padded up to 16x16, or for keeping only the row, column or datum of a tile that holds a reduction's result: everything else can be forced back to 0 or to -∞ as part of a pack operation.
 
-The mechanism is the same as [on Wormhole](../../../../WormholeB0/TensixTile/TensixCoprocessor/Packers/EdgeMasking.md), except that Blackhole has a single packer: the 2-bit selectors are indexed by the `PACR` instruction's [configuration context](../PACR.md#configuration-contexts) (usually its `CfgContext`) rather than by packer index, the tile position advances once per `Dst` row read rather than once per datum, and the tile row at which each `PACR` starts depends on the packer's `Dst` offset.
+The mechanism is the same as [on Wormhole](../../../../WormholeB0/TensixTile/TensixCoprocessor/Packers/EdgeMasking.md), except that Blackhole has a single packer: the 2-bit selectors are indexed by the `PACR` instruction's [configuration context](../PACR.md#configuration-contexts) (usually its `CfgContext`) rather than by packer index, the tile position advances once per `Dst` row read rather than once per 16-byte word of `Dst`, and the tile row at which each `PACR` starts depends on the packer's `Dst` offset.
 
 ## Functional model
 
