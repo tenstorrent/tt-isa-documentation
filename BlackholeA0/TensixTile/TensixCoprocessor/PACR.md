@@ -95,7 +95,10 @@ The packer has four configuration contexts, each its own copy of most of the pac
 
 ```c
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
-uint2_t Ctx = (CurrentInstruction.CtxtCtrl & 1) ? Packer.ContextCounter[StateID] : CurrentInstruction.CfgContext;
+uint2_t PacrConfigContext() {
+  return (CurrentInstruction.CtxtCtrl & 1) ? Packer.ContextCounter[StateID] : CurrentInstruction.CfgContext;
+}
+uint2_t Ctx = PacrConfigContext();
 if (CurrentInstruction.CtxtCtrl == 0b10) {
   // Nothing is read from Dst or written to L1, Last is ignored (the open tile carries on), and the
   // tile position does not move; AddrMod still applies to the ADCs.
