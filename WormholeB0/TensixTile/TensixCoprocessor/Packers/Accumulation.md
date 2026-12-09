@@ -88,9 +88,7 @@ uint16_t L1AccumulateFP16(uint16_t L1, uint16_t Datum) {
 }
 ```
 
-Each datum is accumulated independently of its neighbors. For FP16, every bit pattern with a non-zero exponent is a normal value (there are no bit patterns meaning infinity or NaN; see [FP16 bit patterns](../FloatBitPatterns.md#fp16)), and there are some potentially surprising behaviors:
-* If `L1` and `Datum` cancel exactly and the exponent of `L1` is 30 or 31, the result is `0x7FFF` (the largest positive value) rather than +0.
-* Results smaller in magnitude than 2<sup>-15</sup> saturate to the largest value of the same sign (`0x7FFF` or `0xFFFF`), whereas results of magnitude at least 2<sup>-15</sup> but less than 2<sup>-14</sup> become zero of the same sign.
+Each datum is accumulated independently of its neighbors. For FP16, every bit pattern with a non-zero exponent is a normal value (there are no bit patterns meaning infinity or NaN; see [FP16 bit patterns](../FloatBitPatterns.md#fp16)).
 
 For the integer output formats, the addition is:
 
