@@ -1,6 +1,3 @@
 # `SFPSTOCHRND`
 
-This instruction has three distinct modes:
-* [`SFPSTOCHRND` (Vectorized reduce floating-point precision)](SFPSTOCHRND_FloatFloat.md)
-* [`SFPSTOCHRND` (Vectorized convert floating-point to bounded sign-magnitude integer)](SFPSTOCHRND_FloatInt.md)
-* [`SFPSTOCHRND` (Vectorized reduce range of sign-magnitude integer)](SFPSTOCHRND_IntInt.md)
+This document is shared with the Wormhole tree; see [`SFPSTOCHRND.md` in the Wormhole tree](../../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTOCHRND.md). The functionality is similar, but not identical, between Wormhole and Blackhole.
