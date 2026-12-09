@@ -17,7 +17,7 @@ andi t1, t1, 0 # Actually wait for the load result, and also replace the undefin
 
 Due to a hardware bug, if RISCV T<sub>i</sub> _starts_ executing a load from `CoprocessorDoneCheck` or `MOPExpanderDoneCheck`, it must not _start_ executing another load against the range `PC_BUF_BASE` through `PC_BUF_BASE + 0xFFFF` or the range `TENSIX_MAILBOX0_BASE` through `TENSIX_MAILBOX0_BASE + 0x3FFF` until the original load has _finished_ executing. Failure to comply with this constraint can cause loads against these ranges to return incorrect values, or can cause RISCV T<sub>i</sub> to hang. Compliance is possible by having an ALU instruction after the load (and before the next load) which consumes the result of the load (as in the instruction sequence above), or by executing at least seven other instructions after the load and before the next load.
 
-For example, while a load from `CoprocessorDoneCheck` is still waiting, a load from a semaphore (`SemaphoreAccess[i]`, see [RISCV access to semaphores](../TensixCoprocessor/SyncUnit.md#riscv-access-to-semaphores)) can make it return at once with the semaphore's value, so that it doesn't wait for Tensix thread T<sub>i</sub> to become idle; the semaphore load then returns an unrelated value once the thread is idle. A second load from `CoprocessorDoneCheck` or `MOPExpanderDoneCheck` in that window never returns, so RISCV T<sub>i</sub> hangs.
+For example, while a load from `CoprocessorDoneCheck` is still waiting, a load from a semaphore (`SemaphoreAccess[i]`, see [RISCV access to semaphores](../../../WormholeB0/TensixTile/TensixCoprocessor/SyncUnit.md#riscv-access-to-semaphores)) can make it return at once with the semaphore's value, so that it doesn't wait for Tensix thread T<sub>i</sub> to become idle; the semaphore load then returns an unrelated value once the thread is idle. A second load from `CoprocessorDoneCheck` or `MOPExpanderDoneCheck` in that window never returns, so RISCV T<sub>i</sub> hangs.
 
 > [!TIP]
 > Manual TTSync in Blackhole is the same as TTSync in Wormhole.
@@ -72,7 +72,7 @@ RISCV T0 / T1 / T2 can use [Auto TTSync](AutoTTSync.md) to ensure correct orderi
 
 ### Tensix semaphores
 
-RISCV T0 / T1 / T2 have [Tensix semaphores](../TensixCoprocessor/SyncUnit.md#semaphores) mapped into their address space. Any Tensix thread can execute a [`STALLWAIT`](../TensixCoprocessor/STALLWAIT.md) instruction (with some wait condition bits, and at least block bit B1), followed by a [`SEMINIT`](../TensixCoprocessor/SEMINIT.md) or [`SEMPOST`](../TensixCoprocessor/SEMPOST.md) or [`SEMGET`](../TensixCoprocessor/SEMGET.md) instruction. Meanwhile, any of RISCV T0 / T1 / T2 can be executing a polling loop reading from the semaphore in question, waiting for its value to change.
+RISCV T0 / T1 / T2 have [Tensix semaphores](../../../WormholeB0/TensixTile/TensixCoprocessor/SyncUnit.md#semaphores) mapped into their address space. Any Tensix thread can execute a [`STALLWAIT`](../TensixCoprocessor/STALLWAIT.md) instruction (with some wait condition bits, and at least block bit B1), followed by a [`SEMINIT`](../TensixCoprocessor/SEMINIT.md) or [`SEMPOST`](../TensixCoprocessor/SEMPOST.md) or [`SEMGET`](../TensixCoprocessor/SEMGET.md) instruction. Meanwhile, any of RISCV T0 / T1 / T2 can be executing a polling loop reading from the semaphore in question, waiting for its value to change.
 
 ### Common address space
 

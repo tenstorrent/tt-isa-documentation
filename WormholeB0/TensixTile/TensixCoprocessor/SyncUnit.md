@@ -5,20 +5,23 @@ The Sync Unit contains mutexes and semaphores to help coordinate the three Tensi
 <table><thead><tr><th>Instruction(s)</th><th>Latency</th><th>Throughput</th></tr></thead>
 <tr><td><code><a href="ATGETM.md">ATGETM</a></code>, <code><a href="ATRELM.md">ATRELM</a></code></td><td>1 cycle</td><td>Issue up to three per cycle, provided they refer to different mutexes</td></tr>
 <tr><td><code><a href="SEMINIT.md">SEMINIT</a></code>, <code><a href="SEMPOST.md">SEMPOST</a></code>, <code><a href="SEMGET.md">SEMGET</a></code></td><td>1 cycle</td><td rowspan="3">Issue at most one of these per cycle</td></tr>
-<tr><td><code><a href="STALLWAIT.md">STALLWAIT</a></code>, <code><a href="SEMWAIT.md">SEMWAIT</a></code></td><td>1 cycle</td></tr>
+<tr><td><code><a href="STALLWAIT.md">STALLWAIT</a></code>, <code><a href="SEMWAIT.md">SEMWAIT</a></code>, <code><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md">STREAMWAIT</a></code> (Blackhole only)</td><td>1 cycle</td></tr>
 <tr><td>RISCV semaphore write-request</td><td>1 cycle</td></tr>
 <tr><td>RISCV semaphore read-request</td><td>1 cycle</td><td>Issue one per RISCV per cycle</td></tr>
 </table>
 
 Multiple instructions can be accepted per cycle, subject to the limitations in the "Throughput" column above. RISCV read-requests and write-requests against Tensix semaphores end up at the Sync Unit: reads are effectively free, whereas writes contest for throughput with Tensix semaphore instructions.
 
-The `STALLWAIT` and `SEMWAIT` instructions technically execute in the Sync Unit, though their execution consists purely of passing them over to the Wait Gate (of whichever thread issued the instruction), where they sit as the Wait Gate's latched wait instruction. The Wait Gate will then re-evaluate the instruction's wait condition every cycle until it is met.
+The `STALLWAIT` and `SEMWAIT` instructions (and on Blackhole, `STREAMWAIT`) technically execute in the Sync Unit, though their execution consists purely of passing them over to the Wait Gate (of whichever thread issued the instruction), where they sit as the Wait Gate's latched wait instruction. The Wait Gate will then re-evaluate the instruction's wait condition every cycle until it is met.
 
 The `ATGETM` instruction executes in a single cycle, but it cannot pass through the Wait Gate if some other thread is holding the mutex in question.
 
+> [!TIP]
+> Compared to Wormhole, the Sync Unit in Blackhole gains a new `STREAMWAIT` instruction, changes the encoding of `STALLWAIT`'s condition mask, and reduces the number of mutexes from seven to four.
+
 ## Mutexes
 
-There are seven mutexes (index 0, and then indices 2 through 7). Each mutex can be in one of four states:
+There are seven mutexes on Wormhole (index 0, and then indices 2 through 7), and four on Blackhole (index 0, and then indices 2 through 4). Each mutex can be in one of four states:
 * Not held by any thread
 * Held by Tensix T0
 * Held by Tensix T1
@@ -55,7 +58,7 @@ return Semaphores[i].Value;
 
 Due to a hardware bug, if RISCV T<sub>i</sub> _starts_ executing a load from `SemaphoreAccess[i]`, it must not _start_ executing another load from `SemaphoreAccess[j]` (for any `j`, including `j == i`) until the original load has _finished_ executing. Failure to comply with this constraint can cause the second load to never finish, so that RISCV T<sub>i</sub> hangs; two such loads back to back, the second not using the first's result, are enough. Compliance is possible by having an instruction after the load (and before the next load from `SemaphoreAccess`) which consumes the result of the load, as a polling loop that branches on each value it reads does.
 
-Writes to `SemaphoreAccess[i] = new_val` behave as:
+Writes to `SemaphoreAccess[i] = new_val` behave as follows (on Blackhole, provided that the Tensix instruction frontend's clock gater, if enabled, has a hysteresis of at least 1; see [clock gating](../../../BlackholeA0/TensixTile/ClockGating.md#hysteresis-of-the-tensix-instruction-frontend)):
 ```c
 atomic {
   if (new_val & 1) {
@@ -85,6 +88,6 @@ atomic {
 
 If a RISCV core is incrementing or decrementing semaphores through this memory-mapped interface, the [RISCV memory ordering](../BabyRISCV/MemoryOrdering.md) rules should be consulted to ensure correct ordering of the semaphore store relative to any other nearby loads and stores.
 
-In particular, a write to `SemaphoreAccess[i]` is not ordered against Tensix instructions which the same RISCV pushes after it. RISCV T<sub>j</sub>'s write-request waits in the PC buffer until the Sync Unit takes it, and the Sync Unit takes it only in a cycle where its round robin over the three threads picks Tensix T<sub>j</sub> and Tensix T<sub>j</sub> has no `SEMINIT`, `SEMPOST`, `SEMGET`, or not yet latched `STALLWAIT` / `SEMWAIT` ready to issue: the thread's own instruction wins. If Tensix T<sub>j</sub> has a run of those instructions queued and another thread is issuing them too, the write-request can wait until the run is over, and an instruction pushed after the write can join the run and execute first. For example, writing 0 to `SemaphoreAccess[i]` while `Semaphores[i].Value` is 0, then pushing `SEMGET` of semaphore `i`, can leave `Value` at 1: the `SEMGET` finds 0 and leaves it, then the write increments it. A `STALLWAIT` in between is one of those instructions, so it doesn't prevent this by itself. Either of the following does:
+In particular, a write to `SemaphoreAccess[i]` is not ordered against Tensix instructions which the same RISCV pushes after it. RISCV T<sub>j</sub>'s write-request waits in the PC buffer until the Sync Unit takes it, and the Sync Unit takes it only in a cycle where its round robin over the three threads picks Tensix T<sub>j</sub> and Tensix T<sub>j</sub> has no `SEMINIT`, `SEMPOST`, `SEMGET`, or not yet latched `STALLWAIT` / `SEMWAIT` (or on Blackhole `STREAMWAIT`) ready to issue: the thread's own instruction wins. If Tensix T<sub>j</sub> has a run of those instructions queued and another thread is issuing them too, the write-request can wait until the run is over, and an instruction pushed after the write can join the run and execute first. For example, writing 0 to `SemaphoreAccess[i]` while `Semaphores[i].Value` is 0, then pushing `SEMGET` of semaphore `i`, can leave `Value` at 1: the `SEMGET` finds 0 and leaves it, then the write increments it. A `STALLWAIT` in between is one of those instructions, so it doesn't prevent this by itself. Either of the following does:
 * Read `SemaphoreAccess[i]` back after the write, and consume the value before pushing (a read-request from that RISCV isn't accepted while its write-request is waiting).
-* Push at least three instructions other than `SEMINIT`, `SEMPOST`, `SEMGET`, `STALLWAIT` and `SEMWAIT` between the write and the instruction which depends on it, or one instruction which is held at the head of the thread for at least three cycles (for example an [`UNPACR`](UNPACR_Regular.md) held by a `STALLWAIT` which has to wait).
+* Push at least three instructions other than `SEMINIT`, `SEMPOST`, `SEMGET`, `STALLWAIT` and `SEMWAIT` (and on Blackhole `STREAMWAIT`) between the write and the instruction which depends on it, or one instruction which is held at the head of the thread for at least three cycles (for example an [`UNPACR`](UNPACR_Regular.md) held by a `STALLWAIT` which has to wait).
