@@ -759,7 +759,7 @@ uint16_t BFP8ToBF16(uint8_t DatumBits, uint8_t ExpBits) {
   if (Mag == 0) {
     return Sign ? 0xff80 : 0;
   } else {
-    unsigned LZ = stdc_leading_zeros_uc(Mag);
+    unsigned LZ = std::countl_zero(Mag);
     Mag <<= LZ;
     ExpBits -= LZ;
     return (Sign << 15) | (ExpBits << 7) | (Mag & 0x7e);
@@ -772,7 +772,7 @@ uint16_t BFP8aToFP16(uint8_t DatumBits, uint8_t ExpBits) {
   if (Mag == 0) {
     return Sign ? 0xfc00 : 0;
   } else {
-    unsigned LZ = stdc_leading_zeros_uc(Mag);
+    unsigned LZ = std::countl_zero(Mag);
     Mag <<= LZ;
     ExpBits -= LZ;
     if (ExpBits & 0xe0) UndefinedBehavior();
@@ -783,14 +783,14 @@ uint16_t BFP8aToFP16(uint8_t DatumBits, uint8_t ExpBits) {
 bool BFP8aExpOutOfRange(uint8_t DatumBits, uint8_t ExpBits) {
   // Whether BFP8aToFP16's exponent leaves the five bits FP16 has
   uint8_t Mag = DatumBits << 1;
-  return Mag != 0 && (uint8_t(ExpBits - stdc_leading_zeros_uc(Mag)) & 0xe0);
+  return Mag != 0 && (uint8_t(ExpBits - std::countl_zero(Mag)) & 0xe0);
 }
 
 uint19_t BFP8aToSrcWrapped(uint8_t DatumBits, uint8_t ExpBits, bool KeepEightBits) {
   // BFP8aToFP16 followed by WriteSrcFP16, with the exponent's low five bits (or all eight bits) kept
   uint19_t Sign = DatumBits >> 7;
   uint8_t Mag = DatumBits << 1;
-  unsigned LZ = stdc_leading_zeros_uc(Mag);
+  unsigned LZ = std::countl_zero(Mag);
   Mag <<= LZ;
   ExpBits -= LZ;
   return (Sign << 18) | (((Mag & 0x7e) << 3) << 8) | (KeepEightBits ? ExpBits : ExpBits & 31);
@@ -800,7 +800,7 @@ uint32_t BFP8aWrappedBH(uint8_t DatumBits, uint8_t ExpBits, unsigned Shift, bool
   // BFP8aToFP16 with the exponent wrapped, as Blackhole writes it to Src (WriteSrcFP16's layout) or Dst (DstEncodeFP16's)
   uint32_t Sign = DatumBits >> 7;
   uint8_t Mag = DatumBits << 1;
-  unsigned LZ = stdc_leading_zeros_uc(Mag);
+  unsigned LZ = std::countl_zero(Mag);
   Mag <<= LZ;
   ExpBits -= LZ;
   uint32_t Man = (Mag & 0x7e) << 3;
