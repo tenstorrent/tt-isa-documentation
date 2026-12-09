@@ -2,6 +2,8 @@
 
 **Summary:** Similar to a [`SETDVALID`](SETDVALID.md) instruction, but sequenced after previous instructions to the same unpacker.
 
+This form of `UNPACR_NOP` is Wormhole's: Blackhole's [`UNPACR_NOP`](../../../BlackholeA0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) has an encoding of its own.
+
 **Backend execution unit:** [Unpackers](Unpackers/README.md)
 
 ## Syntax
@@ -17,26 +19,18 @@ TT_UNPACR_NOP(/* u1 */ WhichUnpacker, 0x7)
 ## Functional model
 
 ```c
-uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
-auto& ConfigState = Config[StateID];
 if (WhichUnpacker == 0) {
   if (Unpackers[0].WroteDst) {
     UndefinedBehavior(); // Hardware bug; see Unpackers[0].WroteDst in SrcASrcB.md
   }
   SrcA[Unpackers[0].SrcBank].AllowedClient = SrcClient::MatrixUnit;
-  if (TTArchitecture == Blackhole) {
-    ImpliedSrcAFmt[Unpackers[0].SrcBank] = ConfigState.THCON_SEC[0].REG2_Out_data_format;
-  }
   Unpackers[0].SrcBank ^= 1;
-  uint2_t T = TTArchitecture == Wormhole ? Unpackers[0].WriteThread : CurrentThread; // See SrcASrcB.md
+  uint2_t T = Unpackers[0].WriteThread; // See SrcASrcB.md
   Unpackers[0].SrcRow[T] = ThreadConfig[T].SRCA_SET_Base << 4;
 } else {
   SrcB[Unpackers[1].SrcBank].AllowedClient = SrcClient::MatrixUnit;
-  if (TTArchitecture == Blackhole) {
-    ImpliedSrcBFmt[Unpackers[1].SrcBank] = ConfigState.THCON_SEC[1].REG2_Out_data_format;
-  }
   Unpackers[1].SrcBank ^= 1;
-  uint2_t T = TTArchitecture == Wormhole ? Unpackers[1].WriteThread : CurrentThread; // See SrcASrcB.md
+  uint2_t T = Unpackers[1].WriteThread; // See SrcASrcB.md
   Unpackers[1].SrcRow[T] = ThreadConfig[T].SRCB_SET_Base << 4;
 }
 ```
