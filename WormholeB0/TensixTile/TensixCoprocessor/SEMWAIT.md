@@ -26,22 +26,22 @@ if (ConditionMask) {
   NonContractualBehavior {
     // Current silicon waits as STALLWAIT with ConditionMask 0 does (not architecturally guaranteed)
     WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
-    WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = 0x7F;
+    WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = TTArchitecture == Blackhole ? 0x0F : 0x7F;
     WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
   }
 }
 WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
 ```
 
-Like any `SEMWAIT`, one with `ConditionMask` of zero can replace a latched wait instruction (see "Block mask" below).
+The Wait Gate then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met (on Wormhole, the [Wait Gate](WaitGate.md)'s functional model has the details). The new latched wait instruction takes effect immediately, so the instruction immediately after `SEMWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
 
-The [Wait Gate](WaitGate.md) then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met; its functional model has the details. The new latched wait instruction takes effect immediately, so the instruction immediately after `SEMWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
+On Wormhole, a `SEMWAIT` (one with `ConditionMask` of zero included) can replace a latched wait instruction; see "Block mask" below. On Blackhole, if a thread presents a `SEMWAIT` instruction whilst it already has a latched wait instruction, then `SEMWAIT` does not execute until the previously latched wait instruction has been forgotten. This applies equally to [`STALLWAIT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STALLWAIT.md), `SEMWAIT`, and [`STREAMWAIT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md), so on Blackhole a new wait instruction never replaces a latched wait instruction. Instructions after the new wait instruction wait behind it.
 
 ## Block mask
 
-The block mask consists of nine bits, named B0 (least significant bit) through B8 (most significant bit). Their meaning is exactly the same [as for `STALLWAIT`](STALLWAIT.md#block-mask).
+The block mask consists of nine bits, named B0 (least significant bit) through B8 (most significant bit). Their meaning is exactly the same as for `STALLWAIT` ([Wormhole](STALLWAIT.md#block-mask), [Blackhole](../../../BlackholeA0/TensixTile/TensixCoprocessor/STALLWAIT.md#block-mask)).
 
-If _any_ `SEMWAIT` instructions are used, it is highly recommended that _all_ `STALLWAIT` and `SEMWAIT` instructions include bit B1 ("Block thread from starting new Sync Unit instructions") in their block mask. Otherwise, a `SEMWAIT` instruction can execute whilst there is still a latched wait instruction in place, and latching of the new `SEMWAIT` will cause the previous wait to be forgotten. Whether the previous wait is still latched at that point depends on timing, so issuing a `SEMWAIT` after a wait instruction whose block mask does not include B1, with no instruction blocked by that mask in between, is UndefinedBehavior, unless the new `SEMWAIT` is identical to that wait instruction (replacing a wait with an identical one loses nothing). A RISCV wait for the thread to go idle in between also suffices when that wait instruction is a `STALLWAIT` whose conditions all concern the thread's own instructions, as such a `STALLWAIT` has been forgotten once the thread is idle. This applies only to `SEMWAIT`: a [`STALLWAIT`](STALLWAIT.md) does not execute until any previously latched wait instruction has been forgotten.
+On Wormhole, if _any_ `SEMWAIT` instructions are used, it is highly recommended that _all_ `STALLWAIT` and `SEMWAIT` instructions include bit B1 ("Block thread from starting new Sync Unit instructions") in their block mask. Otherwise, a `SEMWAIT` instruction can execute whilst there is still a latched wait instruction in place, and latching of the new `SEMWAIT` will cause the previous wait to be forgotten. Whether the previous wait is still latched at that point depends on timing, so issuing a `SEMWAIT` after a wait instruction whose block mask does not include B1, with no instruction blocked by that mask in between, is UndefinedBehavior, unless the new `SEMWAIT` is identical to that wait instruction (replacing a wait with an identical one loses nothing). A RISCV wait for the thread to go idle in between also suffices when that wait instruction is a `STALLWAIT` whose conditions all concern the thread's own instructions, as such a `STALLWAIT` has been forgotten once the thread is idle. This applies only to `SEMWAIT`: a [`STALLWAIT`](STALLWAIT.md) does not execute until any previously latched wait instruction has been forgotten.
 
 ## Condition mask
 
