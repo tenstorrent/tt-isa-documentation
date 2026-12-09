@@ -79,7 +79,7 @@ Writing to `PIC_ENABLE` also clears, from the bitmask of pending IRQs, every IRQ
 |--:|--:|---|---|
 |0|1|`PIC_CLKGT.GATING_ENABLED`|Set to `true` to enable clock gating (when `false`, gating is disabled, i.e. the clock is always running).|
 |1|7|Reserved|Writes ignored, reads as zero.|
-|8|1|`PIC_CLKGT.FORCE_ACTIVE`|When clock gating is enabled, set to `true` to force the clock to be running. No effect when `PIC_CLKGT.GATING_ENABLED` is `false`.|
+|8|1|`PIC_CLKGT.FORCE_ACTIVE`|When clock gating is enabled, set to `true` to force the clock to be running. No effect when `PIC_CLKGT.GATING_ENABLED` is `false`, nor when `PIC_CLKGT.HYST` is zero (the clock then runs only in cycles in which some agent accesses the PIC's memory-mapped registers or one of the assorted other events happens).|
 |9|7|Reserved|Writes ignored, reads as zero.|
 |16|1|`PIC_CLKGT.ACTIVE`|Read-only. Reads as `true` if the local RISCV NC / E clock is running, `false` otherwise. The local RISCV NC / E will always observe `true`; it is only other agents who are able to observe `false`.|
 |17|15|Reserved|Writes ignored, reads as zero.|
