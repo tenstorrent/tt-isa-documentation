@@ -178,11 +178,16 @@ The `FlagStack` is used by the [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md
 Some modes of the [`SFPMOV`](SFPMOV.md), [`SFPCAST`](SFPCAST_IntFloat.md), and [`SFPSTOCHRND`](SFPSTOCHRND.md) instructions make use of a hardware PRNG, the behavior of which is:
 
 ```c
+uint32_t PRNGState[32];
+
+uint32_t StepPRNG(uint32_t State) {
+  uint32_t Taps = std::popcount(State & 0x80200003);
+  return (~Taps << 31) | (State >> 1);
+}
+
 uint32_t AdvancePRNG(unsigned Lane) {
-  static uint32_t State[32];
-  uint32_t Taps = __builtin_popcount(State[Lane] & 0x80200003);
-  State[Lane] = (~Taps << 31) | (State[Lane] >> 1);
-  return State[Lane];
+  PRNGState[Lane] = StepPRNG(PRNGState[Lane]);
+  return PRNGState[Lane];
 }
 ```
 
@@ -194,10 +199,9 @@ void SeedPRNGs(uint32_t Seed) {
     unsigned Steps = 97 - 16 * (Lane / 8) - 2 * (Lane % 8);
     uint32_t S = Seed;
     for (unsigned i = 0; i < Steps; ++i) {
-      uint32_t Taps = __builtin_popcount(S & 0x80200003);
-      S = (~Taps << 31) | (S >> 1);
+      S = StepPRNG(S);
     }
-    State[Lane] = S;
+    PRNGState[Lane] = S;
   }
 }
 ```
