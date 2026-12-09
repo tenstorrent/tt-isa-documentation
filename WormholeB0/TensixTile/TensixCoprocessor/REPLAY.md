@@ -16,44 +16,56 @@ TT_REPLAY(/* u5 */ Index, /* u6 */ Count, /* u1 */ Exec, /* u1 */ Load)
 
 ## Functional model
 
-The Replay Expander sits in the frontend of the Tensix coprocessor, after the MOP Expander and before the Wait Gate. It is the sole place where `REPLAY` instructions are handled, and the only thing it handles is `REPLAY` instructions. The behavior of the Replay Expander can be described as an asynchronous generator acting on the instruction stream:
+The Replay Expander sits in the frontend of the Tensix coprocessor, after the MOP Expander and before the Wait Gate. It is the sole place where `REPLAY` instructions are handled, and the only thing it handles is `REPLAY` instructions. The behavior of the Replay Expander can be described as a loop that takes each incoming instruction with `GetNextIncomingInstruction()` and passes instructions on to the Wait Gate with `Emit()`:
 
-```py
-async def ReplayExpander():
-  ReplayBuffer = [0] * 32 # This is per-thread state, as there's an expander per thread
-  while True:
-    Instruction = await GetNextIncomingInstruction()
-    if Instruction.Opcode != REPLAY:
-      yield Instruction # Just pass through everything other than REPLAY
-      continue
-    if (Instruction.Bits & 0x00F83C0C) or (Instruction.Exec and not Instruction.Load):
-      # Current silicon ignores bits 2-3, 10-13 and 19-23, and Exec without Load (not architecturally guaranteed)
-      NonContractualBehavior()
-    Index = Instruction.Index
-    Count = Instruction.Count
-    if Count == 0:
-      # Current silicon treats a Count of 0 as 32 on Wormhole and as 64 on Blackhole (not architecturally guaranteed)
-      NonContractualBehavior()
-      Count = 32 if TTArchitecture == Wormhole else 64
-    if TTArchitecture == Wormhole and Count > 32:
-      if Count == 33 and not Instruction.Load:
-        UndefinedBehavior() # Current silicon emits either 33 instructions or 1, depending on timing
-      NonContractualBehavior() # Current silicon uses only the low 5 bits of Count (not architecturally guaranteed)
-      Count -= 32
-    if Index + Count > 32:
-      NonContractualBehavior() # Current silicon wraps Index + i around modulo 32 (not architecturally guaranteed)
-    if Instruction.Load:
-      Exec = Instruction.Exec
-      for i in range(Count):
-        Instruction = await GetNextIncomingInstruction()
-        if Instruction.Opcode == REPLAY:
-          UndefinedBehavior() # A REPLAY cannot be one of the instructions loaded
-        ReplayBuffer[(Index + i) % 32] = Instruction
-        if Exec:
-          yield Instruction
-    else:
-      for i in range(Count):
-        yield ReplayBuffer[(Index + i) % 32]
+```c
+void ReplayExpander() {
+  Instruction ReplayBuffer[32] = {}; // This is per-thread state, as there's an expander per thread
+  for (;;) {
+    Instruction Insn = GetNextIncomingInstruction();
+    if (Insn.Opcode != REPLAY) {
+      Emit(Insn); // Just pass through everything other than REPLAY
+      continue;
+    }
+    if ((Insn.Bits & 0x00F83C0C) || (Insn.Exec && !Insn.Load)) {
+      // Current silicon ignores bits 2-3, 10-13 and 19-23, and Exec without Load (not architecturally guaranteed)
+      NonContractualBehavior();
+    }
+    unsigned Index = Insn.Index;
+    unsigned Count = Insn.Count;
+    if (Count == 0) {
+      // Current silicon treats a Count of 0 as 32 on Wormhole and as 64 on Blackhole (not architecturally guaranteed)
+      NonContractualBehavior();
+      Count = TTArchitecture == Wormhole ? 32 : 64;
+    }
+    if (TTArchitecture == Wormhole && Count > 32) {
+      if (Count == 33 && !Insn.Load) {
+        UndefinedBehavior(); // Current silicon emits either 33 instructions or 1, depending on timing
+      }
+      NonContractualBehavior(); // Current silicon uses only the low 5 bits of Count (not architecturally guaranteed)
+      Count -= 32;
+    }
+    if (Index + Count > 32) {
+      NonContractualBehavior(); // Current silicon wraps Index + i around modulo 32 (not architecturally guaranteed)
+    }
+    if (Insn.Load) {
+      for (unsigned i = 0; i < Count; ++i) {
+        Instruction Loaded = GetNextIncomingInstruction();
+        if (Loaded.Opcode == REPLAY) {
+          UndefinedBehavior(); // A REPLAY cannot be one of the instructions loaded
+        }
+        ReplayBuffer[(Index + i) % 32] = Loaded;
+        if (Insn.Exec) {
+          Emit(Loaded);
+        }
+      }
+    } else {
+      for (unsigned i = 0; i < Count; ++i) {
+        Emit(ReplayBuffer[(Index + i) % 32]);
+      }
+    }
+  }
+}
 ```
 
 On Blackhole, a `REPLAY` with `Load` set and `Exec` clear is further restricted by the tracking of in-flight instructions pushed by RISCV T0 / T1 / T2; see [Push Tensix Instruction](../../../BlackholeA0/TensixTile/BabyRISCV/PushTensixInstruction.md).
