@@ -7,7 +7,7 @@ There are 210 configurable TLB windows, which collectively occupy the low 404 Mi
 |0<br/>through&nbsp;31|2 MiB each<br/>64 MiB total|BAR 0|If used for multicast, these TLBs support non-rectangular multicast|
 |32<br/>through&nbsp;200|2 MiB each<br/>338 MiB total|BAR 0||
 |201|2 MiB|BAR 0|Reserved for use by the kernel driver|
-|202<br/>through&nbsp;209|4 GiB each<br/>32 GiB total|BAR 4|Can be used to expose all of the on-device GDDR6|
+|202<br/>through&nbsp;209|4 GiB each<br/>32 GiB total|BAR 4|Can be used to expose the on-device GDDR6, all but the top 16 MiB of each 4 GiB (see [the NoC page](../NoC/README.md))|
 
 ## Configuration
 
