@@ -25,17 +25,17 @@ TT_SETDMAREG(/* u2 */ ResultSize,
 typedef struct {
   // First 32 bits:
   uint16_t TileSize;
-  uint16_t reserved;
+  uint16_t Reserved0;
   // Next 32 bits: (in order, from least significant bits)
-  uint16_t reserved;
+  uint16_t Reserved1;
   uint4_t DataFormat;
   uint1_t DisableZeroCompression;
   uint3_t SpareBits;
-  uint8_t reserved;
+  uint8_t Reserved2;
   // Next 32 bits:
   uint32_t AllZeroFlags;
   // Final 32 bits:
-  uint32_t reserved;
+  uint32_t Reserved3;
 } __attribute__((packed)) TileHeader;
 
 // Various 128 bit values, chosen using InputSource field.
@@ -53,7 +53,7 @@ case 1:
     Values[i] = Packers[i].AllZeroFlags;
   }
   break;
-case 2: case 3: case 4: case 5:
+case 2: case 3: case 4: case 5: {
   unsigned i = InputSource - 2;
   uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
   TileHeader *ValuesTH = (TileHeader*)&Values;
@@ -66,6 +66,7 @@ case 2: case 3: case 4: case 5:
   }
   ValuesTH->AllZeroFlags = Packers[i].AllZeroFlags;
   break;
+}
 case 6: case 7:
   // Here WhichPackers is used as an index.
   memcpy(&Values[0], &Packers[WhichPackers & 3].ExponentHistogram[(InputSource - 6) * 16], 16);
@@ -98,7 +99,7 @@ case 1: // 32-bit (one value written to one GPR)
 case 2: // 128-bit (write values to four consecutive GPRs)
   memcpy(&GPRs[CurrentThread][(ResultHalfReg >> 1) & 0x3c], Values, 16);
   break;
-case 3: // 128-bit, but leaving reserved fields of tile header unchanged
+case 3: { // 128-bit, but leaving reserved fields of tile header unchanged
   TileHeader *ResultTH = (TileHeader*)&GPRs[CurrentThread][(ResultHalfReg >> 1) & 0x3c];
   TileHeader *ValuesTH = (TileHeader*)&Values;
   ResultTH->TileSize = ValuesTH->TileSize;
@@ -107,6 +108,7 @@ case 3: // 128-bit, but leaving reserved fields of tile header unchanged
   ResultTH->SpareBits = ValuesTH->SpareBits;
   ResultTH->AllZeroFlags = ValuesTH->AllZeroFlags;
   break;
+}
 }
 ```
 
