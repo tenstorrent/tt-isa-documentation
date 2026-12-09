@@ -27,7 +27,7 @@ Datum FetchFromDst(uint32_t PackerIndex, uint32_t addr) {
   if (EdgeMask.Bit[Column]) {
     if (ConfigState.PCK_DEST_RD_CTRL_Read_32b_data) {
       // NB: Row will be reduced from 10 bits to 9
-      return EarlyFormatConversion(Dst32b[Row][Column]);
+      return EarlyFormatConversion(Dst32b[Row][Column]); // As SelectEarlyConversion() picks (see format conversion)
     } else {
       return EarlyFormatConversion(Dst16b[Row][Column]);
     }
