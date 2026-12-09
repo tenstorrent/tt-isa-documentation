@@ -10,49 +10,97 @@ The path (or, for broadcasts, the tree) taken by a packet is a static property o
 
 All data flow between NoC #0 routers is rightwards and downwards, with the left/right and top/bottom edges connected to each other:
 
+Wormhole:
+
 ![](../../Diagrams/Out/NoC_0.svg)
+
+Blackhole:
+
+![](../../Diagrams/Out/NoC_BH_0.svg)
 
 ### Unicast routes
 
 On NoC #0, unicast request packets, along with all types of response / acknowledgement packets, will travel rightwards as necessary, turn at most once, and then travel downwards as necessary. Some example routes between pairs of tiles are shown below:
 
+Wormhole:
+
 ![](../../Diagrams/Out/NoC_0_Unicast.svg)
+
+Blackhole:
+
+![](../../Diagrams/Out/NoC_BH_0_Unicast.svg)
 
 ### Broadcast routes, X as major axis
 
 When request packets have `NOC_CMD_BRCST_PACKET` set and `NOC_CMD_BRCST_XY` unset, then the X axis will be the major broadcast axis. Packets will travel along the major axis as necessary, then along the minor axis as necessary, and finally on the major axis again as necessary. An example of this for NoC #0 is shown below. Note that the destination is specified as a rectangle, but tiles other than Tensix tiles opt out of receiving broadcasts.
 
+Wormhole:
+
 ![](../../Diagrams/Out/NoC_0_Broadcast0.svg)
+
+Blackhole:
+
+![](../../Diagrams/Out/NoC_BH_0_Broadcast0.svg)
 
 ### Broadcast routes, Y as major axis
 
 When request packets have both `NOC_CMD_BRCST_PACKET` and `NOC_CMD_BRCST_XY` set, then the Y axis will be the major broadcast axis. Packets will travel along the major axis as necessary, then along the minor axis as necessary, and finally on the major axis again as necessary. An example of this for NoC #0 is shown below. Note that the destination is specified as a rectangle, but tiles other than Tensix tiles opt out of receiving broadcasts.
 
+Wormhole:
+
 ![](../../Diagrams/Out/NoC_0_Broadcast1.svg)
+
+Blackhole:
+
+![](../../Diagrams/Out/NoC_BH_0_Broadcast1.svg)
 
 ## NoC #1
 
 All data flow between NoC #1 routers is leftwards and upwards, with the left/right and top/bottom edges connected to each other:
 
+Wormhole:
+
 ![](../../Diagrams/Out/NoC_1.svg)
+
+Blackhole:
+
+![](../../Diagrams/Out/NoC_BH_1.svg)
 
 ### Unicast routes
 
 On NoC #1, unicast request packets, along with all types of response / acknowledgement packets, will travel upwards as necessary, turn at most once, and then travel leftwards as necessary. Some example routes between pairs of tiles are shown below:
 
+Wormhole:
+
 ![](../../Diagrams/Out/NoC_1_Unicast.svg)
+
+Blackhole:
+
+![](../../Diagrams/Out/NoC_BH_1_Unicast.svg)
 
 ### Broadcast routes, X as major axis
 
 When request packets have `NOC_CMD_BRCST_PACKET` set and `NOC_CMD_BRCST_XY` unset, then the X axis will be the major broadcast axis. Packets will travel along the major axis as necessary, then along the minor axis as necessary, and finally on the major axis again as necessary. An example of this for NoC #1 is shown below. Note that the destination is specified as a rectangle, but tiles other than Tensix tiles opt out of receiving broadcasts.
 
+Wormhole:
+
 ![](../../Diagrams/Out/NoC_1_Broadcast0.svg)
+
+Blackhole:
+
+![](../../Diagrams/Out/NoC_BH_1_Broadcast0.svg)
 
 ### Broadcast routes, Y as major axis
 
 When request packets have both `NOC_CMD_BRCST_PACKET` and `NOC_CMD_BRCST_XY` set, then the Y axis will be the major broadcast axis. Packets will travel along the major axis as necessary, then along the minor axis as necessary, and finally on the major axis again as necessary. An example of this for NoC #1 is shown below. Note that the destination is specified as a rectangle, but tiles other than Tensix tiles opt out of receiving broadcasts.
 
+Wormhole:
+
 ![](../../Diagrams/Out/NoC_1_Broadcast1.svg)
+
+Blackhole:
+
+![](../../Diagrams/Out/NoC_BH_1_Broadcast1.svg)
 
 ## Congestion
 
