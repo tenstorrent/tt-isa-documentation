@@ -230,6 +230,7 @@ InAddr_Datums = WrapAddr(InAddr_Datums);
 InAddr_Deltas = WrapAddr(InAddr_Deltas);
 
 uint32_t UnpackRowWidth; // Number of datums to read before advancing by RowStride
+uint32_t RowStride; // Bytes from the start of one row of input to the next
 if (TTArchitecture == Blackhole) {
   UnpackRowWidth = (DatumSizeBytes <= 1) ? 16 : 32;
 } else { // Wormhole
