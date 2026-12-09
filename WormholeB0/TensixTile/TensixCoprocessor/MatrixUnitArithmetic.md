@@ -158,7 +158,7 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d, uin
   uint1_t Sign = Acc < 0;
   uint32_t Mag = Sign ? -Acc : Acc;
   if (Exp == 0 || Mag == 0) return 0; // +0
-  unsigned Top = 31 - __builtin_clz(Mag); // The position of the most significant 1 bit of Mag.
+  unsigned Top = std::bit_width(Mag) - 1; // The position of the most significant 1 bit of Mag.
   int ResultExp = Exp + Top - 23;
   uint29_t Normalized = Mag << (28 - Top); // Implicit 1 at bit 28.
   if (TTArchitecture == Wormhole && Acc == -1) {

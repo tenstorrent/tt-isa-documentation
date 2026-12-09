@@ -33,7 +33,7 @@ lanewise {
       uint32_t c = LReg[VC].u32; // Sign-magnitude integer.
       uint32_t Sign = c & 0x80000000u;
       uint32_t Mag  = c & 0x7fffffffu;
-      uint32_t LZ = Mag ? __builtin_clz(Mag) : 157;
+      uint32_t LZ = Mag ? std::countl_zero(Mag) : 157;
       uint32_t Norm = Mag << (LZ & 31);
       uint32_t d = Sign + ((157 - LZ) << 23) + (Norm >> 8); // FP32.
       if (Mod1 & SFPCAST_MOD1_SM32_TO_FP32_RNS) {

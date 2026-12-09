@@ -54,7 +54,7 @@ LatchedConfig.Data_Valid_offset                 = Config.L1_CACHE_TAG_SEARCH_ACC
 // For Tag_alloc when every entry is valid (see below): the line part of the pick, from
 // TagSearchLFSR, which then steps if Search_Enable, Tag_inv_all or Data_Valid_chk changed.
 uint17_t Lines = LatchedConfig.Valid_bit_section_end_addr - LatchedConfig.Valid_bit_section_start_addr;
-LatchedConfig.PickLine = TagSearchLFSR & (Lines ? (1u << (31 - __builtin_clz(Lines))) - 1 : 0);
+LatchedConfig.PickLine = TagSearchLFSR & (Lines ? std::bit_floor(Lines) - 1 : 0);
 if (LatchedConfig.Search_Enable != OldSearch_Enable || LatchedConfig.Tag_inv_all != OldTag_inv_all
     || LatchedConfig.Data_Valid_chk != OldData_Valid_chk) {
   TagSearchLFSR = (TagSearchLFSR << 1) ^ ((TagSearchLFSR & 0x8000) ? 0x1085 : 0);

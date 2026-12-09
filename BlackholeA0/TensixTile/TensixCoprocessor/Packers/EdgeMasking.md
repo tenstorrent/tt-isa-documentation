@@ -59,7 +59,7 @@ struct TilePositionGenerator {
     } else {
       uint4_t InFormat = ConfigState.THCON_SEC0_REG1_In_data_format;
       uint9_t YStrideRows = ConfigState.PCK0_ADDR_CTRL_XY_REG_0_Ystride >> ((InFormat & 3) == 0 ? 6 : (InFormat & 3) == 1 ? 5 : 4);
-      unsigned Shift = YStrideRows ? __builtin_ctz(YStrideRows) : 0;
+      unsigned Shift = YStrideRows ? std::countr_zero(YStrideRows) : 0;
       uint2_t RowOffset = Config.DEST_TARGET_REG_CFG_PACK_SEC[Ctx].Offset >> Shift;
       YStart = (RowOffset << 2) | ConfigState.THCON_SEC0_REG1_pack_start_intf_pos;
     }
