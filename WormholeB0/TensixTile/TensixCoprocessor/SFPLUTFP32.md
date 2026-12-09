@@ -54,9 +54,15 @@ Only `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, with or without `SFPLUTFP32_MOD1_SGN_
 TT_SFPLUTFP32(/* u4 */ VD, /* u4 */ Mod1)
 ```
 
+On Blackhole, there is no syntax to specify `/* u4 */ Mod1Mirror`; if a non-zero value is desired for this field (see [instruction scheduling](#instruction-scheduling)), the raw encoding must be used.
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPLUTFP32.svg)
+
+On Blackhole, bits 19:16 hold `Mod1Mirror`, giving this encoding:
+
+![](../../../Diagrams/Out/Bits32_SFPLUTFP32_BH.svg)
 
 ## Functional model
 
@@ -147,8 +153,23 @@ Note that `Lut16ToFp32` interprets some bit patterns in a way which matches IEEE
 
 ## IEEE754 conformance / divergence
 
-The evaluation of `float d = a * b + c;` is as per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
+The evaluation of `float d = a * b + c;` is as per `SFPMAD` ([Wormhole](SFPMAD.md#ieee754-conformance--divergence), [Blackhole](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#ieee754-conformance--divergence)).
 
 ## Instruction scheduling
 
-If `SFPLUTFP32` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPLUTFP32`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+On Wormhole, if `SFPLUTFP32` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPLUTFP32`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+
+On Blackhole, as per [`SFPMAD` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling).
+
+On Blackhole, for the purpose of computing the result, the `Mod1` field from the instruction encoding is used. However, for the purpose of automatic instruction scheduling, the `Mod1Mirror` field from the instruction encoding is used, and furthermore only the `SFPLUTFP32_MOD1_INDIRECT_VD` bit therein is used. The implications for the automatic stalling logic are:
+* When `SFPLUTFP32_MOD1_INDIRECT_VD` is set in `Mod1Mirror`: the stalling logic conservatively assumes that `SFPLUTFP32` reads from every `LReg` and writes to every `LReg`.
+* When `SFPLUTFP32_MOD1_INDIRECT_VD` is clear in `Mod1Mirror`: the stalling logic assumes that `SFPLUTFP32` reads from every `LReg` other than `LReg[7]`, and writes to `VD`.
+
+> [!CAUTION]
+> On Blackhole, if `SFPLUTFP32_MOD1_INDIRECT_VD` is set in `Mod1` (as it is in `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE`) but clear in `Mod1Mirror`, the stalling logic misses two things:
+> * The read of `LReg[7]`: if the previous instruction was a two-cycle instruction (e.g. `SFPMAD`) writing `LReg[7]`, then `SFPLUTFP32` uses the old value of `LReg[7] & 15` as its destination.
+> * The write to `LReg[LReg[7] & 15]`, unless `LReg[7] & 15` equals `VD`: an instruction issued right after `SFPLUTFP32` which reads that `LReg` gets its old value.
+>
+> Software should either set `SFPLUTFP32_MOD1_INDIRECT_VD` in `Mod1Mirror` whenever it's set in `Mod1`, or ensure a gap of at least one cycle on both sides of the `SFPLUTFP32`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this. The `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE` workaround above (`LReg[7] & 15` equal to `VD`, written by an instruction that isn't two-cycle) avoids both.
+
+On Blackhole, when using `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE`, the stalling logic is conservative: it assumes that `LReg[4]`, `LReg[5]`, and `LReg[6]` are read, even though `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE` doesn't depend on any of these. This can have negative effects on performance. Software can work around this by entirely disabling the automatic stalling logic, with the tradeoff that software then becomes responsible for correct instruction scheduling.
