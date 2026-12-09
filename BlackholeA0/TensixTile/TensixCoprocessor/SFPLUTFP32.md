@@ -54,6 +54,8 @@ Only `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, with or without `SFPLUTFP32_MOD1_SGN_
 TT_SFPLUTFP32(/* u4 */ VD, /* u4 */ Mod1)
 ```
 
+There is no syntax to specify `/* u4 */ Mod1Mirror`; if a non-zero value is desired for this field (see [instruction scheduling](#instruction-scheduling)), the raw encoding must be used.
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPLUTFP32_BH.svg)
