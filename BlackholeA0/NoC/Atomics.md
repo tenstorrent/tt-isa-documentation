@@ -161,7 +161,7 @@ atomic {
   uint32_t* L1Address = (uint32_t*)((NOC_TARG_ADDR_LO & ~0xf) + (NOC_AT_LEN_BE.Ofs * 4));
   uint32_t OriginalValue = *L1Address;
   uint32_t Operated;
-  switch (Op) {
+  switch (NOC_AT_LEN_BE.Op) {
   case 0: Operated = OriginalValue + NOC_AT_DATA; break; // amoadd.w
   case 1: Operated = OriginalValue ^ NOC_AT_DATA; break; // amoxor.w
   case 2: Operated = OriginalValue | NOC_AT_DATA; break; // amoor.w
@@ -219,7 +219,7 @@ The operation will be performed in the address space of the tile(s) identified b
 
 If `NOC_CMD_RESP_MARKED` is set, then at some later point in time, in the address space of the tile identified by `NOC_RET_ADDR_HI`:
 ```c
-*(uint32_t*)NOC_RET_ADDR_LO = UndefinedValue();
+*(uint32_t*)NOC_RET_ADDR_LO = UnpredictableValue();
 memory_barrier;
 atomic {
   NIUCounters.NIU_MST_ATOMIC_RESP_RECEIVED += 1;
