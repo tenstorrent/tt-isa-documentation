@@ -119,7 +119,7 @@ if (MultiContextMode && WhichContext != 0) {
 }
 InAddr = (InAddr + 1 + ConfigDescriptor.DigestSize) * 16;
 
-uint16_t* InAddr_RowStart = undefined;
+uint16_t* InAddr_RowStart = nullptr; // Used only when !IsUncompressed
 if (!IsUncompressed) {
   InAddr_RowStart = InAddr;
   if (ConfigDescriptor.BlobsPerXYPlane) {
@@ -134,7 +134,7 @@ if (!IsUncompressed) {
 if (ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp) {
   UnsupportedFunctionality(); // No known usage
 }
-double InAddr_Exponents = undefined;
+double InAddr_Exponents = 0; // Used only when BfpExpStream
 bool BfpExpStream = IsBFPFormat(InDataFormat) && !ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp;
 if (BfpExpStream) {
   InAddr_Exponents = InAddr;
@@ -211,7 +211,7 @@ double InAddr_Deltas;
 InAddr_Exponents += FirstDatum / 16.;
 if (IsUncompressed) {
   InAddr_Datums += FirstDatum * DatumSizeBytes;
-  InAddr_Deltas = undefined;
+  InAddr_Deltas = 0; // Not used
 } else {
   InAddr_Datums += (FirstDatum / 32) * (32 * DatumSizeBytes + 32 * 0.5);
   InAddr_Deltas = InAddr_Datums + 32 * DatumSizeBytes;
@@ -483,7 +483,7 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
     InAddr_Datums += RowStride;
     InAddr_Datums = WrapAddr(InAddr_Datums);
   }
-  uint8_t ExpBits = undefined;
+  uint8_t ExpBits = 0; // Used only for BFP formats
   if (IsBFPFormat(InDataFormat)) {
     if (ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp) {
       ExpBits = ConfigState.UNP[WhichUnpacker].FORCED_SHARED_EXP_shared_exp;
