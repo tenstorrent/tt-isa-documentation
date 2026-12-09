@@ -93,11 +93,27 @@ for (unsigned i = 0; i < 3; ++i) {
 }
 ```
 
+Each packer then reads its input datums and passes them on through the rest of the packer pipeline (unless [downsampling](Downsampling.md) discards some of them):
+
+```c
+for (unsigned i = 0; i < InputNumDatums; ++i) {
+  ProcessInputDatum(FetchInputDatum(InputSourceAddr + i * InputSourceStride));
+}
+
+Datum FetchInputDatum(uint32_t Addr) {
+  switch (InputSource) {
+  case INPUT_SOURCE_DEV_NULL: return 0; // All-zero bits (ZeroWrite or Flush)
+  case INPUT_SOURCE_L1: UnsupportedFunctionality(); // Not described here; see above
+  case INPUT_SOURCE_Dst: return FetchFromDst(PackerIndex, Addr); // Defined in EdgeMasking.md
+  }
+}
+```
+
 ## Input alignment
 
 The input address must be aligned to a complete datum. When fetching datums from L1, `ADC.X` is the only address component capable of addressing more precisely than 16 bytes. When fetching datums from `Dst`, `ADC.X` is again the only address component capable of particularly fine addressing, though in this case the exact definition of _fine_ depends on `In_data_format`.
 
-Note that `PCK0_ADDR_CTRL_[XY,ZW]_REG_0_[XYZW]stride` are used to determine the _starting_ address, but once the starting address has been determined, datums are fetched from the contiguous addresses `InputSourceAddr + i * InputSourceStride for i in range(InputNumDatums)`. For discontiguous input, either use the downsampling functionality, or issue multiple pack instructions.
+Note that `PCK0_ADDR_CTRL_[XY,ZW]_REG_0_[XYZW]stride` are used to determine the _starting_ address, but once the starting address has been determined, datums are fetched from contiguous addresses, as above. For discontiguous input, either use the downsampling functionality, or issue multiple pack instructions.
 
 Though `PCK0_ADDR_CTRL_XY_REG_0_Xstride` can in theory take any value, the only _sane_ values for `PCK0_ADDR_CTRL_XY_REG_0_Xstride` are `PCK0_ADDR_CTRL_XY_REG_0_Xstride == 0` or `PCK0_ADDR_CTRL_XY_REG_0_Xstride == BytesPerDatum`.
 
