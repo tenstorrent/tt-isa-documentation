@@ -4,6 +4,9 @@
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
+> [!TIP]
+> Blackhole only has four mutexes per Tensix tile, whereas Wormhole has seven.
+
 ## Syntax
 
 ```c
@@ -19,7 +22,7 @@ TT_ATRELM(/* u16 */ Index)
 This instruction will, if necessary, spend time waiting at the Wait Gate for a chance to release the mutex:
 
 ```c
-if (Index == 1 || Index > 7) {
+if (Index == 1 || Index > (TTArchitecture == Blackhole ? 4 : 7)) {
   // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
   UndefinedBehavior();
 }
