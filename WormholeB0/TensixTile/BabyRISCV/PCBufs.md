@@ -38,7 +38,9 @@ Note that the `wait`s in the above happen within the memory subsystem; they prev
 The RISCV B read behavior is particularly interesting, as it waits for all three of:
 1. `PCBuf[i].FIFO.empty`, i.e. for RISCV T<sub>i</sub> to have popped all the values pushed by RISCV B.
 2. RISCV T<sub>i</sub> to be performing a read against <code>PC_BUF_BASE</code> and be blocked waiting due to `PCBuf[i].FIFO` being empty.
-3. Tensix T<sub>i</sub> to be idle, i.e. for the Tensix coprocessor to not have any in-flight instructions from Tensix thread T<sub>i</sub>. This is the same thing that RISCV T<sub>i</sub> can wait for via the [`CoprocessorDoneCheck` of TTSync](TTSync.md#coprocessordonecheck).
+3. Tensix T<sub>i</sub> to be idle, i.e. for the Tensix coprocessor to not have any in-flight instructions from Tensix thread T<sub>i</sub>. This is the same thing that RISCV T<sub>i</sub> can wait for via the [`CoprocessorDoneCheck` of TTSync](TTSync.md#coprocessordonecheck) (on Blackhole, the [`CoprocessorDoneCheck` of Manual TTSync](../../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md#coprocessordonecheck)).
+
+On Blackhole, while RISCV T<sub>i</sub> is blocked on a read of an empty PCBuf, its clock can be stopped; see [idle RISCV cores](../../../BlackholeA0/TensixTile/ClockGating.md#idle-riscv-cores).
 
 ## Memory ordering
 
@@ -62,4 +64,4 @@ Any access to `RISCV_DEBUG_REG_TRISC_PC_BUF_OVERRIDE` is `UnsupportedFunctionali
 |30|`bool`|Reserved|
 |31|`bool`|Reserved|
 
-Note that the `OverrideEn` and `OverrideBusy` configuration can also affect [TTSync](TTSync.md).
+Note that the `OverrideEn` and `OverrideBusy` configuration can also affect [TTSync](TTSync.md) (on Blackhole, [Manual TTSync](../../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md)).
