@@ -20,20 +20,28 @@ The mailbox referenced by a particular address depends on three things: the addr
 </table>
 
 Once the particular mailbox has been determined, the functional model for writes is:
-```python
-while mailbox.full or sum(mb.size for mb in issuing_core_writable_mailboxes) >= 4:
-  wait
-mailbox.push(value)
+```c
+auto HeldByWriter = [&] { // Values held, in total, by the four mailboxes the issuing RISCV writes
+  unsigned Count = 0;
+  for (auto& M : MailboxesWrittenBy(IssuingCore)) Count += M.Size();
+  return Count;
+};
+while (Mailbox.Size() == 4 || HeldByWriter() >= 4) {
+  wait;
+}
+Mailbox.Push(Value);
 ```
 
 For reads, two operations are possible: non-blocking query whether the mailbox has anything available to read, and blocking pop. The functional model is:
-```python
-if address & 4:
-  return 0 if mailbox.empty else 1
-else:
-  while mailbox.empty:
-    wait
-  return mailbox.pop()
+```c
+if (Addr & 4) {
+  return Mailbox.Size() ? 1 : 0;
+} else {
+  while (Mailbox.Size() == 0) {
+    wait;
+  }
+  return Mailbox.Pop();
+}
 ```
 
 Although any address within the address range can be used, it is conventional to always use `TENSIX_MAILBOX{i}_BASE` for writes, and either `TENSIX_MAILBOX{i}_BASE + 0` or `TENSIX_MAILBOX{i}_BASE + 4` for reads.
