@@ -12,7 +12,7 @@ Datum FetchFromDst(uint32_t PackerIndex, uint32_t addr) {
   auto& TPG = Packers[PackerIndex].TilePositionGenerator;
   uint2_t b;
   if (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_enable) {
-    unsigned Z = Config.DEST_TARGET_REG_CFG_PACK[PackerIndex].ZOffset + TPG.Z;
+    unsigned Z = Config.DEST_TARGET_REG_CFG_PACK_SEC[PackerIndex].ZOffset + TPG.Z;
     uint2_t a = (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_select >> (2 * PackerIndex)) & 3;
     b = ConfigState.TILE_FACE_SET_MAPPING[a].face_set_mapping[Z & 0xf];
   } else {
