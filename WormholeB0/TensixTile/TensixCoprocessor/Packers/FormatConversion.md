@@ -25,10 +25,10 @@ Where rounding is supported, it can either be deterministic round-to-nearest wit
 
 Handling of denormals and NaNs in the early format conversion depends on the nature of the early format conversion:
 * **Identity / bitcast:** Denormals preserved. NaN preserved.
-* **Rounding:** Denormals flushed to zero. Minus zero converted to positive zero. If the exponent is 8 bits wide, NaN becomes infinity (this is a potentially surprising behavior). When rounding from FP32 or BF16 to BF16 or E8M6, the flush happens _after_ rounding: the bit pattern is rounded (which can carry from the mantissa into the exponent), and then the result is flushed to positive zero if its exponent is zero. With deterministic rounding, this is:
+* **Rounding:** Denormals flushed to zero. Minus zero converted to positive zero. If the exponent is 8 bits wide, NaN becomes infinity (this is a potentially surprising behavior). The flush happens _after_ rounding: the bit pattern is rounded (which can carry from the mantissa into the exponent), and then the result is flushed to positive zero if its exponent is zero. With deterministic rounding, rounding to an 8-bit exponent (BF16, E8M6 or TF32) is:
 
   ```c
-  uint32_t RoundExp8(uint32_t x, unsigned ManBits) { // x is FP32, or BF16 in the high 16 bits; ManBits is 7 (BF16) or 6 (E8M6)
+  uint32_t RoundExp8(uint32_t x, unsigned ManBits) { // x is FP32, or BF16 in the high 16 bits; ManBits is 7 (BF16), 6 (E8M6) or 10 (TF32)
     uint32_t Sign = x & 0x80000000;
     unsigned Drop = 23 - ManBits;
     uint32_t Mag = (x & 0x7fffffff) + (1u << (Drop - 1)); // Round to nearest, ties away from zero; can carry into the exponent
@@ -40,6 +40,20 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
   ```
 
   Consequently, FP32 denormals with a mantissa of at least `0x7F8000` become the smallest BF16 normal of the same sign (`0x0080` or `0x8080`), whereas all other FP32 denormals become positive zero; and to E8M6, FP32 denormals with a mantissa of at least `0x7F0000` and BF16 denormals with a mantissa of `0x7F` become the smallest E8M6 normal of the same sign, whereas all other denormals become positive zero.
+
+  And rounding FP16 to a 5-bit exponent (FP16 itself, or E5M6) is the same, except that NaN and infinity are not special and a carry out of exponent 31 saturates to the largest magnitude:
+
+  ```c
+  uint16_t RoundExp5(uint16_t x, unsigned ManBits) { // x is FP16; ManBits is 10 (FP16) or 6 (E5M6)
+    uint16_t Sign = x & 0x8000;
+    unsigned Drop = 10 - ManBits;
+    uint32_t Mag = x & 0x7fff;
+    if (Drop) Mag = (Mag + (1u << (Drop - 1))) & ~((1u << Drop) - 1); // Round to nearest, ties away from zero
+    if (Mag >= 0x8000) return Sign | (0x7fff & ~((1u << Drop) - 1));   // Carried out of exponent 31: the largest magnitude
+    if (Mag < 0x0400) return 0;                                         // Exponent 0: positive zero
+    return Sign | Mag;                                                  // The result is in the high 1 + 5 + ManBits bits
+  }
+  ```
 * **Truncation:** Denormals can become zero, if that is the outcome of truncating mantissa bits. NaN can become infinity, if that is the outcome of truncating mantissa bits.
 * **Exponent narrowing (Blackhole only):** The datum has an 8-bit exponent and a 10-bit mantissa: from FP32, the TF32 result of the rounding (which flushes denormals and minus zero to positive zero and turns NaN into infinity) or of the truncation (which keeps them); from BF16, the BF16 datum with three zero bits appended to its mantissa. Its exponent is then narrowed to 5 bits without rounding:
 
