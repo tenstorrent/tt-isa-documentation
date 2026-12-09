@@ -179,7 +179,7 @@ Writing to `Config.PRNG_SEED_Seed_Val_ADDR32` (see [backend configuration](Backe
 ```c
 void SeedPRNGs(uint32_t Seed) {
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
-    unsigned Steps = 96 - 16 * (Lane / 8) - 2 * (Lane % 8);
+    unsigned Steps = 96 - 2 * Lane;
     uint32_t S = Seed;
     for (unsigned i = 0; i < Steps; ++i) {
       S = StepPRNG(S);
