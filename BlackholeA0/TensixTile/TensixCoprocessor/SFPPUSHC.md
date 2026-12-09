@@ -1,6 +1,6 @@
 # `SFPPUSHC` (Push onto vector conditional execution stack)
 
-**Summary:** Pushes a copy of the current lane predication masks (per-lane `LaneFlags` and `UseLaneFlagsForLaneEnable`) onto the vector conditional execution stack. The stack has a maximum capacity of eight elements, and this instruction must not be used if the stack is already full (what current hardware then does is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks)).
+**Summary:** In its simplest mode, `SFPPUSHC` pushes a copy of the current lane predication masks (per-lane `LaneFlags` and `UseLaneFlagsForLaneEnable`) onto the vector conditional execution stack. The stack has a maximum capacity of eight elements, and the simple mode must not be used if the stack is already full. In its other modes, `SFPPUSHC` replaces or mutates the top of the stack instead, and these must not be used if the stack is empty. What current hardware does in either case is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks).
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
