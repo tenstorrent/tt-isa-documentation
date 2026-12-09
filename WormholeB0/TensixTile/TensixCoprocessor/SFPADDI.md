@@ -1,6 +1,6 @@
 # `SFPADDI` (Vectorized floating-point addition using BF16 immediate)
 
-**Summary:** Performs lanewise FP32 `VD += BF16ToFP32(Imm16)`.
+**Summary:** Performs lanewise FP32 `VD += BF16ToFP32(Imm16)`, or on Blackhole `VD = BF16ToFP32(Imm16) ± VD`.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
@@ -17,9 +17,10 @@ TT_SFPADDI(/* u16 */ Imm16, /* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
-if (Mod1 & 7) { // Reserved instruction modifiers
+uint4_t ReservedMod1 = TTArchitecture == Blackhole ? 5 : 7;
+if (Mod1 & ReservedMod1) { // Reserved instruction modifiers
   NonContractualBehavior {
-    Mod1 &= ~7; // Current silicon behavior (not architecturally guaranteed)
+    Mod1 &= ~ReservedMod1; // Current silicon behavior (not architecturally guaranteed)
   }
 }
 unsigned VC = VD;
@@ -27,6 +28,7 @@ lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
       float c = LReg[VC].f32;
+      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c = -c; // Blackhole only (a reserved bit on Wormhole)
       float d = BF16ToFP32(Imm16) * 1.0 + c;
       unsigned vd;
       if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) && VD != 16) {
@@ -45,6 +47,7 @@ lanewise {
 Supporting definitions:
 
 ```c
+#define SFPMAD_MOD1_NEGATE_VC 2
 #define SFPMAD_MOD1_INDIRECT_VD 8
 
 float BF16ToFP32(uint16_t x) {
@@ -54,8 +57,10 @@ float BF16ToFP32(uint16_t x) {
 
 ## IEEE754 conformance / divergence
 
-As per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
+As per `SFPMAD` ([Wormhole](SFPMAD.md#ieee754-conformance--divergence), [Blackhole](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#ieee754-conformance--divergence)).
 
 ## Instruction scheduling
 
-If `SFPADDI` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPADDI`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+On Wormhole, if `SFPADDI` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPADDI`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+
+On Blackhole, as per [`SFPMAD` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling).
