@@ -36,7 +36,7 @@ uint2_t Unpackers[0]::WriteThread = 0; // Wormhole
 uint2_t Unpackers[1]::WriteThread = 0;
 ```
 
-When a bank is given to the Matrix Unit, by `UNPACR` with `FlipSrc`, by the set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP_SETDVALID.md) or by [`SETDVALID`](SETDVALID.md), the row pointer that goes back to `SRCA_SET_Base` or `SRCB_SET_Base` (times 16) is, on Wormhole, that of `WriteThread`, read from `WriteThread`'s `ThreadConfig`, whichever thread gives the bank. For `UNPACR` with `FlipSrc` that is the issuing thread; for `UNPACR_NOP` or `SETDVALID` issued by a thread other than the one that last unpacked, the issuing thread's own row pointer is left as it is. This matters only when a thread's `SRCA_SET_Base` or `SRCB_SET_Base` is nonzero.
+When a bank is given to the Matrix Unit, by `UNPACR` with `FlipSrc`, by the set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP_SETDVALID.md) or by [`SETDVALID`](SETDVALID.md), the row pointer that goes back to `SRCA_SET_Base` or `SRCB_SET_Base` (times 16) is, on Wormhole, that of `WriteThread`, read from `WriteThread`'s `ThreadConfig`, whichever thread gives the bank. For `UNPACR` with `FlipSrc` that is the issuing thread; for `UNPACR_NOP` or `SETDVALID` issued by a thread other than the one that last unpacked, the issuing thread's own row pointer is left as it is. This matters only when a thread's `SRCA_SET_Base` or `SRCB_SET_Base` is nonzero. On Blackhole, a bank given by an [`UNPACR_NOP`](../../../BlackholeA0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) leaves every row pointer as it is.
 
 ### Hardware bug: giving `SrcA` to the Matrix Unit after an `UNPACR` to `Dst`
 
@@ -78,7 +78,7 @@ uint4_t Unpackers[1]::LastOutDataFormat = FP32;
 
 A bank's implied format is written when the bank is given to the Matrix Unit (FPU):
 * By `UNPACR` with `FlipSrc`: that `UNPACR`'s output data format.
-* By an [`UNPACR_NOP`](UNPACR_NOP.md) that clears the bank and gives it: the unpacker's configured output data format at that `UNPACR_NOP`.
+* By an [`UNPACR_NOP`](../../../BlackholeA0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) that clears the bank and gives it: the unpacker's configured output data format at that `UNPACR_NOP`, or its configured input data format when that is BFP4, BFP4a, BFP2 or BFP2a.
 * By the `UNPACR_NOP` flavor that only gives the bank (clear-to-one with clear-to-one format 3): `LastOutDataFormat` of that unpacker.
 * By [`SETDVALID`](SETDVALID.md) (`UnsupportedFunctionality` on Blackhole): an `UnpredictableValue`. In practice it is `LastOutDataFormat` of that unpacker, as for the `UNPACR_NOP` flavor above, but `SETDVALID` does not wait for an `UNPACR` already sent to the unpacker to finish, and if one is still running the bank can get the format of the `UNPACR` before it.
 
