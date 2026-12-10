@@ -26,4 +26,4 @@ For what device code can reach on these architectures, and how to build secure s
 -----
 
 > [!NOTE]
-> The contents of this repository should be considered a living document. It is still in the process of being written and edited, but it is made available to customers regardless, as it is believed that it can be useful today, even if it'll potentially be better tomorrow.
+> Instructions and other hardware behavior are specified by functional models in C-like pseudocode, and the descriptions are written from and checked against each chip's hardware design. Cases software must not rely on are marked using the terms defined in the [Glossary](Glossary.md) (UndefinedBehavior, NonContractualBehavior, UnpredictableValue, UnsupportedFunctionality), and known hardware bugs are documented where they apply. The documentation is actively maintained and still being extended; if you find something wrong or missing, please open an issue in this repository.
