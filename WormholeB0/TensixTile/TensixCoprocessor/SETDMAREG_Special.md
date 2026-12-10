@@ -36,7 +36,7 @@ typedef struct {
   uint32_t AllZeroFlags;
   // Final 32 bits:
   uint32_t Reserved3;
-} __attribute__((packed)) TileHeader;
+} TileHeader; // No padding: the fields fill 128 bits in the order shown
 
 // Various 128 bit values, chosen using InputSource field.
 uint32_t Values[4] = {0};
