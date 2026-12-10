@@ -25,7 +25,7 @@ At the end of a phase (at "Has pointer to configuration for next phase?" on the 
 <tr><td align="right">24</td><td align="right">8</td><td><code>NEXT_PHASE_NUM_CFG_REG_WRITES</code></td><td><pre><code>if (STREAM_MISC_CFG_REG_INDEX.PHASE_AUTO_CONFIG) {
   STREAM_PHASE_AUTO_CFG_PTR_REG_INDEX += (NextConfigSize + 1) * 4;
 }
-NextConfigSize = new_val</code></pre></td><td><code>return NextConfigSize</code></td></tr></table>
+NextConfigSize = new_val;</code></pre></td><td><code>return NextConfigSize</code></td></tr></table>
 
 Note that `NumMessagesRemainingInPhase` is decremented as a phase progresses. If transmitting to software, when software writes to `STREAM_MSG_INFO_CLEAR_REG_INDEX`, `NumMessagesRemainingInPhase` is decremented by the written value.
 

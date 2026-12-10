@@ -117,7 +117,7 @@ FidelityPhase += ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
 FidelityPhase &= 3;
 
 // Extract the input matrices and compute their matrix product.
-union {int32_t i; float f} SrcBMatrix[NumRows][16], SrcAMatrix[16][16], Multiplied[NumRows][16];
+union {int32_t i; float f;} SrcBMatrix[NumRows][16], SrcAMatrix[16][16], Multiplied[NumRows][16];
 
 for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned j = 0; j < 16; ++j) {
