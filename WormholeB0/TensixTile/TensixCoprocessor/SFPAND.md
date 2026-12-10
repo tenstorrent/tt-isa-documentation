@@ -4,25 +4,44 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
+> [!TIP]
+> Compared to Wormhole, the major upgrade to `SFPAND` in Blackhole is the `SFPAND_MOD1_USE_VB` modifier.
+
 ## Syntax
 
 ```c
-TT_SFPAND(0, /* u4 */ VC, /* u4 */ VD, 0)
+TT_SFPAND(/* u4 */ VB, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ```
+
+On Wormhole, the instruction has no `VB` or `Mod1` field, and the syntax is `TT_SFPAND(0, /* u4 */ VC, /* u4 */ VD, 0)`.
 
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPAND.svg)
 
+On Blackhole, the encoding has `VB` and `Mod1` fields:
+
+![](../../../Diagrams/Out/Bits32_SFPAND_BH.svg)
+
 ## Functional model
 
 ```c
-unsigned VB = VD;
+if (TTArchitecture == Blackhole && Mod1 > 1) { // Reserved instruction modifiers
+  NonContractualBehavior();
+  Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)
+}
+unsigned vb = (TTArchitecture == Blackhole && (Mod1 & SFPAND_MOD1_USE_VB)) ? VB : VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
-      LReg[VD].u32 = LReg[VB].u32 & LReg[VC].u32;
+      LReg[VD].u32 = LReg[vb].u32 & LReg[VC].u32;
     }
   }
 }
+```
+
+Supporting definitions:
+
+```c
+#define SFPAND_MOD1_USE_VB 1 // Blackhole only
 ```
