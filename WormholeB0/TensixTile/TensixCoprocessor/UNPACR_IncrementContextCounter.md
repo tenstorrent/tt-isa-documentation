@@ -32,10 +32,10 @@ uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 auto& CurrentUnpacker = Unpackers[WhichUnpacker];
 
-uint3_t WhichContext = CurrentUnpacker.ContextCounter[CurrentThread];
-uint3_t IncrementedCounter = WhichContext + 1;
-if (IncrementedCounter >= (1 << ConfigState.THCON_SEC[WhichUnpacker].Context_count)) {
-  IncrementedCounter = 0;
+uint3_t LastContext = (1 << ConfigState.THCON_SEC[WhichUnpacker].Context_count) - 1;
+if (TTArchitecture == Blackhole && ConfigState.THCON_SEC[WhichUnpacker].REG2_Context_count_non_log2_en) {
+  LastContext = ConfigState.THCON_SEC[WhichUnpacker].REG2_Context_count_non_log2;
 }
-CurrentUnpacker.ContextCounter[CurrentThread] = IncrementedCounter;
+uint3_t Counter = CurrentUnpacker.ContextCounter[CurrentThread];
+CurrentUnpacker.ContextCounter[CurrentThread] = Counter >= LastContext ? 0 : Counter + 1;
 ```
