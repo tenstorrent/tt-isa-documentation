@@ -15,7 +15,11 @@ The PCBufs are variously mapped into address space of RISCV B / T0 / T1 / T2:
 The behavior of a memory access against a PCBuf depends on the issuing RISCV and whether the access is a read or a write:
 
 <table><thead><tr><th/><th>Write Behavior</th><th>Read Behavior</th></tr></thead>
-<tr><th>RISCV B</th><td><pre><code>while (PCBuf[i].FIFO.full) {
+<tr><th>RISCV B</th><td><pre><code>uint8_t Word = (Addr &gt;&gt; 2) &amp; 0xFF;
+if (Word == 1 || Word == 2) {
+  return; // Discarded
+}
+while (PCBuf[i].FIFO.full) {
   wait;
 }
 PCBuf[i].FIFO.push(write_value);</code></pre></td><td><pre><code>while (true) {
@@ -37,6 +41,8 @@ PCBuf[i].FIFO.push(write_value);</code></pre></td><td><pre><code>while (true) {
 }
 return PCBuf[i].FIFO.pop();</code></pre></td></tr>
 </table>
+
+RISCV B should push with writes to `PC_BUF_BASE`, `PC1_BUF_BASE` or `PC2_BUF_BASE` exactly: a write 4 or 8 bytes past one of them (or past any 1 KiB boundary within its range) is discarded.
 
 Note that the `wait`s in the above happen within the memory subsystem; they prevent the memory region in question from processing the next request, but they do not _necessarily_ prevent the issuing RISCV from executing some more RISCV instructions.
 
