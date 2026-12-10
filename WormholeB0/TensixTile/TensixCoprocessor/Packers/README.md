@@ -14,7 +14,7 @@ In its most basic configuration, with all optional features disabled, each packe
 * [Compression](Compression.md), to allow data containing lots of zeroes to take up less space in L1 (though attempting to compress data which _doesn't_ contain lots of zeroes will instead cause it to take up _more_ space in L1).
 * [Accumulation](Accumulation.md), to perform `L1 += Datum` rather than `L1 = Datum`.
 
-It is usually the case that all four packers are instructed at once, each one moving a distinct range of `Dst` to a distinct range of L1.
+It is usually the case that all four packers are instructed at once, each one moving a distinct range of `Dst` to a distinct range of L1. The packers work through their instructions independently of one another, and their writes to L1 are not ordered among packers: if two packers' ranges of L1 overlap, which packer's data L1 ends up holding where they overlap depends on timing, even when the later `PACR` instruction gives the work to the other packer. Software wanting a defined result should give each packer its own range of L1, or use `STALLWAIT` to wait for the first packer to finish before giving the second its work.
 
 ## Instructions
 
