@@ -1,6 +1,9 @@
 # `SFPPOPC` (Pop or peek vector conditional execution stack)
 
-**Summary:** In its simplest mode, `SFPPOPC` pops from the vector conditional execution stack, replacing `LaneFlags` and `UseLaneFlagsForLaneEnable` with values popped from the stack. In its more complex modes, `SFPPOPC` peeks from the vector conditional execution stack, mutating `LaneFlags` and `UseLaneFlagsForLaneEnable` in various ways based on the contents of the top of the stack. The simple mode must not be used when the stack is empty (what current hardware then does is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks)). Due to a hardware bug, the complex modes should not be used when the stack is full.
+**Summary:** In its simplest mode, `SFPPOPC` pops from the vector conditional execution stack, replacing `LaneFlags` and `UseLaneFlagsForLaneEnable` with values popped from the stack. In its more complex modes, `SFPPOPC` peeks from the vector conditional execution stack, mutating `LaneFlags` and `UseLaneFlagsForLaneEnable` in various ways based on the contents of the top of the stack. The simple mode must not be used when the stack is empty (what current hardware then does is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks)). On Wormhole, due to a hardware bug, the complex modes should not be used when the stack is full.
+
+> [!TIP]
+> Compared to Wormhole, `SFPPOPC` in Blackhole fixes the hardware bug which occurred when `Mod1 != 0 && FlagStack.Size() == 8`.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
@@ -20,6 +23,11 @@ TT_SFPPOPC(0, 0, /* u4 */ VD, /* u4 */ Mod1)
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     // Peek at stack top.
+    if (FlagStack.Size() > 8) {
+      NonContractualBehavior {
+        // Only reached after a push onto a full stack or a pop from an empty one; see FlagStack.
+      }
+    }
     FlagStackEntry Top;
     if (FlagStack.IsEmpty()) {
       Top.UseLaneFlagsForLaneEnable = false;
@@ -37,7 +45,7 @@ lanewise {
         }
       }
       FlagStack.Pop();
-    } else {
+    } else if (TTArchitecture == Wormhole) {
       // When the stack is full, this assignment overwrites the bottom entry, which is a hardware
       // bug; to avoid hitting it, software should not use `Mod1 != 0` when the stack is full.
       // Otherwise it writes an entry above the top, which nothing reads before a push overwrites it
