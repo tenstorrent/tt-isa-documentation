@@ -104,7 +104,7 @@ A few configuration fields affect RISCV cores rather than affecting backend exec
   * `Config.BRISC_END_PC_PC`, `Config.TRISC_END_PC_SEC0_PC`, `Config.TRISC_END_PC_SEC1_PC`, `Config.TRISC_END_PC_SEC2_PC`, and `Config.NOC_RISC_END_PC_PC` configure an address upper bound for the RISCV instruction cache prefetchers.
   * `Config.RISC_PREFETCH_CTRL_Enable_Brisc`, `Config.RISC_PREFETCH_CTRL_Enable_Trisc`, and `Config.RISC_PREFETCH_CTRL_Enable_NocRisc` are used to enable/disable the RISCV instruction cache prefetchers.
   * `Config.RISC_PREFETCH_CTRL_Max_Req_Count` is used to limit the number of in-flight requests each RISCV instruction cache prefetcher can have.
-  * On Blackhole, `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].no_swizzle`, `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].unsigned_int`, and `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].fmt` are used to configure [how `Dst` is exposed to RISCV T0 / T1 / T2](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md#riscv-access-to-dst).
+  * On Blackhole, `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].no_swizzle`, `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].unsigned_int`, and `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].fmt` are used to configure [how `Dst` is exposed to RISCV T0 / T1 / T2](Dst.md#riscv-access-to-dst).
   * On Blackhole, `ThreadConfig[i].TENSIX_TRISC_SYNC_TrackGlobalCfg`, `ThreadConfig[i].TENSIX_TRISC_SYNC_EnSubdividedCfgForUnpacr`, `ThreadConfig[i].TENSIX_TRISC_SYNC_TrackGPR`, `ThreadConfig[i].TENSIX_TRISC_SYNC_TrackTDMARegs`, and `ThreadConfig[i].TENSIX_TRISC_SYNC_TrackTensixInstructions` are used to configure Auto TTSync (along with the `RESOURCEDECL` instruction).
 
 ## Other configuration spaces
