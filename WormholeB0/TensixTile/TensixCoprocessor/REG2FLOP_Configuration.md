@@ -18,7 +18,7 @@ TT_REG2FLOP(/* u2 */ SizeSel, 0, 0, 0, /* u7 */ ThConCfgIndex, /* u6 */ InputReg
 
 ```c
 if (TTArchitecture == Blackhole) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
 }
 if (ThConCfgIndex >= (GLOBAL_CFGREG_BASE_ADDR32 - THCON_CFGREG_BASE_ADDR32)) {
   // Can only write to backend configuration whose field name starts with THCON_.
@@ -30,13 +30,12 @@ uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 uint32_t* ThConCfgBase = &Config[StateID][THCON_CFGREG_BASE_ADDR32];
 
 if (SizeSel == 0) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
   // 128 bit configuration write
   memcpy(&ThConCfgBase[ThConCfgIndex & ~3], &GPRs[CurrentThread][InputReg & ~3], 16);
 } else {
   if (SizeSel == 3) {
-    UnsupportedFunctionality(); // No known usage
-    // The model continues to describe the write
+    NonContractualBehavior(); // No known usage
   }
   // 32 bit configuration write
   ThConCfgBase[ThConCfgIndex] = GPRs[CurrentThread][InputReg];
