@@ -42,7 +42,7 @@ Note that `Index4` values line up exactly with the `Name_ADDR32` constants in `c
 
 On Wormhole, a Matrix Unit (FPU) instruction reads `ALU_ACC_CTRL_Zero_Flag_disabled_src` when it starts executing, not when it is issued, so if it is still waiting behind earlier Matrix Unit work, an `RMWCIB` of the flag issued after it can change how it treats `SrcA` and `SrcB` datums whose exponent is zero. To change the flag without affecting instructions already issued, first use `STALLWAIT` with block B7 and conditions C7 and C14. The instruction right after the `RMWCIB` uses the new value.
 
-The `SrcA` data format (`ALU_FORMAT_SPEC_REG0_SrcA`, or `ALU_FORMAT_SPEC_REG_SrcA_val` when `ALU_FORMAT_SPEC_REG_SrcA_override` is set) is read the same way, so the same `STALLWAIT` is needed before an `RMWCIB` of it whenever the Matrix Unit instruction just before the `RMWCIB` might still be waiting behind earlier Matrix Unit work.
+On Wormhole, the `SrcA` data format (`ALU_FORMAT_SPEC_REG0_SrcA`, or `ALU_FORMAT_SPEC_REG_SrcA_val` when `ALU_FORMAT_SPEC_REG_SrcA_override` is set) is read the same way, so the same `STALLWAIT` is needed before an `RMWCIB` of it whenever the Matrix Unit instruction just before the `RMWCIB` might still be waiting behind earlier Matrix Unit work.
 
 On Blackhole, Matrix Unit (FPU) instructions take `ALU_ACC_CTRL_Zero_Flag_disabled_src` from the configuration as they are issued, so changing it with `RMWCIB` needs no `STALLWAIT` before or after: Matrix Unit instructions ahead of the `RMWCIB` in the thread's instruction stream use the old value, even while they wait behind earlier Matrix Unit work or for their `SrcA` / `SrcB` bank, and the instruction right after it uses the new value.
 
