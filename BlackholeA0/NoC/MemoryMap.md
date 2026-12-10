@@ -17,7 +17,7 @@ The high-level contents at this address are:
 |---|---|---|---|
 |`NIU_BASE + 0x0000`|`0xFFB2_0000` to `0xFFB2_0043`|[NIU request initiator](#niu-request-initiators) #0|Read / write|
 |`NIU_BASE + 0x0044`|`0xFFB2_0044` to `0xFFB2_004B`|[NIU identification details](#niu-identification-details)|Read only|
-|`NIU_BASE + 0x0060`|`0xFFB2_0060` to `0xFFB2_0063`|[Clear NIU transaction ID counters](Counters.md#clear-niu-transaction-id-counters)|Write only|
+|`NIU_BASE + 0x0060`|`0xFFB2_0060` to `0xFFB2_0063`|[Clear NIU transaction ID counters](../../WormholeB0/NoC/Counters.md#clear-niu-transaction-id-counters)|Write only|
 |`NIU_BASE + 0x0064`|`0xFFB2_0064` to `0xFFB2_006B`|[NIU request FIFO status](#niu-request-fifos)|Read only|
 |`NIU_BASE + 0x0100`|`0xFFB2_0100` to `0xFFB2_017F`|[NIU and NoC router configuration](#niu-and-noc-router-configuration)|Read / write|
 |`NIU_BASE + 0x0200`|`0xFFB2_0200` to `0xFFB2_02FF`|[NIU counters](Counters.md)|Read only|

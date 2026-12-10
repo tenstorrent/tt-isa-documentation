@@ -53,7 +53,7 @@ Firmware sets the same masks at every router on both NoCs so that only Tensix ti
 
 With coordinate translation enabled, fused-off Tensix columns are moved to the end of the translated range, but a rectangle is a range of NoC coordinates, so one that spans translated columns either side of a fused-off column still covers that column on the die; the masks are what keep it silent.
 
-The number of tiles that receive a non-posted broadcast is the number of acknowledgements it returns, which is what software must count to know it has completed: see [counters](Counters.md#broadcast-write-requests). Broadcasts with `NOC_CMD_PATH_RESERVE` have a further rule: while one is in flight, it must be the only broadcast passing through each router of its tree on that NoC (see the warning at [`NOC_CMD_PATH_RESERVE`](MemoryMap.md#noc_ctrl)).
+The number of tiles that receive a non-posted broadcast is the number of acknowledgements it returns, which is what software must count to know it has completed: see [counters](../../WormholeB0/NoC/Counters.md#broadcast-write-requests). Broadcasts with `NOC_CMD_PATH_RESERVE` have a further rule: while one is in flight, it must be the only broadcast passing through each router of its tree on that NoC (see the warning at [`NOC_CMD_PATH_RESERVE`](MemoryMap.md#noc_ctrl)).
 
 ### Broadcasts from PCI Express, L2CPU, DRAM and ARC tiles
 
