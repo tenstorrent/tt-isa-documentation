@@ -126,17 +126,17 @@ void EnqueueCmd(uint32_t Cmd) {
 
 struct StatusBitsResult {
   bool mover_busy : 1;
-  bool reserved : 1;
-  bool command_queue_full;
-  bool command_queue_empty;
-  bool parameter_queue_full;
-  bool parameter_queue_empty;
-  unsigned reserved : 2;
-  uint8_t command_queue_remaining_capacity;
+  bool Reserved0 : 1;
+  bool command_queue_full : 1;
+  bool command_queue_empty : 1;
+  bool parameter_queue_full : 1;
+  bool parameter_queue_empty : 1;
+  unsigned Reserved1 : 2;
+  unsigned command_queue_remaining_capacity : 8;
   bool packer_reg_write_fifo_full : 1;
   bool unpacker_reg_write_fifo_full : 1;
-  unsigned reserved : 10;
-}
+  unsigned Reserved2 : 10;
+};
 
 StatusBitsResult StatusBits() {
   StatusBitsResult result;
