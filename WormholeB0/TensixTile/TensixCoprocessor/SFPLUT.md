@@ -10,7 +10,7 @@
 
 After this computation, the sign bit of the result can optionally be replaced with the original sign bit of `LReg[3]`. In another optional mode, the `VD` index from the instruction bits is ignored, and instead comes from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes).
 
-Only `Mod0` equal to `SFPLUT_MOD0_SGN_RETAIN`, with `VD` below 8, is supported. Any other `Mod0` or `VD` is `UnsupportedFunctionality`, and its use is strongly discouraged: it has no known usage.
+Only `Mod0` equal to `SFPLUT_MOD0_SGN_RETAIN`, with `VD` below 8, is supported. Any other `Mod0` or `VD` is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
@@ -28,8 +28,7 @@ TT_SFPLUT(/* u4 */ VD, /* u4 */ Mod0, 0)
 
 ```c
 if (Mod0 != SFPLUT_MOD0_SGN_RETAIN || VD >= 8) {
-  UnsupportedFunctionality(); // No known usage
-  // The model below continues to describe these forms
+  NonContractualBehavior(); // No known usage
 }
 if (Mod0 & 3) { // Reserved instruction modifiers
   NonContractualBehavior();
