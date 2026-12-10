@@ -42,35 +42,36 @@ uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.AL
 if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
   SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
 }
-bool Use8bExponent;
-bool UseDst32b;
+bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
+bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
 if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
-  UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
-  Use8bExponent = false;
-  UseDst32b = false;
-} else {
-  if ((TTArchitecture == Blackhole) && ConfigState.ALU_ACC_CTRL_Fp32_enabled) {
-    // On Blackhole, MOV[DBG][A,B]2D pretend that SrcAFmt is TF32 whenever fp32 accumulation
-    // is enabled, so that the move writes 32-bit Dst datums at 32-bit Dst addresses (matching
-    // what the rest of Dst is using). Wormhole lacks this, so on Wormhole a move with fp32
-    // accumulation enabled and SrcAFmt != TF32 writes a 16-bit datum at a 16-bit Dst address.
-    SrcAFmt = TF32;
-  }
-  if (ConfigState.ALU_ACC_CTRL_Fp32_enabled || ConfigState.ALU_ACC_CTRL_INT8_math_enabled) {
-    // Note that ALU_ACC_CTRL_INT8_math_enabled does _not_ cause 32-bit Dst datums to be
-    // written, even though integer "32" math elsewhere uses 32-bit Dst datums.
-    Use8bExponent = true;
-  } else if (SrcAFmt in {FP32, TF32, BF16, BFP8, BFP4, BFP2, INT32, INT16}) {
-    Use8bExponent = true;
-  } else {
-    Use8bExponent = false;
-  }
-  UseDst32b = (SrcAFmt == TF32);
+  UnsupportedFunctionality(); // No known usage
+  // The move runs as if SrcAFmt were FP16 and neither Fp32_enabled nor INT8_math_enabled were set.
+  SrcAFmt = FP16;
+  Fp32Enabled = false;
+  INT8MathEnabled = false;
 }
+if ((TTArchitecture == Blackhole) && Fp32Enabled) {
+  // On Blackhole, MOV[DBG][A,B]2D pretend that SrcAFmt is TF32 whenever fp32 accumulation
+  // is enabled, so that the move writes 32-bit Dst datums at 32-bit Dst addresses (matching
+  // what the rest of Dst is using). Wormhole lacks this, so on Wormhole a move with fp32
+  // accumulation enabled and SrcAFmt != TF32 writes a 16-bit datum at a 16-bit Dst address.
+  SrcAFmt = TF32;
+}
+bool Use8bExponent;
+if (Fp32Enabled || INT8MathEnabled) {
+  // Note that ALU_ACC_CTRL_INT8_math_enabled does _not_ cause 32-bit Dst datums to be
+  // written, even though integer "32" math elsewhere uses 32-bit Dst datums.
+  Use8bExponent = true;
+} else if (SrcAFmt in {FP32, TF32, BF16, BFP8, BFP4, BFP2, INT32, INT16}) {
+  Use8bExponent = true;
+} else {
+  Use8bExponent = false;
+}
+bool UseDst32b = (SrcAFmt == TF32);
 bool FlushDenormals = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
 
-if ((UseDst32b || UseDst32bLo) != (ConfigState.ALU_ACC_CTRL_Fp32_enabled ||
-                                   ConfigState.ALU_ACC_CTRL_INT8_math_enabled)) {
+if ((UseDst32b || UseDst32bLo) != (Fp32Enabled || INT8MathEnabled)) {
   if (UseDst32bLo && !UseDst32b) {
     // Data is written as below, but DstRowValid is updated at the wrong row (see below)
     NonContractualBehavior();
@@ -148,7 +149,7 @@ for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
 
 // Mark rows of Dst as valid. The width of the valid bits follows the configuration, whatever
 // width the move writes (see below), and columns that BLOCK_DEST_MOV skips make no difference.
-bool ValidIs32b = ConfigState.ALU_ACC_CTRL_Fp32_enabled || ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
+bool ValidIs32b = Fp32Enabled || INT8MathEnabled;
 if (!Move8Rows) {
   DstRowValid[ValidIs32b ? Adj32(FirstDstRow) : FirstDstRow] = true;
 } else {

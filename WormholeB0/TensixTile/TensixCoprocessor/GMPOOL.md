@@ -71,29 +71,30 @@ if (TTArchitecture == Blackhole) {
 }
 
 // Determine the data formats.
-// Note: Blackhole implied format behavior for SrcB not fully characterized
 uint4_t SrcAStyle, DstStyle;
 bool UseDst32b;
 uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
-uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB; // Read only by TruncateSrc, which only Wormhole applies
 if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
   SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
 }
-if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
-  SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
-}
+bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
+bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
 if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
-  UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
-  SrcAStyle = FP16;
-  DstStyle = FP16;
-  UseDst32b = false;
-} else if (ConfigState.ALU_ACC_CTRL_INT8_math_enabled) {
+  UnsupportedFunctionality(); // No known usage
+  // The instruction runs as if SrcAFmt and SrcBFmt were FP16 and neither Fp32_enabled nor INT8_math_enabled were set.
+  SrcAFmt = FP16;
+  SrcBFmt = FP16;
+  Fp32Enabled = false;
+  INT8MathEnabled = false;
+}
+if (INT8MathEnabled) {
   // With Fp32_enabled, integer "8" datums are ranked as if they were BF16.
-  SrcAStyle = ConfigState.ALU_ACC_CTRL_Fp32_enabled ? BF16 : INT8;
+  SrcAStyle = Fp32Enabled ? BF16 : INT8;
   DstStyle = INT32;
   UseDst32b = true;
 } else {
-  UseDst32b = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
+  UseDst32b = Fp32Enabled;
   if (SrcAFmt in {FP32, BF16, BFP8, BFP4, BFP2, INT32, INT16}) {
     SrcAStyle = BF16;
     DstStyle = UseDst32b ? TF32 : BF16; // With ArgMax, the index is returned in the low bits.
