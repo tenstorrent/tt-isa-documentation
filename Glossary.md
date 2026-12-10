@@ -13,7 +13,7 @@ such a change. Software must not rely on such behavior for correctness or compat
 
 Example:
 ```c
-if (register offset is invalid) {
+if (!IsValidRegisterOffset(Offset)) {
     NonContractualBehavior();
     return 0xFFFFFFFF; // value or behavior could change in future silicon
 }
@@ -67,7 +67,7 @@ value nondeterminism only and excludes hangs or physical damage.
 
 Example:
 ```c
-if (unsupported mode of operation) {
+if (IsUnsupportedMode(Mode)) {
     return UnpredictableValue(); // software must never depend on the value returned
 }
 ```
@@ -91,7 +91,7 @@ something which may appear to empirically work on silicon.
 
 Example:
 ```c
-if (feature that is incompletely validated) {
+if (IsIncompletelyValidated(Feature)) {
     UnsupportedFunctionality();
     // best known model/description of the feature may optionally follow
 }
