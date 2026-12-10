@@ -219,7 +219,7 @@ uint8_t Load8(uint32_t Addr) {
   bool no_swizzle = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].no_swizzle;
   if (no_swizzle) UnsupportedFunctionality(); // No known usage
   bool unsigned_int = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].unsigned_int;
-  Addr = (Addr - 0xFFBD8000) / 1;
+  Addr = (Addr - 0xFFBD8000) & 0x3FFF; // Address bit 14 is ignored: the window holds Dst16b twice.
   uint16_t Value16 = Dst16b[Addr / 16][Addr % 16];
   switch (fmt) {
   case 5: // int8_t   Dst16b[1024][16]
@@ -327,7 +327,7 @@ void Store8(uint32_t Addr, uint8_t Value) {
     UndefinedBehavior();
     break;
   }
-  Addr = (Addr - 0xFFBD8000) / 1;
+  Addr = (Addr - 0xFFBD8000) & 0x3FFF; // Address bit 14 is ignored: the window holds Dst16b twice.
   Dst16b[Addr / 16][Addr % 16] = Value16;
 }
 ```
