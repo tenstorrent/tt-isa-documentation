@@ -110,7 +110,16 @@ evidence requirements articulated for UndefinedBehavior above.
 ## TTArchitecture
 
 `TTArchitecture` is a pseudocode primitive that evaluates to a constant identifying the current
-silicon architecture. The currently-defined values are `Wormhole` and `Blackhole`.
+silicon architecture. Its values are enumerators, in this order:
+
+```c
+enum Architecture { Wormhole, Blackhole, Quasar };
+Architecture TTArchitecture; // A constant: the architecture the model runs on
+```
+
+Pseudocode may compare `TTArchitecture` with `==` and `!=`, and also with `<`, `<=`, `>` and `>=`, which
+compare architectures by that order. For example, `TTArchitecture >= Blackhole` holds on Blackhole and on
+Quasar.
 
 ## Fifo
 

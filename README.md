@@ -19,6 +19,9 @@ At the moment, two architectures are covered in this repository:
 > [!NOTE]
 > Wormhole B0 and Blackhole A0 share substantial implementation but are not identical. Behavioral assumptions from one architecture's documentation do not transfer automatically to the other.
 
+> [!NOTE]
+> Documentation of a third architecture, Quasar, is in progress. A page that describes Quasar says so near its top; more pages will follow.
+
 See also [ttsim](https://github.com/tenstorrent/ttsim), the official simulator and golden reference implementation of the Tenstorrent ISA.
 
 For what device code can reach on these architectures, and how to build secure systems around them, see [Security and Isolation at the System Level](SystemSecurity.md).
