@@ -68,7 +68,7 @@ void ReplayExpander() {
 }
 ```
 
-On Blackhole, a `REPLAY` with `Load` set and `Exec` clear is further restricted by the tracking of in-flight instructions pushed by RISCV T0 / T1 / T2; see [Push Tensix Instruction](../../../BlackholeA0/TensixTile/BabyRISCV/PushTensixInstruction.md).
+On Blackhole, a `REPLAY` with `Load` set and `Exec` clear is further restricted by the tracking of in-flight instructions pushed by RISCV T0 / T1 / T2; see [Push Tensix Instruction](../BabyRISCV/PushTensixInstruction.md).
 
 ## Performance
 
