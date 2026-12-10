@@ -33,10 +33,10 @@ TT_OP_UNPACR(/* u1 */ WhichUnpacker,
 
 ```c
 if (RowSearch || UseContextCounter || !MultiContextMode) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
 }
 if (ContextADC || ContextNumber) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
 }
 
 // Start by reading some configuration:
@@ -326,7 +326,7 @@ if (MultiContextMode && WhichUnpacker == 0) {
   }
 }
 if ((OutAddr & 15) || ((WhichUnpacker == 0) && (OutAddr < 64))) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
 }
 if (ConfigState.THCON_SEC[WhichUnpacker].Unpack_Src_Reg_Set_Upd) {
   UnsupportedFunctionality(); // No known usage
@@ -344,7 +344,7 @@ if (DiscontiguousInputRows || WhichUnpacker == 1) {
   ColShift = ConfigState.THCON_SEC[WhichUnpacker].REG2_Shift_amount_cntx[WhichContext & 3];
 }
 if (UpsampleZeroes || UpsampleInterleave || ColShift) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
 }
 if ((OutAddr & 15) && WhichUnpacker == 0 && !UnpackToDst && InputNumDatums != UINT32_MAX) {
   // From partway into a row, a run whose SrcA rows reach the next group of 16 (output rows 3 and 4, 19 and 20, ...)
@@ -399,7 +399,7 @@ if (UnpackToDst) {
   }
 } else {
   if (!ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
-    UnsupportedFunctionality(); // No known usage
+    NonContractualBehavior(); // No known usage
   }
 }
 

@@ -2,7 +2,7 @@
 
 **Summary:** Set either all or half of `SrcA` or `SrcB` (or both) to `0` or floating-point negative infinity (`SrcA` only, and Wormhole only).
 
-Only two forms are supported: clearing both banks of both `SrcA` and `SrcB` (`BothBanks` alone), and clearing the Matrix Unit's current bank of `SrcA` and/or `SrcB` (`SingleBankMatrixUnit` alone). Every other form, including `NegativeInfSrcA`, is `UnsupportedFunctionality`.
+Only two forms are supported: clearing both banks of both `SrcA` and `SrcB` (`BothBanks` alone), and clearing the Matrix Unit's current bank of `SrcA` and/or `SrcB` (`SingleBankMatrixUnit` alone). Every other form, including `NegativeInfSrcA`, is `NonContractualBehavior`.
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
@@ -23,10 +23,10 @@ TT_ZEROSRC(/* bool */ NegativeInfSrcA,
 ## Functional model
 
 ```c
-if (NegativeInfSrcA) UnsupportedFunctionality(); // No known usage
-if (!ClearSrcA && !ClearSrcB) UnsupportedFunctionality(); // Clears nothing: most likely a software bug
-if (BothBanks && (SingleBankMatrixUnit || !ClearSrcA || !ClearSrcB)) UnsupportedFunctionality(); // No known usage
-if (!BothBanks && !SingleBankMatrixUnit) UnsupportedFunctionality(); // No known usage
+if (NegativeInfSrcA) NonContractualBehavior(); // No known usage
+if (!ClearSrcA && !ClearSrcB) NonContractualBehavior(); // Clears nothing: most likely a software bug
+if (BothBanks && (SingleBankMatrixUnit || !ClearSrcA || !ClearSrcB)) NonContractualBehavior(); // No known usage
+if (!BothBanks && !SingleBankMatrixUnit) NonContractualBehavior(); // No known usage
 
 // Determine what to clear.
 bool ClearSrcABank[2] = {false, false};

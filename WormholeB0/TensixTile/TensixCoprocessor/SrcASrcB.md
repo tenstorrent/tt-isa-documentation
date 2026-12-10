@@ -73,7 +73,7 @@ A bank's implied format is written when the bank is given to the Matrix Unit (FP
 * By `UNPACR` with `FlipSrc`: that `UNPACR`'s output data format.
 * By an [`UNPACR_NOP`](../../../BlackholeA0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) that clears the bank and gives it: the unpacker's configured output data format at that `UNPACR_NOP`, or its configured input data format when that is BFP4, BFP4a, BFP2 or BFP2a.
 * By the `UNPACR_NOP` flavor that only gives the bank (clear-to-one with clear-to-one format 3): `LastOutDataFormat` of that unpacker.
-* By [`SETDVALID`](SETDVALID.md) (`UnsupportedFunctionality` on Blackhole): `LastOutDataFormat` of that unpacker, as for the `UNPACR_NOP` flavor above. `SETDVALID` does not wait for an `UNPACR` already sent to the unpacker to finish, though, and if one is still running the format is an `UnpredictableValue()`: that `UNPACR`'s or the previous one's.
+* By [`SETDVALID`](SETDVALID.md) (`NonContractualBehavior` on Blackhole): `LastOutDataFormat` of that unpacker, as for the `UNPACR_NOP` flavor above. `SETDVALID` does not wait for an `UNPACR` already sent to the unpacker to finish, though, and if one is still running the format is an `UnpredictableValue()`: that `UNPACR`'s or the previous one's.
 
 So the format given with a bank by `SETDVALID` or the give-only `UNPACR_NOP` comes from whichever `UNPACR` that unpacker ran last, not from the bank's own data: a later change to the configured formats, an `UNPACR_NOP` that clears the bank, or an earlier `UNPACR` to the same bank doesn't affect it. [`CLEARDVALID`](CLEARDVALID.md) with its reset bit sets every bank's implied format to `FP32` and leaves `LastOutDataFormat` alone.
 

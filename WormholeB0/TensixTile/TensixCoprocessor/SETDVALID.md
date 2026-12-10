@@ -2,7 +2,7 @@
 
 **Summary:** The `SrcA` and/or `SrcB` banks currently being used by the Unpackers are given to the [Matrix Unit (FPU)](MatrixUnit.md), and then the relevant Unpacker(s) are prepared for writing to the other `SrcA` and/or `SrcB` bank.
 
-On Blackhole, this instruction is `UnsupportedFunctionality` and its use is strongly discouraged: the implied data format it gives each bank is not tied to the bank's data. It is the output data format of the most recent `UNPACR` the bank's unpacker executed, which may have written the other bank or `Dst` (see [implied data format](SrcASrcB.md#implied-data-format-blackhole-only)). [`UNPACR_NOP`](UNPACR_NOP.md) is the alternative.
+On Blackhole, this instruction is `NonContractualBehavior`: the implied data format it gives each bank is not tied to the bank's data. It is the output data format of the most recent `UNPACR` the bank's unpacker executed, which may have written the other bank or `Dst` (see [implied data format](SrcASrcB.md#implied-data-format-blackhole-only)). [`UNPACR_NOP`](UNPACR_NOP.md) is the alternative.
 
 See also [`CLEARDVALID`](CLEARDVALID.md).
 
@@ -23,7 +23,7 @@ TT_SETDVALID(((/* bool */ FlipSrcB) << 1) +
 
 ```c
 if (TTArchitecture == Blackhole) {
-  UnsupportedFunctionality(); // No known usage; UNPACR_NOP is recommended as an alternative
+  NonContractualBehavior(); // No known usage; UNPACR_NOP is recommended as an alternative
 }
 if (FlipSrcA) {
   if (Unpackers[0].WroteDst) {

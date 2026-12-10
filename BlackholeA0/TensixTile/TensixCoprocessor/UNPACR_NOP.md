@@ -27,8 +27,11 @@ if (Mode != 1) {
 if (StreamId != 0 || MsgClrCnt != 0) {
   UnsupportedFunctionality(); // Only meaningful with other modes; no known usage
 }
+if (ClearValue == 2 && ClrTo1FmtCtrl == 3) {
+  UnsupportedFunctionality(); // Not a clear; see below
+}
 if (ClearValue >= 2 || ClrTo1FmtCtrl != 0) {
-  UnsupportedFunctionality(); // 2 clears to one, 3 to a value held in a register; see below
+  NonContractualBehavior(); // 2 clears to one, 3 to a value held in a register; see below
 }
 if (WhichUnpacker == 1 && ClearValue == 1) {
   UnsupportedFunctionality(); // Clearing SrcB to negative infinity; no known usage
@@ -75,7 +78,7 @@ The clear covers the whole bank, whatever the unpacker's X counter range (`SETAD
 
 ## Clearing to one or to a register value
 
-`ClearValue` values of 2 and 3, and a nonzero `ClrTo1FmtCtrl`, are `UnsupportedFunctionality`, but the hardware's behavior is as follows. The value is written in one of four formats, picked by `ClearFmt`:
+`ClearValue` values of 2 and 3, and a nonzero `ClrTo1FmtCtrl`, are `NonContractualBehavior`. The hardware's behavior is as follows. The value is written in one of four formats, picked by `ClearFmt`:
 
 ```c
 uint4_t InFmt = ConfigState.THCON_SEC[WhichUnpacker].REG0_TileDescriptor.InDataFormat;
@@ -97,7 +100,7 @@ if (ClearFmt == INT8) {
 
 `WriteSrcTF32`, `WriteSrcFP16` and `WriteSrcBF16` are as in [`UNPACR`](../../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_Regular.md); `WriteSrcInt8` stores sign and magnitude (or, when `Unsigned`, an 8-bit magnitude) in the low mantissa bits, with exponent 16 when the magnitude is nonzero and 0 otherwise. `Reg` and `Unsigned` are read when the clear happens, after its wait; the formats when the unpacker accepts the instruction.
 
-`ClrTo1FmtCtrl` has no effect on the value; the value 3 together with `ClearValue` 2 turns the instruction into something other than a clear, not described here. `ClearValue` 2 and 3 on unpacker 0 also leave the hazard described under "Clearing both banks" armed.
+`ClrTo1FmtCtrl` has no effect on the value; the value 3 together with `ClearValue` 2 turns the instruction into something other than a clear, not described here, which is `UnsupportedFunctionality`. `ClearValue` 2 and 3 on unpacker 0 also leave the hazard described under "Clearing both banks" armed.
 
 ## Clearing both banks
 
