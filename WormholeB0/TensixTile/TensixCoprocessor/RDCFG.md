@@ -17,14 +17,20 @@ TT_RDCFG(/* u6 */ ResultReg, /* u11 */ CfgIndex)
 ## Functional model
 
 ```c
+uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 if (CfgIndex >= (CFG_STATE_SIZE*4)) {
   NonContractualBehavior {
-    GPRs[CurrentThread][ResultReg] = 0; // Current silicon reads 0 (not architecturally guaranteed)
+    if (TTArchitecture == Blackhole) {
+      // Current silicon uses only the low 8 bits of CfgIndex, and reads 0 where that is still
+      // out of bounds (not architecturally guaranteed)
+      CfgIndex &= 0xFF;
+      GPRs[CurrentThread][ResultReg] = CfgIndex < (CFG_STATE_SIZE*4) ? Config[StateID][CfgIndex] : 0;
+    } else {
+      GPRs[CurrentThread][ResultReg] = 0; // Current silicon reads 0 (not architecturally guaranteed)
+    }
     return;
   }
 }
-
-uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 GPRs[CurrentThread][ResultReg] = Config[StateID][CfgIndex];
 ```
 
@@ -32,8 +38,16 @@ Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in 
 
 ## Performance
 
-This instruction requires at least two cycles to execute, and then additional cycles if there is contention for GPR writes. The issuing thread is blocked for the entire duration, though there is pipelining within the Configuration Unit allowing _other_ threads to start other Configuration Unit instructions during `RDCFG`'s subsequent cycles.
+This instruction requires at least two cycles to execute, and then additional cycles if there is contention for GPR writes.
+
+On Wormhole, the issuing thread is blocked for the entire duration, though there is pipelining within the Configuration Unit allowing _other_ threads to start other Configuration Unit instructions during `RDCFG`'s subsequent cycles.
+
+On Blackhole, assuming no contention, it is fully pipelined, so an `RDCFG` instruction can be started every cycle. The issuing thread is not blocked, so it can potentially start its next instructions (of any kind) during `RDCFG`'s subsequent cycles.
 
 ## Instruction scheduling
 
-Due to a hardware bug, if multiple threads issue `RDCFG` instructions on the same cycle, then one of those instructions will execute but the others will be silently dropped. Accordingly, if software uses `RDCFG`, it must ensure that it does not do so from multiple threads simultaneously.
+On Wormhole, due to a hardware bug, if multiple threads issue `RDCFG` instructions on the same cycle, then one of those instructions will execute but the others will be silently dropped. Accordingly, if software uses `RDCFG`, it must ensure that it does not do so from multiple threads simultaneously.
+
+On Blackhole, software must ensure that the instruction(s) immediately after `RDCFG` are not trying to consume the GPR written by the `RDCFG` instruction. In _most_ cases, this applies to the one instruction after `RDCFG`, but it can apply to more than one instruction if there is contention for the GPR write. After issuing one or more `RDCFG` instructions, software is encouraged to use `STALLWAIT` to wait for the Configuration Unit to no longer be busy.
+
+On Blackhole, software must also ensure that no [Scalar Unit (ThCon)](ScalarUnit.md) instruction which writes the same GPR is still executing when `RDCFG` starts, for example by placing a `STALLWAIT` with condition C0 and block mask B7 between the two. The thread can start `RDCFG` while an earlier `ADDDMAREG`, `SUBDMAREG`, `MULDMAREG`, `BITWOPDMAREG`, `SHIFTDMAREG` or `CMPDMAREG` is still executing, and the Scalar Unit's write to the GPR can then land after `RDCFG`'s, so the GPR ends up holding the Scalar Unit's result rather than the configuration value. Inserting NOPs is not a reliable alternative.
