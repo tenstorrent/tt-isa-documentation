@@ -130,21 +130,41 @@ Context `Ctx` reads these fields:
 
 ### `RowPadZero`
 
-`RowPadZero` pads the packed data with zero datums. Its low two bits say when an instruction pads, and its high bit says what:
+`RowPadZero` pads the packed data with zero datums. Its low two bits say when an instruction pads, and its high bit says what: each row to 16 datums, or a running count of datums to a multiple of 16:
 
-|`RowPadZero & 3`|The instruction pads|
-|---|---|
-|`0`|Never|
-|`1`|Always|
-|`2`|When `Concat` is `false` or `Last` is `true` (a `PACR` with `Last` set always has `Concat` cleared)|
-|`3`|When `Last` is `true`|
+```c
+uint3_t Rpz = CurrentInstruction.RowPadZero;
+bool Pads;
+switch (Rpz & 3) {
+case 0: Pads = false; break;
+case 1: Pads = true; break;
+case 2: Pads = !CurrentInstruction.Concat || CurrentInstruction.Last; break; // a PACR with Last set always has Concat cleared
+case 3: Pads = CurrentInstruction.Last; break;
+}
 
-* `RowPadZero & 4` clear: each row the instruction packs (one per enabled read interface) is followed by zero datums up to 16 datums. With an ADC X range of 3 to 7, for example, each row packs its five datums and then eleven zeros. For a BFP output format, the row's datums occupy the first positions of its block and the zeros the rest.
-* `RowPadZero & 4` set: after all of the instruction's rows, the packer adds zero datums up to the next multiple of 16 of a running count. The count is of every datum the packer has packed since reset or since the last such padding, in every `PACR` and every tile, padding included, so it carries over from one tile to the next. When the count is already a multiple of 16, no zeros are added, with one exception: on a `PACR` with `Last` set whose tile so far (padding included) amounts to a multiple of 128 bytes of `In_data_format` data, counting a datum of an 8-bit or BFP format as 2 bytes, the packer adds 128 bytes' worth of zero datums (32 datums of 32 bits, or 64 of the others).
+// After each row the instruction packs (one per enabled read interface), D being the number of datums the row packed:
+if (Pads && !(Rpz & 4)) {
+  CurrentPacker.PackZeroDatums(16 - D);
+}
+
+// After all of the instruction's rows:
+if (Pads && (Rpz & 4)) {
+  unsigned N = 0;
+  if (CurrentPacker.RunningCount % 16 != 0) {
+    N = 16 - CurrentPacker.RunningCount % 16;
+  } else if (CurrentInstruction.Last && CurrentPacker.TileInputBytes % 128 == 0) {
+    N = 128 / BytesPerDatum; // 32 datums of 32 bits, or 64 of the others
+  }
+  CurrentPacker.PackZeroDatums(N);
+  CurrentPacker.RunningCount = 0;
+}
+```
+
+With an ADC X range of 3 to 7, for example, each row packs its five datums and then eleven zeros. For a BFP output format, a row's datums occupy the first positions of its block and the zeros the rest. `RunningCount` counts every datum the packer has packed since reset or since the last padding to a multiple of 16, in every `PACR` and every tile, padding included, so it carries over from one tile to the next. `TileInputBytes` counts the datums of the tile so far, padding included, at `BytesPerDatum` each: 4 for an `In_data_format` of FP32, TF32 or INT32, and 2 for the others, a datum of an 8-bit or BFP format included.
 
 The padding datums go through the rest of the packer as datums read from `Dst` with a value of zero would: they are converted to `Out_data_format`, and they count as part of the tile for the end-of-tile rules above (the completion of a 32-byte unit and the groups of 128 bytes). Padding does not change which `Dst` rows are read or the tile position used for edge masking.
 
-The following are not yet characterized: `RowPadZero` with `ZeroWrite`, and whether the datums of a `PACR` with `ZeroWrite` count toward the running count; `RowPadZero & 4` with a BFP `Out_data_format`; and padding rows of 32-bit datums (an `In_data_format` of FP32, TF32 or INT32) whose X range starts at 12 or later.
+The following are not yet characterized: `RowPadZero` with `ZeroWrite` or with [downsampling](Packers/Downsampling.md), and whether the datums of a `PACR` with `ZeroWrite` count toward the running count; `RowPadZero & 4` with a BFP `Out_data_format`; and padding rows of 32-bit datums (an `In_data_format` of FP32, TF32 or INT32) whose X range starts at 12 or later.
 
 ### Output held until the next `PACR`
 
