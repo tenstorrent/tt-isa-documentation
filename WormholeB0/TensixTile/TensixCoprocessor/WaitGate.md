@@ -10,7 +10,23 @@ The Tensix frontend contains one so-called Wait Gate per Tensix thread. It is th
 
 > (†) The other side of [`SrcA` and `SrcB`](SrcASrcB.md) `AllowedClient` is [Unpackers](Unpackers/README.md): unlike Matrix Unit (FPU) instructions, [`UNPACR`](UNPACR.md) can _start_ executing regardless of `AllowedClient`, but then waits mid way through execution for `AllowedClient` to be appropriate.
 
-Most of these reasons are fairly self-explanatory, with the exception being [`STALLWAIT`](STALLWAIT.md) and [`SEMWAIT`](SEMWAIT.md). The functional model for these instructions assigns to `WaitGate[CurrentThread].LatchedWaitInstruction`. Logic within the Wait Gate then inspects this state every cycle, where `Instruction` is the instruction wanting to pass through `WaitGate[CurrentThread]`:
+Most of these reasons are fairly self-explanatory, with the exception being [`STALLWAIT`](STALLWAIT.md) and [`SEMWAIT`](SEMWAIT.md). The functional model for these instructions assigns to `WaitGate[CurrentThread].LatchedWaitInstruction`, which holds the fields of the wait instruction:
+```c
+struct LatchedWaitInstruction {
+  uint8_t Opcode = NOP;   // STALLWAIT, SEMWAIT or (Blackhole) STREAMWAIT, or NOP when no wait is latched
+  uint9_t BlockMask;
+  uint15_t ConditionMask; // On Blackhole, STALLWAIT's condition mask is 13 bits
+  uint8_t SemaphoreMask;  // SEMWAIT
+  uint32_t TargetValue;   // Blackhole STREAMWAIT
+  uint2_t StreamSelect;   // Blackhole STREAMWAIT
+};
+
+struct {
+  struct LatchedWaitInstruction LatchedWaitInstruction;
+} WaitGate[3]; // Indexed by thread
+```
+
+Logic within the Wait Gate then inspects this state every cycle, where `Instruction` is the instruction wanting to pass through `WaitGate[CurrentThread]`:
 ```c
 auto& Wait = WaitGate[CurrentThread].LatchedWaitInstruction;
 if (Wait.Opcode != NOP) {
