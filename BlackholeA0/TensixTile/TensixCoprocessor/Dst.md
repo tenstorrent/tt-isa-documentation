@@ -154,8 +154,7 @@ uint32_t Load32(uint32_t Addr) {
   Addr = (Addr - 0xFFBD8000) / 4;
   uint32_t Value = Dst32b[Addr / 16][Addr % 16];
   if (!no_swizzle) {
-    // Convert from Dst32b bit layout to CPU bit layout.
-    Value = (Value & 0x8000ffff) | ((Value & 0x7f000000) >> 8) | ((Value & 0x00ff0000) << 7);
+    Value = DstDecodeFP32(Value); // Dst32b bit layout to CPU bit layout
   }
   switch (fmt) {
   case 0: // float    Dst32b[ 512][16]
@@ -187,14 +186,12 @@ uint16_t Load16(uint32_t Addr) {
   switch (fmt) {
   case 2: // __fp16   Dst16b[1024][16]
     if (!no_swizzle) {
-      // Convert from Dst16b FP16 bit layout to CPU bit layout.
-      Value = (Value & 0x8000) | ((Value & 0x7fe0) >> 5) | ((Value & 0x001f) << 10);
+      Value = DstDecodeFP16(Value); // Dst16b FP16 bit layout to CPU bit layout
     }
     break;
   case 3: // __bf16   Dst16b[1024][16]
     if (!no_swizzle) {
-      // Convert from Dst16b BF16 bit layout to CPU bit layout.
-      Value = (Value & 0x8000) | ((Value & 0x7f00) >> 8) | ((Value & 0x00ff) << 7);
+      Value = DstDecodeBF16(Value); // Dst16b BF16 bit layout to CPU bit layout
     }
     break;
   case 4: // int16_t  Dst16b[1024][16]
@@ -263,8 +260,7 @@ void Store32(uint32_t Addr, uint32_t Value) {
     break;
   }
   if (!no_swizzle) {
-    // Convert from CPU bit layout to Dst32b bit layout.
-    Value = (Value & 0x8000ffff) | ((Value & 0x7f800000) >> 7) | ((Value & 0x007f0000) << 8);
+    Value = DstEncodeFP32(Value); // CPU bit layout to Dst32b bit layout
   }
   Addr = (Addr - 0xFFBD8000) / 4;
   Dst32b[Addr / 16][Addr % 16] = Value;
@@ -280,14 +276,12 @@ void Store16(uint32_t Addr, uint16_t Value) {
   switch (fmt) {
   case 2: // __fp16   Dst16b[1024][16]
     if (!no_swizzle) {
-      // Convert from CPU bit layout to Dst16b FP16 bit layout.
-      Value = (Value & 0x8000) | ((Value & 0x7c00) >> 10) | ((Value & 0x03ff) << 5);
+      Value = DstEncodeFP16(Value); // CPU bit layout to Dst16b FP16 bit layout
     }
     break;
   case 3: // __bf16   Dst16b[1024][16]
     if (!no_swizzle) {
-      // Convert from CPU bit layout to Dst16b BF16 bit layout.
-      Value = (Value & 0x8000) | ((Value & 0x7f80) >> 7) | ((Value & 0x007f) << 8);
+      Value = DstEncodeBF16(Value); // CPU bit layout to Dst16b BF16 bit layout
     }
     break;
   case 4: // int16_t  Dst16b[1024][16]
