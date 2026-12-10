@@ -1,8 +1,11 @@
 # `SFPSHFT` (Vectorized bitwise shift)
 
-**Summary:** Performs lanewise bitwise (logical) shift left or right on a vector of 32-bit unsigned integers. There is no instruction for performing arithmetic right shift; software needs to construct this from a sequence of instructions if it requires it.
+**Summary:** Performs lanewise bitwise shift left or arithmetic shift right or bitwise shift right on a vector of 32-bit integers. On Wormhole there is no arithmetic right shift: the instruction shifts 32-bit unsigned integers left or right, and software needs to construct an arithmetic right shift from a sequence of instructions if it requires it.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
+
+> [!TIP]
+> Compared to Wormhole, the major upgrades to `SFPSHFT` in Blackhole are the `SFPSHFT_MOD1_ARITHMETIC` and `SFPSHFT_MOD1_ARG_IMM_USE_VC` modifiers.
 
 ## Syntax
 
@@ -17,19 +20,34 @@ TT_SFPSHFT(/* i12 */ (Imm12 & 0xfff), /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
-if (Mod1 > 1) { // Reserved instruction modifiers
+if (TTArchitecture == Wormhole ? Mod1 > 1 : (Mod1 > 7 || Mod1 == 4 || Mod1 == 6)) { // Reserved instruction modifiers
   NonContractualBehavior();
-  Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)
+  if (TTArchitecture == Wormhole) {
+    Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)
+  } else if ((Mod1 == 4) || (Mod1 == 6)) {
+    Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed)
+  } else {
+    Mod1 &= 7; // Current silicon behavior (not architecturally guaranteed)
+  }
 }
 unsigned VB = VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
-      int32_t ShiftAmount = (Mod1 & SFPSHFT_MOD1_ARG_IMM) ? Imm12 : LReg[VC].i32;
+      uint32_t x = LReg[VB].u32;
+      int32_t ShiftAmount = LReg[VC].i32;
+      if (Mod1 & SFPSHFT_MOD1_ARG_IMM) {
+        if (Mod1 & SFPSHFT_MOD1_ARG_IMM_USE_VC) { // Never set on Wormhole
+          x = (uint32_t)ShiftAmount;
+        }
+        ShiftAmount = Imm12;
+      }
       if (ShiftAmount >= 0) {
-        LReg[VD].u32 = LReg[VB].u32 << (ShiftAmount & 31);
+        LReg[VD].u32 = x << (ShiftAmount & 31);
+      } else if (Mod1 & SFPSHFT_MOD1_ARITHMETIC) { // Never set on Wormhole
+        LReg[VD].i32 = (int32_t)x >> ((-ShiftAmount) & 31);
       } else {
-        LReg[VD].u32 = LReg[VB].u32 >> ((-ShiftAmount) & 31);
+        LReg[VD].u32 = x >> ((-ShiftAmount) & 31);
       }
     }
   }
@@ -38,5 +56,7 @@ if (VD < 8 || VD == 16) {
 
 Supporting definitions:
 ```c
-#define SFPSHFT_MOD1_ARG_IMM 1
+#define SFPSHFT_MOD1_ARG_IMM        1
+#define SFPSHFT_MOD1_ARITHMETIC     2 // Blackhole only
+#define SFPSHFT_MOD1_ARG_IMM_USE_VC 4 // Blackhole only
 ```
