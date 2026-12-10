@@ -22,19 +22,13 @@ TT_SFPPOPC(0, 0, /* u4 */ VD, /* u4 */ Mod1)
 ```c
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
-    // Peek at stack top.
+    // Peek at stack top (false and false when the stack is empty).
     if (FlagStack.Size() > 8) {
       NonContractualBehavior {
         // Only reached after a push onto a full stack or a pop from an empty one; see FlagStack.
       }
     }
-    FlagStackEntry Top;
-    if (FlagStack.IsEmpty()) {
-      Top.UseLaneFlagsForLaneEnable = false;
-      Top.LaneFlags = false;
-    } else {
-      Top = FlagStack.Top();
-    }
+    FlagStackEntry Top = FlagStack.Top();
 
     if (Mod1 == 0) {
       // Plain pop from stack.

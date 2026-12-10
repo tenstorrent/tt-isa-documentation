@@ -128,7 +128,10 @@ struct {
 
   bool IsEmpty() { return Ptr == 0; }
   unsigned Size() { return Ptr; }
-  FlagStackEntry Top() { return Entries[(Ptr + 7) % 8]; }       // Not used when Ptr == 0
+  FlagStackEntry Top() {
+    if (Ptr == 0) return {.LaneFlags = false, .UseLaneFlagsForLaneEnable = false};
+    return Entries[(Ptr + 7) % 8];
+  }
   void Push(FlagStackEntry e) { Entries[Ptr % 8] = e; Ptr += 1; } // Ptr == 15 wraps to 0
   void Pop() { Ptr -= 1; }                                        // Ptr == 0 wraps to 15
 } FlagStack[32];
