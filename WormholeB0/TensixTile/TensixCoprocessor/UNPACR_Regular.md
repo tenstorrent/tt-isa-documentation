@@ -71,7 +71,10 @@ if (MultiContextMode) {
   IsUncompressed = ConfigDescriptor.IsUncompressed;
 }
 if (!IsUncompressed) {
-  UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+  UnsupportedFunctionality(); // No known usage
+  // A tile laid out as the model below reads it hangs the unpacker when the whole row is read (X from 0 to XDim - 1)
+  // or with RowSearch, and a read of part of a row writes fewer datums than the model below says.
+  UndefinedBehavior();
 }
 
 uint16_t XDim;
