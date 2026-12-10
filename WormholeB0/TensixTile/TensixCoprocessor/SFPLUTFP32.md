@@ -153,13 +153,13 @@ Note that `Lut16ToFp32` interprets some bit patterns in a way which matches IEEE
 
 ## IEEE754 conformance / divergence
 
-The evaluation of `float d = a * b + c;` is as per `SFPMAD` ([Wormhole](SFPMAD.md#ieee754-conformance--divergence), [Blackhole](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#ieee754-conformance--divergence)).
+The evaluation of `float d = a * b + c;` is as per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
 
 ## Instruction scheduling
 
 On Wormhole, if `SFPLUTFP32` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPLUTFP32`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
 
-On Blackhole, as per [`SFPMAD` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling).
+On Blackhole, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
 
 On Blackhole, for the purpose of computing the result, the `Mod1` field from the instruction encoding is used. However, for the purpose of automatic instruction scheduling, the `Mod1Mirror` field from the instruction encoding is used, and furthermore only the `SFPLUTFP32_MOD1_INDIRECT_VD` bit therein is used. The implications for the automatic stalling logic are:
 * When `SFPLUTFP32_MOD1_INDIRECT_VD` is set in `Mod1Mirror`: the stalling logic conservatively assumes that `SFPLUTFP32` reads from every `LReg` and writes to every `LReg`.

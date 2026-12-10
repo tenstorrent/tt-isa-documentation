@@ -84,4 +84,4 @@ uint32_t Mul24ShiftAdd(uint32_t p_m, uint32_t z) {
 
 ## Instruction scheduling
 
-As per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
+As per [`SFPMAD`](../../../WormholeB0/TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling).

@@ -2,7 +2,7 @@
 
 The [`fma.c`](fma.c) file contains three functions:
 1. `fma_model_ieee`: A software implementation of FP32 fused multiply-add ("FMA") which is compliant with IEEE754.
-2. `fma_model_bh`: A software implementation of FP32 fused multiply-add ("FMA") which matches the behavior of Blackhole Baby RISCV `fma.s` family of instructions and Blackhole Tensix Vector Unit (SFPU) [`SFPMAD`](../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md) family of instructions.
+2. `fma_model_bh`: A software implementation of FP32 fused multiply-add ("FMA") which matches the behavior of Blackhole Baby RISCV `fma.s` family of instructions and Blackhole Tensix Vector Unit (SFPU) [`SFPMAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPMAD.md) family of instructions.
 3. `fma_model_wh`: A software implementation of FP32 fused multiply-add ("FMA") which matches the behavior of Wormhole Tensix Vector Unit (SFPU) [`SFPMAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPMAD.md) family of instructions.
 
 Note that these functions do not model the Tensix Matrix Unit (FPU) instructions.

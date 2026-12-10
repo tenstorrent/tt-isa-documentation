@@ -92,10 +92,10 @@ Note that the 256 possible values of `Lut8ToFp32` are:
 
 ## IEEE754 conformance / divergence
 
-The evaluation of `a * b + c` is as per `SFPMAD` ([Wormhole](SFPMAD.md#ieee754-conformance--divergence), [Blackhole](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#ieee754-conformance--divergence)).
+The evaluation of `a * b + c` is as per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
 
 ## Instruction scheduling
 
 On Wormhole, if `SFPLUT` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPLUT`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
 
-On Blackhole, as per [`SFPMAD` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling).
+On Blackhole, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).

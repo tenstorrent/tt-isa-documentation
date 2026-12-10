@@ -12,7 +12,7 @@ The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-p
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
 <tr><td><a href="SFPADDI.md"><code>SFPADDI</code></a></td><td>1</td><td>2 cycles</td><td><code>VD += BF16ToFP32(Imm16)</code></td></tr>
 <tr><td><a href="SFPADD.md"><code>SFPADD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD =      VB + VC</code><br/>Blackhole: <code>VD =      ±VB ± VC</code></td></tr>
-<tr><td><a href="SFPMAD.md"><code>SFPMAD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB + VC</code><br/><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md">Blackhole</a>: <code>VD = VA * ±VB ± VC</code></td></tr>
+<tr><td><a href="SFPMAD.md"><code>SFPMAD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB + VC</code><br/>Blackhole: <code>VD = VA * ±VB ± VC</code></td></tr>
 <tr><td><a href="SFPMUL.md"><code>SFPMUL</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB</code><br/>Blackhole: <code>VD = VA * ±VB</code></td></tr>
 <tr><td><a href="SFPMULI.md"><code>SFPMULI</code></a></td><td>1</td><td>2 cycles</td><td><code>VD *= BF16ToFP32(Imm16)</code></td></tr>
 <tr><td><a href="SFPLUT.md"><code>SFPLUT</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = Lut8ToFp32(LReg[i] &gt;&gt; 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[i])</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
