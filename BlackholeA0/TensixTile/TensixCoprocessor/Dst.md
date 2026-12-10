@@ -221,21 +221,24 @@ uint8_t Load8(uint32_t Addr) {
   bool unsigned_int = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].unsigned_int;
   Addr = (Addr - 0xFFBD8000) & 0x3FFF; // Address bit 14 is ignored: the window holds Dst16b twice.
   uint16_t Value16 = Dst16b[Addr / 16][Addr % 16];
+  uint8_t Value;
   switch (fmt) {
   case 5: // int8_t   Dst16b[1024][16]
     if (no_swizzle || unsigned_int) {
-      // Return low eight bits of Integer "8" magnitude.
-      return (Value16 >> 5) & 0xff;
+      // Low eight bits of Integer "8" magnitude.
+      Value = (Value16 >> 5) & 0xff;
     } else {
       // Unwrap Integer "8" to sign bit and low seven bits of magnitude, then
       // convert from sign-magnitude to two's complement (-0 becomes +0).
       uint8_t Mag = (Value16 >> 5) & 0x7f;
-      return Value16 & 0x8000 ? -Mag : Mag;
+      Value = Value16 & 0x8000 ? -Mag : Mag;
     }
+    break;
   default:
     UndefinedBehavior();
     break;
   }
+  return Value;
 }
 
 void Store32(uint32_t Addr, uint32_t Value) {
