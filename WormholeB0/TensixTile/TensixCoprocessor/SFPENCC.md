@@ -18,9 +18,8 @@ TT_SFPENCC(/* u2 */ Imm2, 0, /* u4 */ VD, /* u4 */ Mod1)
 
 ```c
 if (Mod1 & 4) { // Reserved instruction modifier
-  NonContractualBehavior {
-    Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed)
-  }
+  NonContractualBehavior();
+  Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed)
 }
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {

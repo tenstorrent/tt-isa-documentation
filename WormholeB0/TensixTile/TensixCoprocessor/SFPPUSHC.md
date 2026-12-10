@@ -30,27 +30,24 @@ lanewise {
       // Plain push to stack.
       if (FlagStack.Size() >= 8) {
         // Software should avoid using `Mod1 == 0` when the stack is full.
-        NonContractualBehavior {
-          // The push below overwrites entry Size() % 8 and leaves Size() above 8.
-        }
+        NonContractualBehavior();
+        // The push below overwrites entry Size() % 8 and leaves Size() above 8.
       }
       FlagStack.Push({LaneFlags, UseLaneFlagsForLaneEnable});
     } else if (TTArchitecture == Wormhole) { // Reserved instruction modifiers
-      NonContractualBehavior {
-        // Current silicon behavior (not architecturally guaranteed): nothing is pushed and
-        // FlagStack.Size() is unchanged, but the entry at index FlagStack.Size() % 8 is
-        // overwritten (the bottom entry if the stack is full; otherwise an entry above the top,
-        // which nothing reads before a push overwrites it again), and Mod1 == 13 also does
-        // LaneFlags = !LaneFlags.
-      }
+      NonContractualBehavior();
+      // Current silicon behavior (not architecturally guaranteed): nothing is pushed and
+      // FlagStack.Size() is unchanged, but the entry at index FlagStack.Size() % 8 is
+      // overwritten (the bottom entry if the stack is full; otherwise an entry above the top,
+      // which nothing reads before a push overwrites it again), and Mod1 == 13 also does
+      // LaneFlags = !LaneFlags.
     } else { // Blackhole
       // Replace or mutate top of stack.
       if (FlagStack.IsEmpty() || FlagStack.Size() > 8) {
         // Software should avoid using `Mod1 != 0` when the stack is empty.
         // (Size() above 8 is only reached after an earlier NonContractualBehavior.)
-        NonContractualBehavior {
-          // An empty stack's Top() reads as false, and the replacement below writes entry 7.
-        }
+        NonContractualBehavior();
+        // An empty stack's Top() reads as false, and the replacement below writes entry 7.
       }
       FlagStackEntry Top = FlagStack.Top();
       if (Mod1 <= 12) {

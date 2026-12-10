@@ -56,9 +56,8 @@ On Blackhole:
 
 ```c
 if (Mod1 > SFPSHFT2_MOD1_SHFT_IMM) { // Mod1 7 - 15
-  NonContractualBehavior {
-    Mod1 = SFPSHFT2_MOD1_SHFT_LREG; // Current silicon behavior (not architecturally guaranteed)
-  }
+  NonContractualBehavior();
+  Mod1 = SFPSHFT2_MOD1_SHFT_LREG; // Current silicon behavior (not architecturally guaranteed)
 }
 switch (Mod1) {
 case SFPSHFT2_MOD1_COPY4: // (Mod1 == 0)

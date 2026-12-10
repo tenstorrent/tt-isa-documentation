@@ -19,9 +19,8 @@ TT_SFPADDI(/* u16 */ Imm16, /* u4 */ VD, /* u4 */ Mod1)
 ```c
 uint4_t ReservedMod1 = TTArchitecture == Blackhole ? 5 : 7;
 if (Mod1 & ReservedMod1) { // Reserved instruction modifiers
-  NonContractualBehavior {
-    Mod1 &= ~ReservedMod1; // Current silicon behavior (not architecturally guaranteed)
-  }
+  NonContractualBehavior();
+  Mod1 &= ~ReservedMod1; // Current silicon behavior (not architecturally guaranteed)
 }
 unsigned VC = VD;
 lanewise {

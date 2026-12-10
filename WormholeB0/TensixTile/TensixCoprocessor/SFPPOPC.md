@@ -24,9 +24,8 @@ lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     // Peek at stack top (false and false when the stack is empty).
     if (FlagStack.Size() > 8) {
-      NonContractualBehavior {
-        // Only reached after a push onto a full stack or a pop from an empty one; see FlagStack.
-      }
+      NonContractualBehavior();
+      // Only reached after a push onto a full stack or a pop from an empty one; see FlagStack.
     }
     FlagStackEntry Top = FlagStack.Top();
 
@@ -34,9 +33,8 @@ lanewise {
       // Plain pop from stack.
       if (FlagStack.IsEmpty()) {
         // Software should avoid using `Mod1 == 0` when the stack is empty.
-        NonContractualBehavior {
-          // The pop below leaves Size() at 15.
-        }
+        NonContractualBehavior();
+        // The pop below leaves Size() at 15.
       }
       FlagStack.Pop();
     } else if (TTArchitecture == Wormhole) {

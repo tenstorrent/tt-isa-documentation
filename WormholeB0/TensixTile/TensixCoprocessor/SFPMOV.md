@@ -26,9 +26,8 @@ TT_SFPMOV(0, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ```c
 bool AllLanes = Mod1 == SFPMOV_MOD1_ALL_LANES_ENABLED;
 if (Mod1 & 4) { // Reserved instruction modifier
-  NonContractualBehavior {
-    Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed); Mod1 == 6 still only writes enabled lanes
-  }
+  NonContractualBehavior();
+  Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed); Mod1 == 6 still only writes enabled lanes
 }
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {

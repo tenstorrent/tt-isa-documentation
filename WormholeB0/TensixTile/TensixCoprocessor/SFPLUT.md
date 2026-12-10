@@ -32,9 +32,8 @@ if (Mod0 != SFPLUT_MOD0_SGN_RETAIN || VD >= 8) {
   // The model below continues to describe these forms
 }
 if (Mod0 & 3) { // Reserved instruction modifiers
-  NonContractualBehavior {
-    Mod0 &= ~3; // Current silicon behavior (not architecturally guaranteed)
-  }
+  NonContractualBehavior();
+  Mod0 &= ~3; // Current silicon behavior (not architecturally guaranteed)
 }
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
