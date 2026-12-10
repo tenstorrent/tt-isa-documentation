@@ -303,7 +303,7 @@ if (MultiContextMode && WhichUnpacker == 0) {
   }
 }
 if ((OutAddr & 15) || ((WhichUnpacker == 0) && (OutAddr < 64))) {
-  UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+  UnsupportedFunctionality(); // No known usage
 }
 if (ConfigState.THCON_SEC[WhichUnpacker].Unpack_Src_Reg_Set_Upd) {
   UnsupportedFunctionality(); // No known usage
@@ -322,6 +322,12 @@ if (DiscontiguousInputRows || WhichUnpacker == 1) {
 }
 if (UpsampleZeroes || UpsampleInterleave || ColShift) {
   UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+}
+if ((OutAddr & 15) && WhichUnpacker == 0 && !UnpackToDst && InputNumDatums != UINT32_MAX) {
+  // From partway into a row, a run whose SrcA rows reach the next group of 16 (output rows 3 and 4, 19 and 20, ...)
+  // loses some of its datums past the boundary.
+  unsigned FirstRow = OutAddr / 16, LastRow = (OutAddr + InputNumDatums * (UpsampleZeroes + 1) - 1) / 16;
+  if (((FirstRow + 60) % 64) / 16 != ((LastRow + 60) % 64) / 16) UndefinedBehavior();
 }
 
 // Check that various settings are compatible with each other:
@@ -537,8 +543,8 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
         }
         if (!UnpackToDst) {
           // Write to SrcA:
-          if (Row < 4 || Col < ColShift) continue;
-          Row -= 4;
+          if (Col < ColShift) continue;
+          Row = Row < 4 ? Row + 60 : Row - 4; // Output rows 0 to 3 are SrcA rows 60 to 63
           Col -= ColShift;
           if (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
             if (TTArchitecture == Blackhole) { // allowed for BH fast tilize
