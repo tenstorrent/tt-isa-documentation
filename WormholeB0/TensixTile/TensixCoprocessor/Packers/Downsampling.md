@@ -24,6 +24,20 @@ The datums are counted from the first datum of the `PACR`'s input (channel 0's X
 
 A `PACR` with `Last` whose final 16-byte word of input from `Dst` contributes no processed datum, when the packer's input for the tile so far is a whole number of 16-byte words (or none), adds one more 16-byte word of input, every datum zero (4, 8 or 16 zero datums by the size of an `In_data_format` datum, each converted to `Out_data_format`). This is `NonContractualBehavior`: software should end a downsampled tile with a `PACR` whose last word keeps a datum.
 
-`Downsample_rate` does not change which datums are processed. When it is not `0`, each datum's edge mask bit is replaced by the `Downsample_mask` bit of its column in `Dst`, so with a `Downsample_mask` of `0` every datum is packed as a zero. A nonzero `Downsample_rate` also changes how the tile position generator steps. This page does not describe that: the above holds where every `PCK_EDGE_OFFSET_SEC` mask that the row-set tables can select is all ones, and a nonzero `Downsample_rate` with any other edge mask is `UnsupportedFunctionality` with no model.
+`Downsample_rate` does not change which datums are processed. When it is not `0`, it changes each datum's edge mask bit (see [edge masking](EdgeMasking.md)): the mask of the datum's 16-byte word is widened, each of its bits covering two columns of `Dst` at a `Downsample_rate` of `1` and four at any other nonzero value, a 16-bit part of the widened mask is picked by the packer's `XPos` counter, and the result is ANDed with `Downsample_mask`, all by `Dst` column:
+
+```c
+// For each datum, Column being its column in Dst and EdgeMask the edge mask of its 16-byte word:
+if (Rate != 0) {
+  unsigned Src = Rate == 1 ? Column / 2 + 8 * (XPos & 1) : Column / 4 + 4 * XPos;
+  EdgeMaskBit = ((EdgeMask >> Src) & 1) && ((Downsample_mask >> Column) & 1);
+}
+
+// Each packer's XPos is the value it had when the PACR started; it then steps once per PACR the packer takes (one
+// with Flush included), and only reset clears it:
+XPos = Rate == 1 ? (XPos == 1 ? 0 : XPos + 1) : Rate == 2 ? (XPos + 1) & 3 : 0;
+```
+
+So with a `Downsample_mask` of `0` every datum is packed as a zero, and with every `PCK_EDGE_OFFSET_SEC` mask all ones each datum's edge mask bit is the `Downsample_mask` bit of its column. A nonzero `Downsample_rate` of `1` or `2` also makes the tile position generator take two or four times as many 16-byte words per row of 16-bit or 8-bit datums (see [edge masking](EdgeMasking.md)).
 
 A `PACR` with `ZeroWrite` keeps and discards its zero datums the same way. With a BFP `Out_data_format`, the processed datums form the BFP blocks 16 at a time, as datums do without downsampling.

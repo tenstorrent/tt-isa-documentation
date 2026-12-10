@@ -8,11 +8,22 @@ The kept datums alone are the tile's input: the completion of a tile's last 32-b
 
 [Edge masks](EdgeMasking.md) apply to the datums by their column in `Dst`, before the datums are dropped.
 
-`Downsample_rate` does not change which datums are kept. When it is not `0`, each datum's edge mask bit is replaced by the `Downsample_mask` bit of its column in `Dst` (not counted from the X start): with a `Downsample_mask` of `0`, every datum of the X range is packed as a zero, and with a mask that is neither `0` nor `0xffff` and an X start other than `0`, a kept datum whose own column's mask bit is clear is packed as a zero. A nonzero `Downsample_rate` also changes how the tile position generator steps and how edge masks are selected. This page does not describe those: the model below holds where every `PCK_EDGE_OFFSET_SEC` mask that the row-set tables can select is all ones, and a nonzero `Downsample_rate` with any other edge mask is `UnsupportedFunctionality` with no model.
+`Downsample_rate` does not change which datums are kept. When it is not `0`, it changes each datum's edge mask bit: the row's edge mask is widened, each of its bits covering two columns of `Dst` at a `Downsample_rate` of `1` and four at any other nonzero value, the row's `XPos` picks a 16-bit part of the widened mask, and the result is ANDed with `Downsample_mask`, all by column in `Dst` (not counted from the X start). So with a `Downsample_mask` of `0` every datum of the X range is packed as a zero, and with every `PCK_EDGE_OFFSET_SEC` mask all ones each datum's edge mask bit is the `Downsample_mask` bit of its own column. A nonzero `Downsample_rate` also changes which tile row each row's edge mask comes from and how often the tile position generator advances (see [edge masking](EdgeMasking.md)).
+
+`XPos` comes from a counter in the packer, which is 0 after reset and after every `PACR` with `Last` set. For the `k`'th enabled read interface of a `PACR` (counting only enabled interfaces, from zero), `XPos = DsXPos(Counter, k)`; after the `PACR` (one with `ZeroWrite` too, counting the read interfaces of its `ReadIntfSel`), `Counter = DsXPos(Counter, NumEnabled % 4)`:
+
+```c
+uint2_t DsXPos(uint2_t Counter, unsigned k) {
+  uint2_t s = (Counter + k) & 3;
+  if (Rate == 1) return s == 2 ? 0 : s;
+  if (Rate == 2) return s;
+  return 0;
+}
+```
 
 ## Functional model
 
-A `PACR` packs each row it reads (`CurrentPacker.ReadDstRow(Row)` in [`PACR`](../PACR.md)) as follows, every edge mask being all ones when `Rate` is not `0`:
+Where a `PACR` packs the datums of one row (`CurrentPacker.ReadDstRow(Row)` in [`PACR`](../PACR.md), and [`EdgeMasking`](EdgeMasking.md)), with `XPos` as above:
 
 ```c
 // Context Ctx's Downsample_mask and Downsample_rate: those of THCON_SEC0_REG1 for context 0, THCON_SEC0_REG8 for
@@ -26,10 +37,18 @@ void ReadDstRowDownsampled(unsigned Row, unsigned k, unsigned XStart, unsigned X
   uint16_t Mask = DownsampleMask(Ctx);
   uint3_t Rate = DownsampleRate(Ctx);
   bool Enabled = Mask != 0 && Mask != 0xffff;
-  uint16_t EdgeMask = RowEdgeMask(k);
+  uint16_t EdgeMask = RowEdgeMask(k); // for columns 8 to 15 of a 32-bit row, as of the PACR's second read
+  if (Rate != 0) {
+    uint16_t Wide = 0;
+    for (unsigned X = 0; X < 16; ++X) {
+      unsigned Src = Rate == 1 ? X / 2 + 8 * (XPos & 1) : X / 4 + 4 * XPos;
+      Wide |= ((EdgeMask >> Src) & 1) << X;
+    }
+    EdgeMask = Wide & Mask;
+  }
   for (unsigned X = XStart; X <= XEnd; ++X) {
     if (Enabled && !((Mask >> (X - XStart)) & 1)) continue; // Datum discarded
-    bool Keep = Rate != 0 ? (Mask >> X) & 1 : (EdgeMask >> X) & 1;
+    bool Keep = (EdgeMask >> X) & 1;
     CurrentPacker.PackDatum(Keep ? CurrentPacker.ReadDstDatum(Row, X) : 0);
   }
 }
@@ -37,4 +56,4 @@ void ReadDstRowDownsampled(unsigned Row, unsigned k, unsigned XStart, unsigned X
 
 ## Other `PACR` fields
 
-`RowPadZero` pads each row after the datums it keeps (`D` in [`PACR`](../PACR.md#rowpadzero) is the number kept), and a row that keeps no datum is not padded. A `PACR` with `ZeroWrite` and a `ReadIntfSel` of `0` keeps, of each of its rows, the zero datums the mask selects, counted from the row's X start, as for any other row. With a BFP `Out_data_format`, the kept datums form the BFP blocks 16 at a time in the order they are packed, a block spanning rows and `PACR`s; the completion of a tile whose kept datums end partway into a block is not described here, and is `UnsupportedFunctionality` with no model.
+`RowPadZero` pads each row after the datums it keeps (`D` in [`PACR`](../PACR.md#rowpadzero) is the number kept), and a row that keeps no datum is not padded. A `PACR` with `ZeroWrite` and a `ReadIntfSel` of `0` keeps, of each of its rows, the zero datums the mask selects, counted from the row's X start, as for any other row. With a BFP `Out_data_format`, the kept datums form the BFP blocks 16 at a time in the order they are packed, a block spanning rows and `PACR`s. At the tile's end, the zero datums of the usual end-of-tile rules ([`PACR`](../PACR.md): the completion of an 8-bit row or a 32-byte unit, the groups of 128 bytes, and the 128 bytes' worth of a `PACR` with `Last` that keeps no datum) join the blocks as datums do, and then a part-filled last block is completed with zero datums, which do not count as the tile's input.

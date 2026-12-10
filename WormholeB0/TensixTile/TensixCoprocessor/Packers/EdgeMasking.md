@@ -57,6 +57,9 @@ struct TilePositionGenerator {
     uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
     auto& ConfigState = Config[StateID];
     unsigned WordsPerRow = InFmt in {FP32, TF32, INT32} ? 4 : InFmt in {FP16, BF16} ? 2 : 1; // INT16 is 1
+    uint3_t Rate = ConfigState.THCON_SEC0_REG1_Downsample_rate; // of this packer's register section; see Downsampling
+    if (WordsPerRow != 4 && Rate == 1) WordsPerRow *= 2;
+    if (WordsPerRow != 4 && Rate == 2) WordsPerRow *= 4;
     unsigned ReadsPerXYPlane = ConfigState.PACK_COUNTERS_SEC[PackerIndex].pack_reads_per_xy_plane;
     if (ReadsPerXYPlane == 0 || ReadsPerXYPlane > 16) UnsupportedFunctionality(); // No known usage
     if (ReadsPerXYPlane == 0) ReadsPerXYPlane = 256; // The count is 8 bits wide

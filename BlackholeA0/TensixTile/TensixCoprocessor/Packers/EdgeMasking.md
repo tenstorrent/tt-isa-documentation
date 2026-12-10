@@ -15,7 +15,8 @@ auto& ConfigState = Config[StateID];
 uint16_t RowEdgeMask(unsigned k) {
   uint2_t Ctx = PacrConfigContext(); // CfgContext, or the context counter (see PACR)
   auto& TPG = CurrentPacker.TilePositionGenerator;
-  uint4_t Y = TPG.Y + TPG.YStart + k;
+  uint3_t Rate = DownsampleRate(Ctx); // see Downsampling
+  uint4_t Y = TPG.Y + TPG.YStart + (Rate == 1 ? k / 2 : Rate == 2 ? k / 4 : k);
   uint4_t Z = Config.DEST_TARGET_REG_CFG_PACK_SEC[Ctx].ZOffset + TPG.Z;
   uint2_t b;
   if (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_enable) {
@@ -49,6 +50,7 @@ The tile position generator referenced in the above is:
 struct TilePositionGenerator {
   uint8_t Y = 0;
   uint6_t Z = 0;
+  uint4_t Reads = 0;
   uint4_t YStart;
 
   // At the start of each PACR instruction:
@@ -65,7 +67,22 @@ struct TilePositionGenerator {
     }
   }
 
-  // After each group of Dst rows a PACR reads, NumEnabled being its number of enabled read interfaces:
+  // After each read of Dst by a PACR, NumEnabled being its number of enabled read interfaces. A PACR reads its
+  // rows once, or, with an In_data_format of FP32, TF32 or INT32, twice: columns 0 to 7 of every row, then columns
+  // 8 to 15, and RowEdgeMask for the second half uses the position as this has left it after the first read.
+  void Read(unsigned NumEnabled) {
+    uint4_t InFormat = ConfigState.THCON_SEC0_REG1_In_data_format;
+    uint3_t Rate = ConfigState.THCON_SEC0_REG1_Downsample_rate; // see Downsampling
+    unsigned ReadsPerStep = (InFormat in {FP32, TF32, INT32} ? 2 : 1) * (Rate == 2 ? 4 : Rate == 1 ? 2 : 1);
+    if (Rate != 0) ReadsPerStep >>= NumEnabled / 2;
+    if (Reads == (uint4_t)(ReadsPerStep - 1)) { // a ReadsPerStep of 0 steps every 16 reads
+      Reads = 0;
+      Advance(Rate == 2 ? NumEnabled / 4 : Rate == 1 ? NumEnabled / 2 : NumEnabled);
+    } else {
+      Reads += 1;
+    }
+  }
+
   void Advance(unsigned NumEnabled) {
     uint2_t Ctx = PacrConfigContext(); // CfgContext, or the context counter (see PACR)
     if (Y == (uint8_t)(ConfigState.PACK_COUNTERS_SEC[Ctx].pack_reads_per_xy_plane - NumEnabled)) {
@@ -76,16 +93,17 @@ struct TilePositionGenerator {
     }
   }
 
-  // In place of the final Advance of a PACR with Last set:
+  // After the reads of a PACR with Last set:
   void Reset() {
     Y = 0;
     Z = 0;
+    Reads = 0;
   }
 };
 ```
 
-The `THCON_SEC0_REG1` fields shown are those of configuration context 0; context `Ctx` reads its own `pack_dis_y_pos_start_offset` and `In_data_format`, and the `pack_start_intf_pos` of its register section (see [`PACR`](../PACR.md#configuration-contexts)). `Ystride` is in bytes of the packer's input format, so `YStrideRows` is the Y stride in `Dst` rows for the usual formats. With a Y stride of one row and a `Dst` offset that is a multiple of four rows, `YStart` is `pack_start_intf_pos`, normally zero.
+The `THCON_SEC0_REG1` fields shown are those of configuration context 0; context `Ctx` reads its own `pack_dis_y_pos_start_offset`, `In_data_format` and `Downsample_rate`, and the `pack_start_intf_pos` of its register section (see [`PACR`](../PACR.md#configuration-contexts)). `Ystride` is in bytes of the packer's input format, so `YStrideRows` is the Y stride in `Dst` rows for the usual formats. With a Y stride of one row and a `Dst` offset that is a multiple of four rows, `YStart` is `pack_start_intf_pos`, normally zero.
 
-`Y` returns to zero only when advancing it lands exactly on `pack_reads_per_xy_plane`: if `NumEnabled` does not divide `pack_reads_per_xy_plane`, `Y` steps over it and `Z` never advances. When `Dst` is read as 32 bits per datum, each row takes two reads, and the position still advances once per row. This model assumes `pack_yz_transposed` is false and no downsampling.
+`Y` returns to zero only when advancing it lands exactly on `pack_reads_per_xy_plane`: if `NumEnabled` does not divide `pack_reads_per_xy_plane`, `Y` steps over it and `Z` never advances. Without a `Downsample_rate`, `ReadsPerStep` is 1, or 2 for an `In_data_format` of FP32, TF32 or INT32, so the position advances once per `PACR`, after all of its reads (with an `In_data_format` of FP32, TF32 or INT32, both halves of every row read through the same position). A nonzero `Downsample_rate` changes how often and by how much it advances, and the edge masks themselves (see [downsampling](Downsampling.md)). This model assumes `pack_yz_transposed` is false.
 
 To use the same edge mask for all rows of `Dst`, regardless of the tile position generator, set all four of `PCK_EDGE_OFFSET_SEC[c].mask` to the same value.
