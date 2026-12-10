@@ -54,7 +54,6 @@ if (MultiContextMode) {
   }
   WhichContext += ThreadConfig[CurrentThread].UNPACK_MISC_CFG_CfgContextOffset[WhichUnpacker];
   WhichADC = ContextADC;
-  if (WhichUnpacker == 1 && WhichContext >= 2) UnsupportedFunctionality();
   if (WhichContext >= 2) UnsupportedFunctionality(); // No known usage of contexts past 1
   if (WhichADC == 3) UndefinedBehavior(); // There is no ADC 3: X, X end and Y come from counters that don't exist
 } else {
