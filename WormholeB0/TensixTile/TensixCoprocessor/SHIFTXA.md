@@ -41,7 +41,12 @@ if (Direction != DIRECTION_RIGHT && Direction != DIRECTION_LEFT) {
   return; // SrcA is not changed
 }
 uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
-uint6_t InRow = (TTArchitecture == Wormhole) ? (HardwareBug() & 0x30) : 0;
+uint6_t InRow = 0;
+if (TTArchitecture == Wormhole) {
+  NonContractualBehavior {
+    InRow = MatrixUnit.LastSrcARowAddr & 0x30; // Hardware bug; see below
+  }
+}
 
 for (unsigned i = 0; i < 16; ++i) {
   uint19_t In[16];
@@ -65,7 +70,7 @@ for (unsigned i = 0; i < 16; ++i) {
 }
 ```
 
-Due to a hardware bug, `SHIFTXA` on Wormhole cannot specify which aligned block of 16 rows to use as input. The call to `HardwareBug()` in the above description evaluates to whatever the most recent `MFCONV3S1`, `CONV3S1`, `MPOOL3S1`, `APOOL3S1`, `CONV3S2`, `MPOOL3S2`, `APOOL3S2`, `MVMUL`, `ELWSUB`, `ELWADD`, `ELWMUL`, `DOTPV`, `GMPOOL`, `GAPOOL`, `MOVA2D`, `MOVB2D`, `MOVD2A`, `MOVD2B`, or `MOVB2A` instruction computed as its (starting) `SrcA` row address: its `SrcA` row field (if it has one) plus the `SrcA` RWC, before `AddrMod` is applied. Other instructions, `SHIFTXA` included, leave it unchanged. This is a `NonContractualBehavior`. On Blackhole, the input is always the first 16 rows of `SrcA`, shifted in place.
+Due to a hardware bug, `SHIFTXA` on Wormhole cannot specify which aligned block of 16 rows to use as input. `MatrixUnit.LastSrcARowAddr` in the above description is whatever the most recent `MFCONV3S1`, `CONV3S1`, `MPOOL3S1`, `APOOL3S1`, `CONV3S2`, `MPOOL3S2`, `APOOL3S2`, `MVMUL`, `ELWSUB`, `ELWADD`, `ELWMUL`, `DOTPV`, `GMPOOL`, `GAPOOL`, `MOVA2D`, `MOVB2D`, `MOVD2A`, `MOVD2B`, or `MOVB2A` instruction computed as its (starting) `SrcA` row address: its `SrcA` row field (if it has one) plus the `SrcA` RWC, before `AddrMod` is applied. Other instructions, `SHIFTXA` included, leave it unchanged. On Blackhole, the input is always the first 16 rows of `SrcA`, shifted in place.
 
 The truncation by `TruncateSrc` happens on Wormhole only (see [`MatrixUnit.md`](MatrixUnit.md#pseudocode-helpers)); on Blackhole, all 19 bits of each datum move unchanged. `SHIFTXA` leaves the RWCs unchanged.
 
