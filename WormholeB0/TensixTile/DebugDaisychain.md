@@ -129,15 +129,15 @@ Set `DaisySel == 7` and set `SignalSel` according to the desired RISCV and desir
 |108|1|`false` if RISCV T1 is trying to read from the mailbox from RISCV T<sub>i</sub> to RISCV T1 and said mailbox is empty, `true` otherwise|
 |109|1|`false` if RISCV T2 is trying to read from the mailbox from RISCV T<sub>i</sub> to RISCV T2 and said mailbox is empty, `true` otherwise|
 |110|9|Reserved|
-|119|9|If `!PCBuf[i].FIFO.empty`, the low 9 bits of `PCBuf[i].FIFO.peek()`. If the FIFO is empty, these bits instead come from _some_ recent FIFO contents. See group D for the remainder of this.|
+|119|9|If `!PCBuf[i].FIFO.IsEmpty()`, the low 9 bits of `PCBuf[i].FIFO.Peek()`. If the FIFO is empty, these bits instead come from _some_ recent FIFO contents. See group D for the remainder of this.|
 
 ### Group D (RISCV T<sub>i</sub> only):
 
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
-|0|23|If `!PCBuf[i].FIFO.empty`, the high 23 bits of `PCBuf[i].FIFO.peek()`. If the FIFO is empty, these bits instead come from _some_ recent FIFO contents. Guaranteed to be valid when bit 23 is unset or bit 24 is set.|
-|23|1|`PCBuf[i].FIFO.empty` (see [PCBufs](BabyRISCV/PCBufs.md))|
-|24|1|`PCBuf[i].FIFO.full` (see [PCBufs](BabyRISCV/PCBufs.md))|
+|0|23|If `!PCBuf[i].FIFO.IsEmpty()`, the high 23 bits of `PCBuf[i].FIFO.Peek()`. If the FIFO is empty, these bits instead come from _some_ recent FIFO contents. Guaranteed to be valid when bit 23 is unset or bit 24 is set.|
+|23|1|`PCBuf[i].FIFO.IsEmpty()` (see [PCBufs](BabyRISCV/PCBufs.md))|
+|24|1|`PCBuf[i].FIFO.IsFull()` (see [PCBufs](BabyRISCV/PCBufs.md))|
 |25|1|`true` if any MOP instruction is queued up in the FIFO before the T<sub>i</sub> MOP Expander, or the T<sub>i</sub> MOP Expander is actively expanding a MOP instruction (this is the same control signal as used by [TTSync `MOPExpanderDoneCheck`](BabyRISCV/TTSync.md#mopexpanderdonecheck))|
 |26|1|`true` if the Tensix coprocessor has any in-flight instructions from thread i (this is the same control signal as used by [TTSync `CoprocessorDoneCheck`](BabyRISCV/TTSync.md#coprocessordonecheck))|
 |27|1|Reserved|
