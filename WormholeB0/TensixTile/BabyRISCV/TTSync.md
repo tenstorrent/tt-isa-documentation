@@ -8,11 +8,11 @@ uint32_t CoprocessorDoneCheck; // Not a plain variable; has exotic read/write be
 uint32_t MOPExpanderDoneCheck; // Not a plain variable; has exotic read/write behaviors (see below).
 ```
 
-Stores to either of `CoprocessorDoneCheck` or `MOPExpanderDoneCheck` will have the stored value discarded within the memory subsystem. Loads from either will return an undefined value, albeit possibly not immediately, and this delay is the whole point of performing the load. Per the usual [RISCV memory ordering](MemoryOrdering.md) rules, the load can (to a limited extent) execute in parallel with subsequent independent instructions; one possible way to ensure that the load has returned before subsequent instructions start is to use an instruction sequence like:
+Stores to either of `CoprocessorDoneCheck` or `MOPExpanderDoneCheck` will have the stored value discarded within the memory subsystem. Loads from either will return an `UnpredictableValue()` (see the [glossary](../../../Glossary.md#unpredictablevalue)), albeit possibly not immediately, and this delay is the whole point of performing the load. Per the usual [RISCV memory ordering](MemoryOrdering.md) rules, the load can (to a limited extent) execute in parallel with subsequent independent instructions; one possible way to ensure that the load has returned before subsequent instructions start is to use an instruction sequence like:
 ```
 sw x0, 0(t0)   # Store to  CoprocessorDoneCheck or MOPExpanderDoneCheck (explained later)
 lw t1, 0(t0)   # Load from CoprocessorDoneCheck or MOPExpanderDoneCheck
-andi t1, t1, 0 # Actually wait for the load result, and also replace the undefined value with zero
+andi t1, t1, 0 # Actually wait for the load result, and also replace the unpredictable value with zero
 ```
 
 Due to a hardware bug, if RISCV T<sub>i</sub> _starts_ executing a load from `CoprocessorDoneCheck` or `MOPExpanderDoneCheck`, it must not _start_ executing another load against the range `PC_BUF_BASE` through `PC_BUF_BASE + 0xFFFF` or the range `TENSIX_MAILBOX0_BASE` through `TENSIX_MAILBOX0_BASE + 0x3FFF` until the original load has _finished_ executing. Failure to comply with this constraint can cause loads against these ranges to return incorrect values, or can cause RISCV T<sub>i</sub> to hang. Compliance is possible by having an ALU instruction after the load (and before the next load) which consumes the result of the load (as in the instruction sequence above), or by executing at least seven other instructions after the load and before the next load.
