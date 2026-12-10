@@ -8,6 +8,12 @@ Each mailbox can hold up to four 32-bit values. Furthermore, considering all fou
 
 See also [PCBufs](PCBufs.md) for separate FIFO queues from RISCV B to each of RISCV (T0, T1, T2).
 
+The state of the 16 mailboxes is:
+
+```c
+Fifo<uint32_t> Mailboxes[4][4]; // [Writer][Reader], each 0 for RISCV B or 1 + i for RISCV Ti; each holds up to four values
+```
+
 ## Memory map
 
 The mailbox referenced by a particular address depends on three things: the address, the issuing RISCV, and whether the access is a read or a write.
@@ -19,11 +25,11 @@ The mailbox referenced by a particular address depends on three things: the addr
 <tr><td><code>TENSIX_MAILBOX3_BASE</code><br/><code>0xFFEC_3000</code> to <code>0xFFEC_3FFF</code></td><td>Write: B to T2<br/>Read: T2 to B</td><td>Write: T0 to T2<br/>Read: T2 to T0</td><td>Write: T1 to T2<br/>Read: T2 to T1</td><td>T2 to T2</td></tr>
 </table>
 
-Once the particular mailbox has been determined, the functional model for writes is:
+Once the particular mailbox has been determined (`Mailbox` below is `Mailboxes[Writer][Reader]`), the functional model for writes is:
 ```c
 auto HeldByWriter = [&] { // Values held, in total, by the four mailboxes the issuing RISCV writes
   unsigned Count = 0;
-  for (auto& M : MailboxesWrittenBy(IssuingCore)) Count += M.Size();
+  for (auto& M : Mailboxes[IssuingCore]) Count += M.Size();
   return Count;
 };
 while (Mailbox.Size() == 4 || HeldByWriter() >= 4) {
