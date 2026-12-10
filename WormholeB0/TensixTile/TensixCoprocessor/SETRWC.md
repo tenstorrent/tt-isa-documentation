@@ -16,6 +16,7 @@ TT_SETRWC(((/* bool */ FlipSrcB) << 1) +
             /* u4 */ DstVal,
             /* u4 */ SrcBVal,
             /* u4 */ SrcAVal,
+          ((/* bool */ Sp) << 4) + // Blackhole only
           ((/* bool */ Fidelity) << 3) +
           ((/* bool */ Dst) << 2) +
           ((/* bool */ SrcB) << 1) +
@@ -64,7 +65,7 @@ if (FlipSrcB) {
 }
 ```
 
-On Blackhole, bit 4 of the last operand is also meaningful; call it `Sp`, so the last operand becomes `((/* bool */ Sp) << 4) + ((/* bool */ Fidelity) << 3) + ...`. When it is set, `RWCs[CurrentThread].Sp` (the stack pointer used by [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) with `MOD0_FMT_INT32_ALL`) is set to the 10-bit value formed by the low two bits of `DstVal` followed by `SrcBVal` and `SrcAVal` (the instruction's own fields, before the carriage-return additions above), whatever the other mask bits:
+On Blackhole, bit 4 of the last operand, `Sp`, is also meaningful. When it is set, `RWCs[CurrentThread].Sp` (the stack pointer used by [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) with `MOD0_FMT_INT32_ALL`) is set to the 10-bit value formed by the low two bits of `DstVal` followed by `SrcBVal` and `SrcAVal` (the instruction's own fields, before the carriage-return additions above), whatever the other mask bits:
 
 ```c
 if (TTArchitecture == Blackhole && Sp) {
