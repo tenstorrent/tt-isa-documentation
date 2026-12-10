@@ -19,14 +19,14 @@ The "baby" RISCV cores implement 32-bit RISCV with some extensions:
   * Rounding mode bits are ignored; rounding mode is always RNE (round to nearest, ties to even). This includes `fcvt.w.s` and `fcvt.wu.s`: when software is compiled with the `F` extension enabled, a C cast from `float` to an integer type becomes `fcvt.w.s ..., rtz`, which on this hardware rounds to nearest even instead of truncating (e.g. 2.7 becomes 3, and -2.5 becomes -2).
   * `fflags` and `frm` CSRs are not implemented (though `fcsr` _is_, and contains all the relevant bits)
   * Floating-point instructions never set any of the exception flags in `fcsr`: the flags read back as whatever software last wrote to `fcsr` (zero after reset), whether or not an instruction was inexact, overflowed, or was invalid
-  * `fdiv.s` and `fsqrt.s` are not implemented
+  * `fdiv.s` and `fsqrt.s` are not implemented: executing either never completes, and the core hangs
   * `fadd.s` / `fsub.s` / `fmul.s` _are_ implemented, but treat denormal inputs as zero, and flush denormals to zero on output
   * `fmadd.s` / `fmsub.s` / `fnmsub.s` / `fnmadd.s` _will execute_, but treat denormal inputs as zero, and flush denormals to zero on output, [and have semantics somewhere between separate multiply/add and fused multiply/add](../../../Miscellaneous/FMA/README.md) (i.e. even aside from denormals, they do _not_ conform to the IEEE754 definition of fused multiply/add)
 * Some, but not all, of "Zfh" Extension for Half-Precision Floating-Point, Version 1.0:
   * Same caveats as for `F` Extension above (for `.h` instructions as for `.s` instructions)
   * Also a custom CSR bit for switching these instructions to operate on BF16 values rather than FP16 values
 * RISCV B and RISCV NC only: `mret` instruction for returning from interrupt handlers (encoded as per Machine-Level ISA, Version 1.13, but privilege levels as described therein are not implemented)
-* RISCV T2 only: some, but not all, of `V` Standard Extension for Vector Operations, Version 1.0:
+* RISCV T2 only: some, but not all, of `V` Standard Extension for Vector Operations, Version 1.0 (on the other babies, a vector instruction never completes and the core hangs, except `vsetvli`, `vsetivli` and `vsetvl`, which set `vtype` and `vl` as on RISCV T2):
   * Vector registers are 16 bytes wide, maximum element length is 32 bits
   * `vcsr` CSR is not implemented (though `vxsat` and `vxrm` _are_, and contain the relevant bits)
   * The `vta` and `vma` bits of `vtype` are ignored (this is conformant, as execution always has semantics of "undisturbed")
