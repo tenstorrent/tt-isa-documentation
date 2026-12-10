@@ -44,7 +44,7 @@ If a thread presents a `STREAMWAIT` instruction whilst it already has a latched 
 
 ## Block mask
 
-The block mask consists of nine bits, named B0 (least significant bit) through B8 (most significant bit). Their meaning is exactly the same [as for `STALLWAIT`](STALLWAIT.md#block-mask).
+The block mask consists of nine bits, named B0 (least significant bit) through B8 (most significant bit). Their meaning is exactly the same [as for `STALLWAIT`](../../../WormholeB0/TensixTile/TensixCoprocessor/STALLWAIT.md#block-mask).
 
 ## Condition index
 
