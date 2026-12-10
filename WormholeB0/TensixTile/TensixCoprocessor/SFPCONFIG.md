@@ -113,6 +113,12 @@ Supporting definitions:
 
 ## `LaneConfig`
 
+```c
+uint18_t LaneConfig[32] = {0}; // Indexed by lane; LaneConfig[Lane].Field is the field of the table below
+```
+
+`SFPCONFIG` writes lanes `Lane`, `Lane + 8`, `Lane + 16` and `Lane + 24` alike, so `LaneConfig[Lane]` always equals `LaneConfig[Lane & 7]`.
+
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
 |--:|--:|---|---|
 |0|1|`ENABLE_FP16A_INF`|Controls how [`SFPLOAD`](SFPLOAD.md) interprets [FP16 bit patterns](FloatBitPatterns.md#fp16) that can mean infinity|
