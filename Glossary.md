@@ -110,3 +110,20 @@ articulated for UndefinedBehavior above.
 
 `TTArchitecture` is a pseudocode primitive that evaluates to a constant identifying the current
 silicon architecture. The currently-defined values are `Wormhole` and `Blackhole`.
+
+## Fifo
+
+`Fifo<T>` is a pseudocode primitive for a hardware queue of values of type `T`, oldest first. How many values
+it holds is given where each queue is declared.
+
+```c
+template <typename T> struct Fifo {
+  unsigned Size();
+  unsigned Capacity();
+  bool IsEmpty(); // Size() == 0
+  bool IsFull();  // Size() == Capacity()
+  void Push(T x); // Appends x
+  T Peek();       // The oldest value
+  T Pop();        // Removes and returns the oldest value
+};
+```
