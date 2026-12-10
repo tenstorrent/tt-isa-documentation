@@ -339,9 +339,9 @@ The late format conversion is configured using the `LateFromFormat` and `LateToF
 ```c
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 
-LateFromFormat is CurrentPacker.Config[StateID].In_data_format;
-LateToFormat   is CurrentPacker.Config[StateID].Out_data_format;
-Pac_LF8_4b_exp is CurrentPacker.Config[StateID].Pac_LF8_4b_exp; // Blackhole only
+uint4_t LateFromFormat = CurrentPacker.Config[StateID].In_data_format;
+uint4_t LateToFormat   = CurrentPacker.Config[StateID].Out_data_format;
+bool    Pac_LF8_4b_exp = CurrentPacker.Config[StateID].Pac_LF8_4b_exp; // Blackhole only
 ```
 
 It is usually the case that `IntermediateFormat` and `LateFromFormat` should be set to the same value (on Blackhole, both come from `In_data_format`). All three of `IntermediateFormat` and `LateFromFormat` and `LateToFormat` are 4-bit fields with the same encoding, but some values mean different things in different fields:
