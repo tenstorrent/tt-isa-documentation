@@ -34,7 +34,7 @@ Datum[1] = ReadBF16Hi(GPRs[CurrentThread][DataReg & 0x3c]);
 Datum[2] = ReadBF16Lo(GPRs[CurrentThread][(DataReg & 0x3c) + 1]);
 Datum[3] = ReadBF16Hi(GPRs[CurrentThread][(DataReg & 0x3c) + 1]);
 
-uint16_t* Offset = (char*)&GPRs[CurrentThread][0] + OffsetHalfReg * 2;
+uint16_t* Offset = (uint16_t*)&GPRs[CurrentThread][0] + OffsetHalfReg;
 uint20_t Addr = GPRs[CurrentThread][AddrReg] + (*Offset >> 4);
 switch (OffsetIncrement) {
 case 0: *Offset += 0; break;

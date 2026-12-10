@@ -27,7 +27,7 @@ The instruction is considered complete once the following happens:
 ```c
 UnsupportedFunctionality(); // No known usage
 uint32_t* GPR = &GPRs[CurrentThread][ResultReg & (Size ? 0x3f : 0x3c)];
-uint16_t* Offset = (char*)&GPRs[CurrentThread][0] + OffsetHalfReg * 2;
+uint16_t* Offset = (uint16_t*)&GPRs[CurrentThread][0] + OffsetHalfReg;
 uint32_t L1Address = (GPRs[CurrentThread][AddrReg] * 16) + *Offset;
 if (L1Address >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
 

@@ -24,7 +24,7 @@ TT_STOREIND(0, 1, 0, /* u7 */ OffsetHalfReg, /* u2 */ OffsetIncrement, /* u6 */ 
 
 ```c
 UnsupportedFunctionality(); // No known usage
-uint16_t* Offset = (char*)&GPRs[CurrentThread][0] + OffsetHalfReg * 2;
+uint16_t* Offset = (uint16_t*)&GPRs[CurrentThread][0] + OffsetHalfReg;
 uint32_t Addr = GPRs[CurrentThread][AddrReg] + (*Offset >> 4);
 Addr = 0xFFB00000 + (Addr & 0x000FFFFC);
 if (Addr < 0xFFB11000) {

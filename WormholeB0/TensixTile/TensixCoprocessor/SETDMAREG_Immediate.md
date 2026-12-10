@@ -17,7 +17,7 @@ TT_SETDMAREG(0, /* u16 */ NewValue, 0, /* u7 */ ResultHalfReg)
 ## Functional model
 
 ```c
-uint16_t *HalfReg = (char*)&GPRs[CurrentThread][0] + ResultHalfReg * 2;
+uint16_t *HalfReg = (uint16_t*)&GPRs[CurrentThread][0] + ResultHalfReg;
 *HalfReg = NewValue;
 ```
 
