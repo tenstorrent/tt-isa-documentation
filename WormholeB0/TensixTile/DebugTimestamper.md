@@ -156,16 +156,16 @@ void CntlWrite(uint32_t new_val) {
 struct StatusBits {
   bool bufs0_full : 1;
   bool bufs1_full : 1;
-  unsigned reserved : 2;
+  unsigned Reserved0 : 2;
   bool bufs0_overflow : 1;
   bool bufs1_overflow : 1;
-  unsigned reserved : 2;
+  unsigned Reserved1 : 2;
   unsigned accum_pos_64b : 1;
   unsigned accum_pos_32b : 2;
   unsigned accum_pos_96b : 2;
-  unsigned reserved : 1;
+  unsigned Reserved2 : 1;
   unsigned bufs0_position : 18;
-}
+};
 
 StatusBits StatusRead() {
   StatusBits result;
