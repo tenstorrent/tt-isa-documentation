@@ -21,11 +21,10 @@ atomic {
   for (unsigned i = 0; i < 8; ++i) {
     if (SemaphoreMask.Bit[i]) {
       if (Semaphores[i].Value >= Semaphores[i].Max) {
-        NonContractualBehavior {
-          // Current silicon ignores Max, and stops at 15 (not architecturally guaranteed)
-          if (Semaphores[i].Value < 15) {
-            Semaphores[i].Value += 1;
-          }
+        NonContractualBehavior();
+        // Current silicon ignores Max, and stops at 15 (not architecturally guaranteed)
+        if (Semaphores[i].Value < 15) {
+          Semaphores[i].Value += 1;
         }
       } else {
         Semaphores[i].Value += 1;

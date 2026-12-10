@@ -21,9 +21,8 @@ atomic {
   for (unsigned i = 0; i < 8; ++i) {
     if (SemaphoreMask.Bit[i]) {
       if (Semaphores[i].Value == 0) {
-        NonContractualBehavior {
-          // Current silicon leaves the Value at zero (not architecturally guaranteed)
-        }
+        NonContractualBehavior();
+        // Current silicon leaves the Value at zero (not architecturally guaranteed)
       } else {
         Semaphores[i].Value -= 1;
       }

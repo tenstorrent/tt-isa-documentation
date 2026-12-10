@@ -21,9 +21,8 @@ atomic {
   for (unsigned i = 0; i < 8; ++i) {
     if (SemaphoreMask.Bit[i]) {
       if (NewValue > NewMax) {
-        NonContractualBehavior {
-          // Current silicon stores both as given, as below (not architecturally guaranteed)
-        }
+        NonContractualBehavior();
+        // Current silicon stores both as given, as below (not architecturally guaranteed)
       }
       Semaphores[i].Value = NewValue;
       Semaphores[i].Max = NewMax;

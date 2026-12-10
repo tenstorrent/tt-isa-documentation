@@ -23,9 +23,8 @@ Note that `/* u2 */ Index1` is specified as the digit at the end of the instruct
 
 ```c
 if (Index4 >= (CFG_STATE_SIZE*4)) {
-  NonContractualBehavior {
-    return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
-  }
+  NonContractualBehavior();
+  return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }
 
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;

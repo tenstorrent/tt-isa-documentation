@@ -28,13 +28,12 @@ if (Index == 1 || Index > (TTArchitecture == Blackhole ? 4 : 7)) {
 }
 
 if (Mutex[Index].HeldBy == CurrentThread) {
-  NonContractualBehavior {
-    // Current silicon lets the thread through, still holding the mutex, after maybe
-    // waiting for a cycle or two if other threads are also trying to either acquire
-    // or release the mutex in question (not architecturally guaranteed)
-    if (maybe) wait;
-    if (maybe) wait;
-  }
+  NonContractualBehavior();
+  // Current silicon lets the thread through, still holding the mutex, after maybe
+  // waiting for a cycle or two if other threads are also trying to either acquire
+  // or release the mutex in question (not architecturally guaranteed)
+  if (maybe) wait;
+  if (maybe) wait;
 } else {
   // Wait for mutex to become available if it is held
   // by some other thread, or for ATRELM to hand it to this thread.

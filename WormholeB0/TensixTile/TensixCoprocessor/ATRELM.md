@@ -49,9 +49,8 @@ if (Mutex[Index].HeldBy == CurrentThread) {
     Mutex[Index].HeldBy = Nobody;
   }
 } else {
-  NonContractualBehavior {
-    // Current silicon completes the instruction and changes no state (not architecturally guaranteed)
-  }
+  NonContractualBehavior();
+  // Current silicon completes the instruction and changes no state (not architecturally guaranteed)
 }
 ```
 

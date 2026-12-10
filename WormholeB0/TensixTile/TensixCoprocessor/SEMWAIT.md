@@ -23,12 +23,11 @@ if (ConditionMask) {
   WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = ConditionMask;
   WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = SemaphoreMask;
 } else {
-  NonContractualBehavior {
-    // Current silicon waits as STALLWAIT with ConditionMask 0 does (not architecturally guaranteed)
-    WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
-    WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = TTArchitecture == Blackhole ? 0x0F : 0x7F;
-    WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
-  }
+  NonContractualBehavior();
+  // Current silicon waits as STALLWAIT with ConditionMask 0 does (not architecturally guaranteed)
+  WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
+  WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = TTArchitecture == Blackhole ? 0x0F : 0x7F;
+  WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
 }
 WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
 ```

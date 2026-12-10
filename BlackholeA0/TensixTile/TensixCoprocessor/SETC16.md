@@ -24,15 +24,14 @@ if (CfgIndex >= THD_STATE_SIZE) {
     // Writes CFG_STATE_ID_StateID, but Auto TTSync does not see the change.
     UndefinedBehavior();
   }
-  NonContractualBehavior {
-    // Current silicon behavior (not architecturally guaranteed): CfgIndex 129 through 128 + THD_STATE_SIZE - 1
-    // write ThreadConfig[CurrentThread][CfgIndex - 128], but without the immediate effects that a write of that
-    // index has (see "Special cases" in BackendConfiguration.md); other values write nothing.
-    if (CfgIndex > 128 && CfgIndex < 128 + THD_STATE_SIZE) {
-      ThreadConfig[CurrentThread][CfgIndex - 128].Value = NewValue;
-    }
-    return;
+  NonContractualBehavior();
+  // Current silicon behavior (not architecturally guaranteed): CfgIndex 129 through 128 + THD_STATE_SIZE - 1
+  // write ThreadConfig[CurrentThread][CfgIndex - 128], but without the immediate effects that a write of that
+  // index has (see "Special cases" in BackendConfiguration.md); other values write nothing.
+  if (CfgIndex > 128 && CfgIndex < 128 + THD_STATE_SIZE) {
+    ThreadConfig[CurrentThread][CfgIndex - 128].Value = NewValue;
   }
+  return;
 }
 
 if (CfgIndex == CFG_STATE_ID_StateID_ADDR32 && ((NewValue & CFG_STATE_ID_StateID_MASK) >> CFG_STATE_ID_StateID_SHAMT) != 0) {

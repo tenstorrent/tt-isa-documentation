@@ -25,9 +25,8 @@ TT_CFGSHIFTMASK(/* u1 */ MaskMode,
 
 ```c
 if (CfgIndex >= (CFG_STATE_SIZE*4)) {
-  NonContractualBehavior {
-    return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
-  }
+  NonContractualBehavior();
+  return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }
 
 if (MaskMode != 1 || AluMode != 3 || MaskWidth != 31 || RotateAmt != 0) {

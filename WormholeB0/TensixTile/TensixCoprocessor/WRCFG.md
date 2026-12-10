@@ -18,9 +18,8 @@ TT_WRCFG(/* u6 */ InputReg, /* bool */ Is128Bit, /* u11 */ CfgIndex)
 
 ```c
 if (CfgIndex >= (CFG_STATE_SIZE*4)) {
-  NonContractualBehavior {
-    return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
-  }
+  NonContractualBehavior();
+  return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }
 
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
