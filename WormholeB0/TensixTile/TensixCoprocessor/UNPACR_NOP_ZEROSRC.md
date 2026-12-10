@@ -50,9 +50,8 @@ for (unsigned Bank = 0; Bank < 2; ++Bank) {
       }
     } else {
       if ((TTArchitecture == Wormhole) && NegativeInfSrcA) {
-        NonContractualBehavior {
-          ClearVal = 0u; // `NegativeInfSrcA` has no effect on `SrcB` on Wormhole; on Blackhole this bit is part of a wider clear-value field which does affect `SrcB`
-        }
+        NonContractualBehavior();
+        ClearVal = 0u; // `NegativeInfSrcA` has no effect on `SrcB` on Wormhole; on Blackhole this bit is part of a wider clear-value field which does affect `SrcB`
       }
       for (unsigned i = 0; i < 64; ++i) {
         for (unsigned j = 0; j < 16; ++j) {

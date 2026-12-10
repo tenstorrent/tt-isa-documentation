@@ -43,9 +43,8 @@ if (Direction != DIRECTION_RIGHT && Direction != DIRECTION_LEFT) {
 uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
 uint6_t InRow = 0;
 if (TTArchitecture == Wormhole) {
-  NonContractualBehavior {
-    InRow = MatrixUnit.LastSrcARowAddr & 0x30; // Hardware bug; see below
-  }
+  NonContractualBehavior();
+  InRow = MatrixUnit.LastSrcARowAddr & 0x30; // Hardware bug; see below
 }
 
 for (unsigned i = 0; i < 16; ++i) {

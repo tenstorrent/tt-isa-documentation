@@ -113,12 +113,11 @@ uint32_t TagSearch() {
       }
     }
     // Everything is valid, so pick an index. Which one is NonContractualBehavior.
-    NonContractualBehavior {
-      // Current silicon (not architecturally guaranteed): a bit of line PickLine of the validity
-      // array (16-byte lines), picked by TagSearchLFSR (see above).
-      unsigned Bit = (TagSearchLFSR & 0x7f) ^ ((TagSearchLFSR >> 7) & 0x7f);
-      return 0x80000001 + LatchedConfig.PickLine * 128 + Bit;
-    }
+    NonContractualBehavior();
+    // Current silicon (not architecturally guaranteed): a bit of line PickLine of the validity
+    // array (16-byte lines), picked by TagSearchLFSR (see above).
+    unsigned Bit = (TagSearchLFSR & 0x7f) ^ ((TagSearchLFSR >> 7) & 0x7f);
+    return 0x80000001 + LatchedConfig.PickLine * 128 + Bit;
   } else {
     return 0;
   }

@@ -262,26 +262,23 @@ if (WhichUnpacker == 0) {
 } else {
   UnpackToDst = false;
   if (Transpose) {
-    NonContractualBehavior {
-      Transpose = false; // Current silicon ignores Transpose on unpacker 1 (not architecturally guaranteed)
-    }
+    NonContractualBehavior();
+    Transpose = false; // Current silicon ignores Transpose on unpacker 1 (not architecturally guaranteed)
   }
 }
 if ((TTArchitecture == Blackhole) && !UnpackToDst) {
   // Some pairs that FormatConversion calls UndefinedBehavior run on Blackhole as if they were legal:
   if (InDataFormat == TF32 && OutDataFormat in {TF32, BF16, FP16}) {
-    NonContractualBehavior {
-      InDataFormat = FP32;
-    }
+    NonContractualBehavior();
+    InDataFormat = FP32;
   } else if ((OutDataFormat == TF32 && InDataFormat in {BF16, BFP8, BFP4, BFP2})
           || (OutDataFormat == BFP8 && InDataFormat in {BFP4, BFP2})
           || (WhichUnpacker == 1 && OutDataFormat == BF16 && InDataFormat in {BFP4, BFP2})
           || (WhichUnpacker == 1 && OutDataFormat == FP16 && InDataFormat in {BFP4a, BFP2a})) {
-    NonContractualBehavior {
-      // Everything that depends on OutDataFormat follows InDataFormat instead: the datums, the units of OutAddr,
-      // and the format recorded for the bank.
-      OutDataFormat = InDataFormat;
-    }
+    NonContractualBehavior();
+    // Everything that depends on OutDataFormat follows InDataFormat instead: the datums, the units of OutAddr,
+    // and the format recorded for the bank.
+    OutDataFormat = InDataFormat;
   }
 }
 
@@ -697,15 +694,13 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
         // mantissa is 0x380.
         DatumBits = ((Bits & 0x80) << 8) | (InDataFormat == BFP4a && BFP4AtX4 ? 0x7f80 : 0x7fff);
       } else if ((TTArchitecture == Wormhole) && !UnpackToDst && BFP8aExpOutOfRange(Bits, ExpBits)) {
-        NonContractualBehavior {
-          // Wormhole: the exponent keeps its low five bits, or all eight bits for BFP4a at x4
-          return BFP8aToSrcWrapped(Bits, ExpBits, InDataFormat == BFP4a && BFP4AtX4);
-        }
+        NonContractualBehavior();
+        // Wormhole: the exponent keeps its low five bits, or all eight bits for BFP4a at x4
+        return BFP8aToSrcWrapped(Bits, ExpBits, InDataFormat == BFP4a && BFP4AtX4);
       } else if ((TTArchitecture == Blackhole) && BFP8aExpOutOfRange(Bits, ExpBits)) {
-        NonContractualBehavior {
-          // Blackhole, Src and Dst: the exponent keeps its low five bits, or in Src all eight bits for BFP4a at x4
-          return BFP8aWrappedBH(Bits, ExpBits, Shift, InDataFormat == BFP4a && BFP4AtX4, UnpackToDst);
-        }
+        NonContractualBehavior();
+        // Blackhole, Src and Dst: the exponent keeps its low five bits, or in Src all eight bits for BFP4a at x4
+        return BFP8aWrappedBH(Bits, ExpBits, Shift, InDataFormat == BFP4a && BFP4AtX4, UnpackToDst);
       } else {
         DatumBits = BFP8aToFP16(Bits, ExpBits);
       }

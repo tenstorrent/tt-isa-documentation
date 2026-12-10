@@ -55,10 +55,9 @@ if (Revert) {
     // again read as what they hold (UnpredictableValue if never written since reset). Revert has no
     // other effect.
   } else if (TTArchitecture == Blackhole) {
-    NonContractualBehavior {
-      // Current silicon behavior (not architecturally guaranteed): as above, the assignments of
-      // DstRowValid set it to true instead of to false, and Revert has no other effect.
-    }
+    NonContractualBehavior();
+    // Current silicon behavior (not architecturally guaranteed): as above, the assignments of
+    // DstRowValid set it to true instead of to false, and Revert has no other effect.
   } else {
     UndefinedBehavior();
   }
@@ -99,9 +98,8 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
       Face += NumFaces / 2; // Relative to the upper half
     }
     if (Face >= NumFaces) {
-      NonContractualBehavior {
-        Face %= NumFaces; // Current silicon wraps around (not architecturally guaranteed)
-      }
+      NonContractualBehavior();
+      Face %= NumFaces; // Current silicon wraps around (not architecturally guaranteed)
     }
     for (unsigned i = 0; i < 16; i++) {
       if (UseDst32b) {
@@ -112,25 +110,22 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
     }
   } else if (Mode == ZEROACC_MODE_16_ROWS) {
     if (Imm10 > 0xFF) {
-      NonContractualBehavior {
-        Imm10 &= 0xFF; // Current silicon only uses the low 8 bits (not architecturally guaranteed)
-      }
+      NonContractualBehavior();
+      Imm10 &= 0xFF; // Current silicon only uses the low 8 bits (not architecturally guaranteed)
     }
     if (UseDst32b) {
       if (Imm10 < 32) {
         for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10*32 + (i & 8)*2 + (i & 7)] = false;
       } else {
-        NonContractualBehavior {
-          // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
-        }
+        NonContractualBehavior();
+        // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
       }
     } else {
       if (Imm10 < 64) {
         for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10*16 + i] = false;
       } else {
-        NonContractualBehavior {
-          // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
-        }
+        NonContractualBehavior();
+        // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
       }
     }
   } else if (Mode == ZEROACC_MODE_HALF_OF_DST) {
