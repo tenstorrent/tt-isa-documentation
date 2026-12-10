@@ -32,7 +32,7 @@ auto& ConfigState = Config[StateID];
 bool UseDst32b;
 uint4_t SrcAStyle;
 if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
   UseDst32b = false;
   SrcAStyle = FP16;
 } else {

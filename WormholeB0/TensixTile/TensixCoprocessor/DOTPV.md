@@ -2,7 +2,7 @@
 
 **Summary:** This instruction is identical to [`MVMUL`](MVMUL.md), except that it lacks the `BroadcastSrcBRow` option (`BroadcastSrcBRow` is always taken to be `false`). `MVMUL` should always be used in preference to this instruction.
 
-This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage, and `MVMUL` does everything it does.
+This instruction is `NonContractualBehavior`; it has no known usage, and `MVMUL` does everything it does.
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
@@ -27,7 +27,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ## Functional model
 
-Use of this instruction is `UnsupportedFunctionality`.
+Use of this instruction is `NonContractualBehavior`.
 
 `DOTPV`'s functional model is identical to [`MVMUL`'s functional model](MVMUL.md#functional-model), except that `BroadcastSrcBRow` is always `false`.
 

@@ -1,6 +1,6 @@
 # `SHIFTXA` (Shift 16 rows of `SrcA` left or right by one lane)
 
-**Summary:** An aligned block of 16 rows of `SrcA` is shifted left or right by one lane, with the vacant lane filled with zero, and written to the first 16 rows of `SrcA`. On Wormhole, a hardware bug makes it difficult to choose the block; on Blackhole, the block is always the first 16 rows. This instruction is `UnsupportedFunctionality` and its use is strongly discouraged.
+**Summary:** An aligned block of 16 rows of `SrcA` is shifted left or right by one lane, with the vacant lane filled with zero, and written to the first 16 rows of `SrcA`. On Wormhole, a hardware bug makes it difficult to choose the block; on Blackhole, the block is always the first 16 rows. This instruction is `NonContractualBehavior`.
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
@@ -36,7 +36,7 @@ while (SrcA[MatrixUnit.SrcABank].AllowedClient != MatrixUnit) {
 
 Once dispatched to the Matrix Unit (FPU):
 ```c
-UnsupportedFunctionality(); // No known usage
+NonContractualBehavior(); // No known usage
 if (Direction != DIRECTION_RIGHT && Direction != DIRECTION_LEFT) {
   return; // SrcA is not changed
 }

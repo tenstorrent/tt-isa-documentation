@@ -61,7 +61,7 @@ if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIE
 bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
 bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
 if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
   // The instruction runs as if SrcAFmt and SrcBFmt were FP16 and neither Fp32_enabled nor INT8_math_enabled were set.
   SrcAFmt = FP16;
   SrcBFmt = FP16;
@@ -85,7 +85,7 @@ if (INT8MathEnabled) {
 }
 bool FlushDenormals = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
 if (!FlushDenormals) {
-  UnsupportedFunctionality(); // Asymmetric "keep SrcB denormals" mode that cannot represent 0.0 should not be used
+  NonContractualBehavior(); // Asymmetric "keep SrcB denormals" mode, which cannot represent 0.0
   // No SrcB datum is then zero: one whose exponent field is 0 takes part as a nonzero datum (see
   // MatrixUnitArithmetic.md). SrcA datums whose exponent field is 0 are still zero.
 }

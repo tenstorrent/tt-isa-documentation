@@ -52,7 +52,7 @@ if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIE
 bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
 bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
 if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
   // The move runs as if SrcAFmt and SrcBFmt were FP16 and neither Fp32_enabled nor INT8_math_enabled were set.
   SrcAFmt = FP16;
   SrcBFmt = FP16;
