@@ -14,7 +14,7 @@ auto& ConfigState = Config[StateID];
 
 uint16_t RowEdgeMask(unsigned k) {
   uint2_t Ctx = PacrConfigContext(); // CfgContext, or the context counter (see PACR)
-  auto& TPG = Packer.TilePositionGenerator;
+  auto& TPG = CurrentPacker.TilePositionGenerator;
   uint4_t Y = TPG.Y + TPG.YStart + k;
   uint4_t Z = Config.DEST_TARGET_REG_CFG_PACK_SEC[Ctx].ZOffset + TPG.Z;
   uint2_t b;

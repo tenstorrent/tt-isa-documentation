@@ -96,7 +96,7 @@ The packer has four configuration contexts, each its own copy of most of the pac
 ```c
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 uint2_t PacrConfigContext() {
-  return (CurrentInstruction.CtxtCtrl & 1) ? Packer.ContextCounter[StateID] : CurrentInstruction.CfgContext;
+  return (CurrentInstruction.CtxtCtrl & 1) ? CurrentPacker.ContextCounter[StateID] : CurrentInstruction.CfgContext;
 }
 uint2_t Ctx = PacrConfigContext();
 if (CurrentInstruction.CtxtCtrl == 0b10) {
@@ -106,9 +106,9 @@ if (CurrentInstruction.CtxtCtrl == 0b10) {
   // The PACR runs as described on this page, with configuration context Ctx.
 }
 if ((CurrentInstruction.CtxtCtrl & 1) == 0) {
-  Packer.ContextCounter[StateID] = 0;
+  CurrentPacker.ContextCounter[StateID] = 0;
 } else if (CurrentInstruction.Last) {
-  Packer.ContextCounter[StateID] += 1; // wraps from 3 to 0
+  CurrentPacker.ContextCounter[StateID] += 1; // wraps from 3 to 0
 }
 ```
 
