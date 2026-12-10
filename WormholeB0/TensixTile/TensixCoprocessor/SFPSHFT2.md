@@ -93,6 +93,9 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4:
   // lanes of the original VC, rotate lanes right by one lane and assign to L3.
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     auto vc = LReg[VC];
+    if (TTArchitecture == Wormhole) {
+      for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = vc[Group * 8 + 7];
+    }
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneEnabled[Lane]) {
         LReg[0][Lane] = LReg[1][Lane];
@@ -107,6 +110,9 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1:
   // Within each group of eight lanes, rotate lanes right by one lane.
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     auto vc = LReg[VC];
+    if (TTArchitecture == Wormhole) {
+      for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = vc[Group * 8 + 7];
+    }
     if (VD < 8 || VD == 16) {
       for (unsigned Lane = 0; Lane < 32; ++Lane) {
         if (LaneEnabled[Lane]) {
@@ -119,17 +125,18 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1:
 case SFPSHFT2_MOD1_SUBVEC_SHFLSHR1:
   if (TTArchitecture == Wormhole) {
     // This mode should not be used on Wormhole due to a hardware bug. SFPSHFT2_MOD1_SUBVEC_SHFLROR1 should always be
-    // used instead, as the only difference is the change of UnpredictableValue() to a defined value, and that defined
-    // value is typically the one wanted anyway for butterfly reductions.
-    UnsupportedFunctionality(); // No plausible utility, confidence in specification below is weak
+    // used instead, as the only difference is the first lane of each group, which here takes a value left behind by an
+    // earlier instruction (RingStage), and there takes the group's last lane, which is typically the one wanted anyway
+    // for butterfly reductions.
+    UnsupportedFunctionality(); // No plausible utility
   }
   // Within each group of eight lanes, shift lanes right by one lane, with the first lane replaced by 0 (on Wormhole,
-  // by an unpredictable value).
+  // by RingStage).
   if (VD < 8 || VD == 16) {
     auto vc = LReg[VC];
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneEnabled[Lane]) {
-        LReg[VD][Lane] = Lane & 7 ? vc[Lane - 1] : (TTArchitecture == Wormhole ? UnpredictableValue() : 0);
+        LReg[VD][Lane] = Lane & 7 ? vc[Lane - 1] : (TTArchitecture == Wormhole ? RingStage[Lane >> 3] : 0);
       }
     }
   }
@@ -172,7 +179,7 @@ case SFPSHFT2_MOD1_SHFT_IMM:
 }
 ```
 
-On Wormhole, note `UnpredictableValue()` in the above; it was meant to evaluate to `0`, but instead has been observed to evaluate to `vc0[Lane + 7]`, where `vc0` is whatever the most recent `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` with `VD < 12` observed when executing its `auto vc = LReg[VC]`. This behavior has not been thoroughly validated, so its use is discouraged.
+On Wormhole, `RingStage` is four 32-bit values, one per group of eight lanes, which are `0` after reset: the last stage of the ring that carries values from the last lane of each group to the first. `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` and `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` set them whenever they execute, whichever lanes are enabled, and nothing else changes them. `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` was meant to shift `0` into the first lane of each group, but shifts in `RingStage` instead, so what it writes there is the last lane of each group of `vc` of the most recent of those two modes.
 
 Supporting definitions:
 ```c
