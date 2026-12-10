@@ -14,7 +14,7 @@ See also [`SETDVALID`](SETDVALID.md). It is also possible to use [`SETRWC`](SETR
 TT_CLEARDVALID(((/* bool */ FlipSrcB) << 1) +
                  /* bool */ FlipSrcA,
                ((/* bool */ KeepReadingSameSrc) << 1) +
-                 /* bool */ Reset);
+                 /* bool */ Reset)
 ```
 
 ## Encoding

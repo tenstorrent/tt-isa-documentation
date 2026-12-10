@@ -12,7 +12,7 @@ TT_INCRWC(((/* bool */ DstCr) << 2) +
             /* bool */ SrcACr,
             /* u4 */ DstInc,
             /* u4 */ SrcBInc,
-            /* u4 */ SrcAInc);
+            /* u4 */ SrcAInc)
 ```
 
 ## Encoding

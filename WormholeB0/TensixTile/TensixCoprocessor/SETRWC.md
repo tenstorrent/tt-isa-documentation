@@ -19,7 +19,7 @@ TT_SETRWC(((/* bool */ FlipSrcB) << 1) +
           ((/* bool */ Fidelity) << 3) +
           ((/* bool */ Dst) << 2) +
           ((/* bool */ SrcB) << 1) +
-            /* bool */ SrcA);
+            /* bool */ SrcA)
 ```
 
 ## Encoding
