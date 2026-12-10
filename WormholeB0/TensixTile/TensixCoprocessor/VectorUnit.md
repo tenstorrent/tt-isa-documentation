@@ -191,7 +191,7 @@ uint32_t AdvancePRNG(unsigned Lane) {
 }
 ```
 
-Writing to `Config.PRNG_SEED_Seed_Val_ADDR32` (see backend configuration [on Wormhole](BackendConfiguration.md#special-cases) and [on Blackhole](../../../BlackholeA0/TensixTile/TensixCoprocessor/BackendConfiguration.md#special-cases)) seeds every lane's PRNG, though each lane ends up with a different state:
+Writing to `Config.PRNG_SEED_Seed_Val_ADDR32` (see [backend configuration](BackendConfiguration.md#special-cases)) seeds every lane's PRNG, though each lane ends up with a different state:
 
 ```c
 void SeedPRNGs(uint32_t Seed) {
