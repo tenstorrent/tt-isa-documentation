@@ -15,25 +15,19 @@ struct {
 
 Instruction descriptions use the shorthand `SrcA[Bank][Row][Column]` to mean `SrcA[Bank].Rows[Row][Column]`, and similarly for `SrcB`.
 
-The functional units capable of accessing `SrcA` and `SrcB` all keep one bit of state for tracking which bank they're currently using:
+The functional units capable of accessing `SrcA` and `SrcB` all keep one bit of state for tracking which bank they're currently using (`SrcBank` below, for the Unpackers). Unpacker 0 also remembers whether the most recent [`UNPACR`](UNPACR_Regular.md) it executed wrote to `Dst` rather than `SrcA`. Each Unpacker has a row pointer per thread, which [`UNPACR`](UNPACR_Regular.md) adds to the row it writes in `SrcB` (and in `SrcA` when `SRCA_SET_SetOvrdWithAddr` is clear), and on Wormhole it remembers which thread's `UNPACR` most recently wrote datums through it:
 ```c
 uint1_t MatrixUnit::SrcABank = 0;
 uint1_t MatrixUnit::SrcBBank = 0;
-uint1_t Unpackers[0]::SrcBank = 0; // For SrcA
-uint1_t Unpackers[1]::SrcBank = 0; // For SrcB
-```
 
-Unpacker 0 also remembers whether the most recent [`UNPACR`](UNPACR_Regular.md) it executed wrote to `Dst` rather than `SrcA`:
-```c
-bool Unpackers[0]::WroteDst = false;
-```
-
-Each Unpacker has a row pointer per thread, which [`UNPACR`](UNPACR_Regular.md) adds to the row it writes in `SrcB` (and in `SrcA` when `SRCA_SET_SetOvrdWithAddr` is clear), and on Wormhole it remembers which thread's `UNPACR` most recently wrote datums through it:
-```c
-uint6_t Unpackers[0]::SrcRow[3] = {0, 0, 0}; // Indexed by thread
-uint6_t Unpackers[1]::SrcRow[3] = {0, 0, 0};
-uint2_t Unpackers[0]::WriteThread = 0; // Wormhole
-uint2_t Unpackers[1]::WriteThread = 0;
+struct Unpacker {
+  uint1_t SrcBank = 0;              // Unpackers[0]'s is for SrcA, Unpackers[1]'s for SrcB
+  bool WroteDst = false;            // Used by Unpackers[0] only
+  uint6_t SrcRow[3] = {0, 0, 0};    // Indexed by thread
+  uint2_t WriteThread = 0;          // Wormhole only
+  uint4_t LastOutDataFormat = FP32; // Blackhole only; see "Implied data format" below
+};
+Unpacker Unpackers[2];
 ```
 
 When a bank is given to the Matrix Unit, by `UNPACR` with `FlipSrc`, by the set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP_SETDVALID.md) or by [`SETDVALID`](SETDVALID.md), the row pointer that goes back to `SRCA_SET_Base` or `SRCB_SET_Base` (times 16) is, on Wormhole, that of `WriteThread`, read from `WriteThread`'s `ThreadConfig`, whichever thread gives the bank. For `UNPACR` with `FlipSrc` that is the issuing thread; for `UNPACR_NOP` or `SETDVALID` issued by a thread other than the one that last unpacked, the issuing thread's own row pointer is left as it is. This matters only when a thread's `SRCA_SET_Base` or `SRCB_SET_Base` is nonzero. On Blackhole, a bank given by an [`UNPACR_NOP`](../../../BlackholeA0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) leaves every row pointer as it is.
@@ -70,11 +64,7 @@ uint4_t ImpliedSrcBFmt[2]; // Indexed by SrcB bank.
 
 Matrix Unit (FPU) instructions read the implied format in place of the configured format when the corresponding `ThreadConfig.DISABLE_IMPLIED_SRCA_FMT_Base` (for `SrcA`) or `ThreadConfig.DISABLE_IMPLIED_SRCB_FMT_Base` (for `SrcB`) bit is `false`. This mechanism does not exist on Wormhole; the configured format is always used there.
 
-Each unpacker also remembers the output data format of the most recent [`UNPACR`](UNPACR_Regular.md) it executed, whether that `UNPACR` wrote `SrcA`, `SrcB` or `Dst`, and whether or not it gave a bank to the Matrix Unit:
-```c
-uint4_t Unpackers[0]::LastOutDataFormat = FP32;
-uint4_t Unpackers[1]::LastOutDataFormat = FP32;
-```
+Each unpacker also remembers, in `Unpackers[i].LastOutDataFormat`, the output data format of the most recent [`UNPACR`](UNPACR_Regular.md) it executed, whether that `UNPACR` wrote `SrcA`, `SrcB` or `Dst`, and whether or not it gave a bank to the Matrix Unit.
 
 A bank's implied format is written when the bank is given to the Matrix Unit (FPU):
 * By `UNPACR` with `FlipSrc`: that `UNPACR`'s output data format.
