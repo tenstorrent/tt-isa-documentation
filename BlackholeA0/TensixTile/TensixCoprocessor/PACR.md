@@ -4,7 +4,7 @@
 
 **Backend execution unit:** Packer
 
-The following are `UnsupportedFunctionality`, and their use is strongly discouraged: a non-zero `CfgContext`, `CtxtCtrl`, `AddrCntContext` or `RowPadZero`; `OvrdThreadId` or `Flush` set; a `ReadIntfSel` other than `0`, `0b0001`, `0b0011`, `0b0101`, `0b0111`, `0b1010` or `0b1111`; and a strided 32-bit read (`DstAccessMode` with `PCK_DEST_RD_CTRL_Read_32b_data`) with `DEST_ACCESS_CFG_swizzle_32b` clear.
+A non-zero `CfgContext`, `CtxtCtrl` or `RowPadZero`, and `OvrdThreadId` set with an `AddrCntContext` of `0`, are `NonContractualBehavior`; they have no known usage. The following are `UnsupportedFunctionality`, and their use is strongly discouraged: a non-zero `AddrCntContext`; `Flush` set; a `CtxtCtrl` of `0b10` with `ZeroWrite` and `Last` set; a `ReadIntfSel` other than `0`, `0b0001`, `0b0011`, `0b0101`, `0b0111`, `0b1010` or `0b1111`; a strided 32-bit read (`DstAccessMode` with `PCK_DEST_RD_CTRL_Read_32b_data`) with `DEST_ACCESS_CFG_swizzle_32b` clear; and a `RowPadZero` pad that leaves a BFP block part-filled on a `PACR` with `Last` clear.
 
 > [!TIP]
 > Compared to Wormhole, Blackhole has a single packer with four `Dst` read interfaces in place of Wormhole's four packers, and `PACR` selects read interfaces (`ReadIntfSel`) rather than packers (`PackerMask`). The pipeline stages are otherwise similar to Wormhole's, for which see [`Packers/README.md` in the Wormhole tree](../../../WormholeB0/TensixTile/TensixCoprocessor/Packers/README.md); only the `Dst` read interface behavior is documented here.
@@ -112,7 +112,7 @@ if ((CurrentInstruction.CtxtCtrl & 1) == 0) {
 } else if (AutoInc == 0) {
   if (Last) CurrentPacker.ContextCounter[StateID] += 1; // wraps from 3 to 0
 } else {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
   if (Last && CurrentInstruction.CtxtCtrl == 0b01) {
     CurrentPacker.ContextCounter[StateID] = 0;
   } else if (PlaneEnd && PlaneCount + 1 == AutoInc) { // PlaneCount as it was before this PACR
@@ -139,7 +139,7 @@ Context `Ctx` reads these fields:
 
 ### Plane counters and automatic `Last`
 
-The packer also counts the rows of each `PACR` into planes of `pack_per_xy_plane` rows and the planes into tiles of `pack_xys_per_tile` planes, and ends a tile when that many planes are done, as if the `PACR` that ends the last plane had `Last` set. A non-zero `pack_xys_per_tile` is `UnsupportedFunctionality`, like a non-zero `auto_ctxt_inc_xys_cnt`. Both counts belong to the packer, not to a configuration context, and are zero after reset:
+The packer also counts the rows of each `PACR` into planes of `pack_per_xy_plane` rows and the planes into tiles of `pack_xys_per_tile` planes, and ends a tile when that many planes are done, as if the `PACR` that ends the last plane had `Last` set. A non-zero `pack_xys_per_tile` is `NonContractualBehavior`, like a non-zero `auto_ctxt_inc_xys_cnt`. Both counts belong to the packer, not to a configuration context, and are zero after reset:
 
 ```c
 // At each PACR, before it runs, Ctx being its configuration context and NumRows its number of enabled read
@@ -150,7 +150,7 @@ bool PlaneEnd = (uint9_t)(CurrentPacker.RowCount + NumRows) == PlaneRows;
 uint7_t PlaneCount = CurrentPacker.PlaneCount;
 bool Last = CurrentInstruction.Last;
 if (PC.pack_xys_per_tile != 0) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
   if (CurrentInstruction.CtxtCtrl != 0b10 && PlaneEnd && PlaneCount + 1 == PC.pack_xys_per_tile) {
     Last = true; // automatic Last: the PACR ends the tile exactly as one with Last set would
   }
@@ -228,13 +228,13 @@ A `PACR` with `Flush` set is UndefinedBehavior on Blackhole if any `PACR` has ru
 * `ReadIntfSel`: as above.
 * `AddrMod`: used by the input address generator and the output address generator to manipulate ADC Y/Z values in preparation for the _next_ `PACR` instruction.
 * `ZeroWrite`: used by the input address generator (to fetch datums from `/dev/null` rather than `Dst`). Nothing is read from `Dst`: every datum is packed as a zero read from `Dst` would be, so edge masking and ReLU have no effect on it, and the rest of the packer (format conversion, output address, the end of the tile, the `AddrMod` step) works as usual. The read interfaces are `ReadIntfSel` itself, not shifted by `StartRow & 3`, and each enabled one packs the datums of the ADC X range, as a row from `Dst` would. With `ZeroWrite`, a `ReadIntfSel` of `0` does not mean all four read interfaces: the instruction instead packs `(X + 1) / 16` rows, rounded up, where `X` is the low 13 bits of the X coordinate of the packer's channel 1 ADC (not its low four bits, and with `X + 1` also taken in 13 bits), and each of those rows packs the zero datums of the columns `XStart` to `X & 15`, as a row from `Dst` would, `XStart` being the low four bits of channel 0's X (none when `X & 15` is less than `XStart`). So with channel 0's X of 0 and `X + 1` a multiple of 16, it packs `X + 1` zero datums in rows of 16, each its own BFP block. The tile position used for edge masking advances on reads from `Dst`, so a `PACR` with `ZeroWrite` does not advance it, though one with `Last` set still restarts it.
-* `OvrdThreadId`: used by the input address generator and the output address generator to determine which ADC is in use (see `AddrCntContext`). Setting it is `UnsupportedFunctionality`.
+* `OvrdThreadId`: used by the input address generator and the output address generator to determine which ADC is in use (see `AddrCntContext`). Setting it is `NonContractualBehavior` with an `AddrCntContext` of `0`, and `UnsupportedFunctionality` otherwise.
 * `Concat`: if [compression](../../../WormholeB0/TensixTile/TensixCoprocessor/Packers/Compression.md) is enabled, setting this to `true` causes the _next_ `PACR` instruction to continue the current compression row rather than starting a new compression row. If compression is disabled, then there is no inherent concept of compression row, and this field only has an effect via `RowPadZero`.
 * `Flush`: `UnsupportedFunctionality`, and UndefinedBehavior after any earlier `PACR` (see above).
 * `Last`: used by the output address generator (flushes the output buffers sitting before L1 and causes the _next_ `PACR` instruction to start at fresh output addresses).
 * `DstAccessMode`: selects the strided `Dst` read mode, in which the enabled read interfaces read rows 8 apart (16 apart with `DEST_ACCESS_CFG_remap_addrs`) rather than adjacent rows; see above.
-* `RowPadZero`: pads the packed data with zeros, every row or up to the next multiple of 16 datums; see above. A non-zero value is `UnsupportedFunctionality`.
-* `CfgContext`, `CtxtCtrl`: select the configuration context; see above. A non-zero value of either is `UnsupportedFunctionality`.
+* `RowPadZero`: pads the packed data with zeros, every row or up to the next multiple of 16 datums; see above. A non-zero value is `NonContractualBehavior`, except for a pad that leaves a BFP block part-filled on a `PACR` with `Last` clear, which is `UnsupportedFunctionality`.
+* `CfgContext`, `CtxtCtrl`: select the configuration context; see above. A non-zero value of either is `NonContractualBehavior`, except for a `CtxtCtrl` of `0b10` with `ZeroWrite` and `Last` set, which is `UnsupportedFunctionality`.
 * `AddrCntContext`: with `OvrdThreadId` set, the instruction uses the ADCs of thread `AddrCntContext` (0, 1 or 2) rather than those of the issuing thread. A non-zero value is `UnsupportedFunctionality`.
 
 A lot of [backend configuration fields](BackendConfiguration.md) are consumed by the various stages in the packer pipeline. Some of those fields are sampled when the `PACR` instruction starts, with that sampled value consistently used throughout the lifetime of the instruction. Other fields are sampled when _some_ `PACR` instruction starts: if there are multiple `PACR` instructions in-flight, they will observe the value of these configuration fields as they were when _one_ of the in-flight instructions started. Finally, some fields are sampled at an unspecified point during the lifetime of a `PACR` instruction.
