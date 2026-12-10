@@ -2,7 +2,7 @@
 
 **Summary:** One or more assorted conditions are selected using a bitmask, and one or more blocked instructions are selected using another bitmask. The issuing thread can continue execution until one of the blocked instructions is reached, at which point execution of the thread is paused until all of the selected conditions are simultaneously met.
 
-A `BlockMask` or `ConditionMask` of zero is `UnsupportedFunctionality`, and its use is strongly discouraged: it has no known usage.
+A `BlockMask` or `ConditionMask` of zero is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
@@ -33,13 +33,15 @@ WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask
 WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
 
 if (ConditionMask == 0 || BlockMask == 0) {
-  UnsupportedFunctionality(); // A mask of zero: no known usage
-  // The model continues to describe the defaults above
+  NonContractualBehavior(); // A mask of zero: no known usage
 }
 
-if ((TTArchitecture == Blackhole) && (ConditionMask & ((1u << 6) | (1u << 9)))) {
-  UnsupportedFunctionality(); // Blackhole's C6 and C9: no known usage
-  // The model continues to describe these conditions
+if ((TTArchitecture == Blackhole) && (ConditionMask & (1u << 6))) {
+  NonContractualBehavior(); // Blackhole's C6: no known usage
+}
+if ((TTArchitecture == Blackhole) && (ConditionMask & (1u << 9))) {
+  UnsupportedFunctionality(); // Blackhole's C9: no known usage
+  // The model continues to describe this condition
 }
 ```
 
@@ -259,7 +261,7 @@ The condition mask consists of 13 bits, named C0 (least significant bit) through
 
 If multiple condition bits are set in the condition mask, then the `STALLWAIT` instruction will remain latched if _any_ of the selected conditions indicate "keep on waiting" - the instruction will only be forgotten once _all_ of the conditions are simultaneously met.
 
-Conditions C6 and C9 are `UnsupportedFunctionality`, and their use is strongly discouraged: they have no known usage.
+Condition C6 is `NonContractualBehavior` and condition C9 is `UnsupportedFunctionality`; they have no known usage.
 
 ||Notes|
 |---|---|

@@ -69,11 +69,11 @@ void ExpandTemplate1(Instruction Insn, uint32_t MopCfg[9]) {
     OuterCount = MopCfg[0] & 1023;
     InnerCount = MopCfg[1] & 1023;
     if (uint10_t OuterOverride = (Insn.Bits >> 10) & 1023) { // instruction bits [19:10]
-      UnsupportedFunctionality(); // No known usage
+      NonContractualBehavior(); // No known usage
       OuterCount = OuterOverride;
     }
     if (uint10_t InnerOverride = Insn.Bits & 1023) { // instruction bits [9:0]
-      UnsupportedFunctionality(); // No known usage
+      NonContractualBehavior(); // No known usage
       InnerCount = InnerOverride;
     }
   } else {
@@ -96,7 +96,7 @@ void ExpandTemplate1(Instruction Insn, uint32_t MopCfg[9]) {
                                    // because Loop0Last / Loop1Last override the last iteration.
   }
   if (IsNop(StartOp) && InnerCount == 0 && OuterCount != 0 && !(IsNop(EndOp0) && IsNop(EndOp1))) {
-    UnsupportedFunctionality(); // No plausible utility
+    NonContractualBehavior(); // No plausible utility
     // Hardware bugs: the expansion depends on FollowsMOP (see below), and the counts wrap.
     unsigned Wrap = (TTArchitecture == Blackhole ? 1024 : 128);
     if (FollowsMOP) {
@@ -152,7 +152,7 @@ bool IsNop(uint32_t Insn) {
 }
 ```
 
-`FollowsMOP` is `true` when this `MOP` reached the MOP Expander while the expansion of the previous `MOP` instruction (of either template) was still emitting instructions, so that its expansion starts straight after the last instruction of that one (see [Performance](#performance)), and `false` when it reached an idle MOP Expander. It only makes a difference to `MOP` instructions which are `UnsupportedFunctionality`.
+`FollowsMOP` is `true` when this `MOP` reached the MOP Expander while the expansion of the previous `MOP` instruction (of either template) was still emitting instructions, so that its expansion starts straight after the last instruction of that one (see [Performance](#performance)), and `false` when it reached an idle MOP Expander. It only makes a difference to `MOP` instructions which are `NonContractualBehavior`.
 
 ## Configuration
 
@@ -169,7 +169,7 @@ Each instance of `MopCfg` is mapped into the address space of one RISCV core as 
 |**`MopCfg[7]`**|`SkipA0`|`Loop0Last`|
 |**`MopCfg[8]`**|`SkipB` (only used if `HasB`)|`Loop1Last`|
 
-On Blackhole, a template 1 `MOP` instruction can additionally override the `MopCfg`-sourced `OuterCount` and `InnerCount` using instruction bits [19:10] and [9:0] respectively (a non-zero field overrides the corresponding count); see the functional model. These override fields have no known usage, and are therefore `UnsupportedFunctionality`.
+On Blackhole, a template 1 `MOP` instruction can additionally override the `MopCfg`-sourced `OuterCount` and `InnerCount` using instruction bits [19:10] and [9:0] respectively (a non-zero field overrides the corresponding count); see the functional model. These override fields have no known usage, and are therefore `NonContractualBehavior`.
 
 Though the functional model shows `MopCfg` being sampled at the start of `ExpandTemplate0` / `ExpandTemplate1`, actual hardware (mostly) samples the values as required during the expansion process. As such, software should not change `MopCfg` while an expansion is in progress. [RISCV TTSync](../BabyRISCV/TTSync.md) can be used to wait for expansions to finish, and software is strongly encouraged to use it prior to writing new MOP Expander configuration.
 
