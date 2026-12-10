@@ -151,11 +151,13 @@ StatusBitsResult StatusBits() {
   return result;
 }
 
+enum TdmaRiscRequester { RISCV_T0, RISCV_T1, RISCV_T2, RISCV_B, RISCV_NC, NoC, ThCon };
+
 uint32_t CurrentThreadMovCmdBase() {
-  if (CurrentThread is RISCV B or RISCV T0 or RISCV T1 or RISCV T2) {
+  if (CurrentThread in {RISCV_T0, RISCV_T1, RISCV_T2, RISCV_B}) {
     return MovCmdBase[CurrentThread];
   } else {
-    return MovCmdBase[RISCV T0];
+    return MovCmdBase[RISCV_T0];
   }
 }
 ```
