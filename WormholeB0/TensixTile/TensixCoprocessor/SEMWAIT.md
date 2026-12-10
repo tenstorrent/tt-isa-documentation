@@ -33,7 +33,7 @@ if (ConditionMask) {
 WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
 ```
 
-The Wait Gate then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met (on Wormhole, the [Wait Gate](WaitGate.md)'s functional model has the details). The new latched wait instruction takes effect immediately, so the instruction immediately after `SEMWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
+The Wait Gate then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met; instructions it blocks can pass from the next cycle on (on Wormhole, the [Wait Gate](WaitGate.md)'s functional model has the details). The new latched wait instruction takes effect immediately, so the instruction immediately after `SEMWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
 
 On Wormhole, a `SEMWAIT` (one with `ConditionMask` of zero included) can replace a latched wait instruction; see "Block mask" below. On Blackhole, if a thread presents a `SEMWAIT` instruction whilst it already has a latched wait instruction, then `SEMWAIT` does not execute until the previously latched wait instruction has been forgotten. This applies equally to [`STALLWAIT`](STALLWAIT.md), `SEMWAIT`, and [`STREAMWAIT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md), so on Blackhole a new wait instruction never replaces a latched wait instruction. Instructions after the new wait instruction wait behind it.
 

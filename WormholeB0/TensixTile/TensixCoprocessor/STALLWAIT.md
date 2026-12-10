@@ -43,7 +43,7 @@ if ((TTArchitecture == Blackhole) && (ConditionMask & ((1u << 6) | (1u << 9)))) 
 }
 ```
 
-The Wait Gate then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met (on Wormhole, the [Wait Gate](WaitGate.md)'s functional model has the details). The new latched wait instruction takes effect immediately, so the instruction immediately after `STALLWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
+The Wait Gate then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met; instructions it blocks can pass from the next cycle on (on Wormhole, the [Wait Gate](WaitGate.md)'s functional model has the details). The new latched wait instruction takes effect immediately, so the instruction immediately after `STALLWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
 
 If a thread presents a `STALLWAIT` instruction whilst it already has a latched wait instruction, then `STALLWAIT` does not execute until the previously latched wait instruction has been forgotten, so a `STALLWAIT` never replaces a latched wait instruction. Instructions after the `STALLWAIT` wait behind it. On Wormhole, [`SEMWAIT`](SEMWAIT.md) does _not_ behave this way; see its description for details. On Blackhole, [`SEMWAIT`](SEMWAIT.md) and [`STREAMWAIT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md) behave this way too, so a new wait instruction never replaces a latched one.
 
