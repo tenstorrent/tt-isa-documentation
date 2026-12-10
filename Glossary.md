@@ -14,11 +14,14 @@ such a change. Software must not rely on such behavior for correctness or compat
 Example:
 ```c
 if (register offset is invalid) {
-    NonContractualBehavior {
-        return 0xFFFFFFFF; // value or behavior could change in future silicon
-    }
+    NonContractualBehavior();
+    return 0xFFFFFFFF; // value or behavior could change in future silicon
 }
 ```
+
+In pseudocode, `NonContractualBehavior();` marks the point at which execution leaves the contract.
+Whatever the model does after it, on that path, describes current hardware's behavior and is itself
+non-contractual, in the same way as the model that may follow `UnsupportedFunctionality();`.
 
 **Architectural note:** NonContractualBehavior provides a contained and verifiable response to
 otherwise invalid inputs and is the preferred mechanism for replacing UndefinedBehavior and
