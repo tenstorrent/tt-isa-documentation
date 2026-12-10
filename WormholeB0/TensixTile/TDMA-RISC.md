@@ -187,7 +187,7 @@ void TDMA_RISC_Command_Processor() {
         Count = Params[2] & 0xffff;
         Mode = Params[3] & 3; // 0 = XFER_L0_L1, 1 = XFER_L1_L0, 2 = XFER_L0_L0, 3 = XFER_L1_L1
       }
-      async Mover(Dst << 4, Src << 4, Count << 4, Mode);
+      Mover(Dst << 4, Src << 4, Count << 4, Mode); // Runs asynchronously: the command processor carries on at once
       break;
     case 0x46: // Mover wait command
       while (Mover.IsBusy()) {
@@ -201,9 +201,9 @@ void TDMA_RISC_Command_Processor() {
         uint32_t Dst = Params[0];
         if (Dst >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Dst must be an address in L1
         if (Cmd & 0x100) {
-          async *(uint64_t*)Dst = (uint64_t(Params[3]) << 32) | uint64_t(Params[2]);
+          *(uint64_t*)Dst = (uint64_t(Params[3]) << 32) | uint64_t(Params[2]); // Runs asynchronously, as the mover does
         } else {
-          async *(uint32_t*)Dst = Params[2];
+          *(uint32_t*)Dst = Params[2]; // Runs asynchronously, as the mover does
         }
       }
       break;
