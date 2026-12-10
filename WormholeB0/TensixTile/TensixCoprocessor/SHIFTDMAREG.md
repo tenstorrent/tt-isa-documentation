@@ -18,13 +18,19 @@ TT_SHIFTDMAREG(1, /* u3 */ Mode, /* u6 */ ResultReg, /* u5 */ RightImm5, /* u6 *
 ![](../../../Diagrams/Out/Bits32_SHIFTDMAREG.svg)
 ![](../../../Diagrams/Out/Bits32_SHIFTDMAREGi.svg)
 
+Bit 23, `OpBisConst`, selects the form: `0` for `RightReg`, `1` for `RightImm5`.
+
 ## Functional model
 
 ```c
 UnsupportedFunctionality(); // No known usage
 uint32_t LeftVal = GPRs[CurrentThread][LeftReg];
-uint32_t RightVal = GPRs[CurrentThread][RightReg] & 0x1f; // RightReg  variant
-uint32_t RightVal = RightImm5;                            // RightImm5 variant
+uint32_t RightVal;
+if (OpBisConst) {
+  RightVal = RightImm5;
+} else {
+  RightVal = GPRs[CurrentThread][RightReg] & 0x1f;
+}
 uint32_t ResultVal;
 switch (Mode) {
 case SHIFTDMAREG_MODE_LEFT:  ResultVal = LeftVal << RightVal; break;

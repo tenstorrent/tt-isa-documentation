@@ -18,13 +18,19 @@ TT_CMPDMAREG(1, /* u3 */ Mode, /* u6 */ ResultReg, /* u6 */ RightImm6, /* u6 */ 
 ![](../../../Diagrams/Out/Bits32_CMPDMAREG.svg)
 ![](../../../Diagrams/Out/Bits32_CMPDMAREGi.svg)
 
+Bit 23, `OpBisConst`, selects the form: `0` for `RightReg`, `1` for `RightImm6`.
+
 ## Functional model
 
 ```c
 UnsupportedFunctionality(); // No known usage
 uint32_t LeftVal = GPRs[CurrentThread][LeftReg];
-uint32_t RightVal = GPRs[CurrentThread][RightReg]; // RightReg  variant
-uint32_t RightVal = RightImm6;                     // RightImm6 variant
+uint32_t RightVal;
+if (OpBisConst) {
+  RightVal = RightImm6;
+} else {
+  RightVal = GPRs[CurrentThread][RightReg];
+}
 bool ResultVal;
 switch (Mode) {
 case CMPDMAREG_MODE_GT: ResultVal = LeftVal  > RightVal; break;
