@@ -2,6 +2,9 @@
 
 **Summary:** Performs some kind of bitwise shift within vector lanes, or some kind of shuffle of vector lanes. The exact behavior is determined by the `Mod1` field; see the functional model for descriptions of each mode.
 
+> [!TIP]
+> Compared to Wormhole, the major upgrades to `SFPSHFT2` in Blackhole are fixing the hardware bug in `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` and automatic instruction scheduling.
+
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), round sub-unit
 
 ## Syntax
@@ -41,9 +44,13 @@ This mode does not actually involve any cross-lane data movement (merely lanewis
 
 ### `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`
 
-See the functional model for details of the bug in this mode.
+On Wormhole (see the functional model for details of the bug in this mode):
 
 ![](../../../Diagrams/Out/CrossLane_SHFLSHR1.svg)
+
+On Blackhole:
+
+![](../../../Diagrams/Out/CrossLane_SHFLSHR1_BH.svg)
 
 ## Functional model
 
@@ -111,16 +118,19 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1:
   }
   break;
 case SFPSHFT2_MOD1_SUBVEC_SHFLSHR1:
-  // This mode should not be used on Wormhole due to a hardware bug. SFPSHFT2_MOD1_SUBVEC_SHFLROR1 should always be
-  // used instead, as the only difference is the change of UnpredictableValue() to a defined value, and that defined
-  // value is typically the one wanted anyway for butterfly reductions.
-  UnsupportedFunctionality(); // No plausible utility, confidence in specification below is weak
-  // Within each group of eight lanes, shift lanes right by one lane, with the first lane replaced by an unpredictable value.
+  if (TTArchitecture == Wormhole) {
+    // This mode should not be used on Wormhole due to a hardware bug. SFPSHFT2_MOD1_SUBVEC_SHFLROR1 should always be
+    // used instead, as the only difference is the change of UnpredictableValue() to a defined value, and that defined
+    // value is typically the one wanted anyway for butterfly reductions.
+    UnsupportedFunctionality(); // No plausible utility, confidence in specification below is weak
+  }
+  // Within each group of eight lanes, shift lanes right by one lane, with the first lane replaced by 0 (on Wormhole,
+  // by an unpredictable value).
   if (VD < 8 || VD == 16) {
     auto vc = LReg[VC];
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneEnabled[Lane]) {
-        LReg[VD][Lane] = Lane & 7 ? vc[Lane - 1] : UnpredictableValue();
+        LReg[VD][Lane] = Lane & 7 ? vc[Lane - 1] : (TTArchitecture == Wormhole ? UnpredictableValue() : 0);
       }
     }
   }
@@ -141,8 +151,10 @@ case SFPSHFT2_MOD1_SHFT_LREG:
   }
   break;
 case SFPSHFT2_MOD1_SHFT_IMM:
-  // This mode has limited use; see SFPSHFT for a more general alternative.
-  if ((Imm12 < -31) || (Imm12 > 31)) {
+  // Within each lane, shift bits left or right by an immediate amount. On Wormhole this mode has limited use (see
+  // SFPSHFT for a more general alternative); on Blackhole it is only for SFPLOADMACRO (see below), and issued
+  // directly it is NonContractualBehavior.
+  if ((TTArchitecture == Wormhole) && ((Imm12 < -31) || (Imm12 > 31))) {
     UnsupportedFunctionality(); // Use canonical encodings in the [-31,31] range instead
   }
   if (VD < 8 || VD == 16) {
@@ -161,7 +173,7 @@ case SFPSHFT2_MOD1_SHFT_IMM:
 }
 ```
 
-Note `UnpredictableValue()` in the above; it was meant to evaluate to `0`, but instead has been observed to evaluate to `vc0[Lane + 7]`, where `vc0` is whatever the most recent `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` with `VD < 12` observed when executing its `auto vc = LReg[VC]`. This behavior has not been thoroughly validated, so its use is discouraged.
+On Wormhole, note `UnpredictableValue()` in the above; it was meant to evaluate to `0`, but instead has been observed to evaluate to `vc0[Lane + 7]`, where `vc0` is whatever the most recent `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` with `VD < 12` observed when executing its `auto vc = LReg[VC]`. This behavior has not been thoroughly validated, so its use is discouraged.
 
 Supporting definitions:
 ```c
@@ -174,7 +186,11 @@ Supporting definitions:
 #define SFPSHFT2_MOD1_SHFT_IMM 6
 ```
 
+On Blackhole, `SFPSHFT2_MOD1_SHFT_IMM` is supported in instructions that [`SFPLOADMACRO`](SFPLOADMACRO.md) schedules, where it gives the round sub-unit a shift by an immediate amount (and `SFPLOADMACRO` can substitute its own `VD` for `VB`). Issuing it directly is `NonContractualBehavior`: current silicon does what the functional model says, but software should use [`SFPSHFT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPSHFT.md) with `SFPSHFT_MOD1_ARG_IMM_USE_VC` instead. Writing it to `LoadMacroConfig.InstructionTemplate[VD - 12]` (`VD` of 12 to 15 while `LaneConfig.DISABLE_BACKDOOR_LOAD` is clear) executes nothing, as for every other instruction.
+
 ## Instruction scheduling
+
+On Wormhole:
 
 If `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from `LReg[0]` or `LReg[1]` or `LReg[2]` or `LReg[3]`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
 
@@ -208,3 +224,8 @@ Violations of these scheduling restrictions leave `UnpredictableValue()`s, in ev
 * An instruction which reads an `LReg` in violation of the first or third restriction writes an `UnpredictableValue()` wherever it writes.
 * After `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4`, a violation of the second or fourth restriction leaves an `UnpredictableValue()` in each of `LReg[0]` through `LReg[3]`.
 * After `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`, an instruction from the list leaves an `UnpredictableValue()` in its own `LReg[VD]`, and in `LReg[VD & 3]` and `LReg[(VD & 3) + 4]` for the `VD` of the `SFPSHFT2`.
+
+On Blackhole, if `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` are used, then on the next cycle, the only instruction that the Vector Unit (SFPU) can accept is `SFPNOP`. If a thread presents any other Vector Unit (SFPU) instruction, then hardware will automatically stall the thread for one cycle. As such, software does not _need_ to insert an `SFPNOP` instruction after these modes of `SFPSHFT2`, but if it does regardless, the sequence of `SFPSHFT2` and `SFPNOP` only requires two cycles rather than three.
+
+> [!CAUTION]
+> On Blackhole, automatic stalling does not apply to `SFPSHFT2` instructions executed as part of an [`SFPLOADMACRO`](SFPLOADMACRO.md) sequence. When constructing such sequences, software should ensure at least one idle cycle occurs after an `SFPSHFT2` instruction with `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`. Violations of this restriction result in `UndefinedBehavior`.
