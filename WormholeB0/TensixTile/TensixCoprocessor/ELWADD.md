@@ -83,9 +83,11 @@ if (INT8MathEnabled) {
   }
   UseDst32b = Fp32Enabled;
 }
-bool FlushDenormals = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src; // Note: behavior has yet to be fully characterized
+bool FlushDenormals = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
 if (!FlushDenormals) {
   UnsupportedFunctionality(); // Asymmetric "keep SrcB denormals" mode that cannot represent 0.0 should not be used
+  // No SrcB datum is then zero: one whose exponent field is 0 takes part as a nonzero datum (see
+  // MatrixUnitArithmetic.md). SrcA datums whose exponent field is 0 are still zero.
 }
 
 // Determine the row range.

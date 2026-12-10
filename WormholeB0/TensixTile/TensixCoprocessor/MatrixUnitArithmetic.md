@@ -2,7 +2,7 @@
 
 The functional models of [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md) and [`GAPOOL`](GAPOOL.md) describe their floating-point arithmetic with C `float` operations, which is only a rough guide. This page gives the exact arithmetic for one output datum, bit for bit, for Blackhole, and for Wormhole with the differences listed at the end. It covers the floating-point cases only (`SrcAStyle` is `BF16`, `FP16` or `TF32`); integer arithmetic (`ALU_ACC_CTRL_INT8_math_enabled`) is as the instruction pages describe it.
 
-The model assumes the configuration the instruction pages require: `ALU_ACC_CTRL_Zero_Flag_disabled_src` clear and no fidelity phase other than 0 for `ELWADD` / `ELWSUB`. `FP16A_FORCE_Enable` needs no separate treatment: the instruction pages turn it into FP16 formats with `ALU_ACC_CTRL_Fp32_enabled` clear. It also assumes `ALU_ROUNDING_MODE_Fpu_srnd_en` (stochastic rounding) and `ALU_ROUNDING_MODE_GS_LF` are clear, which this page does not describe; setting either is `UnsupportedFunctionality`. When `SrcAStyle` is `FP16`, a `Src` datum whose exponent field is above 31 is `UnsupportedFunctionality` too; Wormhole's `TruncateSrc` clears those bits, while on Blackhole they reach the arithmetic, and the model gives what Blackhole does with them.
+The model assumes the configuration the instruction pages require: no fidelity phase other than 0 for `ELWADD` / `ELWSUB`. It covers `ALU_ACC_CTRL_Zero_Flag_disabled_src`, which the pages make `UnsupportedFunctionality`. `FP16A_FORCE_Enable` needs no separate treatment: the instruction pages turn it into FP16 formats with `ALU_ACC_CTRL_Fp32_enabled` clear. It also assumes `ALU_ROUNDING_MODE_Fpu_srnd_en` (stochastic rounding) and `ALU_ROUNDING_MODE_GS_LF` are clear, which this page does not describe; setting either is `UnsupportedFunctionality`. When `SrcAStyle` is `FP16`, a `Src` datum whose exponent field is above 31 is `UnsupportedFunctionality` too; Wormhole's `TruncateSrc` clears those bits, while on Blackhole they reach the arithmetic, and the model gives what Blackhole does with them.
 
 ## Overview
 
@@ -17,7 +17,7 @@ Notable properties, all visible in the model below:
 * Products are exact, but each product is rounded as it is aligned to its lane's largest exponent, and a lane keeps only 10 fractional bits relative to that exponent. Then each lane's sum is rounded again as it is aligned to the common exponent, as is the `Dst` datum, and the final sum is rounded once more to the output format. Two `BF16` values that differ in exponent can therefore sum to a result one unit in the last place away from the correctly rounded sum.
 * Without `ALU_ACC_CTRL_Fp32_enabled`, every term is rounded to 10 fractional bits of the common exponent before the addition, whether `Dst` holds `BF16` or `FP16`; with it, to 23.
 * Rounding is to nearest. Ties go away from zero, except when a lane's sum is aligned to the common exponent: there, ties go towards positive infinity.
-* There are no denormals: a `Src` datum whose exponent field is 0 is zero, and a result whose exponent would be 0 or less is `+0`. A zero result is always `+0`.
+* There are no denormals: a `Src` datum whose exponent field is 0 is zero (but for a `SrcB` datum when `ALU_ACC_CTRL_Zero_Flag_disabled_src` is set, which takes part as a nonzero datum with exponent 0), and a result whose exponent would be 0 or less is `+0`. A zero result is always `+0`.
 * Infinities and NaNs have no special handling: an exponent field of 255 is an ordinary (large) exponent, the mantissa of a NaN takes part in the arithmetic like any other, and a result whose exponent would be 255 or more is an infinity of the result's sign. For an `FP16` result in 16-bit `Dst`, an exponent of 31 is an ordinary exponent, and a result whose exponent would be 32 through 63 becomes the largest `FP16` magnitude (exponent 31, mantissa all ones). Only an exponent field above 31 in an `FP16` `Src` datum gives a larger one, and then the hardware keeps only the exponent's low bits, as the model shows.
 
 ## Functional model
@@ -31,11 +31,13 @@ struct LaneControl {
   bool Fp32;             // UseDst32b, i.e. ALU_ACC_CTRL_Fp32_enabled
   bool Exp8;             // SrcAStyle is BF16 or TF32 (an 8-bit exponent), not FP16
   uint2_t FidelityPhase;
+  bool SrcBZeroFlagDisabled; // ALU_ACC_CTRL_Zero_Flag_disabled_src
 };
 
 // A Src datum, Sign(1),Man(10),Exp(8), after TruncateSrc (which only Wormhole applies).
 // Every mantissa and exponent bit is used, whatever the data type; the datum is zero
-// exactly when its exponent field is zero.
+// exactly when its exponent field is zero, except that a SrcB datum is never zero when
+// ALU_ACC_CTRL_Zero_Flag_disabled_src is set (CanBeZero false).
 struct Operand {
   uint1_t Sign;
   uint8_t Exp;
@@ -43,8 +45,8 @@ struct Operand {
   bool Zero;
 };
 
-Operand ReadOperand(uint19_t x) {
-  return {x >> 18, x & 0xff, (x >> 8) & 0x3ff, (x & 0xff) == 0};
+Operand ReadOperand(uint19_t x, bool CanBeZero = true) {
+  return {x >> 18, x & 0xff, (x >> 8) & 0x3ff, CanBeZero && (x & 0xff) == 0};
 }
 
 // The multiplier inputs (see "Fidelity phases" in SrcASrcB.md): 5 bits of SrcA,
@@ -201,9 +203,9 @@ uint32_t ElementwiseDatum(LaneControl c, uint19_t SrcAVal, uint19_t SrcBVal, Dst
   if (c.Add) {
     b[0] = One;
     a[1] = One;
-    b[1] = ReadOperand(SrcBVal);
+    b[1] = ReadOperand(SrcBVal, !c.SrcBZeroFlagDisabled);
   } else {
-    b[0] = ReadOperand(SrcBVal);
+    b[0] = ReadOperand(SrcBVal, !c.SrcBZeroFlagDisabled);
   }
   LaneSum r0 = LaneSumOfProducts(c, a, b);
   return LanePairResult(c, r0, r0, d, DstLow);
@@ -215,7 +217,7 @@ uint32_t SumOfProductsDatum(LaneControl c, uint19_t SrcACol[16], uint19_t SrcBRo
   Operand a[2][8], b[2][8];
   for (unsigned k = 0; k < 16; ++k) {
     a[k / 8][k % 8] = ReadOperand(SrcACol[k]);
-    b[k / 8][k % 8] = ReadOperand(SrcBRow[k]);
+    b[k / 8][k % 8] = ReadOperand(SrcBRow[k], !c.SrcBZeroFlagDisabled);
   }
   LaneSum r0 = LaneSumOfProducts(c, a[0], b[0]);
   LaneSum r1 = LaneSumOfProducts(c, a[1], b[1]);

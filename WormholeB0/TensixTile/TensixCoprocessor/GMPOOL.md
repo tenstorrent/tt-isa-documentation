@@ -113,6 +113,10 @@ if (INT8MathEnabled) {
   }
 }
 bool IndexOnly = (DstStyle == INT32 || SrcAStyle == TF32);
+bool FlushDenormals = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
+if (!FlushDenormals) {
+  UnsupportedFunctionality(); // Asymmetric "keep SrcB denormals" mode that cannot represent 0.0 should not be used
+}
 
 struct Datum {
   uint1_t Sign;
@@ -151,7 +155,7 @@ for (unsigned j = 0; j < 16; ++j) {
   for (unsigned i = 0; i < 16; ++i) {
     uint19_t SrcAVal = TruncateSrc(SrcA[MatrixUnit.SrcABank][SrcARow + i][j], SrcAFmt);
     uint19_t SrcBVal = TruncateSrc(SrcB[MatrixUnit.SrcBBank][SrcBRow    ][i], SrcBFmt);
-    x[i] = ReadAndScaleSrc(SrcAVal, SrcAStyle, SrcBVal);
+    x[i] = ReadAndScaleSrc(SrcAVal, SrcAStyle, SrcBVal, FlushDenormals);
     if (SrcAStyle == FP16 && DstStyle == TF32) {
       // With a 32-bit Dst, an FP16-style SrcA keeps only the top seven bits of its mantissa.
       x[i].MagOrMan &= 0x3f8;
@@ -288,7 +292,7 @@ uint32_t WriteDst(Datum d, uint4_t DstStyle) {
   }
 }
 
-Datum ReadAndScaleSrc(uint19_t SrcAVal, uint4_t SrcAStyle, uint19_t SrcBVal) {
+Datum ReadAndScaleSrc(uint19_t SrcAVal, uint4_t SrcAStyle, uint19_t SrcBVal, bool FlushDenormals) {
   // Src holds BF16 as Sign,Man(10b),Exp(8b) with bottom three bits of Man zero/unused
   // Src holds TF32 as Sign,Man(10b),Exp(8b)
   // Src holds FP16 as Sign,Man(10b),Zero(3b),Exp(5b)
@@ -296,8 +300,9 @@ Datum ReadAndScaleSrc(uint19_t SrcAVal, uint4_t SrcAStyle, uint19_t SrcBVal) {
   Datum Result;
   uint19_t SrcAExponent = SrcAVal & 0xff;
   uint19_t SrcBExponent = SrcBVal & 0xff;
-  if (SrcBExponent == 0) {
-    // This effectively sets Result to negative infinity.
+  if (SrcBExponent == 0 && FlushDenormals) {
+    // This effectively sets Result to negative infinity. Without FlushDenormals, a SrcB datum whose
+    // exponent is 0 scales like any other.
     Result.Sign = 1;
     Result.Exponent = ~0u;
     Result.MagOrMan = ~0u;
