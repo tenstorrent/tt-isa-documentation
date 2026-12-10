@@ -1,7 +1,11 @@
-# `RISCV_DEBUG_REG_SOFT_RESET_0`
+# Soft Reset
 
 > [!CAUTION]
-> There is no hardware functionality for atomically setting or clearing individual bits of `RISCV_DEBUG_REG_SOFT_RESET_0`, so software needs to perform read-modify-write sequences, and software needs to enforce its own mutual exclusion if it wants such sequences to be free of data races.
+> There is no hardware functionality for atomically setting or clearing individual bits of any of the registers described on this page, so software needs to perform read-modify-write sequences, and software needs to enforce its own mutual exclusion if it wants such sequences to be free of data races.
+
+## `RISCV_DEBUG_REG_SOFT_RESET_0`
+
+**Address:** `0xFFB1_21B0`
 
 |Bit index|Purpose|
 |--:|---|
@@ -15,7 +19,7 @@
 |7|[Unpacker soft reset](#unpacker-soft-reset)|
 |8|[TDMA-RISC soft reset](#tdma-risc-soft-reset) and [glue soft reset](#glue-soft-reset)|
 |9|[THCON configuration soft reset](#thcon-configuration-soft-reset) and [Scalar Unit (ThCon) soft reset](#scalar-unit-thcon-soft-reset)|
-|10|[Matrix Unit (FPU) soft reset](#matrix-unit-fpu-soft-reset) and [Vector Unit (SFPU) soft reset](#vector-unit-sfpu-soft-reset) and [SrcA data soft reset](#srca-data-soft-reset) (all columns)|
+|10|[Matrix Unit (FPU) soft reset](#matrix-unit-fpu-soft-reset) and [Vector Unit (SFPU) soft reset](#vector-unit-sfpu-soft-reset) and [SrcA data soft reset](#srca-data-soft-reset) (all columns), and on Blackhole [SrcB data soft reset](#srcb-data-soft-reset)|
 |11|[RISCV B soft reset](#riscv-soft-reset)|
 |12|[RISCV T0 soft reset](#riscv-soft-reset)|
 |13|[RISCV T1 soft reset](#riscv-soft-reset)|
@@ -28,28 +32,101 @@
 |20|[`SrcA` data soft reset](#srca-data-soft-reset) (columns 4-7)|
 |21|[`SrcA` data soft reset](#srca-data-soft-reset) (columns 8-11)|
 |22|[`SrcA` data soft reset](#srca-data-soft-reset) (columns 12-15)|
-|≥23|No effect|
+|23|On Blackhole, Automatic TTSync soft reset; on Wormhole, no effect|
+|≥24|No effect|
+
+## `RISCV_DEBUG_REG_DISABLE_RESET` (Blackhole only)
+
+**Address:** `0xFFB1_2224`
+
+Any access to this register is `UnsupportedFunctionality`.
+
+|Bit index|Purpose|
+|--:|---|
+|0|If `false`, RISCV T0 soft reset will reset RISCV T0's local data RAM. If `true`, it won't|
+|1|If `false`, RISCV T0 soft reset will reset RISCV T0's debug `DR` registers. If `true`, it won't|
+|2|If `false`, RISCV T1 soft reset will reset RISCV T1's local data RAM. If `true`, it won't|
+|3|If `false`, RISCV T1 soft reset will reset RISCV T1's debug `DR` registers. If `true`, it won't|
+|4|If `false`, RISCV T2 soft reset will reset RISCV T2's local data RAM. If `true`, it won't|
+|5|If `false`, RISCV T2 soft reset will reset RISCV T2's debug `DR` registers. If `true`, it won't|
+|6|If `false`, RISCV B soft reset will reset RISCV B's local data RAM. If `true`, it won't|
+|7|If `false`, RISCV B soft reset will reset RISCV B's debug `DR` registers. If `true`, it won't|
+|8|If `false`, RISCV NC soft reset will reset RISCV NC's local data RAM. If `true`, it won't|
+|9|If `false`, RISCV NC soft reset will reset RISCV NC's debug `DR` registers. If `true`, it won't|
+|≥10|No effect|
+
+## `RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE` (Blackhole only)
+
+**Address:** `0xFFB1_2234`
+
+|Bit index|Purpose|
+|--:|---|
+|0|If `true`, RISCV T0's initial `pc` when coming out of soft reset will come from `RISCV_DEBUG_REG_TRISC0_RESET_PC`. <br/>If `false`, it'll instead be the fixed value `0x06000`|
+|1|If `true`, RISCV T1's initial `pc` when coming out of soft reset will come from `RISCV_DEBUG_REG_TRISC1_RESET_PC`.<br/>If `false`, it'll instead be the fixed value `0x0A000`|
+|2|If `true`, RISCV T2's initial `pc` when coming out of soft reset will come from `RISCV_DEBUG_REG_TRISC2_RESET_PC`.<br/>If `false`, it'll instead be the fixed value `0x0E000`|
+|≥3|No effect|
+
+## `RISCV_DEBUG_REG_TRISC0_RESET_PC` (Blackhole only)
+
+**Address:** `0xFFB1_2228`
+
+|First&nbsp;bit|#&nbsp;Bits|Purpose|
+|--:|--:|---|
+|0|32|Initial `pc` for RISCV T0, used when bit #0 of `RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE` is set|
+
+## `RISCV_DEBUG_REG_TRISC1_RESET_PC` (Blackhole only)
+
+**Address:** `0xFFB1_222C`
+
+|First&nbsp;bit|#&nbsp;Bits|Purpose|
+|--:|--:|---|
+|0|32|Initial `pc` for RISCV T1, used when bit #1 of `RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE` is set|
+
+## `RISCV_DEBUG_REG_TRISC2_RESET_PC` (Blackhole only)
+
+**Address:** `0xFFB1_2230`
+
+|First&nbsp;bit|#&nbsp;Bits|Purpose|
+|--:|--:|---|
+|0|32|Initial `pc` for RISCV T2, used when bit #2 of `RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE` is set|
+
+## `RISCV_DEBUG_REG_NCRISC_RESET_PC_OVERRIDE` (Blackhole only)
+
+**Address:** `0xFFB1_223C`
+
+|Bit index|Purpose|
+|--:|---|
+|0|If `true`, RISCV NC's initial `pc` when coming out of soft reset will come from `RISCV_DEBUG_REG_NCRISC_RESET_PC`.<br/>If `false`, it'll instead be the fixed value `0x12000`|
+|≥1|No effect|
+
+## `RISCV_DEBUG_REG_NCRISC_RESET_PC` (Blackhole only)
+
+**Address:** `0xFFB1_2238`
+
+|First&nbsp;bit|#&nbsp;Bits|Purpose|
+|--:|--:|---|
+|0|32|Initial `pc` for RISCV NC, used when bit #0 of `RISCV_DEBUG_REG_NCRISC_RESET_PC_OVERRIDE` is set|
 
 ## RISCV soft reset
 
 Each RISCV core has a single reset bit associated with it, which low-level software can make use of. The constants `RISCV_SOFT_RESET_0_BRISC`, `RISCV_SOFT_RESET_0_TRISCS`, and `RISCV_SOFT_RESET_0_NCRISC` are available as names for the appropriate bit masks.
 
-**Upon entering soft reset:** Any in-flight RISCV instructions are likely to be aborted, though software should not rely on this (especially if soft reset is only asserted for a handful of cycles). For RISCV T<sub>i</sub>, any Tensix instructions either in the T<sub>i</sub> [MOP Expander](TensixCoprocessor/MOPExpander.md) or in the FIFO preceding the MOP Expander will be discarded. The T<sub>i</sub> Wait Gate is not reset, though: a wait instruction latched there by [`STALLWAIT`](TensixCoprocessor/STALLWAIT.md) or [`SEMWAIT`](TensixCoprocessor/SEMWAIT.md) stays latched, and keeps blocking the Tensix instructions that RISCV T<sub>i</sub> pushes after leaving soft reset until its conditions are met. Holding the other bits of `RISCV_DEBUG_REG_SOFT_RESET_0` in soft reset at the same time doesn't forget it either. Any [mailboxes](BabyRISCV/Mailboxes.md) writable by the RISCV will have their contents discarded. All [debug `DR` registers](BabyRISCV/DebugInterface.md) are set to zero.
+**Upon entering soft reset:** Any in-flight RISCV instructions are likely to be aborted, though software should not rely on this (especially if soft reset is only asserted for a handful of cycles). For RISCV T<sub>i</sub>, any Tensix instructions either in the T<sub>i</sub> [MOP Expander](TensixCoprocessor/MOPExpander.md) or in the FIFO preceding the MOP Expander will be discarded. The T<sub>i</sub> Wait Gate is not reset, though: a wait instruction latched there by [`STALLWAIT`](TensixCoprocessor/STALLWAIT.md) or [`SEMWAIT`](TensixCoprocessor/SEMWAIT.md) stays latched, and keeps blocking the Tensix instructions that RISCV T<sub>i</sub> pushes after leaving soft reset until its conditions are met. Holding the other bits of `RISCV_DEBUG_REG_SOFT_RESET_0` in soft reset at the same time doesn't forget it either. Any [mailboxes](BabyRISCV/Mailboxes.md) writable by the RISCV will have their contents discarded. All [debug `DR` registers](BabyRISCV/DebugInterface.md) are set to zero (on Blackhole, only if the appropriate bit of `RISCV_DEBUG_REG_DISABLE_RESET` is `false`).
 
-For RISCV NC, the [PIC](PIC.md) is reset too, and stays in reset for as long as RISCV NC does.
+On Wormhole, for RISCV NC, the [PIC](PIC.md) is reset too, and stays in reset for as long as RISCV NC does. On Blackhole, soft reset of RISCV B or RISCV NC clears its interrupt enables instead; see the [Blackhole PIC](../../BlackholeA0/TensixTile/PIC.md).
 
-**Whilst held in soft reset:** New RISCV instructions will not start. The RISCV frontend will not perform any instruction reads against L1 nor against [core-local instruction RAM](BabyRISCV/InstructionRAM.md). Writes to [debug `DR` registers](BabyRISCV/DebugInterface.md) are discarded.
+**Whilst held in soft reset:** New RISCV instructions will not start. On Blackhole, for RISCV T<sub>i</sub>, the core's clock keeps running, even if its [clock gating](../../BlackholeA0/TensixTile/ClockGating.md#idle-riscv-cores) is enabled. The RISCV frontend will not perform any instruction reads against L1 nor against [core-local instruction RAM](BabyRISCV/InstructionRAM.md). Writes to [debug `DR` registers](BabyRISCV/DebugInterface.md) are discarded (on Blackhole, only if the appropriate bit of `RISCV_DEBUG_REG_DISABLE_RESET` is `false`).
 
-**Upon leaving soft reset:** For RISCV T<sub>i</sub>, the [PCBuf](BabyRISCV/PCBufs.md) from RISCV B to RISCV T<sub>i</sub> will have its FIFO contents discarded. All branch predictor history will be forgotten. The [instruction cache](BabyRISCV/InstructionCache.md) will be invalidated. All GPRs will be set to zero, and `pc` will be set according to the below table.
+**Upon leaving soft reset:** For RISCV T<sub>i</sub>, the [PCBuf](BabyRISCV/PCBufs.md) from RISCV B to RISCV T<sub>i</sub> will have its FIFO contents discarded. All branch predictor history will be forgotten. The [instruction cache](BabyRISCV/InstructionCache.md) will be invalidated. On Blackhole, if the appropriate bit of `RISCV_DEBUG_REG_DISABLE_RESET` is `false`, the local data RAM will begin reinitializing itself to zero. All GPRs (on Blackhole, also FPRs, and for RISCV T2 vector registers) will be set to zero, and `pc` will be set according to the below table.
 
 <table><thead><th/><th>Initial <code>pc</code> when coming out of soft reset</th></thead>
 <tr><th align="left">RISCV B</th><td align="right"><code>0x00000</code></td></tr>
-<tr><th align="left">RISCV T0</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[0] ? Config.TRISC_RESET_PC_SEC0_PC : 0x06000</code></td></tr>
-<tr><th align="left">RISCV T1</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[1] ? Config.TRISC_RESET_PC_SEC1_PC : 0x0A000</code></td></tr>
-<tr><th align="left">RISCV T2</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[2] ? Config.TRISC_RESET_PC_SEC2_PC : 0x0E000</code></td></tr>
-<tr><th align="left">RISCV NC</th><td align="right"><code>Config.NCRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en       ? Config.NCRISC_RESET_PC_PC     : 0x12000</code></td></tr></table>
+<tr><th align="left">RISCV T0</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[0] ? Config.TRISC_RESET_PC_SEC0_PC : 0x06000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[0] ? RISCV_DEBUG_REG_TRISC0_RESET_PC : 0x06000</code></td></tr>
+<tr><th align="left">RISCV T1</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[1] ? Config.TRISC_RESET_PC_SEC1_PC : 0x0A000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[1] ? RISCV_DEBUG_REG_TRISC1_RESET_PC : 0x0A000</code></td></tr>
+<tr><th align="left">RISCV T2</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[2] ? Config.TRISC_RESET_PC_SEC2_PC : 0x0E000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[2] ? RISCV_DEBUG_REG_TRISC2_RESET_PC : 0x0E000</code></td></tr>
+<tr><th align="left">RISCV NC</th><td align="right"><code>Config.NCRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en ? Config.NCRISC_RESET_PC_PC : 0x12000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_NCRISC_RESET_PC_OVERRIDE ? RISCV_DEBUG_REG_NCRISC_RESET_PC : 0x12000</code></td></tr></table>
 
-Note that `Config` in the above table is referencing [Tensix backend configuration](TensixCoprocessor/BackendConfiguration.md).
+On Wormhole, `Config` in the above table is referencing [Tensix backend configuration](TensixCoprocessor/BackendConfiguration.md); on Blackhole, the registers are those described above.
 
 ## `SrcA` data soft reset
 
@@ -63,7 +140,7 @@ All columns of `SrcA` data can be held in reset as part of bit 10, or groups of 
 
 ## `SrcB` data soft reset
 
-All columns of `SrcB` data can be held in reset as part of bit 16. Software is encouraged to use [`ZEROSRC`](TensixCoprocessor/ZEROSRC.md) rather than relying heavily on `SrcB` data soft reset.
+All columns of `SrcB` data can be held in reset as part of bit 16 (and, on Blackhole, bit 10). Software is encouraged to use [`ZEROSRC`](TensixCoprocessor/ZEROSRC.md) rather than relying heavily on `SrcB` data soft reset.
 
 **Upon entering soft reset:** The relevant columns of `SrcB` (all banks, all rows) will have their data set to zero.
 
@@ -128,6 +205,9 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 <tr><th><code>LReg[16]</code></th><td>Zero</td></tr></table>
 
 ## Matrix Unit (FPU) soft reset
+
+> [!CAUTION]
+> On Blackhole, software should not use bit 10. If it is asserted while a Matrix Unit (FPU) instruction is just starting, the thread that issued that instruction can be left waiting for it forever. Pulsing it can also leave the Matrix Unit discarding its writes to some columns of `Dst` until the next chip reset (Vector Unit and unpacker writes to `Dst` are not affected). Bit 10 only takes effect on cycles where the Matrix Unit's clock is running, so if clock gating is enabled and the Matrix Unit is idle, a pulse of bit 10 might have no effect at all, including on `SrcA` and `SrcB`.
 
 **Upon entering soft reset:** Any in-flight [Matrix Unit (FPU)](TensixCoprocessor/MatrixUnit.md) instructions will be aborted.
 
