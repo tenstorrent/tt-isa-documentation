@@ -38,7 +38,12 @@ if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
 } else {
   uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
   if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
-    SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
+    if (SrcA[MatrixUnit.SrcABank].AllowedClient == SrcClient::MatrixUnit) {
+      SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
+    } else {
+      NonContractualBehavior();
+      SrcAFmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base;
+    }
   }
   UseDst32b = ConfigState.ALU_ACC_CTRL_Fp32_enabled || ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
   if (SrcAFmt in {FP32, BF16, BFP8, BFP4, BFP2, INT32, INT16}) {
@@ -158,4 +163,4 @@ uint19_t ShuffleTF32(uint19_t x) {
 
 If `MOVD2A` is used, then on the next cycle, the only instructions that the Matrix Unit (FPU) can accept are `MOVD2A` and `MOVB2A`. If a thread presents any other Matrix Unit (FPU) instruction, then hardware will automatically stall the thread for one cycle. On Blackhole, this restriction instead applies for the next two cycles, and the automatic stall is for up to two cycles.
 
-It is strongly recommended to set `DISABLE_IMPLIED_SRCA_FMT_Base` on Blackhole when using this instruction, as the interaction with `ImpliedSrcAFmt` is ill-specified when the bank is not valid. In practice, `SFPU_DEST_FMT_Base` will be used as the default implied format for an invalid bank, but this is a `NonContractualBehavior` and should not be relied on by software.
+On Blackhole with implied formats, a `MOVD2A` into a bank the Matrix Unit does not own takes `SrcAFmt` from `SFPU_DEST_FMT_Base`, as the model shows. This is `NonContractualBehavior`: software should set `DISABLE_IMPLIED_SRCA_FMT_Base` when using this instruction.

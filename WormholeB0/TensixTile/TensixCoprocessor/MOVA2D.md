@@ -40,7 +40,13 @@ auto& ConfigState = Config[StateID];
 // Determine the data formats.
 uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
 if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
-  SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
+  if (SrcA[MatrixUnit.SrcABank].AllowedClient == SrcClient::MatrixUnit) {
+    SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
+  } else {
+    // Only MOVDBGA2D, which skips the Wait Gate, reaches this.
+    NonContractualBehavior();
+    SrcAFmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base;
+  }
 }
 bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
 bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
