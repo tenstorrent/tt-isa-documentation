@@ -165,7 +165,7 @@ Note that instructions already in the RISCV pipeline might have already performe
 If a core is paused waiting for a debugger to inspect it or resume it, and [`DR(1)`](#command-and-control-bitmask) is written to, and the value being written has bit 8 set, then several things happen:
 * All in-flight instructions in the RISCV pipeline are aborted. Any in-flight stores might or might not have already sent their write-request into the memory subsystem. Any in-flight loads might or might not have already sent their read-request into the memory subsystem.
 * Branch predictor history is forgotten.
-* A new value is written to `pc`. If in [slow execution mode](#slow-execution-mode), the value in `DR(4)` is written to `pc`. Otherwise, `pc` is set as per a [soft reset](../SoftReset.md#riscv-soft-reset) of the core.
+* A new value is written to `pc`. If in [slow execution mode](#slow-execution-mode), the value in `DR(3)` is written to `pc`. Otherwise, `pc` is set as per a [soft reset](../SoftReset.md#riscv-soft-reset) of the core.
 * Execution resumes at the new `pc` (though if [bit 2 of `DR(1)`](#resuming-execution) is not simultaneously set, instructions will still be unable to _leave_ the Load/Store Unit, so only a limited amount of execution can happen).
 
 To work around a hardware bug, bit 8 of `DR(1)` should always be set in combination with bit 1. If bit 8 is set, then bit 1 does not have its [usual meaning of causing single-step execution](#resuming-execution); its sole effect in this context is to work around a bug elsewhere.
