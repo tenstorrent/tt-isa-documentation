@@ -112,7 +112,7 @@ if ((CurrentInstruction.CtxtCtrl & 1) == 0) {
 }
 ```
 
-The counter steps once per tile only while `PACK_COUNTERS_SEC[Ctx].auto_ctxt_inc_xys_cnt` is zero; other values are not yet documented. `CtxtCtrl` values `0b01` and `0b11` behave identically then. Each configuration state's counter starts at zero after reset and only `PACR` changes it, so code that relies on the counter should begin with a `PACR` that has `CtxtCtrl` of `0b00` or `0b10`. Changing context partway through a tile (between `PACR` instructions after one with `Last` set and up to the next one with `Last` set) is not yet characterized: the open tile, like the [tile position](Packers/EdgeMasking.md) used for edge masking, belongs to the packer rather than to a context.
+The counter steps once per tile only while `PACK_COUNTERS_SEC[Ctx].auto_ctxt_inc_xys_cnt` is zero, and `CtxtCtrl` values `0b01` and `0b11` behave identically then. A non-zero `auto_ctxt_inc_xys_cnt` instead ties the counter to the packer's plane counters (`pack_per_xy_plane` and `pack_xys_per_tile`, which can also end a tile without `Last`); like a non-zero `pack_xys_per_tile`, it is `UnsupportedFunctionality` (no known usage), and this page does not describe those counters. Each configuration state's counter starts at zero after reset and only `PACR` changes it, so code that relies on the counter should begin with a `PACR` that has `CtxtCtrl` of `0b00` or `0b10`. A `PACR` partway through a tile (after one with `Last` set and up to the next one with `Last` set) may use a different context from the tile's earlier `PACR`s: it reads that context's configuration, as any `PACR` does, while the open tile, like the [tile position](Packers/EdgeMasking.md) used for edge masking, belongs to the packer and carries on. A context whose `L1_Dest_addr` or `Sub_l1_tile_header_size` differs from that of the tile's first `PACR` is a change of the tile's output address within the tile, with the rules above for those.
 
 Context `Ctx` reads these fields:
 
@@ -142,8 +142,15 @@ case 2: Pads = !CurrentInstruction.Concat || CurrentInstruction.Last; break; // 
 case 3: Pads = CurrentInstruction.Last; break;
 }
 
+if (Pads && !(Rpz & 4) && BytesPerDatum == 4 && XStart >= 12) {
+  // A row pad of 32-bit datums whose X range starts at column 12 or later: the instruction packs
+  // nothing, neither its rows' datums nor their padding (see below).
+  NonContractualBehavior();
+  Pads = false;
+}
+
 // After each row the instruction packs (one per enabled read interface), D being the number of datums the row packed:
-if (Pads && !(Rpz & 4)) {
+if (Pads && !(Rpz & 4) && D != 0) {
   CurrentPacker.PackZeroDatums(16 - D);
 }
 
@@ -160,11 +167,11 @@ if (Pads && (Rpz & 4)) {
 }
 ```
 
-With an ADC X range of 3 to 7, for example, each row packs its five datums and then eleven zeros. For a BFP output format, a row's datums occupy the first positions of its block and the zeros the rest. `RunningCount` counts every datum the packer has packed since reset or since the last padding to a multiple of 16, in every `PACR` and every tile, padding included, so it carries over from one tile to the next. `TileInputBytes` counts the datums of the tile so far, padding included, at `BytesPerDatum` each: 4 for an `In_data_format` of FP32, TF32 or INT32, and 2 for the others, a datum of an 8-bit or BFP format included.
+With an ADC X range of 3 to 7, for example, each row packs its five datums and then eleven zeros. For a BFP output format, a row's datums occupy the first positions of its block and the zeros the rest. `RunningCount` counts every datum the packer has packed since reset or since the last padding to a multiple of 16, in every `PACR` and every tile, padding and the zero datums of `ZeroWrite` included, so it carries over from one tile to the next. `TileInputBytes` counts the datums of the tile so far, padding included, at `BytesPerDatum` each: 4 for an `In_data_format` of FP32, TF32 or INT32, and 2 for the others, a datum of an 8-bit or BFP format included.
 
 The padding datums go through the rest of the packer as datums read from `Dst` with a value of zero would: they are converted to `Out_data_format`, and they count as part of the tile for the end-of-tile rules above (the completion of a 32-byte unit and the groups of 128 bytes). Padding does not change which `Dst` rows are read or the tile position used for edge masking.
 
-The following are not yet characterized: `RowPadZero` with `ZeroWrite` or with [downsampling](Packers/Downsampling.md), and whether the datums of a `PACR` with `ZeroWrite` count toward the running count; `RowPadZero & 4` with a BFP `Out_data_format`; and padding rows of 32-bit datums (an `In_data_format` of FP32, TF32 or INT32) whose X range starts at 12 or later.
+`RowPadZero` works the same way with `ZeroWrite` (its zero datums are padded like datums from `Dst`, and count toward `RunningCount`) and with [downsampling](Packers/Downsampling.md) (`D` is the number of datums the row keeps, and a row that keeps none is not padded). With a BFP `Out_data_format`, padding to a multiple of 16 when `RunningCount` already was one before the instruction's rows (`N` a multiple of 16) packs `N / 16` blocks of zero datums; with a BFP output and any other `RunningCount` (possible only after packing other than whole rows, or after another context's non-BFP output) it is `UnsupportedFunctionality` with no model. `BytesPerDatum` and `XStart` in the model are those of `In_data_format` and of the ADC X range (`XStart` the low four bits of channel 0's X). The row pad of 32-bit datums from `XStart` 12 or later is `NonContractualBehavior`: such an instruction packs nothing and leaves `RunningCount` as it was, and if it has `Last` set and packs nothing the tile ends as one whose last `PACR` keeps no datum under [downsampling](Packers/Downsampling.md) does, with 128 bytes' worth of zero datums when `TileInputBytes` is a multiple of 128.
 
 ### Output held until the next `PACR`
 
@@ -178,7 +185,7 @@ A `PACR` with `Flush` set is UndefinedBehavior on Blackhole if any `PACR` has ru
 
 * `ReadIntfSel`: as above.
 * `AddrMod`: used by the input address generator and the output address generator to manipulate ADC Y/Z values in preparation for the _next_ `PACR` instruction.
-* `ZeroWrite`: used by the input address generator (to fetch datums from `/dev/null` rather than `Dst`). Nothing is read from `Dst`: every datum is packed as a zero read from `Dst` would be, so edge masking and ReLU have no effect on it, and the rest of the packer (format conversion, output address, the end of the tile, the `AddrMod` step) works as usual. The read interfaces are `ReadIntfSel` itself, not shifted by `StartRow & 3`, and each enabled one packs the datums of the ADC X range, as a row from `Dst` would. With `ZeroWrite`, a `ReadIntfSel` of `0` does not mean all four read interfaces: the instruction instead packs `X + 1` zero datums, where `X` is the whole X coordinate of the packer's channel 1 ADC (not its low four bits), in rows of 16 (each its own BFP block). That mode expects `X + 1` to be a multiple of 16 and channel 0's X to be 0; other X ranges are not yet characterized. The tile position used for edge masking advances on reads from `Dst`, so a `PACR` with `ZeroWrite` does not advance it, though one with `Last` set still restarts it.
+* `ZeroWrite`: used by the input address generator (to fetch datums from `/dev/null` rather than `Dst`). Nothing is read from `Dst`: every datum is packed as a zero read from `Dst` would be, so edge masking and ReLU have no effect on it, and the rest of the packer (format conversion, output address, the end of the tile, the `AddrMod` step) works as usual. The read interfaces are `ReadIntfSel` itself, not shifted by `StartRow & 3`, and each enabled one packs the datums of the ADC X range, as a row from `Dst` would. With `ZeroWrite`, a `ReadIntfSel` of `0` does not mean all four read interfaces: the instruction instead packs `(X + 1) / 16` rows, rounded up, where `X` is the low 13 bits of the X coordinate of the packer's channel 1 ADC (not its low four bits, and with `X + 1` also taken in 13 bits), and each of those rows packs the zero datums of the columns `XStart` to `X & 15`, as a row from `Dst` would, `XStart` being the low four bits of channel 0's X (none when `X & 15` is less than `XStart`). So with channel 0's X of 0 and `X + 1` a multiple of 16, it packs `X + 1` zero datums in rows of 16, each its own BFP block. The tile position used for edge masking advances on reads from `Dst`, so a `PACR` with `ZeroWrite` does not advance it, though one with `Last` set still restarts it.
 * `OvrdThreadId`: used by the input address generator and the output address generator to determine which ADC is in use (see `AddrCntContext`). Setting it is `UnsupportedFunctionality`.
 * `Concat`: if [compression](../../../WormholeB0/TensixTile/TensixCoprocessor/Packers/Compression.md) is enabled, setting this to `true` causes the _next_ `PACR` instruction to continue the current compression row rather than starting a new compression row. If compression is disabled, then there is no inherent concept of compression row, and this field only has an effect via `RowPadZero`.
 * `Flush`: `UnsupportedFunctionality`, and UndefinedBehavior after any earlier `PACR` (see above).
