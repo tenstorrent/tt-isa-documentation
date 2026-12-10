@@ -15,22 +15,27 @@ The PCBufs are variously mapped into address space of RISCV B / T0 / T1 / T2:
 The behavior of a memory access against a PCBuf depends on the issuing RISCV and whether the access is a read or a write:
 
 <table><thead><tr><th/><th>Write Behavior</th><th>Read Behavior</th></tr></thead>
-<tr><th>RISCV B</th><td><pre><code>while PCBuf[i].FIFO.full:
-  wait
-PCBuf[i].FIFO.push(write_value)</code></pre></td><td><pre><code>while True:
-  if PCBuf[i].OverrideEn:
-    if PCBuf[i].OverrideBusy:
-      return 0
-  if PCBuf[i].FIFO.empty:
-    if RISCV T<sub>i</sub> is waiting to read from PC_BUF_BASE:
-      if Tensix T<sub>i</sub> is idle:
-        return 0
-  wait</code></pre></td></tr>
-<tr><th>RISCV T<sub>i</sub></th><td>Write is discarded</td><td><pre><code>while PCBuf[i].FIFO.empty:
-  if PCBuf[i].OverrideEn:
-    return PCBuf[i].OverrideValue
-  wait
-return PCBuf[i].FIFO.pop()</code></pre></td></tr>
+<tr><th>RISCV B</th><td><pre><code>while (PCBuf[i].FIFO.full) {
+  wait;
+}
+PCBuf[i].FIFO.push(write_value);</code></pre></td><td><pre><code>while (true) {
+  if (PCBuf[i].OverrideEn &amp;&amp; PCBuf[i].OverrideBusy) {
+    return 0;
+  }
+  if (PCBuf[i].FIFO.empty
+      &amp;&amp; RISCVTWaitingOnPCBuf(i) // RISCV T<sub>i</sub> is waiting on a read from PC_BUF_BASE
+      &amp;&amp; !TensixHasInFlightInstructions(i)) {
+    return 0;
+  }
+  wait;
+}</code></pre></td></tr>
+<tr><th>RISCV T<sub>i</sub></th><td>Write is discarded</td><td><pre><code>while (PCBuf[i].FIFO.empty) {
+  if (PCBuf[i].OverrideEn) {
+    return PCBuf[i].OverrideValue;
+  }
+  wait;
+}
+return PCBuf[i].FIFO.pop();</code></pre></td></tr>
 </table>
 
 Note that the `wait`s in the above happen within the memory subsystem; they prevent the memory region in question from processing the next request, but they do not _necessarily_ prevent the issuing RISCV from executing some more RISCV instructions.
