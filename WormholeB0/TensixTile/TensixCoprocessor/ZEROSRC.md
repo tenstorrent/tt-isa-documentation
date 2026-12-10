@@ -62,7 +62,7 @@ for (unsigned Bank = 0; Bank < 2; ++Bank) {
   }
 }
 
-// Note: Blackhole implied format behavior not characterized
+// On Blackhole, ImpliedSrcAFmt and ImpliedSrcBFmt are left unchanged, for every bank.
 ```
 
 ## Instruction scheduling
