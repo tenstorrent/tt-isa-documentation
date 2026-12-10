@@ -227,7 +227,7 @@ Event indices not listed never count.
 |11|1|`DisVec128b`||
 |12|1|`DisStMerge`|If clear, the store queue can coalesce temporally adjacent stores, provided that they target the same 16-byte aligned region of L1, and the starting byte addresses of the two stores are within ±4 of each other|
 |13|5|`StMergeTimer`|Provided that `DisStMerge` is clear, the number of cycles to wait after an L1 store instruction to see whether it can coalesce with the next store instruction|
-|18|1|`DisTriscCache`|If clear, adjacent `.ttinsn` instructions can be macro-fused to form an instruction which pushes up to four Tensix instructions in a single RISCV clock cycle. Setting it while fusion is in use can hang the RISCV unless software follows the rule in [`.ttinsn` instruction set extension](PushTensixInstruction.md#ttinsn-instruction-set-extension)|
+|18|1|`DisTriscCache`|If clear, adjacent `.ttinsn` instructions can be macro-fused to form an instruction which pushes up to four Tensix instructions in a single RISCV clock cycle. Setting it while fusion is in use can hang the RISCV unless software follows the rule in [`.ttinsn` instruction set extension](../../../WormholeB0/TensixTile/BabyRISCV/PushTensixInstruction.md#ttinsn-instruction-set-extension)|
 |19|1|`DisMultiMemLdOps`||
 |20|1|`DisRegForwarding`|If set, the operand forwarding network is disabled, meaning that instructions can only leave the frontend once their dependencies have retired|
 |21|3|Reserved|Mutable, but no effect on execution|

@@ -6,7 +6,7 @@ Each Tensix tile contains five RISCV cores. Collectively, these are called "baby
 
 The full RV32IM instruction set is implemented, plus all of "Zicsr" / "Zaamo" / "Zba" / "Zbb", plus some (but not all) of "Zicntr" / `F` / "Zfh". RISCV T2 additionally implements some (but not all) of `V`. See [instruction set](InstructionSet.md) for details.
 
-One entirely bespoke instruction set extension is implemented: [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension).
+One entirely bespoke instruction set extension is implemented: [`.ttinsn`](../../../WormholeB0/TensixTile/BabyRISCV/PushTensixInstruction.md#ttinsn-instruction-set-extension).
 
 Invalid/unsupported RISCV instructions result in `UndefinedBehavior`.
 
@@ -36,7 +36,7 @@ The modified pipeline diagram for RISCV T2 therefore looks like:
 
 The Frontend is responsible for fetching instructions from memory, and is capable of sending one instruction per cycle to EX1. The Frontend _predicts_ all control flow, so instructions leaving the Frontend are _speculative_: EX1 is responsible for reconciling predicted control flow with actual control flow, notifying the Frontend of actual control flow, and discarding any incorrectly predicted instructions.
 
-Instructions can only be fetched and executed from L1; instructions cannot be executed out of any other memory regions. Each RISCV has a little [L0 instruction cache](InstructionCache.md) sitting between it and L1. In RISCV T<sub>i</sub>, the cache is able to fuse up to four adjacent [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension) instructions to form a 64/96/128-bit instruction, which can then be executed by the RISCV core in a single cycle (the Tensix frontend is capable of _enqueueing_ four Tensix instructions per cycle, but the maximum _dequeue_ rate is only one Tensix instruction per cycle). In all other cases, the maximum bandwidth of the instruction cache is one 32-bit instruction per cycle.
+Instructions can only be fetched and executed from L1; instructions cannot be executed out of any other memory regions. Each RISCV has a little [L0 instruction cache](InstructionCache.md) sitting between it and L1. In RISCV T<sub>i</sub>, the cache is able to fuse up to four adjacent [`.ttinsn`](../../../WormholeB0/TensixTile/BabyRISCV/PushTensixInstruction.md#ttinsn-instruction-set-extension) instructions to form a 64/96/128-bit instruction, which can then be executed by the RISCV core in a single cycle (the Tensix frontend is capable of _enqueueing_ four Tensix instructions per cycle, but the maximum _dequeue_ rate is only one Tensix instruction per cycle). In all other cases, the maximum bandwidth of the instruction cache is one 32-bit instruction per cycle.
 
 ## EX1
 
