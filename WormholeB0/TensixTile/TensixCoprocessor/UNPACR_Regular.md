@@ -592,7 +592,7 @@ for (unsigned i = 0; i < 3; ++i) {
 }
 uint6_t SrcRowBase = (WhichUnpacker ? ThreadConfig[CurrentThread].SRCB_SET_Base : ThreadConfig[CurrentThread].SRCA_SET_Base) << 4;
 if (WhichUnpacker == 0) {
-  if (TTArchitecture == Blackhole && UnpackToDst != Unpackers[0].WroteDst && /* this thread's previous UNPACR on unpacker 0 can still be writing */) {
+  if (TTArchitecture == Blackhole && UnpackToDst != Unpackers[0].WroteDst && PreviousUnpacrMayStillBeWriting()) {
     UndefinedBehavior(); // Hardware bug; see "back-to-back UNPACR to Dst and to SrcA" in SrcASrcB.md
   }
   Unpackers[0].WroteDst = UnpackToDst;
@@ -621,6 +621,10 @@ if (FlipSrc) {
 Supporting definitions:
 
 ```c
+// Whether this thread's previous UNPACR on unpacker 0 can still be writing its datums when this one starts. That
+// depends on timing; see "back-to-back UNPACR to Dst and to SrcA" in SrcASrcB.md.
+bool PreviousUnpacrMayStillBeWriting();
+
 uint32_t ReadL1Bytes(double Addr, double NumBytes) {
   if (Addr < 0 || Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
   uint32_t BitAddr = Addr * 8.;
