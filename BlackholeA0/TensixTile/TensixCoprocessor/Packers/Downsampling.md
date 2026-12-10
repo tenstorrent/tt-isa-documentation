@@ -12,17 +12,26 @@ The kept datums alone are the tile's input: the completion of a tile's last 32-b
 
 ## Functional model
 
-Where a `PACR` packs the datums of one row (see [`PACR`](../PACR.md) and [`EdgeMasking`](EdgeMasking.md)), with `Mask` and `Rate` from the `PACR`'s configuration context and every edge mask all ones when `Rate` is not `0`:
+A `PACR` packs each row it reads (`CurrentPacker.ReadDstRow(Row)` in [`PACR`](../PACR.md)) as follows, every edge mask being all ones when `Rate` is not `0`:
 
 ```c
-uint16_t Mask = Ctx.Downsample_mask;
-uint3_t Rate = Ctx.Downsample_rate;
-bool Enabled = Mask != 0 && Mask != 0xffff;
-uint16_t EdgeMask = RowEdgeMask(k);
-for (unsigned X = XStart; X <= XEnd; ++X) {
-  if (Enabled && !((Mask >> (X - XStart)) & 1)) continue; // Datum discarded
-  bool Keep = Rate != 0 ? (Mask >> X) & 1 : (EdgeMask >> X) & 1;
-  PackDatum(Keep ? ReadDst(Row, X) : 0);
+// Context Ctx's Downsample_mask and Downsample_rate: those of THCON_SEC0_REG1 for context 0, THCON_SEC0_REG8 for
+// context 1, THCON_SEC1_REG1 for context 2 and THCON_SEC1_REG8 for context 3.
+uint16_t DownsampleMask(uint2_t Ctx);
+uint3_t DownsampleRate(uint2_t Ctx);
+
+// Row is read by the k'th enabled read interface; XStart and XEnd are the ADC X range.
+void ReadDstRowDownsampled(unsigned Row, unsigned k, unsigned XStart, unsigned XEnd) {
+  uint2_t Ctx = PacrConfigContext();
+  uint16_t Mask = DownsampleMask(Ctx);
+  uint3_t Rate = DownsampleRate(Ctx);
+  bool Enabled = Mask != 0 && Mask != 0xffff;
+  uint16_t EdgeMask = RowEdgeMask(k);
+  for (unsigned X = XStart; X <= XEnd; ++X) {
+    if (Enabled && !((Mask >> (X - XStart)) & 1)) continue; // Datum discarded
+    bool Keep = Rate != 0 ? (Mask >> X) & 1 : (EdgeMask >> X) & 1;
+    CurrentPacker.PackDatum(Keep ? CurrentPacker.ReadDstDatum(Row, X) : 0);
+  }
 }
 ```
 
