@@ -236,8 +236,8 @@ Event indices not listed never count.
 |26|2|`BpHistSel`||
 |28|1|`EnRespOrderFifo`||
 |29|1|`DisTTStatusReg`|If set, the values in the various `tt_cfg_*status*` CSRs are frozen: their values can be changed using CSR instructions, but hardware will not otherwise change them. If clear, hardware sets each of them from its source every cycle, so a value written by a CSR instruction is gone by the next instruction. RISCV B and RISCV NC can use `tt_cfg_sstatus0` through `tt_cfg_sstatus7` as scratch CSRs only while this bit is set|
-|30|1|`EnBFloat`|If set, "Zfh" instructions (such as `fadd.h`) operate on BF16 values rather than FP16 values|
-|31|1|`EnBFloatRTNE`|Provided that `EnBFloat` is set, provides a static rounding mode for BF16 instructions: RTZ when clear, RTNE when set|
+|30|1|`EnBFloat`|If set, "Zfh" instructions (such as `fadd.h`) operate on BF16 values rather than FP16 values, with two exceptions: `fcvt.h.s` still produces an FP16 value, and `fcvt.s.h` does not convert a BF16 value correctly (it treats the BF16 exponent as an FP16 exponent, so the result is not the operand's value). To widen BF16 to FP32, shift its bits left by 16 instead (e.g. `fmv.x.h`, `slli`, `fmv.w.x`)|
+|31|1|`EnBFloatRTNE`|Provided that `EnBFloat` is set, provides a static rounding mode for BF16 instructions: RTZ when clear, RTNE when set. When set, `fcvt.w.h` and `fcvt.wu.h` mis-round small values: a BF16 value whose magnitude is below 0.5 (biased exponent 95 to 125) and whose mantissa is nonzero converts to 1 (or -1 for `fcvt.w.h` when negative) instead of 0|
 
 At reset, all fields are initialized to zero/clear, except for `StMergeTimer`, which is initialized to `16`.
 
