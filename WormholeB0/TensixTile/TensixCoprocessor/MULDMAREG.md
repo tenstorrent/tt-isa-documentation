@@ -2,7 +2,7 @@
 
 **Summary:** Performs unsigned multiplication between two Tensix GPRs, or between a Tensix GPR and an unsigned 6-bit immediate. Only the low 16 bits of each input are used, and then the result is the full 32-bit unsigned product.
 
-The `RightImm6` variant is `UnsupportedFunctionality`, and its use is strongly discouraged; use the `RightReg` variant, with the constant in a GPR, instead.
+The `RightImm6` variant is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
@@ -26,7 +26,7 @@ Bit 23, `OpBisConst`, selects the form: `0` for `RightReg`, `1` for `RightImm6`.
 uint32_t LeftVal = GPRs[CurrentThread][LeftReg];
 uint32_t RightVal;
 if (OpBisConst) {
-  UnsupportedFunctionality();
+  NonContractualBehavior(); // No known usage
   RightVal = RightImm6;
 } else {
   RightVal = GPRs[CurrentThread][RightReg];

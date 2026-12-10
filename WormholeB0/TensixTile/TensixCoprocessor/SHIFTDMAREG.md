@@ -2,7 +2,7 @@
 
 **Summary:** Performs an unsigned bitwise shift (left or right) of one Tensix GPR by another, or of one Tensix GPR by a 5-bit immediate.
 
-This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
+This instruction is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
@@ -23,7 +23,7 @@ Bit 23, `OpBisConst`, selects the form: `0` for `RightReg`, `1` for `RightImm5`.
 ## Functional model
 
 ```c
-UnsupportedFunctionality(); // No known usage
+NonContractualBehavior(); // No known usage
 uint32_t LeftVal = GPRs[CurrentThread][LeftReg];
 uint32_t RightVal;
 if (OpBisConst) {

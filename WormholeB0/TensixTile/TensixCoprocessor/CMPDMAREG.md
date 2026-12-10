@@ -2,7 +2,7 @@
 
 **Summary:** Performs an unsigned comparison (less than, greater than, or equal) between two Tensix GPRs, or between a Tensix GPR and an unsigned 6-bit immediate. The result is a single bit (true or false).
 
-This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
+This instruction is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
@@ -23,7 +23,7 @@ Bit 23, `OpBisConst`, selects the form: `0` for `RightReg`, `1` for `RightImm6`.
 ## Functional model
 
 ```c
-UnsupportedFunctionality(); // No known usage
+NonContractualBehavior(); // No known usage
 uint32_t LeftVal = GPRs[CurrentThread][LeftReg];
 uint32_t RightVal;
 if (OpBisConst) {
