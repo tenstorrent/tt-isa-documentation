@@ -33,10 +33,10 @@ TT_OP_UNPACR(/* u1 */ WhichUnpacker,
 
 ```c
 if (RowSearch || UseContextCounter || !MultiContextMode) {
-  UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+  UnsupportedFunctionality(); // No known usage
 }
 if (ContextADC || ContextNumber) {
-  UnsupportedFunctionality(); // Blackhole hardware behaves as below; on Wormhole, confidence in specification below is weak
+  UnsupportedFunctionality(); // No known usage
 }
 
 // Start by reading some configuration:
@@ -573,12 +573,13 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
 }
 
 // Update counters in preparation for next instruction:
-if (MultiContextMode && UseContextCounter) {
-  uint3_t IncrementedCounter = WhichContext + 1;
-  if (IncrementedCounter >= (1 << ConfigState.THCON_SEC[WhichUnpacker].Context_count)) {
-    IncrementedCounter = 0;
+if (UseContextCounter) { // With or without MultiContextMode
+  uint3_t LastContext = (1 << ConfigState.THCON_SEC[WhichUnpacker].Context_count) - 1;
+  if (TTArchitecture == Blackhole && ConfigState.THCON_SEC[WhichUnpacker].REG2_Context_count_non_log2_en) {
+    LastContext = ConfigState.THCON_SEC[WhichUnpacker].REG2_Context_count_non_log2;
   }
-  CurrentUnpacker.ContextCounter[CurrentThread] = IncrementedCounter;
+  uint3_t Counter = CurrentUnpacker.ContextCounter[CurrentThread];
+  CurrentUnpacker.ContextCounter[CurrentThread] = Counter >= LastContext ? 0 : Counter + 1;
 }
 for (unsigned i = 0; i < 3; ++i) {
   if (i == CurrentThread || i == WhichADC) {
