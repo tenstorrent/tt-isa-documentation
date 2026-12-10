@@ -172,7 +172,10 @@ if (IsUncompressed) {
     if (X71 == ConfigDescriptor.BlobsPerXYPlane) {
       XEnd = XDim & 0x1f0;
     } else {
-      XEnd = BlobsYStart[X71] << 4;
+      XEnd = BlobsYStart[X71 & 7] << 4;
+    }
+    if (XEnd == 0) {
+      UndefinedBehavior(); // Hardware's search for the end goes wrong
     }
   } else {
     XPos = 0;
@@ -321,7 +324,7 @@ if (DiscontiguousInputRows || WhichUnpacker == 1) {
   ColShift = ConfigState.THCON_SEC[WhichUnpacker].REG2_Shift_amount_cntx[WhichContext & 3];
 }
 if (UpsampleZeroes || UpsampleInterleave || ColShift) {
-  UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+  UnsupportedFunctionality(); // No known usage
 }
 if ((OutAddr & 15) && WhichUnpacker == 0 && !UnpackToDst && InputNumDatums != UINT32_MAX) {
   // From partway into a row, a run whose SrcA rows reach the next group of 16 (output rows 3 and 4, 19 and 20, ...)
@@ -370,7 +373,7 @@ if (UnpackToDst) {
   }
 } else {
   if (!ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
-    UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+    UnsupportedFunctionality(); // No known usage
   }
 }
 
@@ -519,6 +522,9 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
   }
   if (StaleDatums) {
     Datum = UnpredictableValue(); // Hardware bug; see StaleDatums above
+  }
+  if (UpsampleZeroes == 7) {
+    Datum = UnpredictableValue(); // Upsample_rate 3: some datums land as other values (the zeroes land as stated)
   }
   // Write the datum out to SrcA / SrcB / Dst, along with any zeroes
   // resulting from decompression and from upsampling:
