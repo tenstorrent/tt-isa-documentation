@@ -56,10 +56,33 @@ The [`REG2FLOP`](REG2FLOP_Configuration.md) instruction can only write to `Confi
 
 Writes to `Config[i][j]` with `j >= GLOBAL_CFGREG_BASE_ADDR32` will write to _both_ `Config[0][j]` and `Config[1][j]`. Instruction descriptions therefore often use the shorthand `Config.Field` when `Field_ADDR32 >= GLOBAL_CFGREG_BASE_ADDR32`, as there is only ever one value of the field.
 
-In most cases, writes to `Config` or `ThreadConfig` will be picked up by a subsequent Tensix instruction which (either implicitly or explicitly) reads from `Config` or `ThreadConfig`. However, in a few cases writes cause an immediate effect:
-  * Writing _anything_ to `Config[i][STATE_RESET_EN_ADDR32]` (except via `RMWCIB`) is equivalent to an instantaneous `for (unsigned j = 0; j < GLOBAL_CFGREG_BASE_ADDR32; ++j) Config[i][j] = 0;`.
-  * Writing a value to `Config.PRNG_SEED_Seed_Val_ADDR32` will use that value to (re-)seed all the PRNGs, over the following 250 or so cycles, and only while the Vector Unit's clock runs (see [the Vector Unit's PRNG](VectorUnit.md#prng)). This happens for writes by RISCV store instructions and by [`WRCFG`](WRCFG.md), but not for [`RMWCIB`](RMWCIB.md): it changes the stored value without seeding anything, which software should not rely on (`NonContractualBehavior`).
-  * Writing a mask to `Config.RISCV_IC_INVALIDATE_InvalidateAll` will invalidate the instruction caches of the baby RISCV cores identified by the mask (bit 0 for RISCV B, bit 1 for RISCV T0, bit 2 for RISCV T1, bit 3 for RISCV T2, bit 4 for RISCV NC). This happens for writes by RISCV store instructions and by [`WRCFG`](WRCFG.md), but not for [`RMWCIB`](RMWCIB.md): it changes the stored mask without invalidating anything, which software should not rely on (`NonContractualBehavior`).
+In most cases, writes to `Config` or `ThreadConfig` will be picked up by a subsequent Tensix instruction which (either implicitly or explicitly) reads from `Config` or `ThreadConfig`. However, in a few cases writes cause an immediate effect. A write of `Value` to `Config[i][j]` by a RISCV store instruction or by [`WRCFG`](WRCFG.md), `Value` holding only the bits which have storage, does this:
+
+```c
+void ConfigWrite(uint1_t i, unsigned j, uint32_t Value) {
+  if (j >= GLOBAL_CFGREG_BASE_ADDR32) {
+    Config[0][j] = Value;
+    Config[1][j] = Value;
+  } else {
+    Config[i][j] = Value;
+  }
+  if (j == STATE_RESET_EN_ADDR32) {
+    for (unsigned k = 0; k < GLOBAL_CFGREG_BASE_ADDR32; ++k) {
+      Config[i][k] = 0; // instantaneous
+    }
+  } else if (j == PRNG_SEED_Seed_Val_ADDR32) {
+    SeedPRNGs(Value); // over the following 250 or so cycles, and only while the Vector Unit's clock runs
+  } else if (j == RISCV_IC_INVALIDATE_InvalidateAll_ADDR32) {
+    InvalidateInstructionCaches(Value); // bit 0 RISCV B, bits 1 to 3 RISCV T0 to T2, bit 4 RISCV NC
+  }
+}
+```
+
+`SeedPRNGs` (re-)seeds all the PRNGs (see [the Vector Unit's PRNG](VectorUnit.md#prng)), and `InvalidateInstructionCaches` invalidates the instruction caches of the baby RISCV cores whose bits are set. Beyond that:
+  * A 128-bit [`WRCFG`](WRCFG.md) that writes `STATE_RESET_EN_ADDR32` as one of its four words stores all four before clearing, so its other three words are cleared too, not left with the values it wrote.
+  * [`RMWCIB`](RMWCIB.md) only changes the stored value. Its write to `STATE_RESET_EN_ADDR32` clears nothing. Its write to `PRNG_SEED_Seed_Val_ADDR32` or `RISCV_IC_INVALIDATE_InvalidateAll_ADDR32` seeds or invalidates nothing, which software should not rely on (`NonContractualBehavior`).
+
+Writes to `ThreadConfig` have two immediate effects:
   * Writing to any of `ThreadConfig[i][CG_CTRL_EN_Regblocks_ADDR32]` or `ThreadConfig[i][CG_CTRL_EN_Hyst_ADDR32]` or `ThreadConfig[i][CG_CTRL_KICK_Regblocks_ADDR32]` (using `SETC16`) will have an immediate effect on the clock gaters.
   * Writing to `ThreadConfig[i][UNPACK_MISC_CFG_CfgContextCntReset_0_ADDR32]` or `ThreadConfig[i][UNPACK_MISC_CFG_CfgContextCntReset_1_ADDR32]` (using `SETC16`) will reset the unpacker configuration context counters associated with thread `i`.
 
