@@ -2,6 +2,14 @@
 
 **Summary:** Move (up to) 32 datums from an `LReg` to the even or odd columns of four consecutive rows of [`Dst`](Dst.md). To bridge the gap between [`LReg` data types](LReg.md#data-types) and [`Dst` data types](Dst.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a preceding [`SFPSTOCHRND`](SFPSTOCHRND.md) or [`SFPCAST`](SFPCAST.md) instruction to achieve a richer set of conversions.
 
+> [!TIP]
+> Compared to Wormhole, some modes of `SFPSTORE` have changes in Blackhole:
+> * `MOD0_FMT_INT32_ALL`: Overhauled addressing mode.
+> * `MOD0_FMT_INT8_COMP`: Deprecated, and no longer performs a data type conversion.
+> * `MOD0_FMT_INT32_SM`: Deprecated, and no longer performs a data type conversion.
+>
+> There is also a minor change to the encoding of `AddrMod`, though this is invisible to the programmer if using the `TT_SFPSTORE` macro (or one of its siblings).
+
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
 
 ## Syntax
@@ -14,6 +22,10 @@ TT_SFPSTORE(/* u4 */ VD, /* u4 */ Mod0, /* u2 */ AddrMod, /* u10 */ Imm10)
 
 ![](../../../Diagrams/Out/Bits32_SFPSTORE.svg)
 
+On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
+
+![](../../../Diagrams/Out/Bits32_SFPSTORE_BH.svg)
+
 ## Data type conversions
 
 One of the following data type conversions is specified using the `Mod0` field:
@@ -21,13 +33,15 @@ One of the following data type conversions is specified using the `Mod0` field:
 |`SFPSTORE` Mode|Expected [`LReg` data type](LReg.md#data-types)|→|Resultant [`Dst` data type](Dst.md#data-types)|
 |---|---|---|---|
 |`MOD0_FMT_FP16`|FP32 (not containing NaN)|→|FP16 (†)|
-|`MOD0_FMT_BF16`|FP32 (not containing NaN)|→|BF16 (†)|
+|`MOD0_FMT_BF16`|FP32 (on Wormhole, not containing NaN)|→|BF16 (†)|
 |`MOD0_FMT_FP32`|FP32|→|FP32 (†)|
 |`MOD0_FMT_INT32`|FP32 or sign-magnitude integer|→|FP32 or Integer "32" (as per `LReg` type)|
 |`MOD0_FMT_INT32_ALL` (‡)|FP32 or sign-magnitude integer|→|FP32 or Integer "32" (as per `LReg` type)|
-|`MOD0_FMT_INT32_SM`|Two's complement integer (not containing -2<sup>31</sup>)|→|Integer "32"|
+|`MOD0_FMT_INT32_SM` on Wormhole|Two's complement integer (not containing -2<sup>31</sup>)|→|Integer "32"|
+|`MOD0_FMT_INT32_SM` on Blackhole (*)|FP32 or sign-magnitude integer|→|FP32 or Integer "32" (as per `LReg` type)|
 |`MOD0_FMT_INT8`|Sign-magnitude integer in range ±1023|→|Integer "8"|
-|`MOD0_FMT_INT8_COMP`|Two's complement integer in range ±1023|→|Integer "8"|
+|`MOD0_FMT_INT8_COMP` on Wormhole|Two's complement integer in range ±1023|→|Integer "8"|
+|`MOD0_FMT_INT8_COMP` on Blackhole (*)|Sign-magnitude integer in range ±1023|→|Integer "8"|
 |`MOD0_FMT_LO16_ONLY`|Unsigned integer (low 16 bits thereof)|→|Integer "16" containing opaque 16 bits|
 |`MOD0_FMT_HI16_ONLY`|Unsigned integer (high 16 bits thereof)|→|Integer "16" containing opaque 16 bits|
 |`MOD0_FMT_INT16`|Sign-magnitude integer in range ±32767|→|Integer "16"|
@@ -35,7 +49,9 @@ One of the following data type conversions is specified using the `Mod0` field:
 |`MOD0_FMT_LO16`|Unsigned integer (rotated left by 16 bits)|→|Opaque 32 bits|
 |`MOD0_FMT_HI16`|Unsigned integer|→|Opaque 32 bits|
 
-(†) As part of the conversion to FP32 / FP16 / BF16, denormals will be flushed to zero. Additionally, when converting to FP16 / BF16, mantissa will be truncated towards zero. If converting to FP16, magnitudes below 2<sup>-14</sup> are flushed to zero too, and magnitudes of 2<sup>17</sup> or more, infinities and NaNs all saturate to exponent 31 with an all-ones mantissa (see `ToFP16` below), which `Dst` treats as a large finite value rather than as an infinity or NaN, so software is advised to avoid NaN inputs for this conversion. If converting to BF16, the mantissa truncation can turn _some_ NaN values into infinity, so software is again advised to avoid NaN inputs for this conversion.
+(*) This mode is deprecated. It is included in the table because it was useful in Wormhole, but Blackhole no longer performs conversions from two's complement integers to sign-magnitude as part of `SFPSTORE`. Software is encouraged to use [`SFPCAST`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntInt.md) instead.
+
+(†) As part of the conversion to FP32 / FP16 / BF16, denormals will be flushed to zero. Additionally, when converting to FP16 / BF16, mantissa will be truncated towards zero. If converting to FP16, magnitudes below 2<sup>-14</sup> are flushed to zero too, and magnitudes of 2<sup>17</sup> or more, infinities and NaNs all saturate to exponent 31 with an all-ones mantissa (see `ToFP16` below), which `Dst` treats as a large finite value rather than as an infinity or NaN, so software is advised to avoid NaN inputs for this conversion. If converting to BF16, the mantissa truncation can turn _some_ NaN values into infinity; on Wormhole, software is again advised to avoid NaN inputs for this conversion, while on Blackhole canonical NaNs produced by arithmetic instructions do not suffer any truncation.
 
 (‡) This mode also changes the addressing scheme slightly, and causes `LaneEnabled` to be ignored; see the functional model for details.
 
@@ -61,7 +77,9 @@ if (Mod0 == MOD0_FMT_SRCB) {
     Mod0 = MOD0_FMT_FP32;
   } else {
     uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
-    // Note: Blackhole implied format behavior for SrcB not fully characterized
+    if ((TTArchitecture == Blackhole) && ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable) {
+      SrcBFmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base;
+    }
     if (SrcBFmt in {FP32, TF32, BF16, BFP8, BFP4, BFP2, INT32, INT16}) {
       Mod0 = MOD0_FMT_BF16;
     } else {
@@ -74,10 +92,18 @@ if (Mod0 == MOD0_FMT_SRCB) {
 // The top 8 bits of Addr end up selecting an aligned group of four rows of Dst, the
 // next bit selects between even and odd columns, and the low bit goes unused.
 uint10_t Addr = Imm10 + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+uint10_t DstOffset = RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+uint10_t SpOffset = 0;
+if (TTArchitecture == Blackhole) {
+  SpOffset = RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base;
+}
 if (Mod0 == MOD0_FMT_INT32_ALL) {
-  Addr += (RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base) & 3;
+  Addr += SpOffset + (DstOffset & 3);
+  if (TTArchitecture == Blackhole) {
+    RWCs[CurrentThread].Sp += ThreadConfig[CurrentThread].SFPU_STACK_Incr;
+  }
 } else {
-  Addr += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+  Addr += DstOffset + (SpOffset & 3);
 }
 
 for (unsigned Lane = 0; Lane < 32; ++Lane) {
@@ -96,9 +122,9 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
       case MOD0_FMT_FP32:      Dst32b[Row][Column] = DstEncodeFP32(ToFP32(Datum)); break;
       case MOD0_FMT_INT32:     Dst32b[Row][Column] = DstEncodeFP32(Datum); break;
       case MOD0_FMT_INT32_ALL: Dst32b[Row][Column] = DstEncodeFP32(Datum); break;
-      case MOD0_FMT_INT32_SM:  Dst32b[Row][Column] = DstEncodeFP32(ToSignMag(Datum)); break;
+      case MOD0_FMT_INT32_SM:  Dst32b[Row][Column] = DstEncodeFP32(TTArchitecture == Wormhole ? ToSignMag(Datum) : Datum); break;
       case MOD0_FMT_INT8:      Dst16b[Row][Column] = DstEncodeFP16(SignMag11ToFP16(Datum)); break;
-      case MOD0_FMT_INT8_COMP: Dst16b[Row][Column] = DstEncodeFP16(SignMag11ToFP16(ToSignMag(Datum))); break;
+      case MOD0_FMT_INT8_COMP: Dst16b[Row][Column] = DstEncodeFP16(SignMag11ToFP16(TTArchitecture == Wormhole ? ToSignMag(Datum) : Datum)); break;
       case MOD0_FMT_LO16_ONLY: Dst16b[Row][Column] = Datum & 0xffff; break;
       case MOD0_FMT_HI16_ONLY: Dst16b[Row][Column] = Datum >> 16; break;
       case MOD0_FMT_INT16:     Dst16b[Row][Column] = ((Datum >> 31) << 15) | (Datum & 0x7fff); break;
@@ -116,7 +142,11 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
 bool Is32b = Mod0 in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM, MOD0_FMT_LO16, MOD0_FMT_HI16};
 for (unsigned i = 0; i < 4; ++i) {
   uint10_t Row = (Addr & ~3) + i;
-  DstRowValid[Is32b ? Adj32(Row) : Row] = true;
+  if (TTArchitecture == Blackhole) {
+    DstRowValid[Is32b ? Adj32NoSwizzle(Row) : Adj16(Row)] = true; // See Dst.md in the Blackhole tree
+  } else {
+    DstRowValid[Is32b ? Adj32(Row) : Row] = true;
+  }
 }
 
 // Advance Dst / SrcA / SrcB RWCs (but _not_ Fidelity RWC).
@@ -206,4 +236,4 @@ uint16_t SignMag11ToFP16(uint32_t x) {
 
 ## Instruction scheduling
 
-If an `SFPSTORE` writes to `Dst` in the same cycle as a Matrix Unit (FPU) instruction writes to the same half of `Dst`, the behaviour is `UndefinedBehavior`. The halves are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data. In practice, the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7) prior to `SFPSTORE`. Condition code C7 only considers the current thread's instructions, so if another thread is using the Matrix Unit (FPU), including for `MOVA2D` or `MOVB2D`, software needs to ensure some other way that the two do not write to the same half of `Dst` at the same time, for example by having them work on different halves. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).
+On Wormhole, if an `SFPSTORE` writes to `Dst` in the same cycle as a Matrix Unit (FPU) instruction writes to the same half of `Dst`, the behaviour is `UndefinedBehavior`. The halves are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data. In practice, the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7) prior to `SFPSTORE`. Condition code C7 only considers the current thread's instructions, so if another thread is using the Matrix Unit (FPU), including for `MOVA2D` or `MOVB2D`, software needs to ensure some other way that the two do not write to the same half of `Dst` at the same time, for example by having them work on different halves. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).
