@@ -41,11 +41,11 @@ To pop messages from the message metadata FIFO and the message contents FIFO at 
 
 Read-only.
 
-If this is a stream for which the message metadata FIFO includes a copy of message header, the read behavior for `STREAM_MSG_GROUP_COMPRESS_REG_INDEX` is:
+If this is a stream for which the message metadata FIFO includes a copy of message header, the read behavior for `STREAM_MSG_GROUP_COMPRESS_REG_INDEX` is as follows, `StreamId` being the register's own stream (here and for `STREAM_MSG_GROUP_ZERO_MASK_AND_INDEX` below):
 ```c
 uint32_t result = 0;
 for (unsigned i = 0; i < 4; ++i) {
-  result.Bit[i] = read(STREAM_RECEIVER_ENDPOINT_MSG_INFO_REG_INDEX + i * 6 + 3).Bit[20];
+  result.Bit[i] = NOC_STREAM_READ_REG(StreamId, STREAM_RECEIVER_ENDPOINT_MSG_INFO_REG_INDEX + i * 6 + 3).Bit[20];
 }
 return result;
 ```
@@ -60,7 +60,7 @@ If this is a stream for which the message metadata FIFO includes a copy of messa
 ```c
 uint32_t result = ~(uint32_t)0;
 for (unsigned i = 0; i < 4; ++i) {
-  result &= read(STREAM_RECEIVER_ENDPOINT_MSG_INFO_REG_INDEX + i * 6 + 4);
+  result &= NOC_STREAM_READ_REG(StreamId, STREAM_RECEIVER_ENDPOINT_MSG_INFO_REG_INDEX + i * 6 + 4);
 }
 return result;
 ```
