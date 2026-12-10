@@ -24,7 +24,14 @@ if (ConditionMask == 0) {
   ConditionMask = 0xF;
 }
 wait;
-while (Any selected condition indicates keep on waiting) {
+auto AnySelectedKeepsWaiting = [&] {
+  for (unsigned c = 0; c < 4; ++c) {
+    // KeepWaiting(c) is row Cc of the condition mask table below.
+    if (ConditionMask.Bit[c] && KeepWaiting(c)) return true;
+  }
+  return false;
+};
+while (AnySelectedKeepsWaiting()) {
   wait;
 }
 ```
