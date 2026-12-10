@@ -22,7 +22,7 @@ if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
       if (Mod1 & SFPIADD_MOD1_ARG_IMM) {
-        LReg[VD].u32 = LReg[VC].u32 + SignExtend(Imm12);
+        LReg[VD].u32 = LReg[VC].u32 + Imm12; // Imm12 is signed
       } else if (Mod1 & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST) {
         LReg[VD].u32 = LReg[VC].u32 - LReg[VB].u32;
       } else {
@@ -51,8 +51,4 @@ Supporting definitions:
 #define SFPIADD_MOD1_CC_LT0  0
 #define SFPIADD_MOD1_CC_NONE 4
 #define SFPIADD_MOD1_CC_GTE0 8
-
-uint32_t SignExtend(uint12_t x) {
-  return (uint32_t)(int32_t)(int12_t)x;
-}
 ```
