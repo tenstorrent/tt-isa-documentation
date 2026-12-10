@@ -132,6 +132,7 @@ struct {
     if (Ptr == 0) return {.LaneFlags = false, .UseLaneFlagsForLaneEnable = false};
     return Entries[(Ptr + 7) % 8];
   }
+  void ReplaceTop(FlagStackEntry e) { Entries[(Ptr + 7) % 8] = e; } // Ptr == 0 replaces Entries[7] (Blackhole SFPPUSHC)
   void Push(FlagStackEntry e) { Entries[Ptr % 8] = e; Ptr += 1; } // Ptr == 15 wraps to 0
   void Pop() { Ptr -= 1; }                                        // Ptr == 0 wraps to 15
 } FlagStack[32];
