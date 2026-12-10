@@ -20,8 +20,8 @@ if (!IsValidRegisterOffset(Offset)) {
 ```
 
 In pseudocode, `NonContractualBehavior();` marks the point at which execution leaves the contract.
-Whatever the model does after it, on that path, describes current hardware's behavior and is itself
-non-contractual, in the same way as the model that may follow `UnsupportedFunctionality();`.
+Whatever the model does after it, on that path, is exactly what current hardware does but is
+non-contractual.
 
 **Architectural note:** NonContractualBehavior provides a contained and verifiable response to
 otherwise invalid inputs and is the preferred mechanism for replacing UndefinedBehavior and
@@ -77,34 +77,35 @@ should be minimized in future revisions by converting such cases into defined, v
 
 ## UnsupportedFunctionality
 
-A feature, mode, or behavior that the architecture describes for completeness but does **not**
-commit to supporting. Software should not rely on the documented behavior of an
-`UnsupportedFunctionality` feature for correctness, performance, or compatibility: future silicon
-revisions may change, remove, or invalidate it without notice; validation against current silicon
-may be limited or absent; and the documented description itself may be incomplete, imprecise, or
-missing entirely.
+A feature, mode, or behavior that this specification does **not yet describe exactly**. Software
+must not use it. Any description that accompanies it (a model after `UnsupportedFunctionality();`,
+or prose) is the best current understanding of the hardware, and may be incomplete or wrong even for
+current hardware: what the hardware does there **needs more research**.
 
-`UnsupportedFunctionality` differs from `UndefinedBehavior`, `NonContractualBehavior`, and
-`UnpredictableValue` in being explicitly fuzzy and probabilistic. Those terms are sharp categorical
-claims about behavior; this one captures the architecture's lack of confidence or commitment in
-something which may appear to empirically work on silicon.
+`UnsupportedFunctionality` and `NonContractualBehavior` differ in what the specification knows. A
+feature that is described exactly, but that software must not use, is `NonContractualBehavior`: its
+model is what current hardware does, and is validated like any other definition. A feature marked
+`UnsupportedFunctionality` has no exact description yet.
+
+For software, both mean the same thing: do not use the feature. They differ in what is known about a
+program that uses it anyway. Under `NonContractualBehavior`, it behaves on current hardware as
+described, and may stop doing so in a future revision with no mechanism to detect the change. Under
+`UnsupportedFunctionality`, it may not behave as described even on current hardware.
 
 Example:
 ```c
 if (IsIncompletelyValidated(Feature)) {
     UnsupportedFunctionality();
-    // best known model/description of the feature may optionally follow
+    // the best current description of the feature may optionally follow
 }
 ```
 
-**Architectural note:** UnsupportedFunctionality captures a forward-looking architectural stance,
-not a claim about present-state correctness. The category is probabilistic at its core: for
-features unexercised by real workloads, the Bayesian estimate that further investigation would
-uncover incorrect behavior, undefined cases, or non-contractual divergence is high, and the
-architecture does not commit to defining those cases retroactively merely because the feature has
-not yet been observed to fail. Promotion of a feature from UnsupportedFunctionality to a
-supported status is a one-way, contract-binding change subject to the same evidence requirements
-articulated for UndefinedBehavior above.
+**Architectural note:** UnsupportedFunctionality records open work in this specification, not a
+property of the hardware. Each case is resolved by characterizing the hardware's behavior exactly,
+after which it becomes defined behavior, NonContractualBehavior, UnpredictableValue or
+UndefinedBehavior, whichever fits; the number of UnsupportedFunctionality cases should go to zero.
+Promotion of a feature to supported status is a one-way, contract-binding change subject to the same
+evidence requirements articulated for UndefinedBehavior above.
 
 ## TTArchitecture
 
