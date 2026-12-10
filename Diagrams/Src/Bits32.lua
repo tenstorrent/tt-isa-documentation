@@ -1405,7 +1405,7 @@ local diagrams = {
       {0, 3, "Mod1"},
       {4, 4, "VD"},
       {8, 4, "VC"},
-      {21, 1, "StochasticRounding", y=1},
+      {21, 1, "RoundingMode", y=1},
       {24, 8, "0x8E"},
     }
   end,
@@ -1417,7 +1417,7 @@ local diagrams = {
       {8, 4, "VC"},
       {12, 4, "VB"},
       {16, 5, "Imm5"},
-      {21, 1, "StochasticRounding", y=1},
+      {21, 1, "RoundingMode", y=1},
       {24, 8, "0x8E"},
     }
   end,
