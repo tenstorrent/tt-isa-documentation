@@ -105,14 +105,23 @@ if (CurrentInstruction.CtxtCtrl == 0b10) {
 } else {
   // The PACR runs as described on this page, with configuration context Ctx.
 }
+// Last and PlaneEnd as the plane counters (below) leave them: Last includes an automatic Last.
+uint8_t AutoInc = ConfigState.PACK_COUNTERS_SEC[Ctx].auto_ctxt_inc_xys_cnt;
 if ((CurrentInstruction.CtxtCtrl & 1) == 0) {
   CurrentPacker.ContextCounter[StateID] = 0;
-} else if (CurrentInstruction.Last) {
-  CurrentPacker.ContextCounter[StateID] += 1; // wraps from 3 to 0
+} else if (AutoInc == 0) {
+  if (Last) CurrentPacker.ContextCounter[StateID] += 1; // wraps from 3 to 0
+} else {
+  UnsupportedFunctionality(); // No known usage
+  if (Last && CurrentInstruction.CtxtCtrl == 0b01) {
+    CurrentPacker.ContextCounter[StateID] = 0;
+  } else if (PlaneEnd && PlaneCount + 1 == AutoInc) { // PlaneCount as it was before this PACR
+    CurrentPacker.ContextCounter[StateID] += 1;
+  }
 }
 ```
 
-The counter steps once per tile only while `PACK_COUNTERS_SEC[Ctx].auto_ctxt_inc_xys_cnt` is zero, and `CtxtCtrl` values `0b01` and `0b11` behave identically then. A non-zero `auto_ctxt_inc_xys_cnt` instead ties the counter to the packer's plane counters (`pack_per_xy_plane` and `pack_xys_per_tile`, which can also end a tile without `Last`); like a non-zero `pack_xys_per_tile`, it is `UnsupportedFunctionality` (no known usage), and this page does not describe those counters. Each configuration state's counter starts at zero after reset and only `PACR` changes it, so code that relies on the counter should begin with a `PACR` that has `CtxtCtrl` of `0b00` or `0b10`. A `PACR` partway through a tile (after one with `Last` set and up to the next one with `Last` set) may use a different context from the tile's earlier `PACR`s: it reads that context's configuration, as any `PACR` does, while the open tile, like the [tile position](Packers/EdgeMasking.md) used for edge masking, belongs to the packer and carries on. A context whose `L1_Dest_addr` or `Sub_l1_tile_header_size` differs from that of the tile's first `PACR` is a change of the tile's output address within the tile, with the rules above for those.
+With an `auto_ctxt_inc_xys_cnt` of zero, the counter steps once per tile, and `CtxtCtrl` values `0b01` and `0b11` behave identically. A non-zero `auto_ctxt_inc_xys_cnt` instead steps it at the end of a plane (see the plane counters below) and returns it to zero at each tile's end after `CtxtCtrl` `0b01` but not `0b11`. Each configuration state's counter starts at zero after reset and only `PACR` changes it, so code that relies on the counter should begin with a `PACR` that has `CtxtCtrl` of `0b00` or `0b10`. A `PACR` partway through a tile (after one with `Last` set and up to the next one with `Last` set) may use a different context from the tile's earlier `PACR`s: it reads that context's configuration, as any `PACR` does, while the open tile, like the [tile position](Packers/EdgeMasking.md) used for edge masking, belongs to the packer and carries on. A context whose `L1_Dest_addr` or `Sub_l1_tile_header_size` differs from that of the tile's first `PACR` is a change of the tile's output address within the tile, with the rules above for those.
 
 Context `Ctx` reads these fields:
 
@@ -128,6 +137,39 @@ Context `Ctx` reads these fields:
 
 `THCON_SEC0_REG8` and `THCON_SEC1_REG8` hold the same per-packer fields as a `REG1`, at the same bit positions, except that `Add_tile_header_size` and `pack_dis_y_pos_start_offset` sit at bits 17 and 18 of their third word (bits 22 and 23 in a `REG1`). Everything else the packer reads is shared by the four contexts, including the ADC strides (`PCK0_ADDR_CTRL_*`, `PCK0_ADDR_BASE_*`), `PCK_DEST_RD_CTRL`, the ReLU and format fields outside `THCON`, and the edge-mask tables, masks, mode and `PCK_EDGE_TILE_FACE_SET_SELECT_enable`.
 
+### Plane counters and automatic `Last`
+
+The packer also counts the rows of each `PACR` into planes of `pack_per_xy_plane` rows and the planes into tiles of `pack_xys_per_tile` planes, and ends a tile when that many planes are done, as if the `PACR` that ends the last plane had `Last` set. A non-zero `pack_xys_per_tile` is `UnsupportedFunctionality`, like a non-zero `auto_ctxt_inc_xys_cnt`. Both counts belong to the packer, not to a configuration context, and are zero after reset:
+
+```c
+// At each PACR, before it runs, Ctx being its configuration context and NumRows its number of enabled read
+// interfaces (1 for ZeroWrite with a ReadIntfSel of 0):
+auto& PC = ConfigState.PACK_COUNTERS_SEC[Ctx];
+uint9_t PlaneRows = PC.pack_per_xy_plane != 0 ? PC.pack_per_xy_plane : 256;
+bool PlaneEnd = (uint9_t)(CurrentPacker.RowCount + NumRows) == PlaneRows;
+uint7_t PlaneCount = CurrentPacker.PlaneCount;
+bool Last = CurrentInstruction.Last;
+if (PC.pack_xys_per_tile != 0) {
+  UnsupportedFunctionality(); // No known usage
+  if (CurrentInstruction.CtxtCtrl != 0b10 && PlaneEnd && PlaneCount + 1 == PC.pack_xys_per_tile) {
+    Last = true; // automatic Last: the PACR ends the tile exactly as one with Last set would
+  }
+}
+if (PC.pack_xys_per_tile == 0 || (CurrentInstruction.CtxtCtrl != 0b10 && Last)) {
+  CurrentPacker.RowCount = 0; // a PACR with CtxtCtrl 0b10 clears both too, when its context's pack_xys_per_tile is 0
+  CurrentPacker.PlaneCount = 0;
+} else if (CurrentInstruction.CtxtCtrl != 0b10) {
+  if (PlaneEnd) {
+    CurrentPacker.RowCount = 0;
+    CurrentPacker.PlaneCount += 1;
+  } else {
+    CurrentPacker.RowCount += NumRows;
+  }
+}
+```
+
+The rest of this page's `Last` is this `Last`, an automatic one included.
+
 ### `RowPadZero`
 
 `RowPadZero` pads the packed data with zero datums. Its low two bits say when an instruction pads, and its high bit says what: each row to 16 datums, or a running count of datums to a multiple of 16:
@@ -142,8 +184,8 @@ case 2: Pads = !CurrentInstruction.Concat || CurrentInstruction.Last; break; // 
 case 3: Pads = CurrentInstruction.Last; break;
 }
 
-if (Pads && !(Rpz & 4) && BytesPerDatum == 4 && XStart >= 12) {
-  // A row pad of 32-bit datums whose X range starts at column 12 or later: the instruction packs
+if (Pads && !(Rpz & 4) && BytesPerDatum == 4 && FirstColumn >= 12) {
+  // A row pad of 32-bit datums whose first datum is in column 12 or later: the instruction packs
   // nothing, neither its rows' datums nor their padding (see below).
   NonContractualBehavior();
   Pads = false;
@@ -171,7 +213,7 @@ With an ADC X range of 3 to 7, for example, each row packs its five datums and t
 
 The padding datums go through the rest of the packer as datums read from `Dst` with a value of zero would: they are converted to `Out_data_format`, and they count as part of the tile for the end-of-tile rules above (the completion of a 32-byte unit and the groups of 128 bytes). Padding does not change which `Dst` rows are read or the tile position used for edge masking.
 
-`RowPadZero` works the same way with `ZeroWrite` (its zero datums are padded like datums from `Dst`, and count toward `RunningCount`) and with [downsampling](Packers/Downsampling.md) (`D` is the number of datums the row keeps, and a row that keeps none is not padded). With a BFP `Out_data_format`, padding to a multiple of 16 when `RunningCount` already was one before the instruction's rows (`N` a multiple of 16) packs `N / 16` blocks of zero datums; with a BFP output and any other `RunningCount` (possible only after packing other than whole rows, or after another context's non-BFP output) it is `UnsupportedFunctionality` with no model. `BytesPerDatum` and `XStart` in the model are those of `In_data_format` and of the ADC X range (`XStart` the low four bits of channel 0's X). The row pad of 32-bit datums from `XStart` 12 or later is `NonContractualBehavior`: such an instruction packs nothing and leaves `RunningCount` as it was, and if it has `Last` set and packs nothing the tile ends as one whose last `PACR` keeps no datum under [downsampling](Packers/Downsampling.md) does, with 128 bytes' worth of zero datums when `TileInputBytes` is a multiple of 128.
+`RowPadZero` works the same way with `ZeroWrite` (its zero datums are padded like datums from `Dst`, and count toward `RunningCount`) and with [downsampling](Packers/Downsampling.md) (`D` is the number of datums the row keeps, and a row that keeps none is not padded). With a BFP `Out_data_format`, the padding datums are datums of the output's blocks like any others: a pad to a multiple of 16 from a count that already was one packs whole blocks of zeros, and on a `PACR` with `Last` set a pad that leaves the tile's last block part-filled is completed with the tile, as a downsampled tile's last block is (see [downsampling](Packers/Downsampling.md)). A pad that leaves a block part-filled on a `PACR` with `Last` clear (possible only after packing other than whole rows, or after another context's non-BFP output) is `UnsupportedFunctionality` with no model. `BytesPerDatum` in the model is that of `In_data_format`, and `FirstColumn` the column of the first datum the row packs: the low four bits of channel 0's X, or with downsampling the first column the mask keeps. The row pad of 32-bit datums whose first datum is in column 12 or later is `NonContractualBehavior`: such an instruction packs nothing and leaves `RunningCount` as it was, and if it has `Last` set and packs nothing the tile ends as one whose last `PACR` keeps no datum under [downsampling](Packers/Downsampling.md) does, with 128 bytes' worth of zero datums when `TileInputBytes` is a multiple of 128.
 
 ### Output held until the next `PACR`
 
