@@ -2,15 +2,18 @@
 
 The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-point values or 32-bit integers in [`LReg`](LReg.md). It can be considered as a general-purpose SIMD engine, consisting of 32 lanes of 32 bits.
 
+> [!TIP]
+> Compared to Wormhole, the Vector Unit (SFPU) in Blackhole gains new `SFPARECIP`, `SFPGT`, `SFPLE`, `SFPMUL24` instructions, new modes of the existing `SFPCAST`, `SFPPUSHC`, and `SFPSTOCHRND` instructions, small enhancements to the existing `SFPAND`, `SFPMAD`, `SFPOR`, and `SFPSHFT` instructions, small changes to the existing `SFPLOAD` and `SFPSTORE` instructions, and bugfixes to the existing `SFPPOPC` and `SFPSHFT2` instructions. It also clocks at 1.35 GHz rather than 1 GHz.
+
 ## Instructions
 
 <table>
 <thead><tr><th colspan="4" align="left">FP32 arithmetic instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
 <tr><td><a href="SFPADDI.md"><code>SFPADDI</code></a></td><td>1</td><td>2 cycles</td><td><code>VD += BF16ToFP32(Imm16)</code></td></tr>
-<tr><td><a href="SFPADD.md"><code>SFPADD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD =      VB + VC</code></td></tr>
-<tr><td><a href="SFPMAD.md"><code>SFPMAD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB + VC</code></td></tr>
-<tr><td><a href="SFPMUL.md"><code>SFPMUL</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB</code></td></tr>
+<tr><td><a href="SFPADD.md"><code>SFPADD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD =      VB + VC</code><br/>Blackhole: <code>VD =      ±VB ± VC</code></td></tr>
+<tr><td><a href="SFPMAD.md"><code>SFPMAD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB + VC</code><br/><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMAD.md">Blackhole</a>: <code>VD = VA * ±VB ± VC</code></td></tr>
+<tr><td><a href="SFPMUL.md"><code>SFPMUL</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB</code><br/>Blackhole: <code>VD = VA * ±VB</code></td></tr>
 <tr><td><a href="SFPMULI.md"><code>SFPMULI</code></a></td><td>1</td><td>2 cycles</td><td><code>VD *= BF16ToFP32(Imm16)</code></td></tr>
 <tr><td><a href="SFPLUT.md"><code>SFPLUT</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = Lut8ToFp32(LReg[i] &gt;&gt; 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[i])</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
 <tr><td><a href="SFPLUTFP32.md"><code>SFPLUTFP32</code></a>&nbsp;(†)</td><td>1</td><td>2 cycles</td><td><code>VD = LReg[i] * Abs(LReg[3]) + LReg[4+i]</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
@@ -20,6 +23,9 @@ The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-p
 <tr><td><a href="SFPMOV.md"><code>SFPMOV</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = -VC</code></td></tr>
 <tr><td><a href="SFPSETSGN.md"><code>SFPSETSGN</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code> or <code>VD = -Abs(VC)</code></td></tr>
 <tr><td><a href="SFPABS.md"><code>SFPABS</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is NaN</td></tr>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPARECIP.md"><code>SFPARECIP</code></a>&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Approximate(1.0 / VC)</code> or<br/><code>VD = VB ≤ -0 ? Approximate(1.0 / Abs(VC)) : VC</code> or<br/><code>VD = Approximate(e<sup>Abs(VC)</sup>) * (VC ≤ -0 ? -1 : +1)</code></td></tr>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPGT.md"><code>SFPGT</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VD &gt;  VC</code>, where -NaN < -Inf < ... < -0 < +0 < ... < +Inf < +NaN</td></tr>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPLE.md"><code>SFPLE</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VD &lt;= VC</code>, where -NaN < -Inf < ... < -0 < +0 < ... < +Inf < +NaN</td></tr>
 <tr><td><a href="SFPLZ.md"><code>SFPLZ</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VC != 0</code> or <code>VC == 0</code></td></tr>
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Provided that <code>VC</code> is neither negative zero nor any kind of NaN:<br/>Set per-lane flags based on <code>VC &lt; 0</code> or <code>VC != 0</code> or <code>VC &gt;= 0</code> or <code>VC == 0</code></td></tr>
 <thead><tr><th colspan="4" align="left">FP32 field manipulation instructions (sign, exponent, mantissa), operating lanewise</th></tr></thead>
@@ -34,11 +40,16 @@ The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-p
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set flags based on <code>VC.Sign</code></td></tr>
 <thead><tr><th colspan="4" align="left">Two's complement integer arithmetic instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMUL24.md"><code>SFPMUL24</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>2 cycles</td><td><code>VD = (VA * VB) &amp; 0x7fffff</code> or<br/><code>VD = ((VA &amp; 0x7fffff) * (VB &amp; 0x7fffff)) &gt;&gt; 23</code></td></tr>
 <tr><td><a href="SFPIADD.md"><code>SFPIADD</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = VC ± VD</code> or <code>VD = VC ± Imm11</code> (‡)</td></tr>
 <tr><td><a href="SFPABS.md"><code>SFPABS</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntAbs.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VC &lt; 0</code> or <code>VC != 0</code> or <code>VC &gt;= 0</code> or <code>VC == 0</code></td></tr>
 <thead><tr><th colspan="4" align="left">Sign-magnitude integer arithmetic instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMUL24.md"><code>SFPMUL24</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>2 cycles</td><td><code>VD = (Abs(VA) * Abs(VB)) &amp; 0x7fffff</code> or<br/><code>VD = ((Abs(VA) &amp; 0x7fffff) * (Abs(VB) &amp; 0x7fffff)) &gt;&gt; 23</code></td></tr>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPGT.md"><code>SFPGT</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = VD &gt;  VC ? -(2<sup>31</sup>-1) : +0</code>, where -0 < +0 (‡)</td></tr>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPLE.md"><code>SFPLE</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = VD &lt;= VC ? -(2<sup>31</sup>-1) : +0</code>, where -0 < +0 (‡)</td></tr>
 <tr><td><a href="SFPMOV.md"><code>SFPMOV</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = -VC</code></td></tr>
 <tr><td><a href="SFPSETSGN.md"><code>SFPSETSGN</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code> or <code>VD = -Abs(VC)</code></td></tr>
 <tr><td><a href="SFPSTOCHRND_IntInt.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Min(Round(Abs(VC) &gt;&gt; (VB % 32)), 255)</code> or<br/><code>VD = Min(Round(Abs(VC) &gt;&gt; Imm5), 255)</code></td></tr>
@@ -48,16 +59,18 @@ The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-p
 <tr><td><a href="SFPSWAP.md"><code>SFPSWAP</code></a>&nbsp;(†)</td><td>≤ 1</td><td>2 cycles</td><td><code>VD = Min(VC, VD)</code> and<br/><code>VC = Max(VC, VD)</code> (simultaneous assignments)</td></tr>
 <thead><tr><th colspan="4" align="left">Bit manipulation instructions (32 bits, unsigned), operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
-<tr><td><a href="SFPAND.md"><code>SFPAND</code></a></td><td>1</td><td>1 cycle</td><td><code>VD &amp;= VC</code></td></tr>
-<tr><td><a href="SFPOR.md"><code>SFPOR</code></a></td><td>1</td><td>1 cycle</td><td><code>VD |= VC</code></td></tr>
+<tr><td><a href="SFPAND.md"><code>SFPAND</code></a></td><td>1</td><td>1 cycle</td><td><code>VD &amp;= VC</code><br/><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPAND.md">Blackhole</a>: <code>VD = VB &amp; VC</code></td></tr>
+<tr><td><a href="SFPOR.md"><code>SFPOR</code></a></td><td>1</td><td>1 cycle</td><td><code>VD |= VC</code><br/><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPOR.md">Blackhole</a>: <code>VD = VB | VC</code></td></tr>
 <tr><td><a href="SFPXOR.md"><code>SFPXOR</code></a></td><td>1</td><td>1 cycle</td><td><code>VD ^= VC</code></td></tr>
 <tr><td><a href="SFPNOT.md"><code>SFPNOT</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = ~VC</code></td></tr>
 <tr><td><a href="SFPLZ.md"><code>SFPLZ</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = CountLeadingZeros(VC)</code> (‡)</td></tr>
-<tr><td><a href="SFPSHFT.md"><code>SFPSHFT</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = VD &lt;&lt; ( VC % 32)</code> or <code>VD = VD &lt;&lt;  Imm5</code> or<br/><code>VD = VD &gt;&gt; (-VC % 32)</code> or <code>VD = VD &gt;&gt; -Imm5</code></td></tr>
+<tr><td><a href="SFPSHFT.md"><code>SFPSHFT</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = VD &lt;&lt; ( VC % 32)</code> or <code>VD = VD &lt;&lt;  Imm5</code> or<br/><code>VD = VD &gt;&gt; (-VC % 32)</code> or <code>VD = VD &gt;&gt; -Imm5</code><br/><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPSHFT.md">Blackhole</a>: <code>VD = VD &lt;&lt;  ( VC % 32)</code> or <code>VD = VC &lt;&lt;   Imm5</code> or<br/><code>VD = VD &gt;&gt;  (-VC % 32)</code> or <code>VD = VC &gt;&gt;  -Imm5</code> or<br/><code>VD = VD &gt;&gt;&gt; (-VC % 32)</code> or <code>VD = VC &gt;&gt;&gt; -Imm5</code></td></tr>
 <tr><td><a href="SFPSHFT2.md"><code>SFPSHFT2</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = VB &lt;&lt; ( VC % 32)</code> or<br/><code>VD = VB &gt;&gt; (-VC % 32)</code></td></tr>
 <thead><tr><th colspan="4" align="left">Data type conversion instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
 <tr><td><a href="SFPCAST.md"><code>SFPCAST</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = SignMag32ToFp32(VC)</code></td></tr>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntInt.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = SignMag32ToInt32(VC)</code>, or <code>VD = -2<sup>31</sup></code> when <code>VC</code> is -0</td></tr>
+<tr><td><a href="../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntInt.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Int32ToSignMag32(VC)</code>, or <code>VD = -0</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatFloat.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToBf16(VC) &lt;&lt 16</code> or<br/><code>VD = Fp32ToTf32(VC)</code></td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatInt.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToInt32(Min(Abs(VC), 255))</code> or<br/><code>VD = Fp32ToInt32(Min(Abs(VC), 65535))</code></td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatInt.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToSignMag32(Clamp(VC, ±127))</code> or<br/><code>VD = Fp32ToSignMag32(Clamp(VC, ±32767))</code></td></tr>
@@ -79,7 +92,7 @@ The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-p
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
 <tr><td><a href="SFPENCC.md"><code>SFPENCC</code></a></td><td>1</td><td>1 cycle</td><td>Enable or disable conditional execution</td></tr>
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VC &lt; 0</code> or <code>VC != 0</code> or <code>VC &gt;= 0</code> or <code>VC == 0</code></td></tr>
-<tr><td><a href="SFPPUSHC.md"><code>SFPPUSHC</code></a></td><td>1</td><td>1 cycle</td><td>Push flags onto flag stack</td></tr>
+<tr><td><a href="SFPPUSHC.md"><code>SFPPUSHC</code></a></td><td>1</td><td>1 cycle</td><td>Push flags onto flag stack<br/>Blackhole: Push flags onto flag stack or mutate top of flag stack</td></tr>
 <tr><td><a href="SFPCOMPC.md"><code>SFPCOMPC</code></a></td><td>1</td><td>1 cycle</td><td>SIMT mapping of <code>else</code> in context of <code>if</code> / <code>else</code></td></tr>
 <tr><td><a href="SFPPOPC.md"><code>SFPPOPC</code></a></td><td>1</td><td>1 cycle</td><td>Pop or peek flag stack</td></tr>
 <thead><tr><th colspan="4" align="left">Other instructions</th></tr></thead>
@@ -132,13 +145,13 @@ struct {
     if (Ptr == 0) return {.LaneFlags = false, .UseLaneFlagsForLaneEnable = false};
     return Entries[(Ptr + 7) % 8];
   }
-  void ReplaceTop(FlagStackEntry e) { Entries[(Ptr + 7) % 8] = e; } // Ptr == 0 replaces Entries[7] (Blackhole SFPPUSHC)
-  void Push(FlagStackEntry e) { Entries[Ptr % 8] = e; Ptr += 1; } // Ptr == 15 wraps to 0
-  void Pop() { Ptr -= 1; }                                        // Ptr == 0 wraps to 15
+  void ReplaceTop(FlagStackEntry e) { Entries[(Ptr + 7) % 8] = e; } // Ptr == 0 replaces Entries[7]
+  void Push(FlagStackEntry e) { Entries[Ptr % 8] = e; Ptr += 1; }    // Ptr == 15 wraps to 0
+  void Pop() { Ptr -= 1; }                                            // Ptr == 0 wraps to 15
 } FlagStack[32];
 ```
 
-Each lane's stack holds eight entries. Software must not push onto a full stack or pop from an empty one; the instruction descriptions mark each of these as `NonContractualBehavior`, and current hardware does what the definitions above say: a push onto a full stack overwrites `Entries[Ptr % 8]` and leaves `Ptr` above 8, and a pop from an empty stack leaves `Ptr` at 15. While `Ptr` is above 8, everything [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md) and [`SFPCOMPC`](SFPCOMPC.md) do with the stack is likewise `NonContractualBehavior`, as defined above.
+Each lane's stack holds eight entries. Software must not push onto a full stack, pop from an empty one, or (on Blackhole) replace the top of an empty one; the instruction descriptions mark each of these as `NonContractualBehavior`, and current hardware does what the definitions above say: a push onto a full stack overwrites `Entries[Ptr % 8]` and leaves `Ptr` above 8, a pop from an empty stack leaves `Ptr` at 15, and replacing the top of an empty stack writes `Entries[7]`. While `Ptr` is above 8, everything [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), [`SFPCOMPC`](SFPCOMPC.md) and (on Blackhole) the stack-mutating modes of [`SFPLE`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPLE.md) and [`SFPGT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPGT.md) do with the stack is likewise `NonContractualBehavior`, as defined above.
 
 Software is encouraged to set `UseLaneFlagsForLaneEnable` to `true` and then always leave it as `true`, though it doesn't have to.
 
@@ -156,13 +169,13 @@ bool IsLaneEnabled(unsigned Lane) {
 }
 ```
 
-`UseLaneFlagsForLaneEnable` is initially `false`, but once changed to `true` using [`SFPENCC`](SFPENCC.md), `LaneFlags` is used to drive `LaneEnabled` (per the definition of `IsLaneEnabled` above). In turn, `LaneFlags` can be set by the [`SFPENCC`](SFPENCC.md), [`SFPSETCC`](SFPSETCC.md), [`SFPIADD`](SFPIADD.md), [`SFPLZ`](SFPLZ.md), and [`SFPEXEXP`](SFPEXEXP.md) instructions.
+`UseLaneFlagsForLaneEnable` is initially `false`, but once changed to `true` using [`SFPENCC`](SFPENCC.md), `LaneFlags` is used to drive `LaneEnabled` (per the definition of `IsLaneEnabled` above). In turn, `LaneFlags` can be set by the [`SFPENCC`](SFPENCC.md), [`SFPSETCC`](SFPSETCC.md), [`SFPIADD`](SFPIADD.md), [`SFPLZ`](SFPLZ.md), and [`SFPEXEXP`](SFPEXEXP.md) instructions, and on Blackhole also by [`SFPLE`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPLE.md) and [`SFPGT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPGT.md).
 
-The `FlagStack` is used by the [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), and [`SFPCOMPC`](SFPCOMPC.md) instructions. Compilers are encouraged to map SIMT `if` / `else` onto this stack. Some kinds of non-uniform control flow can also be accommodated using the `SFPMAD_MOD1_INDIRECT_VA` and/or `SFPMAD_MOD1_INDIRECT_VD` mode flags of the [`SFPMAD`](SFPMAD.md), [`SFPMULI`](SFPMULI.md), and [`SFPADDI`](SFPADDI.md) instructions.
+The `FlagStack` is used by the [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), and [`SFPCOMPC`](SFPCOMPC.md) instructions. Compilers are encouraged to map SIMT `if` / `else` onto this stack. Some kinds of non-uniform control flow can also be accommodated using the `SFPMAD_MOD1_INDIRECT_VA` and/or `SFPMAD_MOD1_INDIRECT_VD` mode flags of the [`SFPMAD`](SFPMAD.md), [`SFPMULI`](SFPMULI.md), and [`SFPADDI`](SFPADDI.md) instructions (and on Blackhole [`SFPMUL24`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMUL24.md)).
 
 ## PRNG
 
-Some modes of the [`SFPMOV`](SFPMOV.md), [`SFPCAST`](SFPCAST.md), and [`SFPSTOCHRND`](SFPSTOCHRND.md) instructions make use of a hardware PRNG, the behavior of which is:
+Some modes of the [`SFPMOV`](SFPMOV.md), [`SFPCAST`](SFPCAST.md) (on Blackhole, [`SFPCAST`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntFloat.md)), and [`SFPSTOCHRND`](SFPSTOCHRND.md) instructions make use of a hardware PRNG, the behavior of which is:
 
 ```c
 uint32_t PRNGState[32];
@@ -183,7 +196,7 @@ Writing to `Config.PRNG_SEED_Seed_Val_ADDR32` (see [backend configuration](Backe
 ```c
 void SeedPRNGs(uint32_t Seed) {
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
-    unsigned Steps = 96 - 2 * Lane;
+    unsigned Steps = (TTArchitecture == Blackhole ? 97 : 96) - 2 * Lane;
     uint32_t S = Seed;
     for (unsigned i = 0; i < Steps; ++i) {
       S = StepPRNG(S);
@@ -193,7 +206,9 @@ void SeedPRNGs(uint32_t Seed) {
 }
 ```
 
-The seeding is not instantaneous: the hardware hands out the lanes' seeds one at a time, lane 31 first, almost at once, and lane 0 last, about 64 cycles after the write. Until a lane's seed arrives, `AdvancePRNG` returns values from that lane's old state, and the seed then replaces whatever state that left, so software must wait at least 100 cycles after writing `PRNG_SEED_Seed_Val` before any instruction that uses the PRNG. The same write also seeds the PRNGs used for stochastic rounding outside the Vector Unit, later in the same sweep; writing `PRNG_SEED_Seed_Val` again within about 250 cycles of the previous write leaves every PRNG's state as an `UnpredictableValue()`.
+On Wormhole, the seeding is not instantaneous: the hardware hands out the lanes' seeds one at a time, lane 31 first, almost at once, and lane 0 last, about 64 cycles after the write. Until a lane's seed arrives, `AdvancePRNG` returns values from that lane's old state, and the seed then replaces whatever state that left, so software must wait at least 100 cycles after writing `PRNG_SEED_Seed_Val` before any instruction that uses the PRNG. The same write also seeds the PRNGs used for stochastic rounding outside the Vector Unit, later in the same sweep; writing `PRNG_SEED_Seed_Val` again within about 250 cycles of the previous write leaves every PRNG's state as an `UnpredictableValue()`.
+
+On Blackhole, the seeding is not instantaneous: the hardware hands out the lanes' seeds one at a time, lane 31 first, about 280 cycles after the write, and lane 0 last, about 780 cycles after it. Until a lane's seed arrives, `AdvancePRNG` returns values from that lane's old state, and the seed then replaces whatever state that left, so software must wait at least 800 cycles after writing `PRNG_SEED_Seed_Val` before any instruction that uses the PRNG. The same write also seeds the PRNGs used for stochastic rounding outside the Vector Unit, the last of them about 1800 cycles after the write; writing `PRNG_SEED_Seed_Val` again before then leaves every PRNG's state as an `UnpredictableValue()`.
 
 On Wormhole, a lane takes its seed only if the Vector Unit's clock is running when the lane's turn comes, and the seeding does not start that clock. While Tensix clock gating (`CG_CTRL_EN`) is enabled and the Vector Unit is idle, the gated clock is stopped, so lanes whose turn comes then keep their old state: with the Vector Unit idle throughout, no lane is seeded at all, at any hysteresis. To seed every lane, software should either disable clock gating of the Vector Unit for the duration, or keep the Vector Unit busy with a dense stream of instructions from the write until the seeding is done (for example, writing `PRNG_SEED_Seed_Val` and then issuing 600 consecutive `SFPNOP` instructions from the same thread). Sparser streams seed only the lanes whose turn happens to come while the clock runs.
 
