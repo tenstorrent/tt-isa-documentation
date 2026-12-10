@@ -286,6 +286,15 @@ void SetPackRegAddr(uint32_t new_val) {
   }
 }
 
+void SetUnpackRegAddr(uint32_t new_val) {
+  // Bits 7:0 of new_val enable clock gaters; the rest place UNPACR_NOP's register writes (UNPACR_NOP_SETREG.md).
+  for (unsigned i = 0; i < 2; ++i) {
+    uint32_t mid = (new_val >> (8 + 10 * i)) & 0x3ff;
+    uint32_t hi = (new_val >> (28 + 2 * i)) & 3;
+    Unpackers.SetRegBase[i] = (hi << 18) + (mid << 2);
+  }
+}
+
 uint32_t MetadataFIFOStatus() {
   uint32_t result = PackRegAddrRaw << 8;
   for (unsigned i = 0; i < 4; ++i) {

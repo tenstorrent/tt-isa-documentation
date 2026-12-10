@@ -24,7 +24,7 @@ TT_UNPACR_NOP(/* u1 */ WhichUnpacker,
 Once all previous `UNPACR` instructions with the same value for `WhichUnpacker` have finished their L1 reads, the following happens:
 
 ```c
-UnsupportedFunctionality(); // No known usage, confidence in specification below is weak
+UnsupportedFunctionality(); // No known usage
 
 uint32_t Addr = 0xFFB00000 + Unpackers.SetRegBase[AddrSel] + (AddrMid << 12);
 
@@ -43,5 +43,7 @@ if (Accumulate) {
 ```
 
 The `SetRegBase` field is set via TDMA-RISC, rather than being traditional backend configuration. TDMA-RISC can also be used to sample the value of `SetRegAcc`.
+
+The write goes into a queue of four per unpacker on its way to the register. Five or more of these instructions issued back to back to one unpacker can hang that unpacker, so this is `UndefinedBehavior`: software using this mode should let earlier ones drain (for example with a `STALLWAIT` on the unpacker) before issuing a fifth.
 
 The bits of `Addr` will consist of 12 fixed bits (`0xFFB`), two bits from `SetRegBase`, six bits from `AddrMid`, ten more bits from `SetRegBase`, then two fixed bits (`0b00`). See the [memory map](../BabyRISCV/README.md#memory-map) for details of what exists within this range.
