@@ -27,6 +27,16 @@ There are seven mutexes on Wormhole (index 0, and then indices 2 through 7), and
 * Held by Tensix T1
 * Held by Tensix T2
 
+Instruction descriptions assume the presence of the following global variable:
+
+```c
+const uint2_t Nobody = 3; // Not a thread number: the mutex is not held
+
+struct {
+  uint2_t HeldBy = Nobody; // The Tensix thread holding the mutex (0, 1 or 2), or Nobody
+} Mutex[8]; // Index 1 is not a mutex, nor (on Blackhole) are indices 5 to 7
+```
+
 The [`ATGETM`](ATGETM.md) and [`ATRELM`](ATRELM.md) instructions manipulate these mutexes: `ATGETM` is a combined wait and acquire of a single mutex, whereas `ATRELM` releases a mutex.
 
 ## Semaphores
