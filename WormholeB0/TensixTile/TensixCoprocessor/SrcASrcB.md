@@ -17,8 +17,11 @@ Instruction descriptions use the shorthand `SrcA[Bank][Row][Column]` to mean `Sr
 
 The functional units capable of accessing `SrcA` and `SrcB` all keep one bit of state for tracking which bank they're currently using (`SrcBank` below, for the Unpackers). Unpacker 0 also remembers whether the most recent [`UNPACR`](UNPACR_Regular.md) it executed wrote to `Dst` rather than `SrcA`. Each Unpacker has a row pointer per thread, which [`UNPACR`](UNPACR_Regular.md) adds to the row it writes in `SrcB` (and in `SrcA` when `SRCA_SET_SetOvrdWithAddr` is clear), and on Wormhole it remembers which thread's `UNPACR` most recently wrote datums through it:
 ```c
-uint1_t MatrixUnit::SrcABank = 0;
-uint1_t MatrixUnit::SrcBBank = 0;
+struct {
+  uint1_t SrcABank = 0;
+  uint1_t SrcBBank = 0;
+  uint6_t LastSrcARowAddr; // Wormhole only; see SHIFTXA
+} MatrixUnit;
 
 struct Unpacker {
   uint1_t SrcBank = 0;              // Unpackers[0]'s is for SrcA, Unpackers[1]'s for SrcB
