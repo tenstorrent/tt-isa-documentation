@@ -33,7 +33,7 @@ Addresses primarily related to `PACR_SETREG` and `UNPACR_NOP` configuration:
 |`RISCV_TDMA_REG_FIFO_PACKED_TILE_STATUS`<br/>`0xFFB1_1038`|`SetPackRegAddr(new_val)`|`return MetadataFIFOStatus()`|
 |`0xFFB1_113C`|`SetScaler(0, new_val)`|`return ScalarsAndStatus(1)`|
 
-On Blackhole, a write of `RISCV_TDMA_REG_XMOV_L1_BASE_ADDR` also performs `SetScaler(0, new_val)`, changing the packers' `SetRegHiScaler[0]` through `SetRegHiScaler[2]`, and a write of `0xFFB1_103C` has no effect.
+On Blackhole, a write of `RISCV_TDMA_REG_XMOV_L1_BASE_ADDR` also performs `SetScaler(0, new_val)`, changing the packers' `SetRegHiScaler[0]` through `SetRegHiScaler[2]`, and a write of `0xFFB1_103C` has no effect. A write of `RISCV_TDMA_REG_CLK_GATE_EN` on Blackhole keeps only bits 7:0 (the clock-gater enables) and does not call `SetUnpackRegAddr`: Blackhole's unpackers take the addresses of their `UNPACR_NOP` register writes from the backend configuration fields `THCON_SEC0_REG10_Unpacker_Reg_Wr_Addr` and `THCON_SEC1_REG10_Unpacker_Reg_Wr_Addr` instead.
 
 Bits 0 to 6 of a value written to `RISCV_TDMA_REG_CLK_GATE_EN` are also clock gating enables, for the packers, XSearch, the Scalar Unit (ThCon), the mover, Unpacker 0, Unpacker 1 and the TDMA-RISC interface, in that order; the first six are ORed with the corresponding enables in `CG_CTRL_EN` (on Blackhole, `RISCV_DEBUG_REG_CG_CTRL_EN`; see [clock gating](../../BlackholeA0/TensixTile/ClockGating.md#riscv_tdma_reg_clk_gate_en)), and the last has no other enable.
 
