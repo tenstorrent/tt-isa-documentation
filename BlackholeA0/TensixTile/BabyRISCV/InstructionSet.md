@@ -55,7 +55,7 @@ See [CSRs](CSRs.md) for details of the implemented CSRs.
 
 ## Zaamo
 
-"Zaamo" provides `amoadd.w`, `amoswap.w`, `amoxor.w`, `amoor.w`, `amoand.w`, `amomin.w`, `amomax.w`, `amominu.w`, and `amomaxu.w` instructions. These instructions can only target the local L1; they cannot be used against MMIO memory locations, nor against the address space of other tiles (though note that the NoC can be instructed to perform atomic operations on the L1 of remote tiles within the same ASIC). These instructions have `aq` and `rl` bits, but the exact value of these bits has no effect: the babies always execute these instructions as if both bits were set (which is conformant with the specification, though comes with a slight performance cost).
+"Zaamo" provides `amoadd.w`, `amoswap.w`, `amoxor.w`, `amoor.w`, `amoand.w`, `amomin.w`, `amomax.w`, `amominu.w`, and `amomaxu.w` instructions. These instructions can only target the local L1; they cannot be used against MMIO memory locations, nor against the local data RAM (an atomic instruction there is never answered and the core hangs, which is `UndefinedBehavior`), nor against the address space of other tiles (though note that the NoC can be instructed to perform atomic operations on the L1 of remote tiles within the same ASIC). These instructions have `aq` and `rl` bits, but the exact value of these bits has no effect: the babies always execute these instructions as if both bits were set (which is conformant with the specification, though comes with a slight performance cost).
 
 The `A` Extension for Atomic Instructions, Version 2.1, is comprised of "Zalrsc" and "Zaamo". The babies only implement "Zaamo"; they do _not_ implement "Zalrsc" (i.e. there is no support for load-reserved `lr.w` nor store-conditional `sc.w`).
 

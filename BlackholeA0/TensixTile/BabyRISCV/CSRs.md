@@ -30,19 +30,19 @@ The baby RISCV cores recognize the following CSRs:
 |`0xb84`|`mhpmcounter4h`|Machine-level&nbsp;ISA||
 |`0xbc0`|`tt_cfg_qstatus`|Custom|Tensix coprocessor frontend status, and Vector Unit (SFPU) conditional execution status|
 |`0xbc1`|`tt_cfg_bstatus`|Custom|Tensix coprocessor busy status|
-|`0xbc2`|`tt_cfg_sstatus0`|Custom|RISCV B and RISCV NC: Scratch CSR; software can use for any purpose.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
-|`0xbc3`|`tt_cfg_sstatus1`|Custom|RISCV B and RISCV NC: Scratch CSR; software can use for any purpose.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
-|`0xbc4`|`tt_cfg_sstatus2`|Custom|RISCV B and RISCV NC: Scratch CSR; software can use for any purpose.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
-|`0xbc5`|`tt_cfg_sstatus3`|Custom|RISCV B and RISCV NC: Scratch CSR; software can use for any purpose.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
-|`0xbc6`|`tt_cfg_sstatus4`|Custom|RISCV B and RISCV NC: Scratch CSR; software can use for any purpose.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
-|`0xbc7`|`tt_cfg_sstatus5`|Custom|RISCV B and RISCV NC: Scratch CSR; software can use for any purpose.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
-|`0xbc8`|`tt_cfg_sstatus6`|Custom|RISCV B and RISCV NC: Scratch CSR; software can use for any purpose.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
-|`0xbc9`|`tt_cfg_sstatus7`|Custom|RISCV B and RISCV NC: Scratch CSR; software can use for any purpose.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
+|`0xbc2`|`tt_cfg_sstatus0`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
+|`0xbc3`|`tt_cfg_sstatus1`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
+|`0xbc4`|`tt_cfg_sstatus2`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
+|`0xbc5`|`tt_cfg_sstatus3`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
+|`0xbc6`|`tt_cfg_sstatus4`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
+|`0xbc7`|`tt_cfg_sstatus5`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
+|`0xbc8`|`tt_cfg_sstatus6`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
+|`0xbc9`|`tt_cfg_sstatus7`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
 |`0xbca`|`intp_restore_pc`|Custom|Copy of the `pc` to which `mret` will return. As it is just a copy, writing to it does not affect `mret` (and due to a hardware bug, interrupt handlers cannot perform CSR writes, so its writability is a moot point).|
 |`0xc00`|`cycle`|Zicntr|Read/write alias of `mcycle`. Not strictly conformant, as should be a read-only alias.|
 |`0xc02`|`instret`|Zicntr|Read/write alias of `minstret`. Not strictly conformant, as should be a read-only alias.|
 |`0xc20`|`vl`|`V` Extension|Not strictly conformant, as writable using regular CSR instructions in addition to `vset{i}vl{i}` instructions.|
-|`0xc21`|`vtype`|`V` Extension|Not strictly conformant, as writable using regular CSR instructions in addition to `vset{i}vl{i}` instructions.|
+|`0xc21`|`vtype`|`V` Extension|Not strictly conformant, as writable using regular CSR instructions in addition to `vset{i}vl{i}` instructions. A CSR instruction that writes `vtype` also writes `vl`, as `vsetivli` would: AVL is the instruction's bits [19:15] (the register number of `rs1`, not its value, or the immediate), and VLMAX comes from the LMUL (bits [2:0]) and SEW (bits [4:3]; bit 5 is ignored) of the instruction's operand, not of the new value of `vtype` (they differ for `csrrs` and `csrrc`), for VLEN 128. An operand whose LMUL and SEW give no VLMAX (SEW 64, LMUL `0b100`, or SEW 32 with LMUL 1/8) makes `vl` `UnpredictableValue`.|
 |`0xc22`|`vlenb`|`V` Extension|Value is initially `16`. Not strictly conformant, as should be read-only (writes have no effect on vector execution; they only affect the value observed by subsequent CSR reads).|
 |`0xc80`|`cycleh`|Zicntr|Read/write alias of `mcycleh`. Not strictly conformant, as should be a read-only alias.|
 |`0xc82`|`instreth`|Zicntr|Read/write alias of `minstreth`. Not strictly conformant, as should be a read-only alias.|
@@ -235,7 +235,7 @@ Event indices not listed never count.
 |25|1|Reserved|Mutable, but no effect on execution|
 |26|2|`BpHistSel`||
 |28|1|`EnRespOrderFifo`||
-|29|1|`DisTTStatusReg`|If set, the values in the various `tt_cfg_*status*` CSRs are frozen: their values can be changed using CSR instructions, but hardware will not otherwise change them|
+|29|1|`DisTTStatusReg`|If set, the values in the various `tt_cfg_*status*` CSRs are frozen: their values can be changed using CSR instructions, but hardware will not otherwise change them. If clear, hardware sets each of them from its source every cycle, so a value written by a CSR instruction is gone by the next instruction. RISCV B and RISCV NC can use `tt_cfg_sstatus0` through `tt_cfg_sstatus7` as scratch CSRs only while this bit is set|
 |30|1|`EnBFloat`|If set, "Zfh" instructions (such as `fadd.h`) operate on BF16 values rather than FP16 values|
 |31|1|`EnBFloatRTNE`|Provided that `EnBFloat` is set, provides a static rounding mode for BF16 instructions: RTZ when clear, RTNE when set|
 
