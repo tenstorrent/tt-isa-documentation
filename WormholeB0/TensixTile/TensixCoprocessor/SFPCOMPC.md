@@ -19,6 +19,10 @@ TT_SFPCOMPC(0, 0, /* u4 */ VD, 0)
 ```c
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
+    if (FlagStack.Size() > 8) {
+      NonContractualBehavior();
+      // Only reached after a push onto a full stack or a pop from an empty one; see FlagStack.
+    }
     // Peek at stack top.
     FlagStackEntry Top;
     if (FlagStack.IsEmpty()) {

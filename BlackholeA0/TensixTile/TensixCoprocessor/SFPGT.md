@@ -34,6 +34,9 @@ lanewise {
     }
     if (Mod1 & SFPGT_MOD1_MUTATE_STACK) {
       // On an empty stack, this writes Entries[7] (as ReplaceTop does), which only a stack moved past its ends reads.
+      if (FlagStack.Size() > 8) {
+        NonContractualBehavior(); // Only reached after a push onto a full stack or a pop from an empty one
+      }
       FlagStackEntry Top = FlagStack.Top();
       if (Mod1 & SFPGT_MOD1_MUTATE_OR) {
         Top.LaneFlags |= IsVcSmaller;
