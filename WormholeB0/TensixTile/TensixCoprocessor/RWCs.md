@@ -6,18 +6,22 @@ Matrix Unit (FPU) and Vector Unit (SFPU) instructions assume the presence of the
 
 ```c
 struct {
-  uint12_t Dst, Dst_Cr; // uint10_t on Blackhole and Quasar
-  uint6_t SrcA, SrcA_Cr; // uint10_t on Quasar
-  uint6_t SrcB, SrcB_Cr; // uint10_t on Quasar
+  uint_t<TTArchitecture == Wormhole ? 12 : 10> Dst, Dst_Cr;
+  uint_t<TTArchitecture == Quasar ? 10 : 6> SrcA, SrcA_Cr;
+  uint_t<TTArchitecture == Quasar ? 10 : 6> SrcB, SrcB_Cr;
   uint2_t FidelityPhase;
-  uint1_t ExtraAddrModBit; // Wormhole and Blackhole only
-  uint10_t Sp; // Blackhole and Quasar only: the SFPU stack pointer
-} RWCs[3]; // RWCs[4] on Quasar
+  if (TTArchitecture <= Blackhole) {
+    uint1_t ExtraAddrModBit;
+  }
+  if (TTArchitecture >= Blackhole) {
+    uint10_t Sp; // The SFPU stack pointer
+  }
+} RWCs[TTArchitecture == Quasar ? 4 : 3];
 ```
 
 On Wormhole, `Dst` and `Dst_Cr` are 12 bits wide, so they count to 4095 before wrapping to 0. Every instruction that addresses [`Dst`](Dst.md) uses only the low 10 bits of the row it computes, so the two extra bits change no access; they show only in the counters' own values, e.g. when read over the debug bus. On Blackhole and Quasar, `Dst` and `Dst_Cr` are 10 bits wide. On Quasar, `SrcA`, `SrcA_Cr`, `SrcB` and `SrcB_Cr` are 10 bits wide too.
 
-The `[3]` (`[4]` on Quasar, which has four Tensix threads) is always indexed as `[CurrentThread]`, i.e. each Tensix thread has its own set of RWCs, and each thread has exclusive access to its own RWCs (there is no cross-thread access).
+The array (four entries on Quasar, which has four Tensix threads; three otherwise) is always indexed as `[CurrentThread]`, i.e. each Tensix thread has its own set of RWCs, and each thread has exclusive access to its own RWCs (there is no cross-thread access).
 
 Matrix Unit (FPU) and Vector Unit (SFPU) instructions use RWCs as auto-incrementing addressing counters: the initial values of `RWCs[CurrentThread].Dst` and `RWCs[CurrentThread].SrcA` and `RWCs[CurrentThread].SrcB` help to specify which row(s) of [`Dst`](Dst.md) and [`SrcA`](SrcASrcB.md) and [`SrcB`](SrcASrcB.md) the instruction accesses, and then the instruction can specify how to increment these counters in preparation for the next instruction. The same is true of `RWCs[CurrentThread].FidelityPhase`, albeit instead of specifying a row, it specifies which one of four possible fidelity phases are in use for multiplications performed by the Matrix Unit (FPU).
 
