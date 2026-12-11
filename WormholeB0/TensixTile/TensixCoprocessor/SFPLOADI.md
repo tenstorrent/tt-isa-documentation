@@ -34,6 +34,10 @@ One of the following data type conversions is specified using the `Mod0` field:
 ## Functional model
 
 ```c
+if (!(Mod0 in {SFPLOADI_MOD0_FLOATB, SFPLOADI_MOD0_FLOATA, SFPLOADI_MOD0_USHORT, SFPLOADI_MOD0_SHORT,
+               SFPLOADI_MOD0_UPPER, SFPLOADI_MOD0_LOWER})) {
+  NonContractualBehavior(); // Whatever VD and the lanes; the default case below is current silicon's result
+}
 if (VD < 8) {
   lanewise {
     if (LaneEnabled) {
@@ -45,7 +49,6 @@ if (VD < 8) {
       case SFPLOADI_MOD0_UPPER:  LReg[VD].u32 = (Imm16 << 16) | (LReg[VD].u32 & 0x0000ffff); break;
       case SFPLOADI_MOD0_LOWER:  LReg[VD].u32 = (LReg[VD].u32 & 0xffff0000) | Imm16; break;
       default: {
-        NonContractualBehavior();
         // Current silicon behavior (not architecturally guaranteed)
         uint32_t Value = (Mod0 & 4) ? SignExtend(Imm16) : (Mod0 & 2) ? ZeroExtend(Imm16)
                        : (Mod0 & 1) ? FP16toFP32(Imm16) : BF16toFP32(Imm16);
