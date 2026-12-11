@@ -91,11 +91,11 @@ case SFPSHFT2_MOD1_SUBVEC_CHAINED_COPY4: {
 case SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4:
   // Within each lane, shuffle L0 / L1 / L2 / L3, then within each group of eight
   // lanes of the original VC, rotate lanes right by one lane and assign to L3.
+  if (TTArchitecture == Wormhole) {
+    for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = LReg[VC][Group * 8 + 7];
+  }
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     auto vc = LReg[VC];
-    if (TTArchitecture == Wormhole) {
-      for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = vc[Group * 8 + 7];
-    }
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneEnabled[Lane]) {
         LReg[0][Lane] = LReg[1][Lane];
@@ -108,11 +108,11 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4:
   break;
 case SFPSHFT2_MOD1_SUBVEC_SHFLROR1:
   // Within each group of eight lanes, rotate lanes right by one lane.
+  if (TTArchitecture == Wormhole) {
+    for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = LReg[VC][Group * 8 + 7];
+  }
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     auto vc = LReg[VC];
-    if (TTArchitecture == Wormhole) {
-      for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = vc[Group * 8 + 7];
-    }
     if (VD < 8 || VD == 16) {
       for (unsigned Lane = 0; Lane < 32; ++Lane) {
         if (LaneEnabled[Lane]) {
@@ -128,7 +128,7 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLSHR1:
     // used instead, as the only difference is the first lane of each group, which here takes a value left behind by an
     // earlier instruction (RingStage), and there takes the group's last lane, which is typically the one wanted anyway
     // for butterfly reductions.
-    UnsupportedFunctionality(); // No plausible utility
+    NonContractualBehavior(); // No plausible utility
   }
   // Within each group of eight lanes, shift lanes right by one lane, with the first lane replaced by 0 (on Wormhole,
   // by RingStage).
@@ -179,7 +179,13 @@ case SFPSHFT2_MOD1_SHFT_IMM:
 }
 ```
 
-On Wormhole, `RingStage` is four 32-bit values, one per group of eight lanes, which are `0` after reset: the last stage of the ring that carries values from the last lane of each group to the first. `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` and `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` set them whenever they execute, whichever lanes are enabled, and nothing else changes them. `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` was meant to shift `0` into the first lane of each group, but shifts in `RingStage` instead, so what it writes there is the last lane of each group of `vc` of the most recent of those two modes.
+On Wormhole, the Vector Unit (SFPU) also has `RingStage`, the last stage of the ring that carries values from the last lane of each group of eight lanes to the first:
+
+```c
+uint32_t RingStage[4] = {0, 0, 0, 0}; // Wormhole only; one per group of eight lanes
+```
+
+`SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` and `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` set it whichever lanes are enabled, even when written to `LoadMacroConfig.InstructionTemplate` rather than executed, and nothing else changes it. `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` was meant to shift `0` into the first lane of each group, but shifts in `RingStage` instead, so what it writes there is the last lane of each group of `vc` of the most recent of those two modes.
 
 Supporting definitions:
 ```c
