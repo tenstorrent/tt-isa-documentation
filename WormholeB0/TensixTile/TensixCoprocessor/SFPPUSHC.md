@@ -1,11 +1,13 @@
 # `SFPPUSHC` (Push onto vector conditional execution stack)
 
-**Summary:** In its simplest mode, `SFPPUSHC` pushes a copy of the current lane predication masks (per-lane `LaneFlags` and `UseLaneFlagsForLaneEnable`) onto the vector conditional execution stack. The stack has a maximum capacity of eight elements, and the simple mode must not be used if the stack is already full. On Blackhole, its other modes replace or mutate the top of the stack instead, and these must not be used if the stack is empty. What current hardware does in either case is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks).
+**Summary:** In its simplest mode, `SFPPUSHC` pushes a copy of the current lane predication masks (per-lane `LaneFlags` and `UseLaneFlagsForLaneEnable`) onto the vector conditional execution stack. The stack has a maximum capacity of eight elements, and the simple mode must not be used if the stack is already full. On Blackhole and Quasar, its other modes replace or mutate the top of the stack instead, and these must not be used if the stack is empty. What current hardware does in either case is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks).
 
 > [!TIP]
 > Compared to Wormhole, the major upgrade to `SFPPUSHC` in Blackhole is `Mod1`: the value of `0` (plain push) corresponds to the Wormhole behavior, whereas all the non-zero values are new and perform replacements or modifications of the stack top rather than pushing.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -13,17 +15,29 @@
 TT_SFPPUSHC(0, 0, /* u4 */ VD, /* u4 */ Mod1)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPPUSHC(/* u4 */ Mod1)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPPUSHC.svg)
 
-On Blackhole, `Mod1` is a field of its own, giving this encoding:
+On Blackhole and Quasar, `Mod1` is a field of its own, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_SFPPUSHC_BH.svg)
+
+On Quasar, bits 23 through 4 are reserved, `VD` included.
 
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && VD != 0) { // Reserved field
+  NonContractualBehavior();
+  // Current silicon behavior (not architecturally guaranteed): only the VD < 12 test below reads VD.
+}
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     if (Mod1 == 0) {
@@ -55,7 +69,7 @@ lanewise {
       if (Mod1 == 13) {
         LaneFlags = !LaneFlags;
       }
-    } else { // Blackhole
+    } else { // Blackhole and Quasar
       // Replace or mutate top of stack.
       if (FlagStack.IsEmpty() || FlagStack.Size() > 8) {
         // Software should avoid using `Mod1 != 0` when the stack is empty.

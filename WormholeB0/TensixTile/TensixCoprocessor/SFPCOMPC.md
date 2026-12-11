@@ -4,19 +4,33 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
 TT_SFPCOMPC(0, 0, /* u4 */ VD, 0)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TTI_SFPCOMPC
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPCOMPC.svg)
 
+On Quasar, bits 23 through 0 are reserved, `VD` included.
+
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && VD != 0) { // Reserved field
+  NonContractualBehavior();
+  // Current silicon behavior (not architecturally guaranteed): only the VD < 12 test below reads VD.
+}
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     if (FlagStack.Size() > 8) {
