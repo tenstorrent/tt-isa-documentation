@@ -6,7 +6,7 @@ The baby RISCV cores in every Ethernet tile are very similar to [the baby RISCV 
 * Just two RISCV cores in every Ethernet tile (versus five in every Tensix tile).
 * Just 512 KiB of [L1](../L1.md) in every Ethernet tile (versus 1536 KiB in every Tensix tile).
 * The RISCV cores are attached to Ethernet transmit and receive subsystems, rather than being attached to a Tensix coprocessor.
-* RISCV E0 is cooperatively shared between Tenstorrent code and customer code, rather than exclusively running customer code. Said Tenstorrent code is responsible for:
+* RISCV E0 is cooperatively shared between Tenstorrent code and customer code, rather than exclusively running customer code. Said Tenstorrent code, the [base firmware](#base-firmware), is responsible for:
     * Initial [configuration](../EthernetTxRx.md#associating-tx-queues-with-rx-queues) and training of the Ethernet link.
     * Retraining the Ethernet link in response to link drops.
     * [Calling into customer code](CallingIntoCustomerCode.md).
@@ -54,6 +54,14 @@ Each of RISCV E0 and RISCV E1 have 8 KiB of local data RAM, starting at address 
 RISCV E0 and E1 are held in soft reset by bits 11 and 12 of `RISCV_DEBUG_REG_SOFT_RESET_0` (`0xFFB1_21B0`, as in [Tensix tiles](../../TensixTile/SoftReset.md)). Bit 11 resets to `0` and bit 12 to `1` (BH-83), so RISCV E0 starts running as soon as the Ethernet tile leaves reset, while RISCV E1 is held until software clears bit 12. Firmware loaded for RISCV E0 has to expect it to be running already.
 
 Due to a hardware bug (BH-82), RISCV E1 cannot take interrupts: its interrupt logic is not built, so an interrupt routed to RISCV E1 is never taken. Software should route Ethernet interrupts to RISCV E0, or have RISCV E1 poll.
+
+## Base firmware
+
+The base firmware runs on RISCV E0 from boot. There is no written contract for the resources it uses; this is what it does today, and the rules below follow from it.
+
+L1 from `0x0007_0000` to `0x0007_FFFF` (the top 64 KiB) holds the base firmware's code and data, and is reserved for it: customer software must not write there. The base firmware also uses the first `0x700` bytes of RISCV E0's local data RAM (`0xFFB0_0000` to `0xFFB0_06FF`).
+
+Once it has booted, the base firmware's only NoC requests are accesses to the Ethernet SerDes registers, for link training, retraining and periodic link checks. It makes them on NoC 0, from NIU request initiator #0 with transaction ID 0, and after each read request or non-posted write request, it waits for NoC 0's `NIU_MST_RD_RESP_RECEIVED` or `NIU_MST_WR_ACK_RECEIVED` [counter](../../NoC/Counters.md) to show that the request has completed. These counters belong to the NIU, so they also count the responses to RISCV E1's NoC 0 requests: while RISCV E1 has NoC 0 requests outstanding, the base firmware can wait for them too, for a long time or indefinitely, or can take one of their responses as its own and use a stale SerDes register value. Customer code on RISCV E1 must therefore issue NoC requests on NoC 1 only while the base firmware runs on RISCV E0.
 
 ## Instruction cache
 
