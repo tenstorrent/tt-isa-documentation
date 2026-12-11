@@ -57,6 +57,8 @@ if (MultiContextMode) {
   if (WhichContext >= 2) {
     if (WhichUnpacker == 0) {
       NonContractualBehavior(); // No known usage of contexts past 1
+    } else if (TTArchitecture == Wormhole) {
+      UndefinedBehavior(); // Can hang the unpacker
     } else {
       UnsupportedFunctionality(); // No known usage of contexts past 1
     }
@@ -93,11 +95,7 @@ uint8_t WDim = ConfigDescriptor.WDim ? ConfigDescriptor.WDim : 1;
 uint4_t InDataFormat;
 uint4_t OutDataFormat;
 if (MultiContextMode && ConfigState.THCON_SEC[WhichUnpacker].REG2_Ovrd_data_format) {
-  if (TTArchitecture == Blackhole || WhichUnpacker == 0) {
-    NonContractualBehavior(); // No known usage
-  } else {
-    UnsupportedFunctionality(); // No known usage
-  }
+  NonContractualBehavior(); // No known usage
   InDataFormat  = ConfigState.THCON_SEC[WhichUnpacker].REG7_Unpack_data_format_cntx[WhichContext];
   OutDataFormat = ConfigState.THCON_SEC[WhichUnpacker].REG7_Unpack_out_data_format_cntx[WhichContext];
 } else {
