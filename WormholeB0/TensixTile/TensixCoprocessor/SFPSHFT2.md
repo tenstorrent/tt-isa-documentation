@@ -161,7 +161,7 @@ case SFPSHFT2_MOD1_SHFT_IMM:
   // SFPSHFT for a more general alternative); on Blackhole it is only for SFPLOADMACRO (see below), and issued
   // directly it is NonContractualBehavior.
   if ((TTArchitecture == Wormhole) && ((Imm12 < -31) || (Imm12 > 31))) {
-    UnsupportedFunctionality(); // Use canonical encodings in the [-31,31] range instead
+    NonContractualBehavior(); // Use canonical encodings in the [-31,31] range instead
   }
   if (VD < 8 || VD == 16) {
     lanewise {
