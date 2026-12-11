@@ -3,7 +3,7 @@
 **Summary:** Operating lanewise, reduces mantissa precision of an FP32 value down from 23 bits to either 7 bits or 10 bits. The discarded mantissa bits are used for rounding, which can be:
 * Stochastic rounding (†).
 * Round to nearest with ties away from zero.
-* Round to zero (†), on Blackhole only.
+* Round to zero (†), on Blackhole and Quasar only.
 
 Various extreme floating-point values are also normalized away:
 * Denormals become positive zero.
@@ -21,7 +21,12 @@ This flavour of `SFPSTOCHRND` is intended to be used prior to an [`SFPSTORE`](SF
 > [!TIP]
 > The round to zero mode is new in Blackhole, though a hardware bug means that it rounds away from zero, by one unit in the last place kept, whenever the discarded mantissa bits are all ones: `(x & 0x1fff) == 0x1fff` for `SFPSTOCHRND_MOD1_FP32_TO_FP16A`, `(x & 0xffff) == 0xffff` for `SFPSTOCHRND_MOD1_FP32_TO_FP16B`. The carry can reach the exponent, and ±`0x7f7fffff` becomes ±infinity. Software that needs exact round to zero can clear the two lowest bits of the input first, e.g. `SFPAND` with `SFPAND_MOD1_USE_VB` and an `LReg` holding `0xfffffffc` into a temporary: those bits are always discarded, so the result is otherwise unchanged and the discarded bits are never all ones.
 
+> [!TIP]
+> Quasar has none of these bugs: round to nearest has ties to even, round to zero is exact, and stochastic rounding rounds up only when the discarded bits exceed the PRNG's, so a value that needs no rounding is never changed. A `RoundingMode` of 3 rounds stochastically there (`NonContractualBehavior`). Quasar also handles the extreme values differently: a denormal or zero becomes a zero of its own sign (or the smallest normal number, if rounding carries into the hidden bit), and NaN becomes a NaN of its own sign with only the top mantissa bit set.
+
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), round sub-unit
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -37,9 +42,11 @@ TT_SFP_STOCH_RND(/* u2 */ RoundingMode, 0, 9,
 
 ![](../../../Diagrams/Out/Bits32_SFPSTOCHRND.svg)
 
-On Wormhole, `RoundingMode` is a single bit (bit 21), so it is either `SFPSTOCHRND_RND_NEAREST` or `SFPSTOCHRND_RND_STOCH`. On Blackhole it is two bits wide, giving this encoding:
+On Wormhole, `RoundingMode` is a single bit (bit 21), so it is either `SFPSTOCHRND_RND_NEAREST` or `SFPSTOCHRND_RND_STOCH`. On Blackhole and Quasar it is two bits wide, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_SFPSTOCHRND_BH.svg)
+
+On Quasar, bit 23 is reserved: setting it is `NonContractualBehavior`, and nothing reads it.
 
 ## Functional model
 
@@ -49,34 +56,73 @@ if (Mod1 != SFPSTOCHRND_MOD1_FP32_TO_FP16A
   // Is some other flavour of SFPSTOCHRND; see other pages for details.
   return;
 }
+if (TTArchitecture == Quasar && RoundingMode == 3) {
+  NonContractualBehavior(); // Rounds as SFPSTOCHRND_RND_STOCH does
+}
 
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
       uint32_t PRNGBits = AdvancePRNG() & 0x7fffff; // 23 bits
-      switch (RoundingMode) {
-      case SFPSTOCHRND_RND_NEAREST: PRNGBits = 0x400000; break;
-      case SFPSTOCHRND_RND_ZERO:    PRNGBits = 0x7fffff; break; // Blackhole only
-      }
       uint32_t x = LReg[VC].u32; // FP32.
-      uint32_t Exp = (x >> 23) & 0xff;
-      if (Exp == 0) {
-        // Denormal or zero? Becomes zero.
-        x = 0;
-      } else if (Exp == 255) {
-        // +Infinity or +NaN? Becomes +Infinity.
-        // -Infinity or -NaN? Becomes -Infinity.
-        x &= 0xff800000u;
-      } else if (Mod1 == SFPSTOCHRND_MOD1_FP32_TO_FP16A) {
-        // Keep 10 bits of mantissa precision, discard 13 bits (use them for rounding).
-        uint32_t DiscardedBits = x & 0x1fff;
-        x -= DiscardedBits;
-        if (DiscardedBits >= (PRNGBits >> 10)) x += 0x2000;
-      } else /* Mod1 == SFPSTOCHRND_MOD1_FP32_TO_FP16B */ {
-        // Keep 7 bits of mantissa precision, discard 16 bits (use them for rounding).
-        uint32_t DiscardedBits = x & 0xffff;
-        x -= DiscardedBits;
-        if (DiscardedBits >= (PRNGBits >> 7)) x += 0x10000;
+      if (TTArchitecture == Quasar) {
+        uint32_t Sign = x & 0x80000000u;
+        uint32_t Exp = (x >> 23) & 0xff;
+        uint32_t Man = x & 0x7fffff;
+        if (Exp == 255) {
+          // Infinity stays infinity; NaN becomes a NaN with only the top mantissa bit set. Both keep their sign.
+          x = Sign | 0x7f800000u;
+          if (Man != 0) x |= 0x400000;
+        } else {
+          // Keep 10 (FP16A) or 7 (FP16B) bits of mantissa precision; a denormal or zero has no hidden bit.
+          uint32_t Discard = Mod1 == SFPSTOCHRND_MOD1_FP32_TO_FP16A ? 13 : 16;
+          uint32_t Mag = Man;
+          if (Exp != 0) Mag |= 0x800000;
+          uint32_t DiscardedBits = Mag & ((1u << Discard) - 1);
+          uint32_t Half = 1u << (Discard - 1);
+          bool RoundUp;
+          if (RoundingMode & 1) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
+            RoundUp = DiscardedBits > (PRNGBits >> (23 - Discard));
+          } else if (RoundingMode == SFPSTOCHRND_RND_ZERO) {
+            RoundUp = false;
+          } else { // To nearest, ties to even
+            RoundUp = DiscardedBits > Half || (DiscardedBits == Half && ((Mag >> Discard) & 1));
+          }
+          uint32_t Kept = ((Exp << 24) | Mag) - DiscardedBits;
+          if (RoundUp) Kept += 1u << Discard;
+          if (Exp == 0) {
+            // Zero of the same sign, or the smallest normal number if rounding carried into the hidden bit.
+            x = Sign | (Kept & 0x800000);
+          } else if ((Kept >> 24) == 255) {
+            x = Sign | 0x7f800000u; // Rounding carried into an exponent of 255: infinity.
+          } else {
+            x = Sign | ((Kept >> 24) << 23) | (Kept & 0x7fffff);
+          }
+        }
+      } else {
+        switch (RoundingMode) {
+        case SFPSTOCHRND_RND_NEAREST: PRNGBits = 0x400000; break;
+        case SFPSTOCHRND_RND_ZERO:    PRNGBits = 0x7fffff; break; // Blackhole
+        }
+        uint32_t Exp = (x >> 23) & 0xff;
+        if (Exp == 0) {
+          // Denormal or zero? Becomes zero.
+          x = 0;
+        } else if (Exp == 255) {
+          // +Infinity or +NaN? Becomes +Infinity.
+          // -Infinity or -NaN? Becomes -Infinity.
+          x &= 0xff800000u;
+        } else if (Mod1 == SFPSTOCHRND_MOD1_FP32_TO_FP16A) {
+          // Keep 10 bits of mantissa precision, discard 13 bits (use them for rounding).
+          uint32_t DiscardedBits = x & 0x1fff;
+          x -= DiscardedBits;
+          if (DiscardedBits >= (PRNGBits >> 10)) x += 0x2000;
+        } else /* Mod1 == SFPSTOCHRND_MOD1_FP32_TO_FP16B */ {
+          // Keep 7 bits of mantissa precision, discard 16 bits (use them for rounding).
+          uint32_t DiscardedBits = x & 0xffff;
+          x -= DiscardedBits;
+          if (DiscardedBits >= (PRNGBits >> 7)) x += 0x10000;
+        }
       }
       if (VD < 8 || VD == 16) {
         LReg[VD].u32 = x; // FP32.
@@ -93,5 +139,5 @@ Supporting definitions:
 
 #define SFPSTOCHRND_RND_NEAREST 0
 #define SFPSTOCHRND_RND_STOCH 1
-#define SFPSTOCHRND_RND_ZERO 2  // Blackhole only
+#define SFPSTOCHRND_RND_ZERO 2  // Blackhole and Quasar only
 ```
