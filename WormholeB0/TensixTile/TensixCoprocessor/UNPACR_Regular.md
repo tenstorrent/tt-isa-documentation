@@ -141,11 +141,7 @@ if (!IsUncompressed) {
 }
 
 if (ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp) {
-  if (TTArchitecture == Blackhole) {
-    NonContractualBehavior(); // No known usage
-  } else {
-    UnsupportedFunctionality(); // No known usage
-  }
+  NonContractualBehavior(); // No known usage
 }
 double InAddr_Exponents = 0; // Used only when BfpExpStream
 bool BfpExpStream = IsBFPFormat(InDataFormat) && !ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp;
@@ -752,6 +748,9 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
         // mantissa is 0x380.
         DatumBits = ((Bits & 0x80) << 8) | (InDataFormat == BFP4a && BFP4AtX4 ? 0x7f80 : 0x7fff);
       } else if ((TTArchitecture == Wormhole) && !UnpackToDst && BFP8aExpOutOfRange(Bits, ExpBits)) {
+        if (ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp) {
+          UnsupportedFunctionality(); // A forced exponent out of range: not described here
+        }
         NonContractualBehavior();
         // Wormhole: the exponent keeps its low five bits, or all eight bits for BFP4a at x4
         return BFP8aToSrcWrapped(Bits, ExpBits, InDataFormat == BFP4a && BFP4AtX4);
