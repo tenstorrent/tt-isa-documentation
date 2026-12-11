@@ -6,6 +6,8 @@ A 32-bit immediate can be written to all lanes of an `LReg` by using two `SFPLOA
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), load sub-unit
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
@@ -83,11 +85,14 @@ uint32_t BF16toFP32(uint32_t x) {
 
 uint32_t FP16toFP32(uint16_t x) {
   // This just widens the exponent field from 5b to 8b and rebiases
-  // it. There is no handling of denormals or NaNs or infinities.
+  // it (on Quasar, an exponent of zero stays zero). There is no
+  // handling of denormals or NaNs or infinities.
   uint32_t Sign = x >> 15;
   uint32_t Exp  = (x >> 10) & 0x1f;
   uint32_t Man  = x & 0x3ff;
-  Exp += 112; // Rebias 5b exponent to 8b
+  if (TTArchitecture < Quasar || Exp != 0) {
+    Exp += 112; // Rebias 5b exponent to 8b
+  }
   return (Sign << 31) | (Exp << 23) | (Man << 13);
 }
 
