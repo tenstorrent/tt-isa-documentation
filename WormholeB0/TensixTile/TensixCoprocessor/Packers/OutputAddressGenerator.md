@@ -22,7 +22,7 @@ for (unsigned i = 0; i < 4; ++i) {
 
   uint2_t WhichADC = CurrentThread;
   if (CurrentInstruction.OvrdThreadId) {
-    WhichADC = PackerIConfig.Addr_cnt_context;
+    WhichADC = TTArchitecture == Blackhole ? CurrentInstruction.AddrCntContext : PackerIConfig.Addr_cnt_context;
     if (WhichADC == 3) WhichADC = 0;
   }
   auto& ADC = ADCs[WhichADC].Packers.Channel[1];
