@@ -21,34 +21,34 @@ If fetching datums from `Dst` (as is usually the case), the early format convers
 |**To INT8 (e0m7)**|Sign bit and low 7 bits of mantissa|Sign bit only, other bits zero|Sign bit only, other bits zero|Shift then round then saturate (-127 to +127), or sign bit and low 7 bits of magnitude|No|
 |**To UINT8**|Low 8 bits of mantissa|No|No|Shift then round then saturate (0 to 255), or low 8 bits of magnitude|No|
 
-Where rounding is supported, it can either be deterministic round-to-nearest with ties away from zero, or stochastic (though due to a hardware bug, stochastic rounding has a slight bias towards increasing the magnitude rather than being 50:50, and can even sometimes increase the magnitude of values which do not require rounding). Stochastic rounding (any of the `ALU_ROUNDING_MODE_*_srnd_en` fields set) is `UnsupportedFunctionality`.
+Where rounding is supported, it is deterministic round-to-nearest with ties away from zero, or stochastic if `ALU_ROUNDING_MODE_Gasket_srnd_en` is set. Stochastic rounding is `NonContractualBehavior`. Either way, the rounding compares the eight bits just below the kept mantissa bits, as an unsigned number, with a rounding count `Count`, and rounds the magnitude up if they are at least `Count`; bits below those eight are not looked at. Each datum's early conversion takes `Count = EarlyCount()` (see [configuring the conversions](#configuring-the-conversions)): `0x80` for deterministic rounding, which rounds half up, and for stochastic rounding a pseudo-random number from generators not described here, so an `UnpredictableValue()` for each datum; each datum then becomes one of its two neighbors. Due to a hardware bug (the comparison is `>=` rather than `>`), stochastic rounding has a slight bias towards increasing the magnitude rather than being 50:50, and a `Count` of zero increases the magnitude of a datum that needs no rounding (one whose eight bits are all zero), including a `Rounding` that drops no bits, such as BF16 to BF16.
 
 Handling of denormals and NaNs in the early format conversion depends on the nature of the early format conversion:
 * **Identity / bitcast:** Denormals preserved. NaN preserved.
-* **Rounding:** Denormals flushed to zero. Minus zero converted to positive zero. If the exponent is 8 bits wide, NaN becomes infinity (this is a potentially surprising behavior). The flush happens _after_ rounding: the bit pattern is rounded (which can carry from the mantissa into the exponent), and then the result is flushed to positive zero if its exponent is zero. With deterministic rounding, rounding to an 8-bit exponent (BF16, E8M6 or TF32) is:
+* **Rounding:** Denormals flushed to zero. Minus zero converted to positive zero. If the exponent is 8 bits wide, NaN becomes infinity (this is a potentially surprising behavior). The flush happens _after_ rounding: the bit pattern is rounded (which can carry from the mantissa into the exponent), and then the result is flushed to positive zero if its exponent is zero. Rounding to an 8-bit exponent (BF16, E8M6 or TF32) is:
 
   ```c
-  uint32_t RoundExp8(uint32_t x, unsigned ManBits) { // x is FP32, or BF16 in the high 16 bits; ManBits is 7 (BF16), 6 (E8M6) or 10 (TF32)
+  uint32_t RoundExp8(uint32_t x, unsigned ManBits, uint8_t Count) { // x is FP32, or BF16 in the high 16 bits; ManBits is 7 (BF16), 6 (E8M6) or 10 (TF32)
     uint32_t Sign = x & 0x80000000;
     unsigned Drop = 23 - ManBits;
-    uint32_t Mag = (x & 0x7fffffff) + (1u << (Drop - 1)); // Round to nearest, ties away from zero; can carry into the exponent
-    Mag &= ~((1u << Drop) - 1);
+    uint32_t Mag = x & 0x7fffffff & ~((1u << Drop) - 1);
+    if (((x >> (Drop - 8)) & 0xff) >= Count) Mag += 1u << Drop; // Round up; with Count = 0x80, to nearest, ties away from zero; can carry into the exponent
     if (Mag >= 0x7f800000) return Sign | 0x7f800000;      // Exponent 255: infinity, including from NaN
     if (Mag < 0x00800000) return 0;                       // Exponent 0: positive zero, including from denormals and minus zero
     return Sign | Mag;                                    // The result is in the high 1 + 8 + ManBits bits
   }
   ```
 
-  Consequently, FP32 denormals with a mantissa of at least `0x7F8000` become the smallest BF16 normal of the same sign (`0x0080` or `0x8080`), whereas all other FP32 denormals become positive zero; and to E8M6, FP32 denormals with a mantissa of at least `0x7F0000` and BF16 denormals with a mantissa of `0x7F` become the smallest E8M6 normal of the same sign, whereas all other denormals become positive zero.
+  Consequently, with deterministic rounding, FP32 denormals with a mantissa of at least `0x7F8000` become the smallest BF16 normal of the same sign (`0x0080` or `0x8080`), whereas all other FP32 denormals become positive zero; and to E8M6, FP32 denormals with a mantissa of at least `0x7F0000` and BF16 denormals with a mantissa of `0x7F` become the smallest E8M6 normal of the same sign, whereas all other denormals become positive zero.
 
   And rounding FP16 to a 5-bit exponent (FP16 itself, or E5M6) is the same, except that NaN and infinity are not special and a carry out of exponent 31 saturates to the largest magnitude:
 
   ```c
-  uint16_t RoundExp5(uint16_t x, unsigned ManBits) { // x is FP16; ManBits is 10 (FP16) or 6 (E5M6)
+  uint16_t RoundExp5(uint16_t x, unsigned ManBits, uint8_t Count) { // x is FP16; ManBits is 10 (FP16) or 6 (E5M6)
     uint16_t Sign = x & 0x8000;
     unsigned Drop = 10 - ManBits;
-    uint32_t Mag = x & 0x7fff;
-    if (Drop) Mag = (Mag + (1u << (Drop - 1))) & ~((1u << Drop) - 1); // Round to nearest, ties away from zero
+    uint32_t Mag = x & 0x7fff & ~((1u << Drop) - 1);
+    if (((uint32_t(x) << 8 >> Drop) & 0xff) >= Count) Mag += 1u << Drop; // The eight bits below the kept ones end in zeros; with Count = 0x80, to nearest, ties away from zero
     if (Mag >= 0x8000) return Sign | (0x7fff & ~((1u << Drop) - 1));   // Carried out of exponent 31: the largest magnitude
     if (Mag < 0x0400) return 0;                                         // Exponent 0: positive zero
     return Sign | Mag;                                                  // The result is in the high 1 + 5 + ManBits bits
@@ -106,12 +106,12 @@ The late format conversion takes one of the supported intermediate formats, and 
 
 On Blackhole, the width of the shared exponent in a late conversion from FP32, TF32, BF16 or FP16 to a BFP format comes from `LateFromFormat`, not from `LateToFormat`. From FP32, TF32 or BF16, `LateToFormat` of BFP8a, BFP4a or BFP2a gives exactly the BFP8, BFP4 or BFP2 result (as per the "To BFP8" row: an 8-bit shared exponent), and from FP16, `LateToFormat` of BFP8, BFP4 or BFP2 gives exactly the BFP8a, BFP4a or BFP2a result (a 5-bit shared exponent); the data written to L1 is then not in the format `LateToFormat` names. To get BFP8a, BFP4a or BFP2a from FP32 or BF16 datums in `Dst` on Blackhole, use `IntermediateFormat = FP16` with `Round_10b_mant = true` (the exponent narrowing of the early conversion), so that the late conversion is from FP16. On Wormhole, the shared exponent's width follows `LateToFormat`, as the table says.
 
-Where rounding happens in BFP conversions, it can either be deterministic round-to-nearest with ties away from zero, or stochastic (though due to a hardware bug, stochastic rounding has a slight bias towards increasing the magnitude rather than being 50:50, and can even sometimes increase the magnitude of values which do not require rounding). Stochastic rounding (any of the `ALU_ROUNDING_MODE_*_srnd_en` fields set) is `UnsupportedFunctionality`. Stochastic rounding in this conversion (`ALU_ROUNDING_MODE_Packer_srnd_en`) can also turn a datum into zero: where deterministic rounding clamps a magnitude of 128 to 127 (see `Mag == 128` below), stochastic rounding can instead carry out of the magnitude, so a datum whose exponent equals the shared exponent and whose mantissa is `0x7E` or `0x7F` can become +0.
+Where rounding happens in BFP conversions, it is deterministic round-to-nearest with ties away from zero, or stochastic if `ALU_ROUNDING_MODE_Packer_srnd_en` is set. Stochastic rounding is `NonContractualBehavior`. As in the early conversion, each datum is rounded by comparing the eight bits below its kept magnitude bits with a count, `BFPCount()` for each datum: `0x80` for deterministic rounding, and for stochastic rounding an `UnpredictableValue()` for each datum, with the same bias and the same increase of a magnitude that needs no rounding when the count is zero. Stochastic rounding can also turn a datum into zero: where deterministic rounding clamps a magnitude of 128 to 127, stochastic rounding can instead carry out of the magnitude, so a datum whose exponent equals the shared exponent and whose mantissa is `0x7E` or `0x7F` can become +0. Stochastic rounding of a conversion to BFP8a, BFP4a or BFP2a is `UnsupportedFunctionality`.
 
-With deterministic rounding, each group of 16 datums is converted from BF16 to BFP8, and then possibly truncated to BFP4 or BFP2, using the following logic:
+Each group of 16 datums is converted from BF16 to BFP8, and then possibly truncated to BFP4 or BFP2, using the following logic, where `Counts[i]` is datum `i`'s count:
 
 ```c
-void BF16ToBFP8(const uint16_t Datums[16], uint8_t* SharedExp, uint8_t BFP8[16]) {
+void BF16ToBFP8(const uint16_t Datums[16], const uint8_t Counts[16], uint8_t* SharedExp, uint8_t BFP8[16]) {
   uint8_t MaxExp = 0;
   for (unsigned i = 0; i < 16; ++i) {
     uint8_t Exp = (Datums[i] >> 7) & 0xff;
@@ -123,10 +123,12 @@ void BF16ToBFP8(const uint16_t Datums[16], uint8_t* SharedExp, uint8_t BFP8[16])
     uint8_t Exp = (Datums[i] >> 7) & 0xff;
     uint8_t Man = (Datums[i] & 0x7f) | (Exp ? 0x80 : 0);
     unsigned Shift = MaxExp - Exp;
+    uint32_t Bits = Shift < 24 ? (uint32_t(Man) << 16) >> Shift : 0; // The magnitude in bits 23:17, the bits below it in 16:0
+    if (Shift == 0 && (Bits >> 17) == 0x7f) Bits &= ~0x10000u; // Clamp 128 to 127 rather than renormalize; a count below 0x80 can still carry out
     uint8_t Mag = 0;
-    if (Shift < 8) {
-      Mag = (Man + (1u << Shift)) >> (Shift + 1); // Round to nearest, ties away from zero
-      if (Mag == 128) Mag = 127; // Clamp rather than renormalize
+    if (Bits != 0) {
+      Mag = Bits >> 17;
+      if (((Bits >> 9) & 0xff) >= Counts[i]) Mag = (Mag + 1) & 0x7f; // Round up; with Count = 0x80, to nearest, ties away from zero
     }
     BFP8[i] = Mag ? ((Sign << 7) | Mag) : 0; // Never 0x80
   }
@@ -231,6 +233,18 @@ if (ConfigState.INT_DESCALE_Enable) {
 } else {
   ShiftAmount = 0;
 }
+
+// The rounding counts (see "Rounding" in the early format conversion, and the BFP conversions), for each datum.
+uint8_t EarlyCount() {
+  if (!ConfigState.ALU_ROUNDING_MODE_Gasket_srnd_en) return 0x80;
+  NonContractualBehavior(); // Stochastic rounding
+  return UnpredictableValue();
+}
+uint8_t BFPCount() {
+  if (!ConfigState.ALU_ROUNDING_MODE_Packer_srnd_en) return 0x80;
+  NonContractualBehavior(); // Stochastic rounding
+  return UnpredictableValue();
+}
 ```
 
 In `INT_DESCALE_Mode`, `z` is the Z position of the packer's tile position generator (see [edge masking](EdgeMasking.md)) plus the packer's `DEST_TARGET_REG_CFG_PACK_SEC[i].ZOffset`, so each XY plane of `pack_reads_per_xy_plane` rows can have its own shift amount. Only the low five bits of the selected byte are used, in either mode. It does not affect conversions to INT32.
@@ -326,10 +340,10 @@ std::optional<EarlyConversion> SelectEarlyConversion() {
 
 On Wormhole, if the late conversion is from BF16 to FP16, `Round_10b_mant` should be `true` wherever `IntermediateFormat = BF16` and `Read_32b_data = true`: the early conversion then rounds each FP32 datum to ten mantissa bits and passes the three below BF16's seven to the late conversion beside the datum, which uses all ten, so the FP16 result is the datum rounded to nearest (ties away from zero) before the exponent is narrowed. With `Round_10b_mant = false`, the FP16 result has only BF16's seven mantissa bits, the rest zero. The late conversions to other formats ignore the three extra bits, so with `Round_10b_mant = true` they see each datum rounded to ten mantissa bits then truncated to seven. From BF16 datums in `Dst` (`Read_32b_data = false`) there is nothing below the seventh bit, and `Round_10b_mant` changes nothing. Elsewhere, if the late conversion is from BF16 to FP16, `Round_10b_mant` should be `false` wherever `IntermediateFormat = BF16`.
 
-For `IntermediateFormat = INT8` with `Read_32b_data = true`, each 32-bit datum `x` becomes:
+For `IntermediateFormat = INT8` with `Read_32b_data = true`, each 32-bit datum `x` becomes `PackInt8(x, EarlyCount())`:
 
 ```c
-uint8_t PackInt8(uint32_t x) { // x is a sign-magnitude INT32 datum, or the bits of an FP32 datum
+uint8_t PackInt8(uint32_t x, uint8_t Count) { // x is a sign-magnitude INT32 datum, or the bits of an FP32 datum; Count is EarlyCount()
   if (Read_raw) {
     if (Read_unsigned) return x & 0xff;         // Low 8 bits (of the magnitude, or of the mantissa)
     else return ((x >> 31) << 7) | (x & 0x7f);  // Sign bit and low 7 bits
@@ -338,7 +352,12 @@ uint8_t PackInt8(uint32_t x) { // x is a sign-magnitude INT32 datum, or the bits
   uint1_t Sign = x >> 31;
   uint32_t Mag = x & 0x7fffffff;
   uint5_t Shift = ShiftAmount & 0x1f;
-  if (Shift) Mag = (Mag + (1u << (Shift - 1))) >> Shift; // Round to nearest, ties away from zero
+  if (Shift) {
+    if (ConfigState.ALU_ROUNDING_MODE_Gasket_srnd_en) UnsupportedFunctionality(); // Stochastic rounding with a shift is not described here
+    Mag = (Mag + (1u << (Shift - 1))) >> Shift; // Round to nearest, ties away from zero
+  } else if (Count == 0 && x != 0) {
+    Mag += 1; // No bits below the magnitude, so only a count of zero rounds up, even -0
+  }
   if (Read_unsigned) return min(Mag, 255u);   // The sign is dropped: e.g. -5 becomes 5
   Mag = min(Mag, 127u);
   return Mag ? ((Sign << 7) | Mag) : 0;       // A zero magnitude is +0, even if the input was negative
