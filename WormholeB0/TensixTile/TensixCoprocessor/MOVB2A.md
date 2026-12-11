@@ -1,8 +1,10 @@
 # `MOVB2A` (Move one row or four rows from `SrcB` to `SrcA`)
 
-**Summary:** Move one row of datums from `SrcB` to `SrcA`, or move an aligned block of four rows of datums from `SrcB` to `SrcA`.
+**Summary:** Move one row of datums from `SrcB` to `SrcA`, or move an aligned block of four rows of datums from `SrcB` to `SrcA`. On Quasar, an aligned block of eight rows can also be moved.
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -13,6 +15,15 @@ TT_MOVB2A(/* u6 */ SrcARow,
           /* u6 */ SrcBRow)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_MOVB2A(/* u7 */ SrcARow,
+          /* u3 */ AddrMod,
+          /* u2 */ Rows,
+          /* u12 */ SrcBRow)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_MOVB2A.svg)
@@ -20,6 +31,8 @@ TT_MOVB2A(/* u6 */ SrcARow,
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_MOVB2A_BH.svg)
+
+On Quasar, `SrcBRow` is bits 11 through 0, `Rows` bits 13 and 12, `AddrMod` bits 16 through 14 and `SrcARow` bits 23 through 17. `Rows` is 0 for one row, 1 for four rows and 2 for eight rows. Only the low six bits of `SrcARow` plus `RWCs[CurrentThread].SrcA`, and of `SrcBRow` plus `RWCs[CurrentThread].SrcB`, select a row.
 
 ## Functional model
 
@@ -33,6 +46,85 @@ while (SrcB[MatrixUnit.SrcBBank].AllowedClient != MatrixUnit) {
 
 Once dispatched to the Matrix Unit (FPU):
 ```c
+if (TTArchitecture == Quasar) {
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
+    SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
+  }
+  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+  if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
+    SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
+  }
+  bool Packed = SrcAFmt in {MXFP4_2x_A, MXFP4_2x_B};
+  bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
+  uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
+  if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable
+   || SrcBFmt in {MXFP4_2x_A, MXFP4_2x_B}
+   || FidelityPhase != 0
+   || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
+   || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
+   || Rows == 3
+   || (!Packed && Unpackers[0].MoveStride == 2)
+   || (Packed && (INT8MathEnabled || Unpackers[0].MoveStride != 0 || Unpackers[0].MoveHalf == 2))) {
+    UnsupportedFunctionality();
+  }
+
+  // Determine the row range.
+  unsigned NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
+  SrcARow = (SrcARow + RWCs[CurrentThread].SrcA) & 0x3f;
+  SrcBRow = (SrcBRow + RWCs[CurrentThread].SrcB) & 0x3f;
+  if ((SrcARow & (NumRows - 1)) || (SrcBRow & (NumRows - 1))) {
+    UnsupportedFunctionality(); // Misaligned
+  }
+  if (SrcA[MatrixUnit.SrcABank].AllowedClient != SrcClient::MatrixUnit) {
+    UndefinedBehavior();
+  }
+  if (SrcB[MatrixUnit.SrcBBank].Packed) {
+    UndefinedBehavior(); // Reading whole datums from a bank of packed MXFP4_2x data
+  }
+  if (!Packed && Unpackers[0].MoveStride == 1) {
+    // After a 16-bit tilize into SrcA, the move writes row 16 * (Row % 4) + Row / 4 for each row it names.
+    NonContractualBehavior();
+  }
+  if (Packed) {
+    // The half written is the one unpacker 0's last write into SrcA used, not one the move's rows name.
+    NonContractualBehavior();
+  }
+  SrcA[MatrixUnit.SrcABank].Packed = Packed;
+
+  // Copy the rows: each datum bit for bit, a zero-flagged one as +0; with INT8_math_enabled, bits 17
+  // and 16 (the top two magnitude bits of an integer "8") become 0.
+  for (unsigned i = 0; i < NumRows; ++i) {
+    for (unsigned Column = 0; Column < 16; ++Column) {
+      uint19_t Val = SrcB[MatrixUnit.SrcBBank][SrcBRow + i][Column] & 0x7ffff;
+      if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcBRow + i][Column]) Val = 0;
+      if (INT8MathEnabled) Val &= ~0x30000;
+      uint6_t Row = SrcARow + i;
+      if (Packed) {
+        // One half of a cell: sign, top mantissa bit and exponent.
+        uint10_t Half = ((Val >> 17) << 8) | (Val & 0xff);
+        Row &= 31;
+        if (Unpackers[0].MoveHalf == 1) {
+          SrcA[MatrixUnit.SrcABank][Row][Column] = (SrcA[MatrixUnit.SrcABank][Row][Column] & 0x3ff) | (Half << 10);
+          SrcA[MatrixUnit.SrcABank].UpperZeroFlag[Row][Column] = false;
+        } else {
+          SrcA[MatrixUnit.SrcABank][Row][Column] = (SrcA[MatrixUnit.SrcABank][Row][Column] & 0xffc00) | Half;
+          SrcA[MatrixUnit.SrcABank].ZeroFlag[Row][Column] = false;
+        }
+      } else {
+        if (Unpackers[0].MoveStride == 1) Row = 16 * (Row % 4) + Row / 4;
+        SrcA[MatrixUnit.SrcABank][Row][Column] = Val;
+        SrcA[MatrixUnit.SrcABank].ZeroFlag[Row][Column] = false;
+      }
+    }
+  }
+
+  // Advance the RWCs.
+  ApplyAddrMod(AddrMod);
+  return;
+}
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
@@ -92,9 +184,13 @@ if (TTArchitecture == Blackhole) {
 ApplyAddrMod(AddrMod);
 ```
 
+On Quasar, the first `MOVB2A` (or other Matrix Unit (FPU) instruction reading `SrcB`) to read a `SrcB` bank that an unpack has just filled can read some of that unpack's datums with the bank's old exponents (erratum TEN-4367): software uses [`STALLWAIT`](STALLWAIT.md) on the `SrcB`-valid condition with block bit B6 before that first read.
+
 On Blackhole, to keep SrcA rows `FirstSrcARow + 4` through `FirstSrcARow + 7` intact, software should issue a `MOVD2A`, `MOVD2B`, `GAPOOL` or `GMPOOL` after the last `MVMUL`, `DOTPV`, `ELWMUL`, or accumulating `ELWADD` / `ELWSUB` (or after reset, if there was none), and before the `MOVB2A`.
 
 ## Instruction scheduling
+
+This section describes Wormhole and Blackhole.
 
 `MOVB2A` does not wait at the Wait Gate for `SrcA[MatrixUnit.SrcABank].AllowedClient == SrcClient::MatrixUnit`: it writes the bank that `MatrixUnit.SrcABank` selects even while the Unpackers own it, which is the bank unpacker 0 writes next. If unpacker 0 writes that bank (an [`UNPACR`](UNPACR_Regular.md), or an [`UNPACR_NOP`](UNPACR_NOP_ZEROSRC.md) that clears it) before giving it to the Matrix Unit, and `MOVB2A` runs before the Matrix Unit has the bank, then which of the two writes survives depends on timing, and the result is `UndefinedBehavior`. This includes an unpacker instruction issued before `MOVB2A`, even from the same thread, as the Unpackers can finish it after `MOVB2A` writes. Software should first make sure the Matrix Unit has the bank: with [`STALLWAIT`](STALLWAIT.md) (block bit B6 and condition code C10, or C7 on Blackhole), with an earlier instruction from the same thread that waits for it (e.g. `MOVA2D` or `ELWADD`), or by having the thread that issued the unpacker's instructions wait for that unpacker to finish (`STALLWAIT` condition C1) before it signals this thread. If the Unpackers give the bank without writing it ([`SETDVALID`](SETDVALID.md), or the [`UNPACR_NOP`](UNPACR_NOP_SETDVALID.md) that only gives it), what `MOVB2A` wrote is still there once the Matrix Unit has the bank.
 
