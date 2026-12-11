@@ -55,7 +55,7 @@ if (MultiContextMode) {
   WhichContext += ThreadConfig[CurrentThread].UNPACK_MISC_CFG_CfgContextOffset[WhichUnpacker];
   WhichADC = ContextADC;
   if (WhichContext >= 2) {
-    if (TTArchitecture == Blackhole && WhichUnpacker == 0) {
+    if (WhichUnpacker == 0) {
       NonContractualBehavior(); // No known usage of contexts past 1
     } else {
       UnsupportedFunctionality(); // No known usage of contexts past 1
@@ -93,7 +93,7 @@ uint8_t WDim = ConfigDescriptor.WDim ? ConfigDescriptor.WDim : 1;
 uint4_t InDataFormat;
 uint4_t OutDataFormat;
 if (MultiContextMode && ConfigState.THCON_SEC[WhichUnpacker].REG2_Ovrd_data_format) {
-  if (TTArchitecture == Blackhole) {
+  if (TTArchitecture == Blackhole || WhichUnpacker == 0) {
     NonContractualBehavior(); // No known usage
   } else {
     UnsupportedFunctionality(); // No known usage
