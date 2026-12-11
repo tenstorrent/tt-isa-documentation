@@ -1,5 +1,7 @@
 # `LReg`
 
+This document also describes Quasar.
+
 Vector Unit (SFPU) instructions assume the presence of the following global variable:
 
 ```c
@@ -13,7 +15,7 @@ The `[17]` is not entirely uniform:
 <tr><th><code>LReg[10]</code></th><td>Read-only, all lanes contain the floating-point value <code>1.0</code>.</td></tr>
 <tr><th><code>LReg[11]</code><br/>...<br/><code>LReg[14]</code></th><td>Each of these is 32 lanes of 32b, but can only be written using the <a href="SFPCONFIG.md"><code>SFPCONFIG</code></a> instruction, which takes 8 lanes of <code>LReg[0]</code> and broadcasts them up to 32 lanes. As such, each of these is often described as 8 lanes of 32b. Furthermore, if using the SFPI compiler, the compiler reserves <code>LReg[11]</code> to contain the floating-point value <code>-1.0</code> in all lanes.</td></tr>
 <tr><th><code>LReg[15]</code></th><td>Read-only, lane <code>i</code> contains the integer value <code>i*2</code> (i.e. 0, 2, 4, ..., 62).</td></tr>
-<tr><th><code>LReg[16]</code></th><td>This is 32 lanes of 32b, but is only writable by instructions scheduled via <a href="SFPLOADMACRO.md"><code>SFPLOADMACRO</code></a>, and is only readable by <code>SFPSTORE</code> instructions scheduled via <a href="SFPLOADMACRO.md"><code>SFPLOADMACRO</code></a>.</td></tr></table>
+<tr><th><code>LReg[16]</code></th><td>This is 32 lanes of 32b, but is only writable by instructions scheduled via <a href="SFPLOADMACRO.md"><code>SFPLOADMACRO</code></a>, and is only readable by <code>SFPSTORE</code> instructions scheduled via <a href="SFPLOADMACRO.md"><code>SFPLOADMACRO</code></a>. On Quasar, no instruction field names it as 16: <code>SFPLOADMACRO</code> selects it by other means.</td></tr></table>
 
 ## Data types
 
