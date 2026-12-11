@@ -215,7 +215,10 @@ bool Read_unsigned  = ConfigState.PCK_DEST_RD_CTRL_Read_unsigned;
 uint4_t IntermediateFormat;
 
 if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
+  if (TTArchitecture == Blackhole && ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val != CurrentPacker.Config[StateID].In_data_format) {
+    UnsupportedFunctionality(); // Not described here: the late conversion is still from In_data_format
+  }
   IntermediateFormat = ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
 } else if (TTArchitecture == Blackhole) {
   IntermediateFormat = CurrentPacker.Config[StateID].In_data_format; // ALU_FORMAT_SPEC_REG2_Dstacc has no effect on Blackhole

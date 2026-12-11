@@ -11,7 +11,10 @@ auto& ConfigState = Config[StateID];
 bool IsFP16;
 uint4_t IntermediateFormat;
 if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
+  if (TTArchitecture == Blackhole && ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val != CurrentPacker.Config[StateID].In_data_format) {
+    UnsupportedFunctionality(); // Not described here: the late conversion is still from In_data_format
+  }
   IntermediateFormat = ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
 } else if (TTArchitecture == Blackhole) {
   IntermediateFormat = CurrentPacker.Config[StateID].In_data_format; // ALU_FORMAT_SPEC_REG2_Dstacc has no effect on Blackhole
