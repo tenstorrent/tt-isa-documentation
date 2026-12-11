@@ -2,6 +2,8 @@
 
 The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-point values or 32-bit integers in [`LReg`](LReg.md). It can be considered as a general-purpose SIMD engine, consisting of 32 lanes of 32 bits.
 
+This document also describes Quasar, except for the instruction table, which does not yet cover Quasar's instruction set; the instruction pages that describe Quasar say so.
+
 > [!TIP]
 > Compared to Wormhole, the Vector Unit (SFPU) in Blackhole gains new `SFPARECIP`, `SFPGT`, `SFPLE`, `SFPMUL24` instructions, new modes of the existing `SFPCAST`, `SFPPUSHC`, and `SFPSTOCHRND` instructions, small enhancements to the existing `SFPAND`, `SFPMAD`, `SFPOR`, and `SFPSHFT` instructions, small changes to the existing `SFPLOAD` and `SFPSTORE` instructions, and bugfixes to the existing `SFPPOPC` and `SFPSHFT2` instructions. It also clocks at 1.35 GHz rather than 1 GHz.
 
@@ -151,7 +153,7 @@ struct {
 } FlagStack[32];
 ```
 
-Each lane's stack holds eight entries. Software must not push onto a full stack, pop from an empty one, or (on Blackhole) replace the top of an empty one; the instruction descriptions mark each of these as `NonContractualBehavior`, and current hardware does what the definitions above say: a push onto a full stack overwrites `Entries[Ptr % 8]` and leaves `Ptr` above 8, a pop from an empty stack leaves `Ptr` at 15, and replacing the top of an empty stack writes `Entries[7]`. While `Ptr` is above 8, everything [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), [`SFPCOMPC`](SFPCOMPC.md) and (on Blackhole) the stack-mutating modes of [`SFPLE`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPLE.md) and [`SFPGT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPGT.md) do with the stack is likewise `NonContractualBehavior`, as defined above.
+Each lane's stack holds eight entries. Software must not push onto a full stack, pop from an empty one, or (on Blackhole and Quasar) replace the top of an empty one; the instruction descriptions mark each of these as `NonContractualBehavior`, and current hardware does what the definitions above say: a push onto a full stack overwrites `Entries[Ptr % 8]` and leaves `Ptr` above 8, a pop from an empty stack leaves `Ptr` at 15, and replacing the top of an empty stack writes `Entries[7]`. While `Ptr` is above 8, everything [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), [`SFPCOMPC`](SFPCOMPC.md) and (on Blackhole and Quasar) the stack-mutating modes of [`SFPLE`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPLE.md) and [`SFPGT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPGT.md) do with the stack is likewise `NonContractualBehavior`, as defined above.
 
 Software is encouraged to set `UseLaneFlagsForLaneEnable` to `true` and then always leave it as `true`, though it doesn't have to.
 
@@ -169,7 +171,7 @@ bool IsLaneEnabled(unsigned Lane) {
 }
 ```
 
-`UseLaneFlagsForLaneEnable` is initially `false`, but once changed to `true` using [`SFPENCC`](SFPENCC.md), `LaneFlags` is used to drive `LaneEnabled` (per the definition of `IsLaneEnabled` above). In turn, `LaneFlags` can be set by the [`SFPENCC`](SFPENCC.md), [`SFPSETCC`](SFPSETCC.md), [`SFPIADD`](SFPIADD.md), [`SFPLZ`](SFPLZ.md), and [`SFPEXEXP`](SFPEXEXP.md) instructions, and on Blackhole also by [`SFPLE`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPLE.md) and [`SFPGT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPGT.md).
+`UseLaneFlagsForLaneEnable` is initially `false`, but once changed to `true` using [`SFPENCC`](SFPENCC.md), `LaneFlags` is used to drive `LaneEnabled` (per the definition of `IsLaneEnabled` above). In turn, `LaneFlags` can be set by the [`SFPENCC`](SFPENCC.md), [`SFPSETCC`](SFPSETCC.md), [`SFPIADD`](SFPIADD.md), [`SFPLZ`](SFPLZ.md), and [`SFPEXEXP`](SFPEXEXP.md) instructions, and on Blackhole and Quasar also by [`SFPLE`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPLE.md) and [`SFPGT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPGT.md).
 
 The `FlagStack` is used by the [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), and [`SFPCOMPC`](SFPCOMPC.md) instructions. Compilers are encouraged to map SIMT `if` / `else` onto this stack. Some kinds of non-uniform control flow can also be accommodated using the `SFPMAD_MOD1_INDIRECT_VA` and/or `SFPMAD_MOD1_INDIRECT_VD` mode flags of the [`SFPMAD`](SFPMAD.md), [`SFPMULI`](SFPMULI.md), and [`SFPADDI`](SFPADDI.md) instructions (and on Blackhole [`SFPMUL24`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMUL24.md)).
 
@@ -181,7 +183,7 @@ Some modes of the [`SFPMOV`](SFPMOV.md), [`SFPCAST`](SFPCAST.md) (on Blackhole, 
 uint32_t PRNGState[32];
 
 uint32_t StepPRNG(uint32_t State) {
-  uint32_t Taps = std::popcount(State & 0x80200003);
+  uint32_t Taps = std::popcount(State & (TTArchitecture == Quasar ? 0xC0000401u : 0x80200003u));
   return (~Taps << 31) | (State >> 1);
 }
 
@@ -194,12 +196,17 @@ uint32_t AdvancePRNG(unsigned Lane) {
 Writing to `Config.PRNG_SEED_Seed_Val_ADDR32` (see [backend configuration](BackendConfiguration.md#special-cases)) seeds every lane's PRNG, though each lane ends up with a different state:
 
 ```c
+uint32_t StepSeederPRNG(uint32_t State) { // Quasar's seeder has its own LFSR
+  uint32_t Taps = std::popcount(State & 0xD0A00001u);
+  return (~Taps << 31) | (State >> 1);
+}
+
 void SeedPRNGs(uint32_t Seed) {
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
-    unsigned Steps = (TTArchitecture == Blackhole ? 97 : 96) - 2 * Lane;
+    unsigned Steps = (TTArchitecture == Quasar ? 192 : TTArchitecture == Blackhole ? 97 : 96) - 2 * Lane;
     uint32_t S = Seed;
     for (unsigned i = 0; i < Steps; ++i) {
-      S = StepPRNG(S);
+      S = TTArchitecture == Quasar ? StepSeederPRNG(S) : StepPRNG(S);
     }
     PRNGState[Lane] = S;
   }
