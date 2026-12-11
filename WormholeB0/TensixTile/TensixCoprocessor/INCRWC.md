@@ -2,7 +2,9 @@
 
 **Summary:**
 
-**Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
+**Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md). On Quasar, `INCRWC` executes as the thread issues it, in program order with the thread's Matrix Unit (FPU) and Vector Unit (SFPU) instructions.
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -15,9 +17,22 @@ TT_INCRWC(((/* bool */ DstCr) << 2) +
             /* u4 */ SrcAInc)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_INCRWC(((/* bool */ DstCr) << 2) +
+          ((/* bool */ SrcBCr) << 1) +
+            /* bool */ SrcACr,
+            /* u5 */ SrcAInc,
+            /* u5 */ SrcBInc,
+            /* u8 */ DstInc)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_INCRWC.svg)
+
+On Quasar, `DstInc` is bits 7 through 0, `SrcBInc` bits 12 through 8 and `SrcAInc` bits 17 through 13; `SrcACr`, `SrcBCr` and `DstCr` are bits 18, 19 and 20 as above. Bits 23 through 21 are reserved: setting any of them is `NonContractualBehavior`, and current hardware ignores them.
 
 ## Functional model
 
