@@ -12,11 +12,17 @@ This document also describes Quasar.
 TT_SFPENCC(/* u2 */ Imm2, 0, /* u4 */ VD, /* u4 */ Mod1)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPENCC(/* u12 */ Imm12, /* u4 */ Mod1)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPENCC.svg)
 
-On Quasar, bits 11 through 4 are reserved, `VD` included.
+On Quasar, bits 23 through 12 are `Imm12`, whose low two bits are `Imm2` and whose other bits are read by nothing, and bits 11 through 4 are reserved, `VD` included.
 
 ## Functional model
 

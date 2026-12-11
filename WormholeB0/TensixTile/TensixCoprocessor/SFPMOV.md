@@ -11,10 +11,18 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
 TT_SFPMOV(0, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
+```
+
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPMOV(/* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ```
 
 ## Encoding
