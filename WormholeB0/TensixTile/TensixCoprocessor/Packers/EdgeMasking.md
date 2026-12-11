@@ -61,7 +61,7 @@ struct TilePositionGenerator {
     if (WordsPerRow != 4 && Rate == 1) WordsPerRow *= 2;
     if (WordsPerRow != 4 && Rate == 2) WordsPerRow *= 4;
     unsigned ReadsPerXYPlane = ConfigState.PACK_COUNTERS_SEC[PackerIndex].pack_reads_per_xy_plane;
-    if (ReadsPerXYPlane == 0 || ReadsPerXYPlane > 16) UnsupportedFunctionality(); // No known usage
+    if (ReadsPerXYPlane == 0 || ReadsPerXYPlane > 16) NonContractualBehavior(); // No known usage
     if (ReadsPerXYPlane == 0) ReadsPerXYPlane = 256; // The count is 8 bits wide
 
     X += 1;
