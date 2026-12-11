@@ -64,21 +64,22 @@ DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 SrcRow += RWCs[CurrentThread].SrcA;
 if (Move4Rows) {
   if (SrcRow & 3) {
-    // In practice (Wormhole and Blackhole) the SrcA rows are not aligned down: the move writes SrcA rows
-    // starting at SrcRow, stopping at the end of the aligned group of 16 rows that contains SrcRow (the Dst rows are still aligned down).
-    UnsupportedFunctionality();
+    // The SrcA rows are not aligned down (the Dst rows still are); no known usage
+    NonContractualBehavior();
   }
   NumRows = 4;
   DstRow &= 0x3fc;
-  SrcRow &= 0x3c;
+  SrcRow &= 0x3f;
 } else {
   NumRows = 1;
   DstRow &= 0x3ff;
   SrcRow &= 0x3f;
 }
 
-// Actually copy the row(s).
+// Actually copy the row(s): none past the aligned group of 16 SrcA rows that contains the first.
+unsigned FirstSrcRow = SrcRow;
 for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
+  if ((SrcRow & ~15) != (FirstSrcRow & ~15)) continue;
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
     uint19_t SrcAVal;

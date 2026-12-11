@@ -47,12 +47,11 @@ SrcARow += RWCs[CurrentThread].SrcA;
 SrcBRow += RWCs[CurrentThread].SrcB;
 if (Move4Rows) {
   if (SrcARow & 3) {
-    // In practice (Wormhole and Blackhole) the SrcA rows are not aligned down: the move writes SrcA rows
-    // starting at SrcARow (the SrcB rows are still aligned down).
-    UnsupportedFunctionality();
+    // The SrcA rows are not aligned down (the SrcB rows still are); no known usage
+    NonContractualBehavior();
   }
   NumRows = 4;
-  SrcARow &= 0x3c;
+  SrcARow &= 0x3f;
   SrcBRow &= 0x3c;
 } else {
   NumRows = 1;
@@ -60,9 +59,10 @@ if (Move4Rows) {
   SrcBRow &= 0x3f;
 }
 
-// Actually copy the row(s).
+// Actually copy the row(s): none past the aligned group of 16 SrcA rows that contains the first.
 unsigned FirstSrcARow = SrcARow;
 for (; NumRows; --NumRows, ++SrcARow, ++SrcBRow) {
+  if ((SrcARow & ~15) != (FirstSrcARow & ~15)) continue;
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
     uint19_t SrcVal = SrcB[MatrixUnit.SrcBBank][SrcBRow][Column];
