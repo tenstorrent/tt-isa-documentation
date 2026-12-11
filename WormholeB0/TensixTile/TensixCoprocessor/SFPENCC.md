@@ -4,6 +4,8 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
@@ -14,10 +16,12 @@ TT_SFPENCC(/* u2 */ Imm2, 0, /* u4 */ VD, /* u4 */ Mod1)
 
 ![](../../../Diagrams/Out/Bits32_SFPENCC.svg)
 
+On Quasar, bits 11 through 4 are reserved, `VD` included.
+
 ## Functional model
 
 ```c
-if (Mod1 & 4) { // Reserved instruction modifier
+if ((Mod1 & 4) || (TTArchitecture == Quasar && ((Mod1 & 3) == 3 || VD != 0))) { // Reserved instruction modifiers or fields
   NonContractualBehavior();
   Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed)
 }
