@@ -98,27 +98,33 @@ if (Move8Rows) {
   SrcRow &= 0x38;
 } else {
   if ((TTArchitecture == Blackhole) && (AddrMod & 1)) {
-    // On Blackhole, the low bit of AddrMod also selects a four-row mode: in practice the move
-    // copies the aligned group of four rows of SrcA to the aligned group of four rows of Dst,
-    // setting the DstRowValid of exactly those four rows (and AddrMod still advances the RWCs).
-    UnsupportedFunctionality();
+    // On Blackhole, the low bit of AddrMod also selects a four-row mode: the move copies the aligned
+    // group of four rows of SrcA to the aligned group of four rows of Dst (and AddrMod still advances
+    // the RWCs). No known usage.
+    NonContractualBehavior();
+    NumRows = 4;
+    DstRow &= 0x3fc;
+    SrcRow &= 0x3c;
+  } else {
+    NumRows = 1;
+    DstRow &= 0x3ff;
+    SrcRow &= 0x3f;
   }
-  NumRows = 1;
-  DstRow &= 0x3ff;
-  SrcRow &= 0x3f;
-  if (SrcRow & 0x10) {
-    // Erratum (Wormhole and Blackhole): in practice, SrcA rows 16 through 31 and 48 through 63 move
-    // as zeros. The eight-row form is unaffected.
-    UnsupportedFunctionality();
-  }
+}
+// Erratum (Wormhole and Blackhole): the one-row and four-row forms move SrcA rows 16 through 31 and
+// 48 through 63 as zeros. The eight-row form is unaffected.
+bool SrcAReadsZero = !Move8Rows && (SrcRow & 0x10);
+if (SrcAReadsZero) {
+  NonContractualBehavior();
 }
 
 // Actually copy the row(s).
 uint10_t FirstDstRow = DstRow;
+unsigned NumRowsMoved = NumRows;
 for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
-    uint19_t SrcAVal = SrcA[MatrixUnit.SrcABank][SrcRow][Column];
+    uint19_t SrcAVal = SrcAReadsZero ? 0 : SrcA[MatrixUnit.SrcABank][SrcRow][Column];
     if (FlushDenormals && !(SrcAVal & 0xff)) SrcAVal = 0;
     SrcAVal = TruncateSrc(SrcAVal, SrcAFmt);
     uint16_t Val16b = Use8bExponent ? RemoveLowMantissa(SrcAVal) : RemoveHighExponent(SrcAVal);
@@ -157,7 +163,9 @@ for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
 // width the move writes (see below), and columns that BLOCK_DEST_MOV skips make no difference.
 bool ValidIs32b = Fp32Enabled || INT8MathEnabled;
 if (!Move8Rows) {
-  DstRowValid[ValidIs32b ? Adj32(FirstDstRow) : FirstDstRow] = true;
+  for (unsigned i = 0; i < NumRowsMoved; ++i) {
+    DstRowValid[ValidIs32b ? Adj32(FirstDstRow + i) : FirstDstRow + i] = true;
+  }
 } else {
   for (unsigned i = DstRowBit2 ? 4 : 0; i < 8; ++i) {
     DstRowValid[ValidIs32b ? Adj32(FirstDstRow + i) : FirstDstRow + i] = true;
