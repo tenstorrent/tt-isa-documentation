@@ -72,9 +72,6 @@ if (MultiContextMode) {
 }
 if (!IsUncompressed) {
   UnsupportedFunctionality(); // No known usage
-  // A tile laid out as the model below reads it hangs the unpacker when the whole row is read (X from 0 to XDim - 1)
-  // or with RowSearch, and a read of part of a row writes fewer datums than the model below says.
-  UndefinedBehavior();
 }
 
 uint16_t XDim;
@@ -197,17 +194,37 @@ if (IsUncompressed) {
   FirstDatum = (((ADC_ZW.W & 0xff) * ZDim + (ADC_ZW.Z & 0xff)) * YDim + YPos) * XDim + XPos;
   InputNumDatums = XEnd - XPos;
 } else {
-  if (RowSearch && ConfigDescriptor.BlobsPerXYPlane) YDim = ConfigDescriptor.BlobsPerXYPlane;
+  if (ConfigDescriptor.BlobsPerXYPlane) {
+    UndefinedBehavior(); // Decompression with blobs is not described
+  }
   InAddr_RowStart += ((ADC_ZW.W & 0xff) * ZDim + (ADC_ZW.Z & 0xff)) * YDim;
-  FirstDatum = InAddr_RowStart[ADC_XY.Y & 0xff];
+  unsigned FirstRow = ADC_XY.Y & 0xff;
+  unsigned LastRow = RowSearch ? (ADC_XY.X & 0xff) : FirstRow;
+  for (unsigned Row = FirstRow; Row <= LastRow; ++Row) {
+    // Each row read must be laid out as a packer writes it: no zeroes before its first datum, and exactly XDim
+    // datums once decompressed. Otherwise the unpacker can hang.
+    unsigned RowLength = 0;
+    for (unsigned d = InAddr_RowStart[Row]; d < InAddr_RowStart[Row + 1]; ++d) {
+      uint4_t Zeroes = ReadL1Bytes(InAddr + (d / 32) * (32 * DatumSizeBytes + 16) + 32 * DatumSizeBytes + (d % 32) * 0.5, 0.5);
+      if (d == InAddr_RowStart[Row] && Zeroes != 0) UndefinedBehavior();
+      RowLength += Zeroes + 1;
+    }
+    if (RowLength != XDim) UndefinedBehavior();
+  }
+  FirstDatum = InAddr_RowStart[FirstRow];
+  InputNumDatums = UINT32_MAX; // Using DecompressNumDatums instead.
+  unsigned XEnd = ADCs[WhichADC].Unpacker[WhichUnpacker].Channel[1].X;
   if (RowSearch) {
-    InputNumDatums = InAddr_RowStart[(ADC_XY.X & 0xff) + 1] - FirstDatum;
-  } else if (ADC_XY.X == 0 && ADCs[WhichADC].Unpacker[WhichUnpacker].Channel[1].X == XDim-1) {
-    InputNumDatums = InAddr_RowStart[(ADC_XY.Y & 0xff) + 1] - FirstDatum;
+    DecompressNumDatums = XEnd;
+    if (XEnd == 0 || XEnd > (LastRow + 1 - FirstRow) * XDim) {
+      UndefinedBehavior(); // The unpacker hangs
+    }
   } else {
     DecompressDrop = ADC_XY.X;
-    DecompressNumDatums = ADCs[WhichADC].Unpacker[WhichUnpacker].Channel[1].X + 1 - DecompressDrop;
-    InputNumDatums = UINT32_MAX; // Using DecompressNumDatums instead.
+    DecompressNumDatums = XEnd + 1 - DecompressDrop;
+    if (XEnd < ADC_XY.X || XEnd >= XDim) {
+      UndefinedBehavior(); // X end before X, or past the row
+    }
   }
 }
 
@@ -367,6 +384,12 @@ if (IsUncompressed && DatumSizeBytes == 0.25 && (InputNumDatums & 1)) {
 if (DiscontiguousInputRows && (UpsampleZeroes > 0 || !IsUncompressed)) {
   UndefinedBehavior();
 }
+if (!IsUncompressed && !(InDataFormat in {FP32, FP16, BF16, FP8})) {
+  UndefinedBehavior(); // Decompression of other formats is not described
+}
+if (!IsUncompressed && (UpsampleZeroes > 0 || UnpackToDst || Transpose || ColShift || AllDatumsAreZero)) {
+  UndefinedBehavior(); // Not described with decompression
+}
 if (UnpackToDst && (ColShift || Transpose)) {
   UnsupportedFunctionality();
 }
@@ -507,7 +530,7 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
       }
     }
   }
-  uint4_t DecompressionZeroes = 0;
+  uint4_t DecompressionZeroes = 0; // Zeroes before the datum
   if (!IsUncompressed) {
     DecompressionZeroes = ReadL1Bytes(InAddr_Deltas, 0.5);
     InAddr_Deltas += 0.5;
@@ -521,7 +544,6 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
   uint32_t Datum = FormatConversion(InDataFormat, OutDataFormat, DatumBits, ExpBits, WhichUnpacker, UnpackToDst, Exponent4b, BFP4AtX4);
   if (AllDatumsAreZero) {
     Datum = 0;
-    DecompressionZeroes = 0;
   }
   if (StaleDatums) {
     Datum = UnpredictableValue(); // Hardware bug; see StaleDatums above
@@ -529,9 +551,11 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
   if (UpsampleZeroes == 7) {
     Datum = UnpredictableValue(); // Upsample_rate 3: some datums land as other values (the zeroes land as stated)
   }
-  // Write the datum out to SrcA / SrcB / Dst, along with any zeroes
-  // resulting from decompression and from upsampling:
-  for (unsigned j = 0; j <= DecompressionZeroes; ++j, Datum = 0) {
+  // Write any zeroes resulting from decompression, then the datum, out to SrcA / SrcB / Dst, each followed by any
+  // zeroes resulting from upsampling:
+  uint32_t InputDatum = Datum;
+  for (unsigned j = 0; j <= DecompressionZeroes; ++j) {
+    Datum = (j == DecompressionZeroes) ? InputDatum : 0;
     if (DecompressDrop) {--DecompressDrop; continue;}
     for (unsigned k = 0; k <= UpsampleZeroes; ++k, Datum = 0, ++OutAddr) {
       if (UpsampleInterleave && k != 0) continue;
