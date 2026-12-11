@@ -1,25 +1,27 @@
 # RWCs
 
+This document also describes Quasar.
+
 Matrix Unit (FPU) and Vector Unit (SFPU) instructions assume the presence of the following global variable:
 
 ```c
 struct {
-  uint12_t Dst, Dst_Cr; // uint10_t on Blackhole
-  uint6_t SrcA, SrcA_Cr;
-  uint6_t SrcB, SrcB_Cr;
+  uint12_t Dst, Dst_Cr; // uint10_t on Blackhole and Quasar
+  uint6_t SrcA, SrcA_Cr; // uint10_t on Quasar
+  uint6_t SrcB, SrcB_Cr; // uint10_t on Quasar
   uint2_t FidelityPhase;
-  uint1_t ExtraAddrModBit;
-  uint10_t Sp; // Blackhole only: the SFPLOAD / SFPSTORE stack pointer
-} RWCs[3];
+  uint1_t ExtraAddrModBit; // Wormhole and Blackhole only
+  uint10_t Sp; // Blackhole and Quasar only: the SFPU stack pointer
+} RWCs[3]; // RWCs[4] on Quasar
 ```
 
-On Wormhole, `Dst` and `Dst_Cr` are 12 bits wide, so they count to 4095 before wrapping to 0. Every instruction that addresses [`Dst`](Dst.md) uses only the low 10 bits of the row it computes, so the two extra bits change no access; they show only in the counters' own values, e.g. when read over the debug bus. On Blackhole, `Dst` and `Dst_Cr` are 10 bits wide.
+On Wormhole, `Dst` and `Dst_Cr` are 12 bits wide, so they count to 4095 before wrapping to 0. Every instruction that addresses [`Dst`](Dst.md) uses only the low 10 bits of the row it computes, so the two extra bits change no access; they show only in the counters' own values, e.g. when read over the debug bus. On Blackhole and Quasar, `Dst` and `Dst_Cr` are 10 bits wide. On Quasar, `SrcA`, `SrcA_Cr`, `SrcB` and `SrcB_Cr` are 10 bits wide too.
 
-The `[3]` is always indexed as `[CurrentThread]`, i.e. each Tensix thread has its own set of RWCs, and each thread has exclusive access to its own RWCs (there is no cross-thread access).
+The `[3]` (`[4]` on Quasar, which has four Tensix threads) is always indexed as `[CurrentThread]`, i.e. each Tensix thread has its own set of RWCs, and each thread has exclusive access to its own RWCs (there is no cross-thread access).
 
 Matrix Unit (FPU) and Vector Unit (SFPU) instructions use RWCs as auto-incrementing addressing counters: the initial values of `RWCs[CurrentThread].Dst` and `RWCs[CurrentThread].SrcA` and `RWCs[CurrentThread].SrcB` help to specify which row(s) of [`Dst`](Dst.md) and [`SrcA`](SrcASrcB.md) and [`SrcB`](SrcASrcB.md) the instruction accesses, and then the instruction can specify how to increment these counters in preparation for the next instruction. The same is true of `RWCs[CurrentThread].FidelityPhase`, albeit instead of specifying a row, it specifies which one of four possible fidelity phases are in use for multiplications performed by the Matrix Unit (FPU).
 
-There are not enough instruction bits to specify all of the required counter increments directly within an instruction, so a layer of indirection is used: an instruction uses two bits (three on Blackhole) to specify an index into an array of pre-configured increments. These bits are called the `AddrMod` bits, and the `ApplyAddrMod` function describes how these bits are used:
+There are not enough instruction bits to specify all of the required counter increments directly within an instruction, so a layer of indirection is used: an instruction uses two bits (three on Blackhole and Quasar) to specify an index into an array of pre-configured increments. These bits are called the `AddrMod` bits, and the `ApplyAddrMod` function describes how these bits are used:
 
 ```c
 void ApplyAddrMod(uint3_t AddrMod, bool UpdateFidelityPhase = true) {
@@ -30,7 +32,6 @@ void ApplyAddrMod(uint3_t AddrMod, bool UpdateFidelityPhase = true) {
   }
   auto& AB = ThreadConfig[CurrentThread].ADDR_MOD_AB_SEC[Index];
   auto& Dst = ThreadConfig[CurrentThread].ADDR_MOD_DST_SEC[Index];
-  auto& Bias = ThreadConfig[CurrentThread].ADDR_MOD_BIAS_SEC[Index];
 
   if (AB.SrcAClear) RWC.SrcA = 0, RWC.SrcA_Cr = 0;
   else if (AB.SrcACR) RWC.SrcA_Cr += AB.SrcAIncr, RWC.SrcA = RWC.SrcA_Cr;
@@ -51,14 +52,19 @@ void ApplyAddrMod(uint3_t AddrMod, bool UpdateFidelityPhase = true) {
     else RWC.FidelityPhase += Dst.FidelityIncr;
   }
 
-  if (Bias.BiasIncr & 3) RWC.ExtraAddrModBit += 1;
-  else if (Bias.BiasClear) RWC.ExtraAddrModBit = 0;
+  if (TTArchitecture <= Blackhole) {
+    auto& Bias = ThreadConfig[CurrentThread].ADDR_MOD_BIAS_SEC[Index];
+    if (Bias.BiasIncr & 3) RWC.ExtraAddrModBit += 1;
+    else if (Bias.BiasClear) RWC.ExtraAddrModBit = 0;
+  }
 }
 
 void ApplyPartialAddrMod(uint3_t AddrMod) {
   ApplyAddrMod(AddrMod, /* UpdateFidelityPhase = */ false);
 }
 ```
+
+On Quasar, each thread's eight sets are configuration registers rather than `ThreadConfig` fields: set `i` of thread `t` is `ADDR_MOD_AB_SEC[8 * t + i]`, `ADDR_MOD_AB2_SEC[8 * t + i]` and `ADDR_MOD_DST_SEC[8 * t + i]`. `SrcAIncr` and `SrcBIncr` are then 7 bits wide: their low six bits are `ADDR_MOD_AB_SEC`'s and their top bit is `ADDR_MOD_AB2_SEC`'s (bit 0 for `SrcAIncr`, bit 1 for `SrcBIncr`). There is no `ADDR_MOD_BIAS_SEC`.
 
 ## Instructions
 
@@ -71,9 +77,9 @@ The [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions exist purely to
 * Legacy: `MFCONV3S1`, `CONV3S1`, `CONV3S2`, `MPOOL3S1`, `MPOOL3S2`, `APOOL3S1`, `APOOL3S2`
 * Vector: [`SFPLOAD`](SFPLOAD.md), [`SFPLOADMACRO`](SFPLOADMACRO.md), [`SFPSTORE`](SFPSTORE.md) (though they neither consume nor increment `FidelityPhase`)
 
-The [`SETC16`](SETC16.md) instruction is used to set the various bits of `ThreadConfig` which are used to apply the two `AddrMod` bits.
+On Wormhole and Blackhole, the [`SETC16`](SETC16.md) instruction is used to set the various bits of `ThreadConfig` which are used to apply the `AddrMod` bits.
 
-In a few cases, the `AddrMod` bits are able to perform a manipulation which the [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions are incapable of. In these cases, it can sometimes be useful to have an instruction which doesn't _consume_ RWCs, but still has `AddrMod` bits and applies them to RWCs. It is possible to use [`SFPLOAD`](SFPLOAD.md) for this purpose: if `VD` is 8 or more and `Mod0` is not `MOD0_FMT_INT32_ALL`, then the instruction will do nothing other than `ApplyPartialAddrMod(AddrMod)`, which leaves `FidelityPhase` unchanged. [`ZEROACC`](ZEROACC.md) with `Mode = ZEROACC_MODE_16_ROWS` and `Imm10 = 0xff` is not suitable: on Wormhole it applies `AddrMod` and clears nothing only as `NonContractualBehavior`, and on Blackhole it clears 16 rows of `Dst`. Nor are the `...3S1` and `...3S2` instructions, as they compute `Dst += 0` (see [Matrix Unit](MatrixUnit.md)).
+In a few cases, the `AddrMod` bits are able to perform a manipulation which the [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions are incapable of. In these cases, it can sometimes be useful to have an instruction which doesn't _consume_ RWCs, but still has `AddrMod` bits and applies them to RWCs. On Wormhole and Blackhole, it is possible to use [`SFPLOAD`](SFPLOAD.md) for this purpose: if `VD` is 8 or more and `Mod0` is not `MOD0_FMT_INT32_ALL`, then the instruction will do nothing other than `ApplyPartialAddrMod(AddrMod)`, which leaves `FidelityPhase` unchanged. [`ZEROACC`](ZEROACC.md) with `Mode = ZEROACC_MODE_16_ROWS` and `Imm10 = 0xff` is not suitable: on Wormhole it applies `AddrMod` and clears nothing only as `NonContractualBehavior`, and on Blackhole it clears 16 rows of `Dst`. Nor are the `...3S1` and `...3S2` instructions, as they compute `Dst += 0` (see [Matrix Unit](MatrixUnit.md)).
 
 ## See also
 
