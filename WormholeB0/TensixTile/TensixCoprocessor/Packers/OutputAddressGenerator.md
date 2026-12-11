@@ -13,7 +13,7 @@ for (unsigned i = 0; i < 4; ++i) {
   auto& PackerI = Packers[i];
   auto& PackerIConfig = ConfigState.Packers[i];
 
-  if (PackerIConfig.Sub_l1_tile_header_size) UnsupportedFunctionality(); // No known usage
+  if (PackerIConfig.Sub_l1_tile_header_size) NonContractualBehavior(); // No known usage
   uint32_t Addr = PackerIConfig.L1_Dest_addr + !PackerIConfig.Sub_l1_tile_header_size;
   if (i == 0) Packer0InitialAddr = Addr;
   else if (Packer0InitialAddr.Bit[31]) Addr += Packer0InitialAddr;
