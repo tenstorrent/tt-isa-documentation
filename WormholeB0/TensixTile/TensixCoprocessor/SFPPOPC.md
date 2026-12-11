@@ -1,11 +1,15 @@
 # `SFPPOPC` (Pop or peek vector conditional execution stack)
 
-**Summary:** In its simplest mode, `SFPPOPC` pops from the vector conditional execution stack, replacing `LaneFlags` and `UseLaneFlagsForLaneEnable` with values popped from the stack. In its more complex modes, `SFPPOPC` peeks from the vector conditional execution stack, mutating `LaneFlags` and `UseLaneFlagsForLaneEnable` in various ways based on the contents of the top of the stack. The simple mode must not be used when the stack is empty (what current hardware then does is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks)). On Wormhole, due to a hardware bug, the complex modes should not be used when the stack is full.
+**Summary:** In its simplest mode, `SFPPOPC` pops from the vector conditional execution stack, replacing `LaneFlags` and `UseLaneFlagsForLaneEnable` with values popped from the stack. In its more complex modes, `SFPPOPC` peeks from the vector conditional execution stack, mutating `LaneFlags` and `UseLaneFlagsForLaneEnable` in various ways based on the contents of the top of the stack. The simple mode must not be used when the stack is empty (what current hardware then does is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks)). On Wormhole, due to a hardware bug, the complex modes should not be used when the stack is full. On Quasar, the modes that combine the top of the stack with the current state (`Mod1` 1 through 12) must not be used when the stack is empty.
 
 > [!TIP]
 > Compared to Wormhole, `SFPPOPC` in Blackhole fixes the hardware bug which occurred when `Mod1 != 0 && FlagStack.Size() == 8`.
+>
+> Compared to Blackhole, `SFPPOPC` in Quasar leaves `UseLaneFlagsForLaneEnable` unchanged when `Mod1` is 3 through 12, and sets both `LaneFlags` and `UseLaneFlagsForLaneEnable` to `false` when `Mod1 == 13`.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -13,13 +17,25 @@
 TT_SFPPOPC(0, 0, /* u4 */ VD, /* u4 */ Mod1)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPPOPC(/* u4 */ Mod1)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPPOPC.svg)
 
+On Quasar, bits 23 through 4 are reserved, `VD` included.
+
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && VD != 0) { // Reserved field
+  NonContractualBehavior();
+  // Current silicon behavior (not architecturally guaranteed): only the VD < 12 test below reads VD.
+}
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     // Peek at stack top (false and false when the stack is empty).
@@ -43,6 +59,10 @@ lanewise {
       // Otherwise it writes an entry above the top, which nothing reads before a push overwrites it
       // (unless the stack is later popped whilst empty).
       FlagStack.Entries[FlagStack.Size() % 8] = Top;
+    } else if (TTArchitecture == Quasar && Mod1 <= 12 && FlagStack.IsEmpty()) {
+      // Software should avoid using `Mod1` 1 through 12 when the stack is empty.
+      NonContractualBehavior();
+      // Top is false and false, as above.
     }
 
     if (Mod1 == 0) {
@@ -50,12 +70,21 @@ lanewise {
       UseLaneFlagsForLaneEnable = Top.UseLaneFlagsForLaneEnable;
       LaneFlags = Top.LaneFlags;
     } else if (Mod1 <= 12) {
-      // Mutate LaneFlags and UseLaneFlagsForLaneEnable based on Top.
-      UseLaneFlagsForLaneEnable = Top.UseLaneFlagsForLaneEnable;
+      // Mutate LaneFlags based on Top, and (except on Quasar with `Mod1 >= 3`) set
+      // UseLaneFlagsForLaneEnable to Top.
+      if (TTArchitecture < Quasar || Mod1 <= 2) {
+        UseLaneFlagsForLaneEnable = Top.UseLaneFlagsForLaneEnable;
+      }
       LaneFlags = BooleanOp(Mod1, LaneFlags, Top.LaneFlags);
     } else if (Mod1 == 13) {
-      // Just invert LaneFlags.
-      LaneFlags = !LaneFlags;
+      if (TTArchitecture == Quasar) {
+        // Set LaneFlags and UseLaneFlagsForLaneEnable to constants.
+        UseLaneFlagsForLaneEnable = false;
+        LaneFlags = false;
+      } else {
+        // Just invert LaneFlags.
+        LaneFlags = !LaneFlags;
+      }
     } else if (Mod1 == 14) {
       // Set LaneFlags and UseLaneFlagsForLaneEnable to constants.
       UseLaneFlagsForLaneEnable = true;
