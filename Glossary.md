@@ -121,6 +121,22 @@ Pseudocode may compare `TTArchitecture` with `==` and `!=`, and also with `<`, `
 compare architectures by that order. For example, `TTArchitecture >= Blackhole` holds on Blackhole and on
 Quasar.
 
+Declarations that differ between architectures say so in the declaration itself. A struct member that exists
+on some architectures only is declared under an `if` at struct scope, whose condition is a constant expression
+over `TTArchitecture`; pseudocode uses such a member only where a condition on `TTArchitecture` (an enclosing
+`if`, or an earlier one that returns) guarantees that it exists. A width or an element count that differs is a
+constant expression over `TTArchitecture`: `uint_t<N>` is an unsigned integer of `N` bits, as `uintN_t` is for
+a fixed `N`. For example:
+
+```c
+struct {
+  uint_t<TTArchitecture == Wormhole ? 12 : 10> Dst; // 12 bits on Wormhole, 10 bits elsewhere
+  if (TTArchitecture <= Blackhole) {
+    uint1_t ExtraAddrModBit; // Exists on Wormhole and Blackhole only
+  }
+} RWCs[TTArchitecture == Quasar ? 4 : 3];
+```
+
 ## Fifo
 
 `Fifo<T>` is a pseudocode primitive for a hardware queue of values of type `T`, oldest first. How many values
