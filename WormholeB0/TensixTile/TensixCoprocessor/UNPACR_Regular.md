@@ -460,7 +460,7 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
   BurstRows = std::max(BurstRows, 1u);
   BurstRows = std::min(BurstRows, 8u);
   if (StartRow & (BurstRows - 1)) {
-    if (TTArchitecture == Wormhole && ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr && OutAddr >= 64) {
+    if (TTArchitecture == Wormhole && OutAddr >= 64) {
       // Src bursts span 16-row set boundaries and drop writes, as described at the SrcA write below
       NonContractualBehavior(); // No known usage
       BurstDropRows = BurstRows;
