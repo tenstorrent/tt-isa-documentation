@@ -8,7 +8,7 @@ If fetching datums from `Dst` (as is usually the case), the early format convers
 
 ||From FP32 (e8m23)|From BF16 (e8m7)|From FP16 (e5m10)|From INT32 (e0m31)|From INT16 (e0m15)|
 |:-:|---|---|---|---|---|
-|**To FP32 (e8m23)**|Identity|No (keep as BF16 then use late conversion, or go via TF32; an FP32 intermediate is `UnsupportedFunctionality`)|No (keep as FP16 then use late conversion)|Bitcast|No|
+|**To FP32 (e8m23)**|Identity|No (keep as BF16 then use late conversion, or go via TF32; an FP32 intermediate is `NonContractualBehavior`, see `Widened` below)|No (keep as FP16 then use late conversion)|Bitcast|No|
 |**To TF32 (e8m10)**|Rounding|Rounding (though more efficient to keep as BF16 then use late conversion)|No (keep as FP16 then use late conversion)|Bitcast to FP32 then rounding|No|
 |**To BF16 (e8m7)**|Rounding or truncation|Rounding or identity|No (keep as FP16 then use late conversion)|Bitcast of top 16 bits|No|
 |**To E8M6**|Rounding|Rounding|No|No|No|
@@ -239,7 +239,7 @@ The conversion these variables select is a cell of the tables above: a row (the 
 
 ```c
 enum Conversion { Identity, Bitcast, Rounding, Truncation, ExponentNarrowing, RoundingToTF32ThenExponentNarrowing,
-                  TruncationToTF32ThenExponentNarrowing, Top16Bits, SignBitOnly, ViaPackInt8 };
+                  TruncationToTF32ThenExponentNarrowing, Top16Bits, SignBitOnly, ViaPackInt8, Widened };
 struct EarlyConversion {
   Format To;      // A row of the tables above: a data format, or E8M6, E5M7 or E5M6
   Conversion How; // How the datum gets there
@@ -283,10 +283,18 @@ std::optional<EarlyConversion> SelectEarlyConversion() {
       return NotDescribed;
     case FP32: // From BF16
       if (!Read_raw && Round_10b_mant) return {TF32, Rounding};
-      // Each BF16 datum lands in the high 16 bits, but the low 16 bits are not zero; they come from other data in Dst.
-      // To get FP32, keep the datum as BF16 instead, and let the late conversion widen it.
-      UnsupportedFunctionality();
-      return NotDescribed;
+      if (Round_10b_mant) {
+        UnsupportedFunctionality();
+        return NotDescribed;
+      }
+      // Each BF16 datum lands in the high 16 bits, but the low 16 bits are not zero; they come from other data in Dst
+      // (see Widened below). To get FP32, keep the datum as BF16 instead, and let the late conversion widen it.
+      NonContractualBehavior();
+      return {FP32, Widened};
+    case INT32: // From BF16, FP16 or INT16
+      if (Round_10b_mant) return NotDescribed;
+      NonContractualBehavior(); // As for FP32 above
+      return {FP32, Widened}; // Or {INT32, Widened}: the bits pass unchanged either way
     case BF16: // From BF16
       if (Read_raw) return {BF16, Identity};
       else if (Round_10b_mant) return {TF32, Rounding}; // Can only be used if the late conversion is from TF32 to FP16, and if available, is the preferred choice for efficiency reasons
@@ -313,6 +321,8 @@ std::optional<EarlyConversion> SelectEarlyConversion() {
   }
 }
 ```
+
+`Widened` reads `Dst` as 16-bit datums but passes on 32-bit ones, as `Identity` does for a 32-bit read: the datum read from `Dst16b[Row][Column]` becomes the high 16 bits, and the low 16 bits are the raw bits `DstBits[Adj16(Row | 4)][Column]` of the same column of another row (rows 0 to 3 of each group of eight take the low halves from rows 4 to 7, and rows 4 to 7 from themselves), unconverted. On Wormhole, `ALU_ACC_CTRL_Fp32_enabled` makes no difference to it.
 
 On Wormhole, if the late conversion is from BF16 to FP16, `Round_10b_mant` should be `true` wherever `IntermediateFormat = BF16` and `Read_32b_data = true`: the early conversion then rounds each FP32 datum to ten mantissa bits and passes the three below BF16's seven to the late conversion beside the datum, which uses all ten, so the FP16 result is the datum rounded to nearest (ties away from zero) before the exponent is narrowed. With `Round_10b_mant = false`, the FP16 result has only BF16's seven mantissa bits, the rest zero. The late conversions to other formats ignore the three extra bits, so with `Round_10b_mant = true` they see each datum rounded to ten mantissa bits then truncated to seven. From BF16 datums in `Dst` (`Read_32b_data = false`) there is nothing below the seventh bit, and `Round_10b_mant` changes nothing. Elsewhere, if the late conversion is from BF16 to FP16, `Round_10b_mant` should be `false` wherever `IntermediateFormat = BF16`.
 
