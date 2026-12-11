@@ -337,7 +337,7 @@ if ((OutAddr & 15) || ((WhichUnpacker == 0) && (OutAddr < 64))) {
   NonContractualBehavior(); // No known usage
 }
 if (ConfigState.THCON_SEC[WhichUnpacker].Unpack_Src_Reg_Set_Upd) {
-  UnsupportedFunctionality(); // No known usage
+  NonContractualBehavior(); // No known usage
 }
 if ((TTArchitecture == Blackhole) && (WhichUnpacker == 1) && ConfigState.THCON_SEC[1].Unpack_Src_Reg_Set_Upd && OutAddr != 0) {
   UnsupportedFunctionality(); // Hardware drops some of the writes to SrcB
