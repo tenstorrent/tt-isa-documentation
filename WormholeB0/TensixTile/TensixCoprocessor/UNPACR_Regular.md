@@ -438,7 +438,7 @@ if (BfpExpStream && (DatumSizeBytes == 0.5) && (TTArchitecture == Wormhole ? Thr
     UndefinedBehavior();
   }
 }
-uint32_t BurstDropRows = 0, BurstDropStartRow = 0; // Wormhole's SrcA burst drop, if any (see the SrcA write below)
+uint32_t BurstDropRows = 0, BurstDropStartRow = 0; // The SrcA burst drop, if any (see the SrcA write below)
 if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (InputNumDatums > 16)) { // check for SrcA (and on Blackhole SrcB) burst drop cases
   // This logic is mildly simplified and conservative vs. exact (rather complex) silicon behavior
   uint32_t RowOffset = (WhichUnpacker == 0) ? 4 : 0;
@@ -458,8 +458,10 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
   BurstRows = std::max(BurstRows, 1u);
   BurstRows = std::min(BurstRows, 8u);
   if (StartRow & (BurstRows - 1)) {
-    if (TTArchitecture == Wormhole && OutAddr >= 64) {
-      // Src bursts span 16-row set boundaries and drop writes, as described at the SrcA write below
+    if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
+      NonContractualBehavior(); // No known usage; SrcB bursts drop nothing
+    } else if (OutAddr >= 64 && (TTArchitecture == Wormhole || (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr && ThrottleMode != 3))) {
+      // SrcA bursts span 16-row set boundaries and drop writes, as described at the SrcA write below
       NonContractualBehavior(); // No known usage
       BurstDropRows = BurstRows;
       BurstDropStartRow = StartRow;
