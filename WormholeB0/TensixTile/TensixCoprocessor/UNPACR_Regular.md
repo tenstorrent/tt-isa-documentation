@@ -54,7 +54,13 @@ if (MultiContextMode) {
   }
   WhichContext += ThreadConfig[CurrentThread].UNPACK_MISC_CFG_CfgContextOffset[WhichUnpacker];
   WhichADC = ContextADC;
-  if (WhichContext >= 2) UnsupportedFunctionality(); // No known usage of contexts past 1
+  if (WhichContext >= 2) {
+    if (TTArchitecture == Blackhole && WhichUnpacker == 0) {
+      NonContractualBehavior(); // No known usage of contexts past 1
+    } else {
+      UnsupportedFunctionality(); // No known usage of contexts past 1
+    }
+  }
   if (WhichADC == 3) UndefinedBehavior(); // There is no ADC 3: X, X end and Y come from counters that don't exist
 } else {
   WhichContext = 0;
@@ -87,7 +93,11 @@ uint8_t WDim = ConfigDescriptor.WDim ? ConfigDescriptor.WDim : 1;
 uint4_t InDataFormat;
 uint4_t OutDataFormat;
 if (MultiContextMode && ConfigState.THCON_SEC[WhichUnpacker].REG2_Ovrd_data_format) {
-  UnsupportedFunctionality(); // No known usage
+  if (TTArchitecture == Blackhole) {
+    NonContractualBehavior(); // No known usage
+  } else {
+    UnsupportedFunctionality(); // No known usage
+  }
   InDataFormat  = ConfigState.THCON_SEC[WhichUnpacker].REG7_Unpack_data_format_cntx[WhichContext];
   OutDataFormat = ConfigState.THCON_SEC[WhichUnpacker].REG7_Unpack_out_data_format_cntx[WhichContext];
 } else {
@@ -131,7 +141,11 @@ if (!IsUncompressed) {
 }
 
 if (ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp) {
-  UnsupportedFunctionality(); // No known usage
+  if (TTArchitecture == Blackhole) {
+    NonContractualBehavior(); // No known usage
+  } else {
+    UnsupportedFunctionality(); // No known usage
+  }
 }
 double InAddr_Exponents = 0; // Used only when BfpExpStream
 bool BfpExpStream = IsBFPFormat(InDataFormat) && !ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp;
