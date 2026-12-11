@@ -1,8 +1,10 @@
 # `SFPDIVP2` (Vectorized adjust floating-point exponent)
 
-**Summary:** Performs lanewise adjustment of FP32 exponent bits. The exponent bits are either set to the provided immediate, or the provided immediate is added to the exponent bits. In the latter case, no addition is performed if the starting value is infinity or NaN, and the result of the addition can wrap around. If software wishes to have exponent saturation rather than exponent wrapping, [`SFPMULI`](SFPMULI.md) can be used instead.
+**Summary:** Performs lanewise adjustment of FP32 exponent bits. The exponent bits are either set to the provided immediate, or the provided immediate is added to the exponent bits. In the latter case, no addition is performed if the starting value is infinity or NaN, and the result of the addition can wrap around. If software wishes to have exponent saturation rather than exponent wrapping, [`SFPMULI`](SFPMULI.md) can be used instead. On Quasar, infinity and NaN are left unchanged in both modes, the addition takes a 9-bit signed immediate and clamps rather than wraps, and the mantissa is cleared whenever the resulting exponent is 0 or 255 or the addition clamped.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -10,9 +12,17 @@
 TT_SFPDIVP2(/* u8 */ Imm8, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPDIVP2(/* u12 */ Imm12, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPDIVP2.svg)
+
+On Quasar, bits 23 through 12 are `Imm12`, whose low eight bits are `Imm8`; bits 23 through 21 are read by nothing.
 
 ## Functional model
 
@@ -28,7 +38,34 @@ if (VD < 8 || VD == 16) {
       uint32_t Sign = c >> 31;
       uint32_t Exp = (c >> 23) & 0xff;
       uint32_t Man = c & 0x7fffff;
-      if (Mod1 & SFPDIVP2_MOD1_ADD) {
+      if (TTArchitecture == Quasar) {
+        if (Exp != 255) { // Infinity and NaN left unchanged
+          bool Clamped = false;
+          if (Mod1 & SFPDIVP2_MOD1_ADD) {
+            // Add a 9-bit signed immediate, clamping the result to 0 through 255.
+            int32_t Offset = Imm12 & 0x1ff;
+            if (Offset >= 256) {
+              Offset -= 512;
+            }
+            int32_t Sum = (int32_t)Exp + Offset;
+            if (Sum < 0) {
+              Exp = 0;
+              Clamped = true;
+            } else if (Sum > 255) {
+              Exp = 255;
+              Clamped = true;
+            } else {
+              Exp = Sum;
+            }
+          } else {
+            // The low 8 bits of the immediate become the exponent.
+            Exp = Imm12 & 0xff;
+          }
+          if (Clamped || Exp == 0 || Exp == 255) {
+            Man = 0;
+          }
+        }
+      } else if (Mod1 & SFPDIVP2_MOD1_ADD) {
         if (Exp == 255) {
           // Infinity and NaN left unchanged.
         } else {
