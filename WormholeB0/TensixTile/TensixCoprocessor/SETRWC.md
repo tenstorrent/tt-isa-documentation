@@ -2,7 +2,9 @@
 
 **Summary:**
 
-**Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
+**Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md). On Quasar, `SETRWC` executes as the thread issues it, in program order with the thread's Matrix Unit (FPU) and Vector Unit (SFPU) instructions.
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -23,14 +25,70 @@ TT_SETRWC(((/* bool */ FlipSrcB) << 1) +
             /* bool */ SrcA)
 ```
 
+On Quasar, the syntax is instead the following, with one value, `Val`, for every counter in place of `DstVal`, `SrcBVal` and `SrcAVal`:
+
+```c
+TT_SETRWC(((/* bool */ FlipSrcB) << 1) +
+            /* bool */ FlipSrcA,
+          ((/* bool */ DstCtoCr) << 3) +
+          ((/* bool */ DstCr) << 2) +
+          ((/* bool */ SrcBCr) << 1) +
+            /* bool */ SrcACr,
+            /* u10 */ Val,
+          ((/* bool */ Sp) << 4) +
+          ((/* bool */ Fidelity) << 3) +
+          ((/* bool */ Dst) << 2) +
+          ((/* bool */ SrcB) << 1) +
+            /* bool */ SrcA)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SETRWC.svg)
+
+On Quasar, `Val` is bits 15 through 6 (the bits `Sp` takes on Blackhole), bit 4 is `Sp`, and the other fields are where the diagram shows them. Bits 17, 16 and 5 are reserved: setting any of them is `NonContractualBehavior`, and current hardware ignores them. With `DstCtoCr` set, any of them set is `UndefinedBehavior`, as is any of the fields the model lists.
 
 ## Functional model
 
 ```c
 auto& RWC = RWCs[CurrentThread];
+if (TTArchitecture == Quasar) {
+  if (DstCtoCr && (Val || Sp || Fidelity || Dst || SrcB || SrcA)) {
+    UndefinedBehavior();
+  }
+  if (SrcA) {
+    RWC.SrcA = SrcACr ? RWC.SrcA_Cr + Val : Val;
+    RWC.SrcA_Cr = RWC.SrcA;
+  }
+  if (SrcB) {
+    RWC.SrcB = SrcBCr ? RWC.SrcB_Cr + Val : Val;
+    RWC.SrcB_Cr = RWC.SrcB;
+  }
+  if (DstCtoCr) {
+    RWC.Dst_Cr = RWC.Dst;
+  } else if (Dst) {
+    RWC.Dst = DstCr ? RWC.Dst_Cr + Val : Val;
+    RWC.Dst_Cr = RWC.Dst;
+  }
+  if (Sp) {
+    RWC.Sp = Val;
+  }
+  if (Fidelity) {
+    RWC.FidelityPhase = 0;
+  }
+
+  // The source banks are given back to the Unpackers whatever CLR_DVALID_SrcA_Disable and
+  // CLR_DVALID_SrcB_Disable say.
+  if (FlipSrcA) {
+    SrcA[MatrixUnit.SrcABank].AllowedClient = SrcClient::Unpackers;
+    MatrixUnit.SrcABank ^= 1;
+  }
+  if (FlipSrcB) {
+    SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
+    MatrixUnit.SrcBBank ^= 1;
+  }
+  return;
+}
 if (SrcA) {
   if (SrcACr) SrcAVal += RWC.SrcA_Cr;
   RWC.SrcA = SrcAVal;
