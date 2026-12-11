@@ -530,7 +530,7 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
     if (ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp) {
       ExpBits = ConfigState.UNP[WhichUnpacker].FORCED_SHARED_EXP_shared_exp;
     } else {
-      if (FirstDatum + i > 65536) {
+      if (FirstDatum + i >= 65536) {
         UnsupportedFunctionality(); // The datum index addressing the exponents is only 16 bits wide
       }
       ExpBits = ReadL1Bytes(floor(InAddr_Exponents), 1);
