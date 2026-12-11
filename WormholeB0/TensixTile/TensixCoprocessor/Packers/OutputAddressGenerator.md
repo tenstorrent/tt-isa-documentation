@@ -129,6 +129,8 @@ On Wormhole, the flush at a pack instruction with `Last` or `Flush` set first co
 
 When one of these buffers writes 16 bytes to L1, `ByteAddress` will be incremented by 16.
 
+On Wormhole, a tile writes nothing to L1 until the packer has taken its first 16-byte word of `In_data_format` from `Dst`. A pack instruction that computes an output address other than its tile's before then (its ADCs changed since the tile's first pack instruction, without `Last` or `Flush` in between) is `NonContractualBehavior`: the whole tile's output, what the earlier pack instructions of the tile packed included, goes to the new address instead, as if the tile began there. Once that first word has been taken, a change that comes at a 16-byte boundary of the tile's output leaves the tile at its address, as the model shows.
+
 ## Exponent section
 
 A BFP pack's exponent stream starts `Exp_section_size` 16-byte units before its data stream, and receives one byte per 16 datums until the next `Last` or `Flush`. If more exponents than fit in those `Exp_section_size * 16` bytes are written, the exponent stream runs into the data stream, and every byte of L1 that both streams write contains an `UnpredictableValue`.
