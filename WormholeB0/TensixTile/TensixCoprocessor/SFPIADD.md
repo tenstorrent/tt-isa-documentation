@@ -4,6 +4,8 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
@@ -22,7 +24,11 @@ if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
       if (Mod1 & SFPIADD_MOD1_ARG_IMM) {
-        LReg[VD].u32 = LReg[VC].u32 + Imm12; // Imm12 is signed
+        if (TTArchitecture == Quasar && (Mod1 & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST)) {
+          LReg[VD].u32 = LReg[VC].u32 - Imm12; // Imm12 is signed
+        } else {
+          LReg[VD].u32 = LReg[VC].u32 + Imm12; // Imm12 is signed
+        }
       } else if (Mod1 & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST) {
         LReg[VD].u32 = LReg[VC].u32 - LReg[VB].u32;
       } else {
