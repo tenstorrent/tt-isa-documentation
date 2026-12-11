@@ -440,6 +440,7 @@ if (BfpExpStream && (DatumSizeBytes == 0.5) && (TTArchitecture == Wormhole ? Thr
     UndefinedBehavior();
   }
 }
+uint32_t BurstDropRows = 0, BurstDropStartRow = 0; // Wormhole's SrcA burst drop, if any (see the SrcA write below)
 if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (InputNumDatums > 16)) { // check for SrcA (and on Blackhole SrcB) burst drop cases
   // This logic is mildly simplified and conservative vs. exact (rather complex) silicon behavior
   uint32_t RowOffset = (WhichUnpacker == 0) ? 4 : 0;
@@ -459,9 +460,16 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
   BurstRows = std::max(BurstRows, 1u);
   BurstRows = std::min(BurstRows, 8u);
   if (StartRow & (BurstRows - 1)) {
-    UnsupportedFunctionality(); // Src bursts may span 16-row set boundaries and drop writes
-    // Pseudocode below does not describe the exact burst drop behavior. Software must not
-    // depend on the precise behavior; do not write software that triggers burst drops.
+    if (TTArchitecture == Wormhole && ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr && OutAddr >= 64) {
+      // Src bursts span 16-row set boundaries and drop writes, as described at the SrcA write below
+      NonContractualBehavior(); // No known usage
+      BurstDropRows = BurstRows;
+      BurstDropStartRow = StartRow;
+    } else {
+      UnsupportedFunctionality(); // Src bursts may span 16-row set boundaries and drop writes
+      // Pseudocode below does not describe the exact burst drop behavior. Software must not
+      // depend on the precise behavior; do not write software that triggers burst drops.
+    }
   }
   // When the datums don't start at an aligned 16 byte boundary, the groups in which they reach SrcA (or on
   // Blackhole SrcB) straddle rows, and a group that straddles a 16-row set boundary loses its datums past the
@@ -589,6 +597,12 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
           if (Col < ColShift) continue;
           Row = Row < 4 ? Row + 60 : Row - 4; // Output rows 0 to 3 are SrcA rows 60 to 63
           Col -= ColShift;
+          if (BurstDropRows) {
+            // Rows are written in bursts of BurstDropRows rows, starting at BurstDropStartRow; a datum whose burst
+            // began in a different group of 16 rows is not written.
+            unsigned BurstFirstRow = BurstDropStartRow + (Row - BurstDropStartRow) / BurstDropRows * BurstDropRows;
+            if (BurstFirstRow / 16 != Row / 16) continue;
+          }
           if (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
             if (TTArchitecture == Blackhole) { // allowed for BH fast tilize
               Row &= 63;
