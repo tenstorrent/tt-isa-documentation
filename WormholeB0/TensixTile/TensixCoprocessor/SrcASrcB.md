@@ -9,11 +9,18 @@ enum class SrcClient {
 };
 struct {
   SrcClient AllowedClient = SrcClient::Unpackers;
-  uint19_t Rows[64][16];
+  uint_t<TTArchitecture == Quasar ? 20 : 19> Rows[64][16];
+  if (TTArchitecture == Quasar) {
+    bool ZeroFlag[64][16];
+    bool UpperZeroFlag[64][16];
+    bool Packed = false;
+  }
 } SrcA[2], SrcB[2];
 ```
 
 Instruction descriptions use the shorthand `SrcA[Bank][Row][Column]` to mean `SrcA[Bank].Rows[Row][Column]`, and similarly for `SrcB`.
+
+On Quasar, each datum is held in a 20-bit cell with zero flags beside it. Bits 18 through 0 of a cell hold a datum as on Wormhole and Blackhole, and bit 19 is 0. A datum whose `ZeroFlag` is set reads as +0 to the moves out of `SrcA` and `SrcB`, whatever its bits. `Packed` says whether the bank holds packed MXFP4_2x data: it records whether the format of the bank's last data write (an unpack or a move) was MXFP4_2x_A or MXFP4_2x_B. A packed cell holds two half datums, the lower in bits 9 through 0 with `ZeroFlag` as its flag and the upper in bits 19 through 10 with `UpperZeroFlag`, each a sign bit, one mantissa bit and an 8-bit exponent, from the most significant bit down. Unpacker 0 also keeps two values that moves into `SrcA` read, `MoveStride` and `MoveHalf` (fields of `Unpacker`, below). `MoveStride` is 1 while unpacker 0's last write of `SrcA` or `Dst` was a tilizing unpack of a 16-bit format into `SrcA`, 2 while it was another write into `SrcA` that sets the row stride, and 0 otherwise. `MoveHalf` is 0 while unpacker 0's last such write was an ordinary unpack into `SrcA` whose last row was in rows 0 through 31 of the bank, 1 when that row was in rows 32 through 63, and 2 when it is not either of those (after reset, or after a write to `Dst`, a strided, tilizing or row-stride-setting write, or a write of sparsity metadata).
 
 The functional units capable of accessing `SrcA` and `SrcB` all keep one bit of state for tracking which bank they're currently using (`SrcBank` below, for the Unpackers). Unpacker 0 also remembers whether the most recent [`UNPACR`](UNPACR_Regular.md) it executed wrote to `Dst` rather than `SrcA`. Each Unpacker has a row pointer per thread, which [`UNPACR`](UNPACR_Regular.md) adds to the row it writes in `SrcB` (and in `SrcA` when `SRCA_SET_SetOvrdWithAddr` is clear), and on Wormhole it remembers which thread's `UNPACR` most recently wrote datums through it:
 ```c
@@ -29,6 +36,10 @@ struct Unpacker {
   uint6_t SrcRow[3] = {0, 0, 0};    // Indexed by thread
   uint2_t WriteThread = 0;          // Wormhole only
   uint4_t LastOutDataFormat = FP32; // Blackhole only; see "Implied data format" below
+  if (TTArchitecture == Quasar) {
+    uint2_t MoveStride = 0;         // Used by Unpackers[0] only; see above
+    uint2_t MoveHalf = 2;           // Used by Unpackers[0] only; see above
+  }
 };
 Unpacker Unpackers[2];
 ```
@@ -61,9 +72,11 @@ To avoid the bug, when consecutive `UNPACR`s on unpacker 0 differ in whether the
 On Blackhole, each `SrcA` and `SrcB` bank can carry an "implied" data format which (when enabled) overrides the configured `SrcAFmt` / `SrcBFmt` for Matrix Unit (FPU) instructions consuming that bank. The implied format is written by the Unpackers as part of populating a bank.
 
 ```c
-uint4_t ImpliedSrcAFmt[2]; // Indexed by SrcA bank.
-uint4_t ImpliedSrcBFmt[2]; // Indexed by SrcB bank.
+uint_t<TTArchitecture == Quasar ? 8 : 4> ImpliedSrcAFmt[2]; // Indexed by SrcA bank.
+uint_t<TTArchitecture == Quasar ? 8 : 4> ImpliedSrcBFmt[2]; // Indexed by SrcB bank.
 ```
+
+Quasar also has implied formats: there they are 8-bit format codes, read the same way, and each is the format of the unpack that last gave its bank to the Matrix Unit. The rules below for how they are written are Blackhole's.
 
 Matrix Unit (FPU) instructions read the implied format in place of the configured format when the corresponding `ThreadConfig.DISABLE_IMPLIED_SRCA_FMT_Base` (for `SrcA`) or `ThreadConfig.DISABLE_IMPLIED_SRCB_FMT_Base` (for `SrcB`) bit is `false`. This mechanism does not exist on Wormhole; the configured format is always used there.
 
