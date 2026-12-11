@@ -27,7 +27,7 @@ for (unsigned i = 0; i < 4; ++i) {
   }
   auto& ADC = ADCs[WhichADC].Packers.Channel[1];
   if (TTArchitecture == Blackhole && ConfigState.PCK0_ADDR_CTRL_ZW_REG_1_Wstride) {
-    UnsupportedFunctionality(); // No known usage
+    NonContractualBehavior(); // No known usage
   }
   uint32_t YZW_Addr = ConfigState.PCK0_ADDR_BASE_REG_1_Base
     + ADC.Y * ConfigState.PCK0_ADDR_CTRL_XY_REG_1_Ystride
