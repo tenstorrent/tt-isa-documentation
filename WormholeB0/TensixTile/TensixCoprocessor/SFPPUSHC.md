@@ -36,11 +36,25 @@ lanewise {
       FlagStack.Push({LaneFlags, UseLaneFlagsForLaneEnable});
     } else if (TTArchitecture == Wormhole) { // Reserved instruction modifiers
       NonContractualBehavior();
-      // Current silicon behavior (not architecturally guaranteed): nothing is pushed and
-      // FlagStack.Size() is unchanged, but the entry at index FlagStack.Size() % 8 is
-      // overwritten (the bottom entry if the stack is full; otherwise an entry above the top,
-      // which nothing reads before a push overwrites it again), and Mod1 == 13 also does
-      // LaneFlags = !LaneFlags.
+      // Current silicon behavior (not architecturally guaranteed): nothing is pushed and FlagStack.Size() is
+      // unchanged, but the entry at index FlagStack.Size() % 8 is overwritten (the bottom entry if the stack is full;
+      // otherwise an entry above the top, which nothing reads before a push overwrites it again).
+      FlagStackEntry Top = FlagStack.Top();
+      FlagStackEntry Written;
+      if (Mod1 == 13) {
+        Written.LaneFlags = !LaneFlags;
+      } else if (Mod1 == 14) {
+        Written.LaneFlags = true;
+      } else if (Mod1 == 15) {
+        Written.LaneFlags = false;
+      } else {
+        Written.LaneFlags = BooleanOp(Mod1, Top.LaneFlags, LaneFlags);
+      }
+      Written.UseLaneFlagsForLaneEnable = Mod1 >= 14 ? true : UseLaneFlagsForLaneEnable;
+      FlagStack.Entries[FlagStack.Size() % 8] = Written;
+      if (Mod1 == 13) {
+        LaneFlags = !LaneFlags;
+      }
     } else { // Blackhole
       // Replace or mutate top of stack.
       if (FlagStack.IsEmpty() || FlagStack.Size() > 8) {
