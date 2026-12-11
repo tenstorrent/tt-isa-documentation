@@ -4,6 +4,8 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
@@ -34,9 +36,13 @@ if (VD < 8 || VD == 16) {
             // Clear the sign bit, i.e. floating-point negation.
             x &= 0x7fffffffu;
           }
+        } else if (TTArchitecture == Quasar && x == 0x80000000u) {
+          // Two's complement integer negation would overflow; Quasar
+          // saturates -2147483648 to +2147483647.
+          x = 0x7fffffffu;
         } else {
-          // Two's complement integer negation, unless the input is
-          // -2147483648, in which case it remains as -2147483648.
+          // Two's complement integer negation. On Wormhole and Blackhole,
+          // -2147483648 remains as -2147483648.
           x = -x;
         }
       } else {
