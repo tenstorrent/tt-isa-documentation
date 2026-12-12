@@ -4,6 +4,8 @@
 
 This instruction is `NonContractualBehavior`; its only known usage is debug code that dumps `SrcB`.
 
+On Quasar, use of this instruction is `UnsupportedFunctionality`.
+
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
 ## Syntax

@@ -2,7 +2,7 @@
 
 **Summary:** This instruction is identical to [`MOVA2D`](MOVA2D.md), except that it doesn't _automatically_ wait for `SrcA[MatrixUnit.SrcABank].AllowedClient == MatrixUnit`.
 
-This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: its only known usage is debug code that dumps `SrcA`, and with implied data formats on Blackhole its format can come from `SFPU_DEST_FMT_Base` (see below).
+This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: its only known usage is debug code that dumps `SrcA`, and with implied data formats on Blackhole its format can come from `SFPU_DEST_FMT_Base` (see below). On Quasar too, use of this instruction is `UnsupportedFunctionality`.
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
