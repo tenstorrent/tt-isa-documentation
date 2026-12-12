@@ -387,9 +387,12 @@ if (BfpExpStream) {
     UnsupportedFunctionality();
   }
 }
+unsigned ExtraDatum = 0;
 if (IsUncompressed && DatumSizeBytes == 0.25 && (InputNumDatums & 1)) {
-  // BFP2a/BFP2 datums are unpacked in pairs, so an odd count also writes the position after the last datum.
-  UnsupportedFunctionality();
+  // BFP2a/BFP2 datums are unpacked in pairs, so an odd count also unpacks the next datum from L1 into the position
+  // after the last one.
+  NonContractualBehavior(); // No known usage
+  ExtraDatum = 1;
 }
 if (DiscontiguousInputRows && (UpsampleZeroes > 0 || !IsUncompressed)) {
   UndefinedBehavior();
@@ -545,7 +548,7 @@ if ((TTArchitecture == Blackhole) && !UnpackToDst && DatumSizeBytes == 1 && !IsB
 
 // Main unpack loop:
 unsigned X8BurstEnd = 0, X8BurstStartRow = 0;
-for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
+for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
   if ((X8BurstDrop || SrcBX8) && i == X8BurstEnd) {
     // Blackhole at x8 writes SrcA in bursts, each of 128 datums if it starts at an X that is a multiple of 128 with
     // a multiple of 128 datums left, else of 64.
