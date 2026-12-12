@@ -31,6 +31,7 @@ The "baby" RISCV cores implement 32-bit RISCV with some extensions:
   * `vcsr` CSR is not implemented (though `vxsat` and `vxrm` _are_, and contain the relevant bits)
   * The `vta` and `vma` bits of `vtype` are ignored (this is conformant, as execution always has semantics of "undisturbed")
   * No `vill` bit in `vtype`
+  * `vsetvli`, `vsetivli` and `vsetvl` with an SEW and LMUL for which the standard would set `vill` (SEW 64, an LMUL of `0b100`, or SEW 32 with an LMUL of 1/8) leave `vl` and `rd` holding `UnpredictableValue`; otherwise they set `vl` and `rd` to the smaller of AVL and VLMAX, with VLMAX computed for 16-byte vector registers
   * `vdiv` / `vdivu` / `vrem` / `vremu` are not implemented (i.e. no integer division / remainder)
   * `vfdiv` / `vfrdiv` / `vfsqrt` / `vfrsqrt7` / `vfrec7` are not implemented (i.e. no floating-point division / square root / reciprocal)
   * Floating-point vector instructions have the same caveats as their scalar equivalents regarding rounding, denormals, and [FMA semantics](../../../Miscellaneous/FMA/README.md).
