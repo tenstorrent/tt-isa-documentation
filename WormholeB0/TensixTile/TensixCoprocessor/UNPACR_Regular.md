@@ -245,7 +245,7 @@ if (IsUncompressed) {
 
 double InAddr_Datums = InAddr;
 double InAddr_Deltas;
-InAddr_Exponents += FirstDatum / 16.;
+InAddr_Exponents += (FirstDatum % 65536) / 16.;
 if (IsUncompressed) {
   InAddr_Datums += FirstDatum * DatumSizeBytes;
   InAddr_Deltas = 0; // Not used
@@ -382,6 +382,11 @@ if (BfpExpStream) {
   double Misalignment = InAddr_Datums - floor(InAddr_Datums / 16.) * 16.;
   if (Misalignment != 0 && ((FirstDatum % 16) != 0 || Misalignment + InputNumDatums * DatumSizeBytes > 16)) {
     UnsupportedFunctionality();
+  }
+  if (IsUncompressed && (FirstDatum % 65536) + InputNumDatums > 65536) {
+    // The datum index addressing the exponents is only 16 bits wide, and hardware sizes the exponent reads from the
+    // first and last datums' indices, so a run across a multiple of 65536 asks for far more exponents than it uses.
+    UndefinedBehavior(); // The unpacker can hang
   }
 } else if (IsBFPFormat(InDataFormat) && DatumSizeBytes < 1) {
   // With REG2_Force_shared_exp there is no exponent stream, but BFP4 and BFP2 datums still arrive in 16 byte
@@ -590,8 +595,8 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
     if (ConfigState.THCON_SEC[WhichUnpacker].REG2_Force_shared_exp) {
       ExpBits = ConfigState.UNP[WhichUnpacker].FORCED_SHARED_EXP_shared_exp;
     } else {
-      if (FirstDatum + i >= 65536) {
-        UnsupportedFunctionality(); // The datum index addressing the exponents is only 16 bits wide
+      if (FirstDatum + i > 65536) {
+        NonContractualBehavior(); // No known usage; the datum index addressing the exponents is only 16 bits wide
       }
       ExpBits = ReadL1Bytes(floor(InAddr_Exponents), 1);
       InAddr_Exponents += 1 / 16.;
