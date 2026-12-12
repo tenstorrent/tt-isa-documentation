@@ -165,9 +165,9 @@ if (IsUncompressed) {
   unsigned YPos;
   unsigned XEnd;
   if (!RowSearch) {
-    XPos = ADC_XY.X;
+    XPos = ADC_XY.X & 0x1fff;
     YPos = ADC_XY.Y & 0xff;
-    XEnd = ADCs[WhichADC].Unpacker[WhichUnpacker].Channel[1].X + 1;
+    XEnd = (ADCs[WhichADC].Unpacker[WhichUnpacker].Channel[1].X & 0x1fff) + 1;
   } else if (ConfigDescriptor.BlobsPerXYPlane) {
     uint4_t BlobsYStart[8];
     if (MultiContextMode && WhichUnpacker == 0) {
@@ -195,7 +195,12 @@ if (IsUncompressed) {
   // nibble offset held in a 14-bit field, i.e. 8192 bytes of datums.
   unsigned XLimit = 8192 / max(1., DatumSizeBytes);
   if ((XPos >= XLimit) || (XEnd > XLimit)) {
-    UnsupportedFunctionality(); // Hardware wraps around within the 14-bit field
+    if ((XEnd > XPos) && (XPos / XLimit != (XEnd - 1) / XLimit)) {
+      UndefinedBehavior(); // Across a multiple of XLimit, which can hang the unpacker
+    }
+    NonContractualBehavior(); // No known usage; the offset wraps around within the 14-bit field
+    XEnd -= XPos / XLimit * XLimit;
+    XPos %= XLimit;
   }
   if (XEnd < XPos) {
     UndefinedBehavior(); // Hardware searches for an end address that it has already passed
