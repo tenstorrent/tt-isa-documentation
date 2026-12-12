@@ -563,11 +563,12 @@ if (FlipSrc && !UnpackToDst && DatumSizeBytes >= 1 && InAddr_Datums != floor(InA
     }
   }
 }
-if ((TTArchitecture == Blackhole) && !UnpackToDst && DatumSizeBytes == 1 && !IsBFPFormat(InDataFormat)) {
+if ((TTArchitecture == Blackhole) && DatumSizeBytes == 1) {
   // Hardware bug: at x4 or x8 (x8 being the default for 8-bit input), a run that starts partway into a 16 byte
   // word of L1 and goes past the first 128 bytes from the start of that word can write some of its datums with
   // values left over in the unpacker by its earlier UNPACRs (their L1 data, possibly in another format) rather than
-  // the values in L1, and can shift where a later UNPACR, on the other unpacker, writes its datums.
+  // the values in L1 (for BFP formats, only the exponents), whether to SrcA, SrcB or Dst. To Dst it can also write
+  // a datum to the wrong row. It can also shift where a later UNPACR, on the other unpacker, writes its datums.
   uint32_t GroupThrottle = ConfigState.THCON_SEC[0].REG1_ovrd_default_throttle_mode ? ConfigState.THCON_SEC[WhichUnpacker].REG2_Throttle_mode : 3;
   uint32_t StartByte = InAddr_Datums - floor(InAddr_Datums / 16.) * 16.;
   if (GroupThrottle >= 2 && StartByte != 0 && StartByte + InputNumDatums > 128) {
