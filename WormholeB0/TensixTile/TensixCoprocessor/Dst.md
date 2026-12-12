@@ -12,11 +12,23 @@ In addition, each of the 1024 rows has 1 valid bit associated with it:
 bool DstRowValid[1024] = {true, ..., true};
 ```
 
+On Quasar, `Dst` is also two banks, 16-bit rows 0 through 511 (`Dst32b` rows 0 through 255) and 512 through 1023, and each keeps a record of the format of its last write:
+
+```c
+struct {
+  if (TTArchitecture == Quasar) {
+    uint8_t FormatRecord;
+  }
+} DstBanks[2];
+```
+
+The record is the 8-bit format code of the bank's last write by an unpack, a Matrix Unit (FPU) instruction or a Vector Unit (SFPU) store; which code each writes is not described here yet. The moves out of `Dst` read it ([`MOVD2B`](MOVD2B.md)).
+
 Note that the power-on reset state can result in reads of `UnpredictableValue()`. Software should scrub `Dst` at initialization time, preferably with an `SFPSTORE` of all 1024 rows to a known value, or minimally with a [`ZEROACC`](ZEROACC.md) of all rows to clear `DstRowValid` to `false`.
 
 Most of the time, `Dst16b[Row][Col]` is simple syntactic sugar for `DstBits[Adj16(Row)][Col]`.
 
-The same region of memory can instead be viewed as a 512x16 matrix of 32-bit data; reads from `Dst32b[Row][Col]` give `(DstBits[Adj32(Row)][Col] << 16) | DstBits[Adj32(Row) + 8][Col]`, and writes to `Dst32b[Row][Col]` perform the inverse unpacking and write to `DstBits[Adj32(Row)][Col]` and `DstBits[Adj32(Row) + 8][Col]`. At any given time, software is expected to be exclusively using `Dst16b` or exclusively using `Dst32b`; mixing and matching `Dst16b` and `Dst32b` is _possible_, but tends to require great care. When using `Dst32b`, `Row` remains a 10-bit index, though the mapping down to `Adj32(Row)` can only yield 512 distinct values.
+The same region of memory can instead be viewed as a 512x16 matrix of 32-bit data; reads from `Dst32b[Row][Col]` give `(DstBits[Adj32(Row)][Col] << 16) | DstBits[Adj32Low(Row)][Col]`, and writes to `Dst32b[Row][Col]` perform the inverse unpacking and write to `DstBits[Adj32(Row)][Col]` and `DstBits[Adj32Low(Row)][Col]`. At any given time, software is expected to be exclusively using `Dst16b` or exclusively using `Dst32b`; mixing and matching `Dst16b` and `Dst32b` is _possible_, but tends to require great care. When using `Dst32b`, `Row` remains a 10-bit index, though the mapping down to `Adj32(Row)` can only yield 512 distinct values.
 
 If bit 11 of `RISCV_DEBUG_REG_DBG_FEATURE_DISABLE` is set, then `Dst16b[Row][Col]` stops being syntactic sugar for `DstBits[Adj16(Row)][Col]`, and instead reads from `Dst16b[Row][Col]` give the high 16 bits of `Dst32b[Row][Col]`, and writes to `Dst16b[Row][Col]` write to the high 16 bits of `Dst32b[Row][Col]` (and also write an `UnpredictableValue()` to the low 16 bits). Use of this bit in software is `UnsupportedFunctionality` because the resulting `UnpredictableValue` semantics can lead to difficult-to-diagnose issues.
 
@@ -30,25 +42,37 @@ uint10_t Adj16(uint10_t r) {
 }
 
 uint10_t Adj32(uint10_t r) {
+  if (TTArchitecture == Quasar) {
+    return ((r & 0x100) << 1) | (r & 0xff);
+  }
   r = Adj16(r);
   if (TTArchitecture == Blackhole && Config.DEST_ACCESS_CFG_swizzle_32b) {
     r = (r & 0x3f3) ^ ((r & 0x018) >> 1) ^ ((r & 0x004) << 1);
   }
   return ((r & 0x1f8) << 1) | (r & 0x207);
 }
+
+uint10_t Adj32Low(uint10_t r) {
+  return Adj32(r) + (TTArchitecture == Quasar ? 256 : 8);
+}
 ```
 
-On Wormhole, `Adj16` is the identity. On Blackhole, note that `Config` in the above functions refers to Tensix backend configuration. In addition to their usage in these two functions, `Config.DEST_ACCESS_CFG_remap_addrs` and `Config.DEST_ACCESS_CFG_swizzle_32b` also affect how packers address `Dst`: a packer reads `Dst16b` and `Dst32b` rows through these functions too, `remap_addrs` sets the row spacing of [`PACR`](../../../BlackholeA0/TensixTile/TensixCoprocessor/PACR.md)'s strided reads, and a strided 32-bit read needs `swizzle_32b`. `Config.DEST_ACCESS_CFG_zeroacc_absolute_tile_mode` affects only [`ZEROACC`](ZEROACC.md).
+On Wormhole and Quasar, `Adj16` is the identity. On Quasar, a 32-bit row's high half is 16-bit row `Adj32(Row)` and its low half the 16-bit row 256 rows on, so `Dst32b` rows 0 through 255 use 16-bit rows 0 through 511 and rows 256 through 511 use rows 512 through 1023. On Blackhole, note that `Config` in the above functions refers to Tensix backend configuration. In addition to their usage in these two functions, `Config.DEST_ACCESS_CFG_remap_addrs` and `Config.DEST_ACCESS_CFG_swizzle_32b` also affect how packers address `Dst`: a packer reads `Dst16b` and `Dst32b` rows through these functions too, `remap_addrs` sets the row spacing of [`PACR`](../../../BlackholeA0/TensixTile/TensixCoprocessor/PACR.md)'s strided reads, and a strided 32-bit read needs `swizzle_32b`. `Config.DEST_ACCESS_CFG_zeroacc_absolute_tile_mode` affects only [`ZEROACC`](ZEROACC.md).
 
 Each of the valid bits is indexed by physical row, as the row would be placed without (on Blackhole) `DEST_ACCESS_CFG_swizzle_32b`: an access to `Dst32b[Row]` consults `DstRowValid[Adj32NoSwizzle(Row)]` (and does not consult `Adj32NoSwizzle(Row) + 8`), whereas an access to `Dst16b[Row]` consults `DstRowValid[Adj16(Row)]`. `Adj32NoSwizzle` is `Adj32` with its `swizzle_32b` step left out:
 ```c
 uint10_t Adj32NoSwizzle(uint10_t r) {
+  if (TTArchitecture == Quasar) {
+    return Adj32(r);
+  }
   r = Adj16(r);
   return ((r & 0x1f8) << 1) | (r & 0x207);
 }
 ```
 So on Blackhole, with `swizzle_32b` set, a `Dst32b` row's valid bit is not the valid bit of the 16-bit row that holds its high half; software that switches widths over data written with `swizzle_32b` set should not rely on rows that `ZEROACC` marked undefined in between.
 
+
+On Quasar, the Matrix Unit (its moves out of `Dst` included) reads every datum of a row whose valid bit is `false` as zero, unless `ALU_ACC_CTRL_Zero_Flag_disabled_dst` is set, when it reads the row's bits.
 
 Not every client consults them; [`ZEROACC`](ZEROACC.md) says how each reads an undefined row. In particular, `ZEROACC` doesn't give the Vector Unit (SFPU) zeros: [`SFPLOAD`](SFPLOAD.md) of an undefined row is `UndefinedBehavior`, so software that wants zeros in `Dst` for the Vector Unit to read must write them, e.g. with [`SFPSTORE`](SFPSTORE.md).
 
