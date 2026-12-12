@@ -39,6 +39,8 @@ struct Unpacker {
   uint6_t SrcRow[3] = {0, 0, 0};    // Indexed by thread
   uint2_t WriteThread = 0;          // Wormhole only
   uint4_t LastOutDataFormat = FP32; // Blackhole only; see "Implied data format" below
+  uint2_t SrcBGateQuarter = 0;      // Blackhole, Unpackers[1] only; see below
+  bool SrcBGateMoved = false;       // Blackhole, Unpackers[1] only; see below
   if (TTArchitecture == Quasar) {
     uint2_t MoveStride = 0;         // Used by Unpackers[0] only; see above
     uint2_t MoveHalf = 2;           // Used by Unpackers[0] only; see above
@@ -48,6 +50,10 @@ Unpacker Unpackers[2];
 ```
 
 When a bank is given to the Matrix Unit, by `UNPACR` with `FlipSrc`, by the set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP_SETDVALID.md) or by [`SETDVALID`](SETDVALID.md), the row pointer that goes back to `SRCA_SET_Base` or `SRCB_SET_Base` (times 16) is, on Wormhole, that of `WriteThread`, read from `WriteThread`'s `ThreadConfig`, whichever thread gives the bank. For `UNPACR` with `FlipSrc` that is the issuing thread; for `UNPACR_NOP` or `SETDVALID` issued by a thread other than the one that last unpacked, the issuing thread's own row pointer is left as it is. This matters only when a thread's `SRCA_SET_Base` or `SRCB_SET_Base` is nonzero. On Blackhole, a bank given by an [`UNPACR_NOP`](../../../BlackholeA0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) leaves every row pointer as it is.
+
+### Hardware bug: `SrcB` clock gating on Blackhole
+
+On Blackhole, each group of 16 rows of a `SrcB` bank is clock gated, and its clock runs for a write by unpacker 1 only when the unpacker says that group is being written. It names the group of the row the [`UNPACR`](UNPACR_Regular.md) asks for before the row pointer is added (group 0 only while `Unpackers[1].SrcBGateQuarter` is 0), and group `SrcBGateQuarter`; for the last write of an `UNPACR` with `Unpack_Src_Reg_Set_Upd` it names only group `SrcBGateQuarter`. `SrcBGateQuarter` is a count of its own that only `UNPACR` with `Unpack_Src_Reg_Set_Upd` changes: it steps as the row pointer does, and goes back to `SRCB_SET_Base` with `FlipSrc`. A bank given to the Matrix Unit without `Unpack_Src_Reg_Set_Upd` moves the row pointer back to `SRCB_SET_Base` times 16 but leaves `SrcBGateQuarter`. A new `SrcBGateQuarter` reaches the clock gating a few cycles late, so the first writes of the next `UNPACR` on unpacker 1 can go by the old one (`SrcBGateMoved`). A write whose group is not named is lost, unless that group's clock is still running from a recent write, so the functional model of `UNPACR` gives such writes an `UnpredictableValue`. With `SRCB_SET_Base` nonzero, writes can be lost even before the first bank is given to the Matrix Unit. A write lands for certain only with `SRCB_SET_Base` at 0, and when the row pointer and `SrcBGateQuarter` are both 0 and `Unpack_Src_Reg_Set_Upd` is clear, or when the row it asks for is below 16 and the row pointer is `SrcBGateQuarter` times 16, and in either case the previous `UNPACR` on unpacker 1 did not change `SrcBGateQuarter`. Software that leaves `Unpack_Src_Reg_Set_Upd` clear and `SRCB_SET_Base` at 0 never meets the bug.
 
 ### Hardware bug: giving `SrcA` to the Matrix Unit after an `UNPACR` to `Dst`
 

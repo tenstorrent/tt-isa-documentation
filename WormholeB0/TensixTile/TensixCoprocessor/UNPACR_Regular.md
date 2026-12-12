@@ -345,9 +345,6 @@ if ((OutAddr & 15) || ((WhichUnpacker == 0) && (OutAddr < 64))) {
 if (ConfigState.THCON_SEC[WhichUnpacker].Unpack_Src_Reg_Set_Upd) {
   NonContractualBehavior(); // No known usage
 }
-if ((TTArchitecture == Blackhole) && (WhichUnpacker == 1) && ConfigState.THCON_SEC[1].Unpack_Src_Reg_Set_Upd && OutAddr != 0) {
-  UnsupportedFunctionality(); // Hardware drops some of the writes to SrcB
-}
 
 uint4_t UpsampleZeroes = (1 << ConfigState.THCON_SEC[WhichUnpacker].REG2_Upsample_rate) - 1;
 bool UpsampleInterleave = ConfigState.THCON_SEC[WhichUnpacker].REG2_Upsample_and_interleave;
@@ -640,6 +637,10 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
         }
         unsigned BurstFirstRow = SrcBX8 ? X8BurstStartRow + 4
                                : SrcBBurstStartRow + (Row - SrcBBurstStartRow) / SrcBBurstRows * SrcBBurstRows;
+        // Hardware bug on Blackhole: the write can be lost to SrcB's clock gating (see SrcBGateQuarter in SrcASrcB.md)
+        bool MayBeLost = TTArchitecture == Blackhole && (CurrentUnpacker.SrcBGateMoved || ThreadConfig[CurrentThread].SRCB_SET_Base != 0
+          || ((ConfigState.THCON_SEC[1].Unpack_Src_Reg_Set_Upd || CurrentUnpacker.SrcRow[CurrentThread] != 0 || CurrentUnpacker.SrcBGateQuarter != 0)
+              && !(Row < 16 && CurrentUnpacker.SrcRow[CurrentThread] / 16 == CurrentUnpacker.SrcBGateQuarter)));
         Row += CurrentUnpacker.SrcRow[CurrentThread];
         BurstFirstRow += CurrentUnpacker.SrcRow[CurrentThread];
         if (Row >= 64) {
@@ -650,7 +651,7 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
           if (BurstFirstRow < 64) continue; // A burst that began below row 64 drops its datums past row 63
           Row &= 63; // One that began at row 64 or past wraps around
         }
-        SrcB[Bank][Row][Col] = Datum;
+        SrcB[Bank][Row][Col] = MayBeLost ? UnpredictableValue() : Datum;
       } else {
         while (SrcA[Bank].AllowedClient != SrcClient::Unpackers) {
           wait;
@@ -753,6 +754,14 @@ if (FlipSrc) {
   CurrentUnpacker.SrcRow[CurrentThread] = SrcRowBase;
 } else if (ConfigState.THCON_SEC[WhichUnpacker].Unpack_Src_Reg_Set_Upd) {
   CurrentUnpacker.SrcRow[CurrentThread] += 16 + SrcRowBase;
+}
+if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
+  uint2_t GateQuarter = CurrentUnpacker.SrcBGateQuarter;
+  if (ConfigState.THCON_SEC[1].Unpack_Src_Reg_Set_Upd) {
+    GateQuarter = FlipSrc ? SrcRowBase / 16 : GateQuarter + 1 + SrcRowBase / 16;
+  }
+  CurrentUnpacker.SrcBGateMoved = GateQuarter != CurrentUnpacker.SrcBGateQuarter;
+  CurrentUnpacker.SrcBGateQuarter = GateQuarter;
 }
 ```
 
