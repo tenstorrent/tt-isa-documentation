@@ -442,6 +442,8 @@ if (BfpExpStream && (DatumSizeBytes == 0.5) && (TTArchitecture == Wormhole ? Thr
 }
 uint32_t BurstDropRows = 0, BurstDropStartRow = 0; // The SrcA burst drop, if any (see the SrcA write below)
 bool X8BurstDrop = false; // Blackhole at x8: its own bursts (see the main loop)
+uint32_t SrcBBurstRows = 1, SrcBBurstStartRow = 0; // Blackhole SrcB's bursts, for its rows past 63 (see the SrcB write)
+bool SrcBX8 = false;
 if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (InputNumDatums > 16)) { // check for SrcA (and on Blackhole SrcB) burst drop cases
   // This logic is mildly simplified and conservative vs. exact (rather complex) silicon behavior
   uint32_t RowOffset = (WhichUnpacker == 0) ? 4 : 0;
@@ -460,6 +462,11 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
   uint32_t BurstRows = ThrottleBytes / (16 * DatumSizeBytes); // throughput / row_bytes
   BurstRows = std::max(BurstRows, 1u);
   BurstRows = std::min(BurstRows, 8u);
+  if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
+    SrcBBurstRows = BurstRows;
+    SrcBBurstStartRow = StartRow;
+    SrcBX8 = (ThrottleMode == 3);
+  }
   if (StartRow & (BurstRows - 1)) {
     if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
       NonContractualBehavior(); // No known usage; SrcB bursts drop nothing
@@ -533,7 +540,7 @@ if ((TTArchitecture == Blackhole) && !UnpackToDst && DatumSizeBytes == 1 && !IsB
 // Main unpack loop:
 unsigned X8BurstEnd = 0, X8BurstStartRow = 0;
 for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
-  if (X8BurstDrop && i == X8BurstEnd) {
+  if ((X8BurstDrop || SrcBX8) && i == X8BurstEnd) {
     // Blackhole at x8 writes SrcA in bursts, each of 128 datums if it starts at an X that is a multiple of 128 with
     // a multiple of 128 datums left, else of 64.
     X8BurstStartRow = OutAddr / 16 - 4;
@@ -600,8 +607,16 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
         while (SrcB[Bank].AllowedClient != SrcClient::Unpackers) {
           wait;
         }
+        unsigned BurstFirstRow = SrcBX8 ? X8BurstStartRow + 4
+                               : SrcBBurstStartRow + (Row - SrcBBurstStartRow) / SrcBBurstRows * SrcBBurstRows;
         Row += CurrentUnpacker.SrcRow[CurrentThread];
-        if (Row >= 64) UnsupportedFunctionality();
+        BurstFirstRow += CurrentUnpacker.SrcRow[CurrentThread];
+        if (Row >= 64) {
+          if (TTArchitecture == Wormhole) UnsupportedFunctionality();
+          NonContractualBehavior(); // No known usage
+          if (BurstFirstRow < 64) continue; // A burst that began below row 64 drops its datums past row 63
+          Row &= 63; // One that began at row 64 or past wraps around
+        }
         SrcB[Bank][Row][Col] = Datum;
       } else {
         while (SrcA[Bank].AllowedClient != SrcClient::Unpackers) {
