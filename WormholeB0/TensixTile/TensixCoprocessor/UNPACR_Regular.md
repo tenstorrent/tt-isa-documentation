@@ -460,7 +460,7 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
   if (StartRow & (BurstRows - 1)) {
     if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
       NonContractualBehavior(); // No known usage; SrcB bursts drop nothing
-    } else if (OutAddr >= 64 && (TTArchitecture == Wormhole || (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr && ThrottleMode != 3))) {
+    } else if (OutAddr >= 64 && (TTArchitecture == Wormhole || ThrottleMode != 3)) {
       // SrcA bursts span 16-row set boundaries and drop writes, as described at the SrcA write below
       NonContractualBehavior(); // No known usage
       BurstDropRows = BurstRows;
@@ -610,7 +610,11 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
               if (Row >= 64) UnsupportedFunctionality();
             }
           } else {
-            if (Row >= 16) UnsupportedFunctionality();
+            if (Row >= 16) {
+              if (TTArchitecture == Wormhole) UnsupportedFunctionality();
+              NonContractualBehavior(); // No known usage; the datum is not written
+              continue;
+            }
             Row += CurrentUnpacker.SrcRow[CurrentThread];
           }
           if (Transpose) {
