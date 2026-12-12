@@ -51,6 +51,8 @@ The baby RISCV cores recognize the following CSRs:
 A CSR instruction naming any other address, such as `mhpmcounter5` or `mhpmevent5`, does not raise an exception: reads
 return zero, and writes have no effect.
 
+Of the six CSR instructions, only `csrrs` with `rs1` of `x0` (as in the `csrr` pseudo-instruction) reads its CSR without writing it. Not strictly conformant: `csrrc` with `rs1` of `x0`, and `csrrsi` and `csrrci` with an immediate of zero, also write the CSR, with its value unchanged. This matters where a write has an effect beyond the value written: for example, any of them naming `vtype` also writes `vl`, as described in the table above.
+
 ## Performance counters
 
 `mcycle` increments every cycle, and `minstret` increments once per instruction retired. Both are 64 bits wide, and
