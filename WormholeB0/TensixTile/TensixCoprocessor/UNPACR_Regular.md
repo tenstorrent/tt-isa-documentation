@@ -510,7 +510,7 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
   }
   if (StartRow & (BurstRows - 1)) {
     if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
-      NonContractualBehavior(); // No known usage; SrcB bursts drop nothing
+      NonContractualBehavior(); // No known usage; SrcB bursts drop nothing, but can lose writes to clock gating (see the SrcB write)
     } else if (OutAddr >= 64) {
       // SrcA bursts span 16-row set boundaries and drop writes, as described at the SrcA write below
       NonContractualBehavior(); // No known usage
@@ -648,7 +648,7 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
         unsigned BurstFirstRow = SrcBX8 ? X8BurstStartRow + 4
                                : SrcBBurstStartRow + (Row - SrcBBurstStartRow) / SrcBBurstRows * SrcBBurstRows;
         // Hardware bug on Blackhole: the write can be lost to SrcB's clock gating (see SrcBGateQuarter in SrcASrcB.md)
-        bool MayBeLost = TTArchitecture == Blackhole && (CurrentUnpacker.SrcBGateMoved || ThreadConfig[CurrentThread].SRCB_SET_Base != 0
+        bool MayBeLost = TTArchitecture == Blackhole && (CurrentUnpacker.SrcBGateMoved || BurstFirstRow / 16 != Row / 16
           || ((ConfigState.THCON_SEC[1].Unpack_Src_Reg_Set_Upd || CurrentUnpacker.SrcRow[CurrentThread] != 0 || CurrentUnpacker.SrcBGateQuarter != 0)
               && !(Row < 16 && CurrentUnpacker.SrcRow[CurrentThread] / 16 == CurrentUnpacker.SrcBGateQuarter)));
         Row += CurrentUnpacker.SrcRow[CurrentThread];
