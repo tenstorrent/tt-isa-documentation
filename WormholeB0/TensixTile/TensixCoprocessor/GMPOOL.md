@@ -31,6 +31,8 @@ On Wormhole, there is also _partial_ support for `argmax` (Blackhole ignores `Ar
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
@@ -42,6 +44,17 @@ TT_GMPOOL(((/* bool */ FlipSrcB) << 1) +
             /* u10 */ DstRow)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_GMPOOL(((/* bool */ FlipSrcB) << 1) +
+            /* bool */ FlipSrcA,
+            true,
+            /* u3 */ AddrMod,
+            false,
+            /* u11 */ DstRow)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_GMPOOL.svg)
@@ -49,6 +62,8 @@ TT_GMPOOL(((/* bool */ FlipSrcB) << 1) +
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_GMPOOL_BH.svg)
+
+On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 17 through 15, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. Bit 19 must be `1`; clear, it is `UnsupportedFunctionality`. There is no `ArgMax`: bits 21, 20, 18, 14 and 11 are read by nothing, and setting any of them is `NonContractualBehavior`. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
 
 ## Functional model
 
@@ -61,8 +76,14 @@ while (SrcA[MatrixUnit.SrcABank].AllowedClient != MatrixUnit
 }
 ```
 
+On Quasar, it also waits for the data-valid condition of the `Dst` bank it writes, which is not described here.
+
 Once dispatched to the Matrix Unit (FPU):
 ```c
+if (TTArchitecture == Quasar) {
+  QuasarMaxPool(FlipSrcA, FlipSrcB, AddrMod, DstRow);
+  return;
+}
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 
@@ -345,5 +366,272 @@ int32_t AsComparable(Datum x) {
 bool KeepFirst(Datum a, Datum b) {
   // Whether a pairwise max keeps its first operand: when it is greater, or when it is equal and negative.
   return AsComparable(a) > AsComparable(b) || (AsComparable(a) == AsComparable(b) && a.Sign);
+}
+```
+
+## Quasar
+
+On Quasar, `GMPOOL` reduces the aligned 16x16 block of `SrcA` to one row by `max` along each column, and takes the `max` of that row with the top row of an aligned 8x16 block of `Dst`, writing the result there and zero to the other seven rows. There is no `ArgMax`. `SrcB` is read as on the other Quasar Matrix Unit instructions: row `i` of `SrcA` is paired with datum `i` of the top row of an aligned 8x16 block of `SrcB`, and software should hold `1.0` there (a pair whose `SrcB` datum is zero is left out). Any other `SrcB` datum scales the key of its `SrcA` datum by its exponent, which is `NonContractualBehavior`. The `max` compares sign-magnitude keys, so `-0` is below `+0`, and a NaN among the datums taken, or in `Dst`, gives the canonical NaN.
+
+```c
+// The comparison key of a pair: a sign, a 9-bit exponent and a 10-bit mantissa. The exponent is the
+// product exponent of the pair (QuasarProductExp), so with SrcB's 1.0 the SrcA datum's own exponent plus
+// the format's bias; FP16 keys keep its low six bits, BF16 keys only the mantissa's top seven bits.
+uint20_t QuasarMaxKeyOfPair(QuasarLaneControl c, bool Tf32, QuasarPair p) {
+  QuasarProductExponent e = QuasarProductExp(p.ExpA, p.ExpB, p.ExpZeroA, p.ExpZeroB, c.Exp8);
+  uint1_t Sign = p.ZeroA ? 0 : p.SignA;
+  uint10_t Man = p.ZeroA ? 0 : p.ManA;
+  uint9_t KeyExp = (Tf32 || c.Exp8) ? e.Code : e.Code & 0x3f;
+  uint10_t KeyMan = (Tf32 || !c.Exp8) ? Man : Man & 0x3f8;
+  return (Sign << 19) | (KeyExp << 10) | KeyMan;
+}
+
+// The key of the Dst datum: its exponent moved to the products' bias, mod 512, so with an FP32 Dst and
+// FP16 operands an exponent below 97 wraps to a large key. An exponent of 0 is a signed zero.
+uint20_t QuasarMaxKeyOfDst(QuasarLaneControl c, QuasarDst d) {
+  uint9_t Adj = c.Exp8 ? 127 : c.Fp32 ? 512 - 97 : 15;
+  uint9_t e = d.Exp + Adj;
+  return (d.Sign << 19) | (d.Exp == 0 ? 0 : (e << 10) | d.Man);
+}
+
+// The larger of two keys, in sign-magnitude order.
+uint20_t QuasarMaxKey(uint20_t x, uint20_t y) {
+  uint1_t SignX = x >> 19;
+  uint1_t SignY = y >> 19;
+  bool XMagGreater = (x & 0x7ffff) > (y & 0x7ffff);
+  bool XGreater = (SignX == 0 && SignY == 1) || (SignX == 0 && SignY == 0 && XMagGreater)
+               || (SignX == 1 && SignY == 1 && !XMagGreater);
+  return XGreater ? x : y;
+}
+
+// The result, in FP32 layout, from the winning key: its exponent moved back to the result's bias,
+// mod 256. An exponent of 0 (its low six bits for FP16 into a 16-bit Dst) gives a signed zero, the
+// infinity codes an infinity, and a NaN the canonical NaN.
+uint32_t QuasarMaxResult(QuasarLaneControl c, uint20_t k, bool NaN) {
+  uint1_t Sign = k >> 19;
+  uint9_t e = (k >> 10) & 0x1ff;
+  bool Fp16Into16b = !c.Exp8 && !c.Fp32;
+  bool Zero = Fp16Into16b ? (e & 0x3f) == 0 : e == 0;
+  uint9_t Adj = c.Exp8 ? 512 - 127 : c.Fp32 ? 97 : 512 - 15;
+  uint8_t ResultExp = e + Adj;
+  bool Inf = !Zero && ((!c.Exp8 && e == 0x3d) || e == 0x1fd);
+  uint19_t v;
+  if (NaN || e == 0x1ff) {
+    v = 0x3ffff;
+  } else if (Inf) {
+    v = (Sign << 18) | (0xff << 10);
+  } else if (Zero) {
+    v = Sign << 18;
+  } else {
+    v = (Sign << 18) | (ResultExp << 10) | (k & 0x3ff);
+  }
+  return v << 13;
+}
+
+// With INT8_math_enabled: the key of a pair taken is its SrcA datum's sign and ten-bit magnitude (with
+// SrcB's 1, {0, 1, 16}; a SrcB datum with a zero exponent leaves the pair out, any other acts as 1), and
+// the Dst datum's key its sign and the low 19 bits of its INT32 magnitude. The result is an INT32 of the
+// winner's sign and the low 13 bits of its magnitude.
+uint32_t QuasarMaxPoolDatumInt8(QuasarPair p[16], QuasarDst d) {
+  uint20_t Key = QuasarMaxKey(0xfffff, (d.Sign << 19) | ((d.Man & 0x3f) << 13) | d.Lo);
+  for (unsigned k = 0; k < 16; ++k) {
+    if (!p[k].ZeroB) {
+      if (p[k].ZeroA) {
+        Key = QuasarMaxKey(Key, 0);
+      } else {
+        if ((p[k].ExpA != 0 && p[k].ExpA != 16) || (p[k].ExpB != 0 && p[k].ExpB != 16)) {
+          UnsupportedFunctionality(); // Only the unpackers' and the moves' exponents are known
+        }
+        if (p[k].ExpB != 0) {
+          Key = QuasarMaxKey(Key, (p[k].SignA << 19) | p[k].ManA);
+        }
+      }
+    }
+  }
+  return ((Key >> 19) << 31) | (Key & 0x1fff);
+}
+
+// One output datum, in FP32 layout, from its column's 16 pairs (SrcA datum k with SrcB datum k) and
+// the Dst datum d. A pair is left out when its SrcB datum is zero-flagged, or, with its SrcA datum not
+// zero-flagged, when SrcB's exponent is 0 or all ones; a zero-flagged SrcA datum with an unflagged SrcB
+// datum takes part as +0. d is a NaN by its 10-bit mantissa, and by its low 13 bits too with LowBits
+// (MatrixUnit.Fp32LowBits).
+uint32_t QuasarMaxPoolDatum(QuasarLaneControl c, bool Tf32, QuasarPair p[16], QuasarDst d, bool LowBits) {
+  if (c.Int8) {
+    return QuasarMaxPoolDatumInt8(p, d);
+  }
+  uint8_t AllOnes = c.Exp8 ? 0xff : 0x1f;
+  uint8_t DstAllOnes = (c.Exp8 || c.Fp32) ? 0xff : 0x1f;
+  uint20_t Key = QuasarMaxKey(0xfffff, QuasarMaxKeyOfDst(c, d));
+  bool NaN = d.Exp == DstAllOnes && (d.Man != 0 || (LowBits && d.Lo != 0));
+  for (unsigned k = 0; k < 16; ++k) {
+    if (!p[k].ZeroB) {
+      if (p[k].ZeroA) {
+        Key = QuasarMaxKey(Key, 0);
+      } else if (p[k].ExpB != 0 && p[k].ExpB != AllOnes) {
+        NaN = NaN || (p[k].ExpA == AllOnes && p[k].ManA != 0);
+        Key = QuasarMaxKey(Key, QuasarMaxKeyOfPair(c, Tf32, p[k]));
+      }
+    }
+  }
+  return QuasarMaxResult(c, Key, NaN);
+}
+
+void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRow) {
+  if (TTArchitecture != Quasar) {
+    return; // Wormhole and Blackhole: the functional model above
+  }
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+
+  // Determine the data formats.
+  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
+    SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
+  }
+  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+  if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
+    SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
+  }
+  bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
+  bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
+  bool FlushSrcA = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
+  uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
+  if (ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en || ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
+    UnsupportedFunctionality();
+  }
+  if (SrcAFmt in {6, 7, 12, 13} || SrcBFmt in {6, 7, 12, 13}) {
+    UndefinedBehavior(); // Not a Quasar format
+  }
+  if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, FP32})
+   || SrcBFmt in {MXFP4_2x_A, MXFP4_2x_B}
+   || (SrcAFmt == FP32) != (SrcBFmt == FP32)
+   || INT8MathEnabled != (SrcAFmt in {INT8, UINT8})
+   || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})
+   || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
+   || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
+   || (DstRow >> 10)) {
+    UnsupportedFunctionality();
+  }
+  if (SrcB[MatrixUnit.SrcBBank].Packed) {
+    UndefinedBehavior(); // Reading whole datums from a bank of packed MXFP4_2x data
+  }
+  if (FlipSrcB && SrcB[MatrixUnit.SrcBBank ^ 1].Packed) {
+    UndefinedBehavior(); // Erratum TEN-4332: SrcB's signs and upper mantissas read wrong
+  }
+  if (SrcAFmt == FP32) {
+    // FP32 datums are taken as they are, with 8-bit exponents but the bias of 5-bit ones.
+    NonContractualBehavior();
+  }
+  if (INT8MathEnabled && FidelityPhase != 0) {
+    NonContractualBehavior(); // Computes what phase 0 does
+    FidelityPhase = 0;
+  }
+  QuasarLaneControl c = {true, false, SrcAFmt in {BF16, TF32}, Fp32Enabled, INT8MathEnabled, false, FidelityPhase, false};
+  // Dst: 32-bit rows with Fp32_enabled or INT8_math_enabled, else 16-bit cells whose three shared bits
+  // hold the exponent's top three bits (Exp8), the mantissa's low three (Man10), or the OR of both.
+  bool UseDst32b = Fp32Enabled || INT8MathEnabled;
+  bool Exp8 = SrcAFmt != FP16;
+  bool Man10 = SrcAFmt in {FP16, TF32, INT8, UINT8};
+
+  // Determine the rows.
+  if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
+    NonContractualBehavior(); // Past the end of Dst: the offset wraps
+  }
+  uint10_t Row = (DstRow & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+  Row += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+  Row ^= UseDst32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9);
+  if (UseDst32b && Row >= 512) {
+    UndefinedBehavior(); // Not a Dst32b row
+  }
+  uint1_t Bank = UseDst32b ? (Row >> 8) & 1 : Row >> 9;
+  Row &= 0x3f8;
+  uint6_t SrcARow = RWCs[CurrentThread].SrcA & 0x30;
+  uint6_t SrcBRow = RWCs[CurrentThread].SrcB & 0x38;
+
+  // SrcB should hold 0 or 1.0 (with INT8_math_enabled, the integer 1).
+  uint19_t One = INT8MathEnabled ? 0x110 : c.Exp8 ? 0x7f : 0x0f;
+  for (unsigned k = 0; k < 16; ++k) {
+    uint20_t B = SrcB[MatrixUnit.SrcBBank][SrcBRow][k];
+    if (!(SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcBRow][k] || (B & 0x3ffff) == 0 || (B & 0x7ffff) == One)) {
+      NonContractualBehavior(); // Scales the key of SrcA row k by the exponent of B
+    }
+  }
+
+  // Row 0 of the block, from its old value: a Dst row that DstRowValid marks undefined reads as minus
+  // infinity (with INT8_math_enabled, the INT32 -127 for INT8 and 0 for UINT8) unless
+  // Zero_Flag_disabled_dst is set.
+  for (unsigned j = 0; j < 16; ++j) {
+    QuasarPair p[16];
+    for (unsigned k = 0; k < 16; ++k) {
+      uint20_t A = SrcA[MatrixUnit.SrcABank][SrcARow + k][j];
+      bool AZero = FlushSrcA && SrcA[MatrixUnit.SrcABank].ZeroFlag[SrcARow + k][j];
+      uint20_t B = SrcB[MatrixUnit.SrcBBank][SrcBRow][k];
+      bool BZero = SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcBRow][k];
+      if (BZero && !FlushSrcA) {
+        UndefinedBehavior(); // The lanes get bits an earlier SrcB read left
+      }
+      p[k] = QuasarPairOf(c, A, AZero, B, BZero);
+    }
+    uint10_t HiRow = UseDst32b ? Adj32(Row) : Row;
+    uint16_t Hi = DstBits[HiRow][j];
+    uint16_t Lo = UseDst32b ? DstBits[Adj32Low(Row)][j] : 0;
+    if (!DstRowValid[HiRow] && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_dst) {
+      if (INT8MathEnabled) {
+        Hi = SrcAFmt == INT8 ? 0x8000 : 0;
+        Lo = SrcAFmt == INT8 ? 0x7f : 0;
+      } else {
+        Hi = (SrcAFmt == FP16 && !Fp32Enabled) ? 0x801f : 0x80ff;
+        Lo = 0;
+      }
+    }
+    QuasarDst d;
+    d.Sign = Hi >> 15;
+    d.Exp = UseDst32b ? Hi & 0xff : (Exp8 ? Hi & 0xe0 : 0) | (Hi & 0x1f);
+    d.Man = (((Hi >> 8) & 0x7f) << 3) | (UseDst32b ? Lo >> 13 : Man10 ? (Hi >> 5) & 7 : 0);
+    d.Lo = Lo & 0x1fff;
+    uint32_t v = QuasarMaxPoolDatum(c, SrcAFmt == TF32, p, d, MatrixUnit.Fp32LowBits);
+    if (UseDst32b) {
+      DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | ((v >> 23) & 0xff);
+      DstBits[Adj32Low(Row)][j] = v & 0xffff;
+    } else {
+      uint3_t Shared = (Exp8 ? (v >> 28) & 7 : 0) | (Man10 ? (v >> 13) & 7 : 0);
+      DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | (Shared << 5) | ((v >> 23) & 0x1f);
+    }
+  }
+
+  // Zero to the other seven rows, and mark all eight rows as valid.
+  for (unsigned i = 1; i < 8; ++i) {
+    for (unsigned j = 0; j < 16; ++j) {
+      DstBits[UseDst32b ? Adj32(Row + i) : Row + i][j] = 0;
+      if (UseDst32b) {
+        DstBits[Adj32Low(Row + i)][j] = 0;
+      }
+    }
+  }
+  for (unsigned i = 0; i < 8; ++i) {
+    DstRowValid[UseDst32b ? Adj32(Row + i) : Row + i] = true;
+  }
+
+  // Record the format the bank now holds: INT32 with INT8_math_enabled; with Fp32_enabled FP32 (none
+  // for FP32 Src formats); else FP16 or BF16 for those, none (0xff) for the rest.
+  DstBanks[Bank].FormatRecord = INT8MathEnabled ? INT32 : Fp32Enabled ? (SrcAFmt == FP32 ? 0xff : FP32) : (SrcAFmt in {FP16, BF16}) ? SrcAFmt : 0xff;
+
+  // Possibly flip source banks.
+  if (FlipSrcA) {
+    if (!ThreadConfig[CurrentThread].CLR_DVALID_SrcA_Disable) {
+      SrcA[MatrixUnit.SrcABank].AllowedClient = SrcClient::Unpackers;
+    }
+    MatrixUnit.SrcABank ^= 1;
+  }
+  if (FlipSrcB) {
+    if (!ThreadConfig[CurrentThread].CLR_DVALID_SrcB_Disable) {
+      SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
+    }
+    MatrixUnit.SrcBBank ^= 1;
+  }
+
+  // Advance the RWCs.
+  ApplyAddrMod(AddrMod);
 }
 ```
