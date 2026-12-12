@@ -555,18 +555,15 @@ if (FlipSrc && !UnpackToDst && DatumSizeBytes >= 1 && InAddr_Datums != floor(InA
     }
   }
 }
-bool StaleDatums = false;
 if ((TTArchitecture == Blackhole) && !UnpackToDst && DatumSizeBytes == 1 && !IsBFPFormat(InDataFormat)) {
   // Hardware bug: at x4 or x8 (x8 being the default for 8-bit input), a run that starts partway into a 16 byte
   // word of L1 and goes past the first 128 bytes from the start of that word can write some of its datums with
   // values left over in the unpacker by its earlier UNPACRs (their L1 data, possibly in another format) rather than
-  // the values in L1; not only the last one: an UNPACR of a single datum in between can leave them in place. Which
-  // datums and values depends on those UNPACRs; in practice only datums 128 or more bytes past the start of the
-  // first word are affected. Nothing else in SrcA, SrcB or L1 changes.
+  // the values in L1, and can shift where a later UNPACR, on the other unpacker, writes its datums.
   uint32_t GroupThrottle = ConfigState.THCON_SEC[0].REG1_ovrd_default_throttle_mode ? ConfigState.THCON_SEC[WhichUnpacker].REG2_Throttle_mode : 3;
   uint32_t StartByte = InAddr_Datums - floor(InAddr_Datums / 16.) * 16.;
   if (GroupThrottle >= 2 && StartByte != 0 && StartByte + InputNumDatums > 128) {
-    StaleDatums = true;
+    UndefinedBehavior();
   }
 }
 
@@ -617,9 +614,6 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
   uint32_t Datum = FormatConversion(InDataFormat, OutDataFormat, DatumBits, ExpBits, WhichUnpacker, UnpackToDst, Exponent4b, BFP4AtX4);
   if (AllDatumsAreZero) {
     Datum = 0;
-  }
-  if (StaleDatums) {
-    Datum = UnpredictableValue(); // Hardware bug; see StaleDatums above
   }
   if (UpsampleZeroes == 7) {
     Datum = UnpredictableValue(); // Upsample_rate 3: some datums land as other values (the zeroes land as stated)
