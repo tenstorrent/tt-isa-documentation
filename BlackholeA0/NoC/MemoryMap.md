@@ -17,6 +17,7 @@ The high-level contents at this address are:
 |---|---|---|---|
 |`NIU_BASE + 0x0000`|`0xFFB2_0000` to `0xFFB2_0043`|[NIU request initiator](#niu-request-initiators) #0|Read / write|
 |`NIU_BASE + 0x0044`|`0xFFB2_0044` to `0xFFB2_004B`|[NIU identification details](#niu-identification-details)|Read only|
+|`NIU_BASE + 0x0050`|`0xFFB2_0050` to `0xFFB2_005F`|[NIU error counters](#niu-error-counters)|Read only, or write only|
 |`NIU_BASE + 0x0060`|`0xFFB2_0060` to `0xFFB2_0063`|[Clear NIU transaction ID counters](../../WormholeB0/NoC/Counters.md#clear-niu-transaction-id-counters)|Write only|
 |`NIU_BASE + 0x0064`|`0xFFB2_0064` to `0xFFB2_006B`|[NIU request FIFO status](#niu-request-fifos)|Read only|
 |`NIU_BASE + 0x0100`|`0xFFB2_0100` to `0xFFB2_017F`|[NIU and NoC router configuration](#niu-and-noc-router-configuration)|Read / write|
@@ -226,6 +227,30 @@ Most NIUs within a given ASIC have distinct values for `NOC_ENDPOINT_ID`, and th
 
 > [!NOTE]
 > Wormhole had a unique `NOC_ENDPOINT_ID` value for every NIU within a given ASIC. Unfortunately, the same is not true for Blackhole: it sometimes reuses `NOC_ENDPOINT_ID` values: both PCIe tiles have the same ID, all DRAM tiles within the same group have the same ID, and many empty tiles have the same ID.
+
+## NIU Error Counters
+
+Request initiator #0 of each NIU also holds three error counters, and a register through which software can clear them or add to them. The other three request initiators have nothing at these offsets.
+
+|Name|Example Address|Software access|Contents|
+|---|---|---|---|
+|`NUM_MEM_PARITY_ERR`|`0xFFB2_0050`|Read only|Number of parity errors detected in the NIU's memories|
+|`NUM_HEADER_1B_ERR`|`0xFFB2_0054`|Read only|Number of single-bit errors in packet headers that the attached router's ports detected and corrected|
+|`NUM_HEADER_2B_ERR`|`0xFFB2_0058`|Read only|Number of double-bit errors in packet headers that the attached router's ports detected|
+|`ECC_CTRL`|`0xFFB2_005C`|Write only|Clears or increments the counters (see below); reads as zero|
+
+Each counter is 16 bits wide, with the high 16 bits of the register reading as zero, and is zero after reset. Writes to the counters are ignored. A write to `ECC_CTRL` does the following (errors that the hardware detects in the same cycle are counted as well):
+
+```c
+uint16_t ErrorCount[3]; // NUM_MEM_PARITY_ERR, NUM_HEADER_1B_ERR, NUM_HEADER_2B_ERR
+
+void WriteEccCtrl(uint32_t new_val) {
+  for (unsigned j = 0; j < 3; ++j) {
+    if (new_val.Bit[j]) ErrorCount[j] = 0;     // Clear
+    if (new_val.Bit[3 + j]) ErrorCount[j] += 1; // Count one forced error
+  }
+}
+```
 
 ## NIU and NoC Router Configuration
 
