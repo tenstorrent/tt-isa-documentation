@@ -156,6 +156,14 @@ bool IsNop(uint32_t Insn) {
 
 ## Configuration
 
+There is one instance of `MopCfg` per Tensix thread:
+
+```c
+uint32_t MopCfg[3][9]; // [Tensix thread][entry]; every entry is zero at reset
+```
+
+RISCV T<sub>i</sub>'s [soft reset](../SoftReset.md#riscv-soft-reset) also sets every entry of `MopCfg[i]` back to zero.
+
 Each instance of `MopCfg` is mapped into the address space of one RISCV core as if it were `uint32_t[9]`, starting at address `TENSIX_MOP_CFG_BASE`, though the address range is **write-only**: attempting to read it from RISCV triggers `UndefinedBehavior`. RISCV T0 gets `MopCfg` for Tensix thread T0, RISCV T1 gets `MopCfg` for Tensix thread T1, and RISCV T2 gets `MopCfg` for Tensix thread T2. As per the above functional model, the meaning of each entry in `MopCfg` varies based on which template a `MOP` instruction requests:
 ||Template 0 usage|Template 1 usage|
 |---|---|---|
