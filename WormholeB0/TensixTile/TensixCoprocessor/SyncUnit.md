@@ -1,6 +1,6 @@
 # Sync Unit
 
-The Sync Unit contains mutexes and semaphores to help coordinate the three Tensix threads. The instructions executed by the Sync Unit are:
+The Sync Unit contains mutexes and semaphores to help coordinate the three Tensix threads (four on Quasar). The instructions executed by the Sync Unit are:
 
 <table><thead><tr><th>Instruction(s)</th><th>Latency</th><th>Throughput</th></tr></thead>
 <tr><td><code><a href="ATGETM.md">ATGETM</a></code>, <code><a href="ATRELM.md">ATRELM</a></code></td><td>1 cycle</td><td>Issue up to three per cycle, provided they refer to different mutexes</td></tr>
@@ -46,8 +46,25 @@ Instruction descriptions assume the presence of the following global variable:
 struct {
   uint4_t Value = 0;
   uint4_t Max = 15;
-} Semaphores[8];
+  if (TTArchitecture == Quasar) {
+    bool Initialized = false; // Whether a SEMINIT has selected it since reset
+  }
+} Semaphores[TTArchitecture == Quasar ? 32 : 8];
 ```
+
+On Quasar, there are 32 semaphores, in four banks of eight: an instruction's `SemaphoreBank` and `SemaphoreMask` select semaphores `8 * SemaphoreBank + i` for each set bit `i` of the mask. Quasar also records semaphore errors, each one replacing the one before:
+
+```c
+struct {
+  if (TTArchitecture == Quasar) {
+    bool Valid = false;
+    uint3_t Kind;   // 1: SEMWAIT, 2: SEMPOST, 3: SEMGET of a semaphore not initialized; 4: post at Max; 5: get at 0
+    uint32_t Which; // The semaphores concerned, one bit each
+  }
+} SemaphoreError;
+```
+
+On Quasar, `SEMPOST` and `SEMGET` wait: the instruction waits at the Wait Gate, holding every later instruction of its thread, while any semaphore it selects is at or above its `Max` (`SEMPOST`) or at zero (`SEMGET`). Setting `CHICKEN_BITS.allow_unsafe_sempost_semget` to lift this is `UnsupportedFunctionality`.
 
 The [`SEMINIT`](SEMINIT.md), [`SEMPOST`](SEMPOST.md), and [`SEMGET`](SEMGET.md) instructions atomically manipulate the `Value` and `Max` fields of these semaphores, and then the [`SEMWAIT`](SEMWAIT.md) instruction can be used to wait based on either `Value == 0` or `Value >= Max`. Note that there are no combined wait-then-manipulate instructions. In addition to the Tensix instructions, RISCV T0 / T1 / T2 can query the value of any semaphore by using `lw` instructions against particular addresses, and can atomically increment or decrement any semaphore by using `sw` instructions against particular addresses. This provides a mechanism to synchronize Tensix execution with RISCV execution:
 * Tensix thread can issue `SEMWAIT`, which will prevent further execution of that Tensix thread until some RISCV performs an `sw` to atomically increment or decrement the semaphore being waited upon (or until some other Tensix thread performs an appropriate `SEMINIT`, `SEMPOST`, or `SEMGET` to modify the semaphore).

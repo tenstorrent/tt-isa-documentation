@@ -4,19 +4,47 @@
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
 TT_SEMINIT(/* u4 */ NewMax, /* u4 */ NewValue, /* u8 */ SemaphoreMask)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SEMINIT(/* u4 */ NewMax, /* u4 */ NewValue, /* u2 */ SemaphoreBank, /* u8 */ SemaphoreMask)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SEMINIT.svg)
 
+On Quasar, `SemaphoreMask` is bits 7 through 0, `SemaphoreBank` bits 9 and 8, `NewValue` bits 19 through 16 and `NewMax` bits 23 through 20. Setting any of bits 15 through 10 is `UnsupportedFunctionality`.
+
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar) {
+  uint32_t Selected = SemaphoreMask << (8 * SemaphoreBank);
+  if (NewValue > NewMax) {
+    NonContractualBehavior();
+    // Current silicon stores both as given, as below (not architecturally guaranteed)
+  }
+  for (unsigned i = 0; i < 32; ++i) {
+    if ((Selected >> i) & 1) {
+      Semaphores[i].Value = NewValue;
+      Semaphores[i].Max = NewMax;
+      Semaphores[i].Initialized = true;
+    }
+  }
+  if (SemaphoreError.Valid && SemaphoreError.Which == Selected) {
+    SemaphoreError.Valid = false;
+  }
+  return;
+}
 atomic {
   for (unsigned i = 0; i < 8; ++i) {
     if (SemaphoreMask.Bit[i]) {
@@ -32,6 +60,8 @@ atomic {
 ```
 
 ## Instruction scheduling
+
+On Quasar, the paragraph about a `SEMWAIT` still latched does not apply: there, an instruction that changes a semaphore its thread's latched `SEMWAIT` selects, the `SEMWAIT`'s block mask not including B1, is `UndefinedBehavior`.
 
 If the programmer intent is for the semaphore manipulation to happen after some earlier Tensix instruction has _finished_ execution, it may be necessary to insert a [`STALLWAIT`](STALLWAIT.md) instruction (with block bit B1) somewhere between that earlier instruction and the `SEMINIT` instruction.
 
