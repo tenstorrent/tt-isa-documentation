@@ -280,7 +280,8 @@ Each NIU has a handful of configuration registers in its memory map. Some of the
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
 |0|1|NIU clock gating enable; if set to `true`, the NIU's clock stops while the NIU is idle, and restarts when it has work to do|
-|1|11|Reserved; software should preserve the values of these bits when modifying other bits (their reset value makes `NIU_CFG_0` read `0x0000_0004` after reset)|
+|1|8|Reserved; software should preserve the values of these bits when modifying other bits (their reset value makes `NIU_CFG_0` read `0x0000_0004` after reset)|
+|9|3|Error signal enables, one per [NIU error counter](#niu-error-counters): bit 9 for `NUM_MEM_PARITY_ERR`, bit 10 for `NUM_HEADER_1B_ERR`, bit 11 for `NUM_HEADER_2B_ERR`. While a bit is set and its counter is non-zero, the NIU signals that kind of error to its tile; in a Tensix tile, the signal can raise [hardware IRQ 3](../TensixTile/PIC.md#hardware-irqs)|
 |12|1|Tile clock disable; if set to `true`, then the tile attached to the NIU will be disabled (firmware will set this to `true` for fused-off tiles); see [tile clock disable](#tile-clock-disable)|
 |13|1|Double store disable; has no effect in Tensix tiles and Ethernet tiles, but if set to `true` in other types of tile, the tile will ignore the `NOC_PACKET_TAG_HEADER_STORE` flag|
 |14|1|Coordinate translation enable; if set to `true`, various other registers [define a coordinate translation scheme](Coordinates.md#coordinate-translation)|

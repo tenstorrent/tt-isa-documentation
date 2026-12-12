@@ -52,6 +52,9 @@ Each hardware IRQ has a different way of clearing it, which will involve softwar
 > [!CAUTION]
 > An L1 error raises hardware IRQ 3, and is counted, only if it is in a different word from the last error logged. So when only double-bit errors raise IRQ 3, a double-bit error in a word that has already logged a single-bit error raises nothing and isn't counted, and the corruption goes unreported. Setting bit 20 of `RISCV_DEBUG_REG_ECC_CTRL` (`0xFFB1_21D0`) makes every L1 error of an enabled kind raise IRQ 3, wherever it is. It doesn't enable single-bit or double-bit errors by itself, and it doesn't change what is counted or logged, so that double-bit error still leaves the double-bit count as it was. The same bit also enables the NoC NIU error interrupts, which still need the NIU to enable those errors.
 
+> [!NOTE]
+> A NoC NIU error raises hardware IRQ 3 when the NIU's signal for it turns on: when one of the [NIU's error counters](../NoC/MemoryMap.md#niu-error-counters) becomes non-zero while its enable bit in [`NIU_CFG_0`](../NoC/MemoryMap.md#niu_cfg_0) is set (bits 9 to 11), or when that bit is set while the counter is already non-zero. Either of the tile's two NIUs can do this. Bits 21, 22 and 23 of `RISCV_DEBUG_REG_ECC_CTRL` enable the three kinds of NIU error (memory parity, single-bit header, double-bit header) for IRQ 3, and bit 20 enables all three. Further errors don't raise IRQ 3 again while the signal stays on, so a handler should clear the NIU's counter (through its `ECC_CTRL`) before it clears IRQ 3 by setting bit 5 of `RISCV_DEBUG_REG_ECC_CTRL`; IRQ 3 stays clear for as long as bit 5 is set. While bits 3:0 of `RISCV_DEBUG_REG_ECC_CTRL` are `4`, bits 0 to 2 of `RISCV_DEBUG_REG_ECC_STATUS` (`0xFFB1_21D4`) show the three signals (memory parity, single-bit header, double-bit header), each the OR of the two NIUs' signals.
+
 ## Memory Map
 
 |Name|Address|Software access|Purpose|
