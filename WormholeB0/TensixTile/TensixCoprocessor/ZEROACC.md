@@ -10,6 +10,8 @@
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
+This document also describes Quasar's syntax, encoding and functional model; the notes above on how each unit reads undefined rows describe Wormhole and Blackhole (for Quasar's Matrix Unit, see [`Dst`](Dst.md)). On Quasar, `ZEROACC` can also mark rows as defined (`Revert`), and its rows are in the Matrix Unit's `Dst` bank.
+
 ## Syntax
 
 ```c
@@ -31,6 +33,16 @@ TT_ZEROACC(/* u3 */ Mode,
            /* u10 */ Imm10)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_ZEROACC(/* u3 */ Mode,
+           /* bool */ UseDst32b,
+           /* bool */ Revert,
+           /* u3 */ AddrMod,
+           /* u14 */ Imm14)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_ZEROACC.svg)
@@ -39,6 +51,8 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, `UseDst32b` is no longer p
 
 ![](../../../Diagrams/Out/Bits32_ZEROACC_BH.svg)
 
+On Quasar, `Imm14` is bits 13 through 0, `AddrMod` bits 16 through 14, `Revert` bit 17, `UseDst32b` bit 18 and `Mode` bits 21 through 19.
+
 ## Functional model
 
 On Blackhole, `Revert` with the 16-row mode and `UseDst32b` set (and `DEST_ACCESS_CFG_zeroacc_absolute_tile_mode` clear) marks the face's rows as defined instead of undefined. Software can use it after an unpack of 32-bit data to `Dst`, to set valid bits that the unpack's own update may have lost to a `ZEROACC` in the same cycle (see [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md)). Every other use of `Revert` on Blackhole is `NonContractualBehavior`.
@@ -46,6 +60,54 @@ On Blackhole, `Revert` with the 16-row mode and `UseDst32b` set (and `DEST_ACCES
 On Blackhole, the 16-row mode's `Imm10` is relative to the half of `Dst` that the instruction addresses, unless `DEST_ACCESS_CFG_zeroacc_absolute_tile_mode` is set. Hardware picks the half using the row that the one-row mode would clear, i.e. `Imm10` plus `DEST_TARGET_REG_CFG_MATH_Offset` plus the `Dst` RWC plus `DEST_REGW_BASE_Base`, with `Imm10` added in as a row number even though this mode treats it as a face number; the upper half is rows 512 and up, or rows 256 and up with `UseDst32b`. Software double-buffering `Dst` normally keeps the base of the current half in `DEST_TARGET_REG_CFG_MATH_Offset`, so `Imm10` should then be the face number within that half. Note that the sum can reach the upper half even when `DEST_TARGET_REG_CFG_MATH_Offset` is in the lower half (e.g. `DEST_TARGET_REG_CFG_MATH_Offset == 496` and `Imm10 == 20`), and that an `Imm10` which already includes the half (e.g. 32 or more for the upper half of a 16-bit `Dst`) is out of bounds once the half is added again. On Wormhole, `Imm10` is always absolute.
 
 ```c
+if (TTArchitecture == Quasar) {
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  if (Mode >= 4) {
+    UndefinedBehavior();
+  }
+  // Revert marks the rows as defined instead of undefined.
+  bool Valid = Revert;
+  if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
+    NonContractualBehavior(); // Past the end of Dst: the offset wraps
+  }
+  // The row the instruction addresses, in the Matrix Unit's Dst bank.
+  uint10_t Row = (Imm14 & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+  Row += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+  Row ^= UseDst32b ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9);
+  if (Mode == ZEROACC_MODE_ONE_ROW) {
+    if (Imm14 >> 10) {
+      UnsupportedFunctionality(); // Bits this mode does not read
+    }
+    if (UseDst32b && Row >= 512) {
+      UndefinedBehavior(); // Not a Dst32b row
+    }
+    DstRowValid[UseDst32b ? Adj32(Row) : Row] = Valid;
+  } else if (Mode == ZEROACC_MODE_16_ROWS) {
+    if (Imm14 >> 6) {
+      UnsupportedFunctionality(); // Bits this mode does not read
+    }
+    // Face Imm14 of the 16-bit rows, relative to the half of Dst that Row is in (rows 512 and up, or
+    // 256 and up with UseDst32b) unless DEST_ACCESS_CFG_zeroacc_absolute_tile_mode is set.
+    bool Upper = UseDst32b ? Row >= 256 : Row >= 512;
+    uint6_t Face = Imm14 + ((Upper && !ConfigState.DEST_ACCESS_CFG_zeroacc_absolute_tile_mode) ? 32 : 0);
+    for (unsigned i = 0; i < 16; ++i) DstRowValid[Face * 16 + i] = Valid;
+  } else if (Mode == ZEROACC_MODE_HALF_OF_DST) {
+    if (Imm14 >> 1) {
+      UnsupportedFunctionality(); // Bits this mode does not read
+    }
+    for (unsigned i = 0; i < 512; ++i) DstRowValid[(Imm14 & 1) * 512 + i] = Valid;
+  } else {
+    if (Imm14) {
+      UnsupportedFunctionality(); // Bits this mode does not read
+    }
+    for (unsigned i = 0; i < 1024; ++i) DstRowValid[i] = Valid;
+  }
+  if (Mode == ZEROACC_MODE_ONE_ROW || Mode == ZEROACC_MODE_16_ROWS) {
+    ApplyAddrMod(AddrMod);
+  }
+  return;
+}
 if (TTArchitecture == Blackhole && Mode >= 4) {
   UndefinedBehavior();
 }
