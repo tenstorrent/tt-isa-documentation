@@ -168,7 +168,7 @@ For example, on Blackhole, a Tensix tile at (1, 2) sends a non-posted 2048-byte 
 
 ## Clear NIU transaction ID counters
 
-If software writes the value `new_val` to `NIU_BASE + 0x050` (on Blackhole, `NIU_BASE + 0x0060`), then the following happens:
+If software writes the value `new_val` to `NOC_CLEAR_OUTSTANDING_REQ_CNT` (`NIU_BASE + 0x050`; on Blackhole, `NIU_BASE + 0x0060`), then the following happens:
 ```c
 for (unsigned i = 0; i < 16; ++i) {
   if (new_val.Bit[i]) {
