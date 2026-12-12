@@ -2,7 +2,11 @@
 
 **Summary:** Move one row of datums from `SrcA` to `Dst`, or move an aligned block of eight rows of datums from `SrcA` to `Dst`. To bridge the gap between [`SrcA` data types](SrcASrcB.md#data-types) and [`Dst` data types](Dst.md#data-types), TF32 / BF16 in `SrcA` can be converted to FP32 in `Dst`, and any of BF16 / FP16 / Integer "8" in `SrcA` can be passed through unchanged to `Dst`. If used with care, software can also use a pair of `MOVA2D` instructions to lanewise combine two spans of 16-bit data in `SrcA` to form a single span of 32-bit data in `Dst`.
 
+On Quasar, one, four or eight rows can be moved, and the move records its format in the `Dst` bank it writes.
+
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -14,6 +18,16 @@ TT_MOVA2D(/* bool */ UseDst32bLo,
           /* u10 */ DstRow)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_MOVA2D(/* bool */ UseDst32bLo,
+          /* u6 */ SrcRow,
+          /* u3 */ AddrMod,
+          /* u2 */ Rows,
+          /* u11 */ DstRow)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_MOVA2D.svg)
@@ -21,6 +35,8 @@ TT_MOVA2D(/* bool */ UseDst32bLo,
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_MOVA2D_BH.svg)
+
+On Quasar, `DstRow` is bits 10 through 0, `Rows` bits 13 and 12, `AddrMod` bits 16 through 14, `SrcRow` bits 22 through 17 and `UseDst32bLo` bit 23; bit 11 is 0. `Rows` is 0 for one row, 1 for four rows and 2 for eight rows. Bit 10 of `DstRow` selects nothing (with the low six bits of `SrcRow` plus `RWCs[CurrentThread].SrcA`, only the low six bits select a `SrcA` row).
 
 ## Functional model
 
@@ -32,8 +48,107 @@ while (SrcA[MatrixUnit.SrcABank].AllowedClient != MatrixUnit) {
 }
 ```
 
+On Quasar, it also waits for the data-valid condition of the `Dst` bank it writes, which is not described here.
+
 Once dispatched to the Matrix Unit (FPU):
 ```c
+if (TTArchitecture == Quasar) {
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+
+  // Determine the data formats.
+  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
+    SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
+  }
+  bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
+  bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
+  uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
+  if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, INT16, MXFP4_2x_A, MXFP4_2x_B})
+   || (UseDst32bLo && !Fp32Enabled)
+   || ThreadConfig[CurrentThread].FP16A_FORCE_Enable
+   || FidelityPhase != 0
+   || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
+   || Rows == 3) {
+    UnsupportedFunctionality();
+  }
+  if (SrcAFmt in {MXFP4_2x_A, MXFP4_2x_B}) {
+    // Each cell moves as one datum, its bits 18 through 0 (the upper half's sign dropped), laid out as FP16
+    // for MXFP4_2x_A and BF16 for MXFP4_2x_B.
+    NonContractualBehavior();
+  }
+  // The layout of a 16-bit Dst cell (see below): whether its shared bits take the exponent's top three
+  // bits (Exp8) or the mantissa's low three (Man10), or the OR of both.
+  bool Exp8 = INT8MathEnabled || !(SrcAFmt in {FP16, MXFP4_2x_A});
+  bool Man10 = !INT8MathEnabled && (SrcAFmt in {FP16, MXFP4_2x_A, TF32, INT8, UINT8});
+
+  // Determine the rows. The Dst wait and the format record are for the bank of a 32-bit access under
+  // Fp32_enabled or INT8_math_enabled; the rows written are 32-bit rows under Fp32_enabled or for TF32.
+  unsigned NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
+  bool Wait32b = Fp32Enabled || INT8MathEnabled;
+  bool Wide = Fp32Enabled || SrcAFmt == TF32;
+  if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
+    NonContractualBehavior(); // Past the end of Dst: the offset wraps
+  }
+  uint10_t Base = (DstRow & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+  Base += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+  uint10_t Row = Base ^ (Wait32b ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9));
+  uint10_t WRow = Base ^ (Wide ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9));
+  uint6_t SrcARow = (SrcRow + RWCs[CurrentThread].SrcA) & 0x3f;
+  if (Wait32b && Row >= 512) {
+    UndefinedBehavior(); // Not a Dst32b row
+  }
+  uint1_t Bank = Wait32b ? (Row >> 8) & 1 : Row >> 9;
+  if ((Wide ? (WRow >> 8) & 1 : WRow >> 9) != Bank) {
+    UndefinedBehavior(); // The rows written leave the bank the move waits on
+  }
+  if (Wide && WRow >= 512) {
+    UndefinedBehavior(); // Not a Dst32b row
+  }
+  if ((Row & (NumRows - 1)) || (SrcARow & (NumRows - 1))) {
+    UnsupportedFunctionality(); // Misaligned
+  }
+
+  // Copy the rows: SrcA row SrcARow + i to Dst row WRow + i, a zero-flagged datum as +0. A 32-bit row
+  // gets the datum whole (a TF32 datum is then an exact FP32); a 16-bit row's cell gets the sign, the
+  // mantissa's top seven bits, the exponent's low five bits and three shared bits. A TF32 move without
+  // Fp32_enabled writes a 32-bit row all the same: its high half laid out as a 16-bit cell, and its
+  // low half the mantissa's low three bits at the top. With UseDst32bLo only the low half of the 32-bit
+  // row is written, and it gets the sign, the mantissa's top seven bits and the exponent.
+  for (unsigned i = 0; i < NumRows; ++i) {
+    for (unsigned Column = 0; Column < 16; ++Column) {
+      uint19_t Val = SrcA[MatrixUnit.SrcABank][SrcARow + i][Column] & 0x7ffff;
+      if (SrcA[MatrixUnit.SrcABank].ZeroFlag[SrcARow + i][Column] && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src) {
+        Val = 0;
+      }
+      uint1_t Sign = Val >> 18;
+      uint10_t Man = (Val >> 8) & 0x3ff;
+      uint8_t Exp = Val & 0xff;
+      uint3_t Shared = (Exp8 ? Exp >> 5 : 0) | (Man10 ? Man & 7 : 0);
+      uint10_t HiRow = Wide ? Adj32(WRow + i) : WRow + i;
+      if (UseDst32bLo) {
+        DstBits[Adj32Low(WRow + i)][Column] = (Sign << 15) | ((Man >> 3) << 8) | Exp;
+      } else if (Fp32Enabled) {
+        DstBits[HiRow][Column] = (Sign << 15) | ((Man >> 3) << 8) | Exp;
+        DstBits[Adj32Low(WRow + i)][Column] = (Man & 7) << 13;
+      } else if (Wide) {
+        DstBits[HiRow][Column] = (Sign << 15) | ((Man >> 3) << 8) | (Shared << 5) | (Exp & 0x1f);
+        DstBits[Adj32Low(WRow + i)][Column] = (Man & 7) << 13;
+      } else {
+        DstBits[HiRow][Column] = (Sign << 15) | ((Man >> 3) << 8) | (Shared << 5) | (Exp & 0x1f);
+      }
+      DstRowValid[HiRow] = true;
+    }
+  }
+
+  // Record the format the bank now holds: FP32 under Fp32_enabled, else FP16, BF16, INT8 and UINT8
+  // their own, any other format none (0xff).
+  DstBanks[Bank].FormatRecord = Fp32Enabled ? FP32 : (SrcAFmt in {FP16, BF16, INT8, UINT8}) ? SrcAFmt : 0xff;
+
+  // Advance the RWCs.
+  ApplyAddrMod(AddrMod);
+  return;
+}
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 
@@ -185,6 +300,10 @@ On Blackhole, `DstRowValid` is indexed as described in [`Dst.md` in the Blackhol
 On Blackhole, the data writes of that last kind of move are also clocked like a `Dst16b` access to `Row`: while the clock gaters of `Dst` are enabled (as they are from reset; see [`RISCV_DEBUG_REG_DEST_CG_CTRL`](../../../BlackholeA0/TensixTile/ClockGating.md#riscv_debug_reg_dest_cg_ctrl)), the move clocks the quarter of `Dst` that a `Dst16b` access to `Row` would write, so with `DEST_ACCESS_CFG` at zero its writes to `Dst32b` rows 128 and above are lost, unless that part of `Dst` happens to be clocked by another write at the time. This is `NonContractualBehavior` too.
 
 ## Instruction scheduling
+
+On Quasar, a `MOVA2D` right after an [`SFPSTORE`](SFPSTORE.md) of a `Dst` datum it writes, which the store holds back, or in the cycle right after an [`SFPLOADMACRO`](SFPLOADMACRO.md) whose scheduled store writes that datum, can leave either value: the datum is an `UnpredictableValue()`.
+
+The rest of this section describes Wormhole and Blackhole.
 
 If `MOVA2D` is used, then for the next three cycles, software should avoid reading from the region of `Dst` which was written to. To partially enforce this, if a thread presents an instruction from the following list (regardless of where in `Dst` it might access), hardware will automatically stall the thread for an appropriate number of cycles: `MOVD2A`, `MOVD2B`, `ELWMUL`, `MVMUL`, `DOTPV`, `GMPOOL`, `GAPOOL`, `MFCONV3S1`, `CONV3S1`, `MPOOL3S1`, `APOOL3S1`, `CONV3S2`, `MPOOL3S2`, `APOOL3S2`.
 
