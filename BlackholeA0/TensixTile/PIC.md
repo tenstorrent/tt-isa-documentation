@@ -10,11 +10,21 @@ The PIC (programmable interrupt controller) can:
 
 ## Software IRQs
 
-Each of the 32 software IRQs has a 32-bit MMIO register associated with it:
-* Writing a non-zero value to the register raises the IRQ.
-* Writing a zero value to the register clears the IRQ.
-* If the IRQ is raised, reading from the register returns the value from the most recent write (which will be non-zero), and atomically writes zero at the same time, thereby clearing the IRQ.
-* If the IRQ is cleared, reading from the register will return `0`.
+Each of the 32 software IRQs has a 32-bit MMIO register associated with it, `SW_INT[i]`, and software IRQ `i` is raised while `SW_INT[i]` is non-zero:
+
+```c
+uint32_t SW_INT[32]; // Initially zero
+
+void WriteSwInt(unsigned i, uint32_t Value) {
+  SW_INT[i] = Value; // A non-zero value raises the IRQ, zero clears it
+}
+
+uint32_t ReadSwInt(unsigned i) {
+  uint32_t Value = SW_INT[i];
+  SW_INT[i] = 0; // Atomically with the read, so the IRQ is cleared
+  return Value;
+}
+```
 
 Software can assign any purpose to the 32 software IRQs, and assign any meaning to the non-zero values. Alternatively, it can ignore the concept of interrupts entirely and instead use these MMIO addresses as atomic single-slot queues.
 
@@ -29,10 +39,7 @@ The four hardware IRQs are:
 |2|NoC #1 NIU when any `NIU_MST_REQS_OUTSTANDING_ID(i)` counter changes from positive to zero ([subject to appropriate NIU configuration](../NoC/Interrupts.md))|
 |3|The watchdog timer, when it hits zero or when software sets its soft interrupt bit, or the tile's ECC and parity checking, when it detects an error: a single-bit or double-bit error on any L1 access that reads the stored data (a read, partial write or atomic by a RISCV core, the Tensix coprocessor or the NoC, or the ECC scrubber's own accesses), a parity error in a RISCV core's local data memory or instruction memory, or a parity or ECC error in a NoC NIU (in all cases subject to appropriate configuration)|
 
-Each of these hardware IRQs has a 32-bit MMIO register associated with it:
-* Writing to the register has no effect.
-* If the IRQ is raised, reading from the register will return `1`.
-* If the IRQ is cleared, reading from the register will return `0`.
+Each of these hardware IRQs has a 32-bit MMIO register associated with it, `HW_INT[i]`: reading from it returns `1` while the IRQ is raised and `0` otherwise, and writes to it are ignored.
 
 Each hardware IRQ has a different way of clearing it, which will involve software addressing the underlying reason for the hardware IRQ having been raised.
 
