@@ -439,6 +439,7 @@ if (BfpExpStream && (DatumSizeBytes == 0.5) && (TTArchitecture == Wormhole ? Thr
   }
 }
 uint32_t BurstDropRows = 0, BurstDropStartRow = 0; // The SrcA burst drop, if any (see the SrcA write below)
+bool X8BurstDrop = false; // Blackhole INT8 at x8: its own bursts (see the main loop)
 if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (InputNumDatums > 16)) { // check for SrcA (and on Blackhole SrcB) burst drop cases
   // This logic is mildly simplified and conservative vs. exact (rather complex) silicon behavior
   uint32_t RowOffset = (WhichUnpacker == 0) ? 4 : 0;
@@ -460,11 +461,15 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
   if (StartRow & (BurstRows - 1)) {
     if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
       NonContractualBehavior(); // No known usage; SrcB bursts drop nothing
-    } else if (OutAddr >= 64 && (TTArchitecture == Wormhole || ThrottleMode != 3)) {
+    } else if (OutAddr >= 64 && (TTArchitecture == Wormhole || ThrottleMode != 3 || InDataFormat == INT8)) {
       // SrcA bursts span 16-row set boundaries and drop writes, as described at the SrcA write below
       NonContractualBehavior(); // No known usage
-      BurstDropRows = BurstRows;
-      BurstDropStartRow = StartRow;
+      if (ThrottleMode == 3) {
+        X8BurstDrop = true;
+      } else {
+        BurstDropRows = BurstRows;
+        BurstDropStartRow = StartRow;
+      }
     } else {
       UnsupportedFunctionality(); // Src bursts may span 16-row set boundaries and drop writes
       // Pseudocode below does not describe the exact burst drop behavior. Software must not
@@ -524,7 +529,15 @@ if ((TTArchitecture == Blackhole) && !UnpackToDst && DatumSizeBytes == 1 && !IsB
 }
 
 // Main unpack loop:
+unsigned X8BurstEnd = 0, X8BurstStartRow = 0;
 for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
+  if (X8BurstDrop && i == X8BurstEnd) {
+    // Blackhole INT8 at x8 writes SrcA in bursts, each of 128 datums if it starts at a 128 byte boundary of L1 with
+    // a multiple of 128 datums left, else of 64.
+    X8BurstStartRow = OutAddr / 16 - 4;
+    bool Full = InAddr_Datums == floor(InAddr_Datums / 128.) * 128. && (InputNumDatums - i) % 128 == 0;
+    X8BurstEnd = i + (Full ? 128 : 64);
+  }
   // Read a datum from L1:
   auto DatumBits = ReadL1Bytes(InAddr_Datums, DatumSizeBytes);
   InAddr_Datums += DatumSizeBytes;
@@ -603,6 +616,7 @@ for (unsigned i = 0; i < InputNumDatums && DecompressNumDatums; ) {
             unsigned BurstFirstRow = BurstDropStartRow + (Row - BurstDropStartRow) / BurstDropRows * BurstDropRows;
             if (BurstFirstRow / 16 != Row / 16) continue;
           }
+          if (X8BurstDrop && X8BurstStartRow / 16 != Row / 16) continue; // Burst began in a different group of 16 rows
           if (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
             if (TTArchitecture == Blackhole) { // allowed for BH fast tilize
               Row &= 63;
