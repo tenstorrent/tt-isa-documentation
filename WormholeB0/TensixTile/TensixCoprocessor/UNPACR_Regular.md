@@ -275,14 +275,19 @@ if (TTArchitecture == Blackhole) {
 
 bool DiscontiguousInputRows = ConfigState.THCON_SEC[WhichUnpacker].REG2_Tileize_mode;
 if (DiscontiguousInputRows) {
-  if (DatumSizeBytes < 1) {
-    UnsupportedFunctionality(); // BFP2(a) has no valid Throttle_mode with tileize; BFP4(a) addressing is incorrect
+  if (InDataFormat == BFP2 || InDataFormat == BFP2a) {
+    UndefinedBehavior(); // Tileize reads BFP2 at x4 (it is otherwise always read at x1), and some runs hang
   }
   RowStride = (ConfigState.THCON_SEC[WhichUnpacker].REG2_Shift_amount_cntx[0] <<  4)
             | (ConfigState.THCON_SEC[WhichUnpacker].REG2_Shift_amount_cntx[1] <<  8)
             | (ConfigState.THCON_SEC[WhichUnpacker].REG2_Shift_amount_cntx[2] << 12);
   // Note that each Shift_amount_cntx is a 4-bit field, so there's 12 bits of
   // precision here, and therefore the maximum RowStride is 65520 bytes.
+  if (DatumSizeBytes == 0.5) {
+    // BFP4 is read 64 bytes at a time, and each 64 bytes is four times RowStride after the previous
+    UnpackRowWidth = 128;
+    RowStride *= 4;
+  }
 } else {
   RowStride = DatumSizeBytes * UnpackRowWidth;
 }
@@ -428,7 +433,9 @@ uint2_t ThrottleMode = ConfigState.THCON_SEC[WhichUnpacker].REG2_Throttle_mode;
 bool BFP4AtX4 = (DatumSizeBytes == 0.5) &&
                 (ThrottleMode == 2 || ((TTArchitecture == Blackhole) &&
                                        !ConfigState.THCON_SEC[0].REG1_ovrd_default_throttle_mode));
-if ((TTArchitecture == Blackhole) &&
+if (DiscontiguousInputRows) {
+  BFP4AtX4 = (DatumSizeBytes == 0.5); // Tileize always runs at x4
+} else if ((TTArchitecture == Blackhole) &&
     floor((InAddr_Datums + InputNumDatums * DatumSizeBytes - 1) / 16.) - floor(InAddr_Datums / 16.) < 2) {
   BFP4AtX4 = false;
 }
@@ -441,7 +448,7 @@ if ((TTArchitecture == Blackhole) && ConfigState.THCON_SEC[0].REG1_ovrd_default_
   // and 32-bit input writes only half of its rows.
   UndefinedBehavior();
 }
-if (BfpExpStream && (DatumSizeBytes == 0.5) && (TTArchitecture == Wormhole ? ThrottleMode == 2 : (ThrottleMode >= 2 || !ConfigState.THCON_SEC[0].REG1_ovrd_default_throttle_mode))) {
+if (BfpExpStream && (DatumSizeBytes == 0.5) && (DiscontiguousInputRows || (TTArchitecture == Wormhole ? ThrottleMode == 2 : (ThrottleMode >= 2 || !ConfigState.THCON_SEC[0].REG1_ovrd_default_throttle_mode)))) {
   // At x4 (on Blackhole the default for BFP4a/BFP4), a run that starts partway into a group of 16 exponents
   // must end within that group; otherwise datums past the group boundary can get the wrong exponents, and
   // some such runs hang the unpacker or leave it in a state where later unpacks go wrong.
