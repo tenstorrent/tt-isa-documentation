@@ -20,7 +20,10 @@ The Replay Expander sits in the frontend of the Tensix coprocessor, after the MO
 
 ```c
 void ReplayExpander() {
-  Instruction ReplayBuffer[32] = {}; // This is per-thread state, as there's an expander per thread
+  // This is per-thread state, as there's an expander per thread. Blackhole sets every entry of ReplayBuffer to zero
+  // at reset; Wormhole does not reset them.
+  Instruction ReplayBuffer[32];
+  bool Recorded[32] = {}; // Whether each entry has been loaded since reset
   for (;;) {
     Instruction Insn = GetNextIncomingInstruction();
     if (Insn.Opcode != REPLAY) {
@@ -55,12 +58,16 @@ void ReplayExpander() {
           UndefinedBehavior(); // A REPLAY cannot be one of the instructions loaded
         }
         ReplayBuffer[(Index + i) % 32] = Loaded;
+        Recorded[(Index + i) % 32] = true;
         if (Insn.Exec) {
           Emit(Loaded);
         }
       }
     } else {
       for (unsigned i = 0; i < Count; ++i) {
+        if (!Recorded[(Index + i) % 32]) {
+          UndefinedBehavior(); // The entry holds zero (Blackhole), which is not an instruction, or an arbitrary value (Wormhole)
+        }
         Emit(ReplayBuffer[(Index + i) % 32]);
       }
     }
