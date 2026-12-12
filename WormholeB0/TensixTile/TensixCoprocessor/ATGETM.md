@@ -4,8 +4,10 @@
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
+This document also describes Quasar.
+
 > [!TIP]
-> Blackhole only has four mutexes per Tensix tile, whereas Wormhole has seven.
+> Blackhole only has four mutexes per Tensix tile, whereas Wormhole has seven and Quasar six.
 
 ## Syntax
 
@@ -17,11 +19,28 @@ TT_ATGETM(/* u16 */ Index)
 
 ![](../../../Diagrams/Out/Bits32_ATGETM.svg)
 
+On Quasar, setting any of bits 23 through 16 is `UnsupportedFunctionality`.
+
 ## Functional model
 
 This instruction will, if necessary, spend time waiting at the Wait Gate for the mutex to become available:
 
 ```c
+if (TTArchitecture == Quasar) {
+  if (Index >= 6) {
+    // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
+    UndefinedBehavior();
+  }
+  // Wait for the mutex to become available if it is held by some other thread.
+  while (Mutex[Index].Held && Mutex[Index].HeldBy != CurrentThread) {
+    wait;
+  }
+  // Then acquire it (if the current thread already holds it, it keeps it: one ATRELM still releases it)
+  Mutex[Index].Held = true;
+  Mutex[Index].HeldBy = CurrentThread;
+  return;
+}
+
 if (Index == 1 || Index > (TTArchitecture == Blackhole ? 4 : 7)) {
   // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
   UndefinedBehavior();
@@ -43,10 +62,10 @@ if (Mutex[Index].HeldBy == CurrentThread) {
 }
 ```
 
-Once the wait is complete, if the current thread already holds the mutex, or is the only thread trying to acquire the mutex, it proceeds to acquire it:
+On Wormhole and Blackhole, once the wait is complete, if the current thread already holds the mutex, or is the only thread trying to acquire the mutex, it proceeds to acquire it:
 
 ```c
 Mutex[Index].HeldBy = CurrentThread;
 ```
 
-If multiple threads are trying to acquire a mutex not held by anyone, then one thread is chosen to acquire the mutex, and the other threads continue waiting. Once the acquirer subsequently uses [`ATRELM`](ATRELM.md) to release the mutex, `ATRELM` hands it to a waiting thread in round-robin order, which ensures fairness.
+If multiple threads are trying to acquire a mutex not held by anyone, then one thread is chosen to acquire the mutex, and the other threads continue waiting. On Wormhole and Blackhole, once the acquirer subsequently uses [`ATRELM`](ATRELM.md) to release the mutex, `ATRELM` hands it to a waiting thread in round-robin order, which ensures fairness. On Quasar, `ATRELM` hands the mutex to no thread: it is released, and acquired as above.

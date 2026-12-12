@@ -21,7 +21,7 @@ The `ATGETM` instruction executes in a single cycle, but it cannot pass through 
 
 ## Mutexes
 
-There are seven mutexes on Wormhole (index 0, and then indices 2 through 7), and four on Blackhole (index 0, and then indices 2 through 4). Each mutex can be in one of four states:
+There are seven mutexes on Wormhole (index 0, and then indices 2 through 7), four on Blackhole (index 0, and then indices 2 through 4), and six on Quasar (indices 0 through 5). On Wormhole and Blackhole, each mutex can be in one of four states:
 * Not held by any thread
 * Held by Tensix T0
 * Held by Tensix T1
@@ -34,8 +34,13 @@ const uint2_t Nobody = 3; // Not a thread number: the mutex is not held
 
 struct {
   uint2_t HeldBy = Nobody; // The Tensix thread holding the mutex (0, 1 or 2), or Nobody
-} Mutex[8]; // Index 1 is not a mutex, nor (on Blackhole) are indices 5 to 7
+  if (TTArchitecture == Quasar) {
+    bool Held = false; // Whether thread HeldBy holds the mutex
+  }
+} Mutex[8]; // Index 1 is not a mutex, nor (on Blackhole) are indices 5 to 7, nor (on Quasar) are indices 6 and 7
 ```
+
+Quasar has four threads, so there `HeldBy` can name any of them, and `Held` says whether the mutex is held at all.
 
 The [`ATGETM`](ATGETM.md) and [`ATRELM`](ATRELM.md) instructions manipulate these mutexes: `ATGETM` is a combined wait and acquire of a single mutex, whereas `ATRELM` releases a mutex.
 

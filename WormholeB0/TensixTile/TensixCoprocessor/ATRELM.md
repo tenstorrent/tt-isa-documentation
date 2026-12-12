@@ -4,8 +4,10 @@
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
+This document also describes Quasar.
+
 > [!TIP]
-> Blackhole only has four mutexes per Tensix tile, whereas Wormhole has seven.
+> Blackhole only has four mutexes per Tensix tile, whereas Wormhole has seven and Quasar six.
 
 ## Syntax
 
@@ -17,11 +19,25 @@ TT_ATRELM(/* u16 */ Index)
 
 ![](../../../Diagrams/Out/Bits32_ATRELM.svg)
 
+On Quasar, setting any of bits 23 through 16 is `UnsupportedFunctionality`.
+
 ## Functional model
 
 This instruction will, if necessary, spend time waiting at the Wait Gate for a chance to release the mutex:
 
 ```c
+if (TTArchitecture == Quasar) {
+  if (Index >= 6) {
+    // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
+    UndefinedBehavior();
+  }
+  // Releases the mutex if the current thread holds it, else changes nothing
+  if (Mutex[Index].Held && Mutex[Index].HeldBy == CurrentThread) {
+    Mutex[Index].Held = false;
+  }
+  return;
+}
+
 if (Index == 1 || Index > (TTArchitecture == Blackhole ? 4 : 7)) {
   // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
   UndefinedBehavior();
@@ -33,7 +49,7 @@ if (maybe) wait;
 if (maybe) wait;
 ```
 
-Once the wait is complete, if the current thread already holds the mutex, it proceeds to release it:
+On Wormhole and Blackhole, once the wait is complete, if the current thread already holds the mutex, it proceeds to release it:
 
 ```c
 if (Mutex[Index].HeldBy == CurrentThread) {
