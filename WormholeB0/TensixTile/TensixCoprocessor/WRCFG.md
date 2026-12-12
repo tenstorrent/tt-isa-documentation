@@ -25,6 +25,9 @@ if (CfgIndex >= (CFG_STATE_SIZE*4)) {
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 
 if (Is128Bit) {
+  if ((CfgIndex & 3) || (InputReg & 3)) {
+    NonContractualBehavior(); // Current silicon ignores the low two bits of each (not architecturally guaranteed)
+  }
   memcpy(&Config[StateID][CfgIndex & ~3], &GPRs[CurrentThread][InputReg & ~3], 16);
 } else {
   Config[StateID][CfgIndex] = GPRs[CurrentThread][InputReg];
