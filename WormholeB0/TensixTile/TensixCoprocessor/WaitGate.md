@@ -26,7 +26,7 @@ struct {
 } WaitGate[TTArchitecture == Quasar ? 4 : 3]; // Indexed by thread
 ```
 
-On Quasar, `ConditionMask` holds every wait instruction's conditions in one set of 21: C0 the Scalar Unit, C1 to C3 unpackers 0 to 2, C4 and C5 packers 0 and 1 (C0 to C5 are the default set), and C7 and C8 `SEMWAIT`'s two semaphore conditions (`Value == 0` and `Value >= Max` of a semaphore `SemaphoreMask` selects), so a `SEMWAIT` latches its condition mask shifted left by 7.
+On Quasar, `ConditionMask` holds every wait instruction's conditions in one set of 21 ([`STALLWAIT`](STALLWAIT.md)'s Quasar condition table): C0 the Scalar Unit, C1 to C3 unpackers 0 to 2, C4 and C5 packers 0 and 1 (C0 to C5 are the default set), and C7 and C8 `SEMWAIT`'s two semaphore conditions (`Value == 0` and `Value >= Max` of a semaphore `SemaphoreMask` selects), so a `SEMWAIT` latches its condition mask shifted left by 7.
 
 Logic within the Wait Gate then inspects this state every cycle, where `Instruction` is the instruction wanting to pass through `WaitGate[CurrentThread]`:
 ```c
@@ -48,6 +48,19 @@ uint9_t BlockMaskBits(uint8_t Opcode) {
 }
 
 bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
+  if (TTArchitecture == Quasar) {
+    for (unsigned i = 0; i < 32; ++i) {
+      if (!Wait.SemaphoreMask.Bit[i]) continue;
+      if (Wait.ConditionMask.Bit[7] && Semaphores[i].Value == 0) return false;
+      if (Wait.ConditionMask.Bit[8] && Semaphores[i].Value >= Semaphores[i].Max) return false;
+    }
+    for (unsigned c = 0; c < 21; ++c) {
+      if (c == 7 || c == 8) continue;
+      // KeepWaiting(c) is row Cc of STALLWAIT's Quasar condition table.
+      if (Wait.ConditionMask.Bit[c] && KeepWaiting(c)) return false;
+    }
+    return true;
+  }
   if (Wait.Opcode == SEMWAIT) {
     for (unsigned i = 0; i < 8; ++i) {
       if (!Wait.SemaphoreMask.Bit[i]) continue;

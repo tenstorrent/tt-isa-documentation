@@ -2,17 +2,25 @@
 
 **Summary:** One or more assorted conditions are selected using a bitmask, and one or more blocked instructions are selected using another bitmask. The issuing thread can continue execution until one of the blocked instructions is reached, at which point execution of the thread is paused until all of the selected conditions are simultaneously met.
 
-A `BlockMask` or `ConditionMask` of zero is `NonContractualBehavior`; it has no known usage.
+On Wormhole and Blackhole, a `BlockMask` or `ConditionMask` of zero is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
+This document also describes Quasar.
+
 > [!TIP]
-> Blackhole renumbers the condition mask bits slightly as compared to Wormhole. Software is encouraged to use architecture-specific defines to abstract away the differences.
+> Blackhole renumbers the condition mask bits slightly as compared to Wormhole, and Quasar selects up to three conditions by index instead of by mask. Software is encouraged to use architecture-specific defines to abstract away the differences.
 
 ## Syntax
 
 ```c
 TT_STALLWAIT(/* u9 */ BlockMask, /* u15 */ ConditionMask)
+```
+
+On Quasar, the syntax is instead:
+
+```c
+TT_STALLWAIT(/* u9 */ BlockMask, /* u5 */ ConditionIndex2, /* u5 */ ConditionIndex1, /* u5 */ ConditionIndex0)
 ```
 
 ## Encoding
@@ -23,10 +31,27 @@ On Blackhole, `ConditionMask` is a `u13` rather than a `u15`, giving this encodi
 
 ![](../../../Diagrams/Out/Bits32_STALLWAIT_BH.svg)
 
+On Quasar, `ConditionIndex0` is bits 4 through 0, `ConditionIndex1` bits 9 through 5, `ConditionIndex2` bits 14 through 10 and `BlockMask` bits 23 through 15.
+
 ## Functional model
 
 The instruction is considered complete once the following happens:
 ```c
+if (TTArchitecture == Quasar) {
+  // First waits at the Wait Gate while the thread has a latched wait instruction
+  bool Reserved0 = QuasarIndexIsReserved(ConditionIndex0);
+  bool Reserved1 = QuasarIndexIsReserved(ConditionIndex1);
+  bool Reserved2 = QuasarIndexIsReserved(ConditionIndex2);
+  if (Reserved0 || Reserved1 || Reserved2) {
+    NonContractualBehavior(); // A reserved index selects nothing, as 0 does
+  }
+  uint21_t Selected = QuasarConditionOfIndex(ConditionIndex0) | QuasarConditionOfIndex(ConditionIndex1) | QuasarConditionOfIndex(ConditionIndex2);
+  WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
+  WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = Selected ? Selected : 0x3F;
+  WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
+  WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
+  return;
+}
 WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
 WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = ConditionMask ? ConditionMask : (TTArchitecture == Blackhole ? 0x0F : 0x7F);
 WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
@@ -45,9 +70,22 @@ if ((TTArchitecture == Blackhole) && (ConditionMask & (1u << 9))) {
 }
 ```
 
-The Wait Gate then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met; instructions it blocks can pass from the next cycle on (on Wormhole, the [Wait Gate](WaitGate.md)'s functional model has the details). The new latched wait instruction takes effect immediately, so the instruction immediately after `STALLWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
+Supporting definitions:
+```c
+bool QuasarIndexIsReserved(uint5_t Index) {
+  return Index >= 24 || (Index <= 11 && Index != 1 && (Index & 1));
+}
 
-If a thread presents a `STALLWAIT` instruction whilst it already has a latched wait instruction, then `STALLWAIT` does not execute until the previously latched wait instruction has been forgotten, so a `STALLWAIT` never replaces a latched wait instruction. Instructions after the `STALLWAIT` wait behind it. On Wormhole, [`SEMWAIT`](SEMWAIT.md) does _not_ behave this way; see its description for details. On Blackhole, [`SEMWAIT`](SEMWAIT.md) and [`STREAMWAIT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md) behave this way too, so a new wait instruction never replaces a latched one.
+uint21_t QuasarConditionOfIndex(uint5_t Index) {
+  if (Index == 0 || QuasarIndexIsReserved(Index)) return 0;
+  if (Index <= 12) return 1u << (Index >> 1); // 1 selects C0, 2 C1, 4 C2, 6 C3, 8 C4, 10 C5, 12 C6
+  return 1u << (Index - 4);                  // 13 selects C9, 14 C10, ... 23 C19
+}
+```
+
+The Wait Gate then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met; instructions it blocks can pass from the next cycle on (on Wormhole and Quasar, the [Wait Gate](WaitGate.md)'s functional model has the details). The new latched wait instruction takes effect immediately, so the instruction immediately after `STALLWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
+
+If a thread presents a `STALLWAIT` instruction whilst it already has a latched wait instruction, then `STALLWAIT` does not execute until the previously latched wait instruction has been forgotten, so a `STALLWAIT` never replaces a latched wait instruction. Instructions after the `STALLWAIT` wait behind it. On Wormhole, [`SEMWAIT`](SEMWAIT.md) does _not_ behave this way; see its description for details. On Blackhole and Quasar, [`SEMWAIT`](SEMWAIT.md) (and, on Blackhole, [`STREAMWAIT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md)) behave this way too, so a new wait instruction never replaces a latched one.
 
 ## Block mask
 
@@ -65,7 +103,7 @@ The block mask consists of nine bits, named B0 (least significant bit) through B
 |**B7**|Block thread from starting new [Configuration Unit](ConfigurationUnit.md) instructions|
 |**B8**|Block thread from starting new Vector Unit (SFPU) instructions|
 
-The exact set of instructions blocked from starting by each bit is:
+The exact set of instructions blocked from starting by each bit, on Wormhole and Blackhole, is:
 
 <table><thead><tr><th>Instruction</th><th>B0</th><th>B1</th><th>B2</th><th>B3</th><th>B4</th><th>B5</th><th>B6</th><th>B7</th><th>B8</th></tr></thead>
 <tr><th align="left"><code>ADDDMAREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
@@ -200,7 +238,7 @@ If multiple block bits are set in the block mask, then an instruction will be bl
 
 ## Condition mask
 
-The condition mask's bits are numbered differently on the two chips.
+The condition mask's bits are numbered differently on each chip.
 
 ### Wormhole
 
@@ -275,3 +313,40 @@ Condition C6 is `NonContractualBehavior` and condition C9 is `UnsupportedFunctio
 |**C10**|If a RISCV T core issues an `sw` against Tensix GPRs or Tensix Backend Configuration or TDMA-RISC, and then issues an `sw` for a `STALLWAIT` instruction with C10 set, any Tensix instructions blocked by that `STALLWAIT` are guaranteed to execute _after_ the original `sw` has been processed. Rarely needed, as Auto TTSync should handle all such cases.|
 |**C11**|The block mask should include bit B8 to prevent new instructions from this thread flowing into the Vector Unit (SFPU).|
 |**C12**|The block mask should include bit B7 to prevent new instructions from this thread flowing into the Configuration Unit. This won't prevent other threads from issuing new Configuration Unit instructions though, and those new instructions will cause this thread to continue to wait.|
+
+### Quasar
+
+On Quasar, the latched condition mask has 21 bits, C0 through C20, shared by every wait instruction ([`SEMWAIT`](SEMWAIT.md) latches C7 and C8, `WAIT_TILES` and `WAIT_FREE` C20). `STALLWAIT` sets the bits its three condition indices select (index 0 selects nothing; if none selects anything, C0 through C5):
+
+|Condition|Index|Keep on waiting and blocking if...|
+|---|---|---|
+|**C0**|1|The Scalar Unit (ThCon) still has work from the current thread.|
+|**C1**|2|The current thread has an instruction in any stage of Unpacker 0's pipeline.|
+|**C2**|4|The current thread has an instruction in any stage of Unpacker 1's pipeline.|
+|**C3**|6|The current thread has an instruction in any stage of Unpacker 2's pipeline.|
+|**C4**|8|The current thread has an instruction in any stage of Packer 0's pipeline.|
+|**C5**|10|The current thread has an instruction in any stage of Packer 1's pipeline.|
+|**C6**|12|The current thread has a Matrix Unit (FPU) instruction, or a `CLEARDVALID`, `INCRWC`, `SETRWC`, `ZEROACC` or `ZEROSRC`, in flight.|
+|**C7**|-|Any semaphore `SemaphoreMask` selects has `Value == 0` ([`SEMWAIT`](SEMWAIT.md) only).|
+|**C8**|-|Any semaphore `SemaphoreMask` selects has `Value >= Max` ([`SEMWAIT`](SEMWAIT.md) only).|
+|**C9**|13|`SrcA[Unpackers[0].SrcBank].AllowedClient != SrcClient::Unpackers`|
+|**C10**|14|`SrcB[Unpackers[1].SrcBank].AllowedClient != SrcClient::Unpackers`|
+|**C11**|15|The `SrcS` bank Unpacker 2 writes next still holds data not yet handed on (its data-valid bit is set).|
+|**C12**|16|The `SrcS` bank Packer 1 reads next has not yet been handed to it.|
+|**C13**|17|`SrcA[MatrixUnit.SrcABank].AllowedClient != SrcClient::MatrixUnit`|
+|**C14**|18|`SrcB[MatrixUnit.SrcBBank].AllowedClient != SrcClient::MatrixUnit`|
+|**C15**|19|The `SrcS` bank the Vector Unit (SFPU) reads next holds no data yet (its data-valid bit is clear).|
+|**C16**|20|Never: Quasar has no mover.|
+|**C17**|21|The RISCV T core associated with the current Tensix thread has a write-request against Tensix configuration that has been emitted from the RISCV core but not yet processed.|
+|**C18**|22|The current thread has issued a Vector Unit (SFPU) instruction since the Vector Unit was last idle. So an `SFPLOADMACRO` schedule still running counts for every thread that issued a Vector Unit instruction since then.|
+|**C19**|23|Any thread has an instruction in any stage of the Configuration Unit pipeline.|
+|**C20**|-|The tile counter's condition (`WAIT_TILES` and `WAIT_FREE` only).|
+
+Indices 3, 5, 7, 9, 11 and 24 through 31 are reserved: each selects nothing, as 0 does, and is `NonContractualBehavior`. C0 through C6, C17 and C18 are per thread; C9 through C15 and C19 are shared by all threads.
+
+||Notes|
+|---|---|
+|**C1 to C5**|The block mask should include bit B3 (or B0) for the unpackers, B2 (or B0) for the packers, to prevent new instructions from this thread flowing into them.|
+|**C6**|The block mask should include bit B6 to prevent new instructions from this thread flowing into the Matrix Unit (FPU).|
+|**C18**|The block mask should include bit B8 to prevent new instructions from this thread flowing into the Vector Unit (SFPU).|
+|**C19**|The block mask should include bit B7 to prevent new instructions from this thread flowing into the Configuration Unit. This won't prevent other threads from issuing new Configuration Unit instructions though, and those new instructions will cause this thread to continue to wait.|
