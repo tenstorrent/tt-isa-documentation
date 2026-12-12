@@ -55,9 +55,15 @@ Note that software is free to use the IRQ raising and clearing features of the P
 
 ### `PIC_STATUS`
 
-Reading from `PIC_STATUS` returns the bitmask of pending IRQs, and does not modify any state in any way.
+`PIC_STATUS` is the bitmask of pending IRQs. Reading it has no side effects, and writing to it atomically clears the written bits:
 
-Writing to `PIC_STATUS` will atomically clear the specified bits from the bitmask of pending IRQs. If an IRQ is not pending, then clearing it has no effect.
+```c
+uint19_t PIC_STATUS = 0; // Bits 19 - 31 read as zero
+
+void WritePicStatus(uint32_t Value) {
+  PIC_STATUS &= ~Value;
+}
+```
 
 It is expected that software will read from `PIC_STATUS`, and if the returned value is non-zero, write the value back to `PIC_STATUS` and then service all of the set bits.
 
@@ -69,9 +75,18 @@ If `PIC_STATUS` is zero, then reading from `PIC_NEXT_IRQ` will return zero. When
 
 ### `PIC_ENABLE`
 
-`PIC_ENABLE` is a bitmask of enabled IRQs. It is initially zero, and then software can set bits corresponding to the IRQs it cares about.
+`PIC_ENABLE` is the bitmask of enabled IRQs; software sets the bits of the IRQs it cares about. Writing to it also clears, from `PIC_STATUS`, every IRQ that the write disables:
 
-Writing to `PIC_ENABLE` also clears, from the bitmask of pending IRQs, every IRQ that the write disables. Such an IRQ becomes pending again only when its condition next transitions from `false` to `true` while it is enabled; enabling it again does not restore it.
+```c
+uint19_t PIC_ENABLE = 0; // Bits 19 - 31 of a write are ignored, and read as zero
+
+void WritePicEnable(uint32_t Value) {
+  PIC_ENABLE = Value;
+  PIC_STATUS &= PIC_ENABLE;
+}
+```
+
+An IRQ cleared this way becomes pending again only when its condition next transitions from `false` to `true` while it is enabled; enabling it again does not restore it.
 
 ### `PIC_CLKGT_EN`
 
