@@ -72,9 +72,14 @@ if (TTArchitecture == Quasar) {
   bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
   bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
   uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
+  if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
+    UnsupportedFunctionality();
+  }
+  if (SrcAFmt in {6, 7, 12, 13}) {
+    UndefinedBehavior(); // Not a Quasar format
+  }
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, INT16, MXFP4_2x_A, MXFP4_2x_B})
    || (UseDst32bLo && !Fp32Enabled)
-   || ThreadConfig[CurrentThread].FP16A_FORCE_Enable
    || FidelityPhase != 0
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
    || Rows == 3) {

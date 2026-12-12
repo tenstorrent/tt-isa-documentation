@@ -272,9 +272,13 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
   bool FlushSrcA = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
   uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
-  if (ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en
-   || ThreadConfig[CurrentThread].FP16A_FORCE_Enable
-   || !(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, FP32})
+  if (ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en || ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
+    UnsupportedFunctionality();
+  }
+  if (SrcAFmt in {6, 7, 12, 13} || SrcBFmt in {6, 7, 12, 13}) {
+    UndefinedBehavior(); // Not a Quasar format
+  }
+  if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, FP32})
    || SrcBFmt in {MXFP4_2x_A, MXFP4_2x_B}
    || (SrcAFmt == FP32) != (SrcBFmt == FP32)
    || INT8MathEnabled != (SrcAFmt in {INT8, UINT8})
@@ -283,9 +287,6 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
    || (DstRow >> 10)) {
     UnsupportedFunctionality();
-  }
-  if (SrcAFmt in {6, 7, 12, 13} || SrcBFmt in {6, 7, 12, 13}) {
-    UndefinedBehavior(); // Not a Quasar format
   }
   if (SrcB[MatrixUnit.SrcBBank].Packed) {
     UndefinedBehavior(); // Reading whole datums from a bank of packed MXFP4_2x data

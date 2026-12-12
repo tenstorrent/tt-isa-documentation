@@ -56,11 +56,16 @@ if (TTArchitecture == Quasar) {
   bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
   bool UseDst32b = Fp32Enabled || INT8MathEnabled;
   bool Packed = SrcAFmt in {MXFP4_2x_A, MXFP4_2x_B};
+  if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
+    UnsupportedFunctionality();
+  }
+  if (SrcAFmt in {6, 7, 12, 13}) {
+    UndefinedBehavior(); // Not a Quasar format
+  }
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, INT16, MXFP4_2x_A, MXFP4_2x_B})
    || (UseDst32bLo && !Fp32Enabled)
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || Rows == 3
-   || ThreadConfig[CurrentThread].FP16A_FORCE_Enable
    || (!Packed && Unpackers[0].MoveStride == 2)
    || (Packed && (Unpackers[0].MoveStride != 0 || Unpackers[0].MoveHalf == 2))) {
     UnsupportedFunctionality();
