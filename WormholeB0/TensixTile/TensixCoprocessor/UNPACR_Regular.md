@@ -57,10 +57,9 @@ if (MultiContextMode) {
   if (WhichContext >= 2) {
     if (WhichUnpacker == 0) {
       NonContractualBehavior(); // No known usage of contexts past 1
-    } else if (TTArchitecture == Wormhole) {
-      UndefinedBehavior(); // Can hang the unpacker
     } else {
-      UnsupportedFunctionality(); // No known usage of contexts past 1
+      // Unpacker 1 has no configuration past context 1: it reads compressed input from L1 address 0
+      UndefinedBehavior(); // Can hang the unpacker
     }
   }
   if (WhichADC == 3) UndefinedBehavior(); // There is no ADC 3: X, X end and Y come from counters that don't exist
