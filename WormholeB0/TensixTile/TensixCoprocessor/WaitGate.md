@@ -15,16 +15,18 @@ Most of these reasons are fairly self-explanatory, with the exception being [`ST
 struct LatchedWaitInstruction {
   uint8_t Opcode = NOP;   // STALLWAIT, SEMWAIT or (Blackhole) STREAMWAIT, or NOP when no wait is latched
   uint9_t BlockMask;
-  uint15_t ConditionMask; // On Blackhole, STALLWAIT's condition mask is 13 bits
-  uint8_t SemaphoreMask;  // SEMWAIT
+  uint_t<TTArchitecture == Quasar ? 21 : 15> ConditionMask; // On Blackhole, STALLWAIT's condition mask is 13 bits
+  uint_t<TTArchitecture == Quasar ? 32 : 8> SemaphoreMask;  // SEMWAIT
   uint32_t TargetValue;   // Blackhole STREAMWAIT
   uint2_t StreamSelect;   // Blackhole STREAMWAIT
 };
 
 struct {
   struct LatchedWaitInstruction LatchedWaitInstruction;
-} WaitGate[3]; // Indexed by thread
+} WaitGate[TTArchitecture == Quasar ? 4 : 3]; // Indexed by thread
 ```
+
+On Quasar, `ConditionMask` holds every wait instruction's conditions in one set of 21: C0 the Scalar Unit, C1 to C3 unpackers 0 to 2, C4 and C5 packers 0 and 1 (C0 to C5 are the default set), and C7 and C8 `SEMWAIT`'s two semaphore conditions (`Value == 0` and `Value >= Max` of a semaphore `SemaphoreMask` selects), so a `SEMWAIT` latches its condition mask shifted left by 7.
 
 Logic within the Wait Gate then inspects this state every cycle, where `Instruction` is the instruction wanting to pass through `WaitGate[CurrentThread]`:
 ```c

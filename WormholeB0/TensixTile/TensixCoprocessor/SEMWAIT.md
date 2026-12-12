@@ -4,20 +4,57 @@
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
 TT_SEMWAIT(/* u9 */ BlockMask, /* u8 */ SemaphoreMask, /* u2 */ ConditionMask)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SEMWAIT(/* u9 */ BlockMask, /* u2 */ ConditionMask, /* u2 */ SemaphoreBank, /* u8 */ SemaphoreMask)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SEMWAIT.svg)
+
+On Quasar, `SemaphoreMask` is bits 7 through 0, `SemaphoreBank` bits 9 and 8, `ConditionMask` bits 14 and 13 and `BlockMask` bits 23 through 15. Setting any of bits 12 through 10 is `UnsupportedFunctionality`.
 
 ## Functional model
 
 The instruction is considered complete once the following happens:
 ```c
+if (TTArchitecture == Quasar) {
+  // First waits at the Wait Gate while the thread has a latched wait instruction
+  uint32_t Selected = SemaphoreMask << (8 * SemaphoreBank);
+  uint32_t Uninitialized = 0;
+  for (unsigned i = 0; i < 32; ++i) {
+    if (((Selected >> i) & 1) && !Semaphores[i].Initialized) {
+      Uninitialized |= 1u << i;
+    }
+  }
+  if (Uninitialized != 0) {
+    SemaphoreError.Valid = true;
+    SemaphoreError.Kind = 1;
+    SemaphoreError.Which = Uninitialized;
+  }
+  if (ConditionMask) {
+    WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = SEMWAIT;
+    WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = ConditionMask << 7;
+  } else {
+    NonContractualBehavior();
+    // Current silicon waits as STALLWAIT with no conditions selected does (not architecturally guaranteed)
+    WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
+    WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = 0x3F;
+  }
+  WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = Selected;
+  WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
+  return;
+}
 if (ConditionMask) {
   WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = SEMWAIT;
   WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = ConditionMask;
@@ -34,7 +71,7 @@ WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask
 
 The Wait Gate then evaluates the latched wait instruction every cycle, forgetting it once its conditions are met; instructions it blocks can pass from the next cycle on (on Wormhole, the [Wait Gate](WaitGate.md)'s functional model has the details). The new latched wait instruction takes effect immediately, so the instruction immediately after `SEMWAIT` is always subject to the block mask for at least one cycle, even if the condition(s) are met immediately.
 
-On Wormhole, a `SEMWAIT` (one with `ConditionMask` of zero included) can replace a latched wait instruction; see "Block mask" below. On Blackhole, if a thread presents a `SEMWAIT` instruction whilst it already has a latched wait instruction, then `SEMWAIT` does not execute until the previously latched wait instruction has been forgotten. This applies equally to [`STALLWAIT`](STALLWAIT.md), `SEMWAIT`, and [`STREAMWAIT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md), so on Blackhole a new wait instruction never replaces a latched wait instruction. Instructions after the new wait instruction wait behind it.
+On Wormhole, a `SEMWAIT` (one with `ConditionMask` of zero included) can replace a latched wait instruction; see "Block mask" below. On Blackhole and Quasar, if a thread presents a `SEMWAIT` instruction whilst it already has a latched wait instruction, then `SEMWAIT` does not execute until the previously latched wait instruction has been forgotten. This applies equally to [`STALLWAIT`](STALLWAIT.md), `SEMWAIT`, and [`STREAMWAIT`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md), so on Blackhole and Quasar a new wait instruction never replaces a latched wait instruction. Instructions after the new wait instruction wait behind it.
 
 ## Block mask
 
