@@ -73,7 +73,7 @@ if (TTArchitecture == Quasar) {
   }
   uint10_t Row = (DstRow & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
   Row += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
-  Row ^= UseDst32b ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9);
+  Row ^= UseDst32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9);
   uint6_t SrcARow = (SrcRow + RWCs[CurrentThread].SrcA) & 0x3f;
   if ((Row & (NumRows - 1)) || (SrcARow & (NumRows - 1))) {
     UnsupportedFunctionality(); // Misaligned

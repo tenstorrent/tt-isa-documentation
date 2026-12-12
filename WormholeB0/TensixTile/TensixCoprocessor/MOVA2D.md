@@ -92,8 +92,8 @@ if (TTArchitecture == Quasar) {
   }
   uint10_t Base = (DstRow & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
   Base += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
-  uint10_t Row = Base ^ (Wait32b ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9));
-  uint10_t WRow = Base ^ (Wide ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9));
+  uint10_t Row = Base ^ (Wait32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9));
+  uint10_t WRow = Base ^ (Wide ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9));
   uint6_t SrcARow = (SrcRow + RWCs[CurrentThread].SrcA) & 0x3f;
   if (Wait32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row

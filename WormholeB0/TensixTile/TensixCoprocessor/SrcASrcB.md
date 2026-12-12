@@ -28,9 +28,6 @@ struct {
   uint1_t SrcABank = 0;
   uint1_t SrcBBank = 0;
   uint6_t LastSrcARowAddr; // Wormhole only; see SHIFTXA
-  if (TTArchitecture == Quasar) {
-    uint1_t DstBank = 0; // The Dst bank (Dst.md) the Matrix Unit's row addresses select, XORed into the row
-  }
 } MatrixUnit;
 
 struct Unpacker {

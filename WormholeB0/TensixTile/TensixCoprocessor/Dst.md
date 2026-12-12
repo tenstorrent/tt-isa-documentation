@@ -12,17 +12,38 @@ In addition, each of the 1024 rows has 1 valid bit associated with it:
 bool DstRowValid[1024] = {true, ..., true};
 ```
 
-On Quasar, `Dst` is also two banks, 16-bit rows 0 through 511 (`Dst32b` rows 0 through 255) and 512 through 1023, and each keeps a record of the format of its last write:
+On Quasar, `Dst` is also two banks, 16-bit rows 0 through 511 (`Dst32b` rows 0 through 255) and 512 through 1023. Each keeps a record of the format of its last write and four data-valid bits, and each of the four units that access `Dst` (its clients) has a bank pointer:
 
 ```c
 struct {
   if (TTArchitecture == Quasar) {
     uint8_t FormatRecord;
+    uint4_t DataValid = 0;
   }
 } DstBanks[2];
+
+struct {
+  if (TTArchitecture == Quasar) {
+    uint1_t Bank = 0;
+  }
+} DstClients[4]; // 0: unpacks to Dst, 1: Matrix Unit (FPU), 2: Vector Unit (SFPU), 3: packers
 ```
 
 The record is the 8-bit format code of the bank's last write by an unpack, a Matrix Unit (FPU) instruction or a Vector Unit (SFPU) store; which code each writes is not described here yet. The moves out of `Dst` read it ([`MOVD2B`](MOVD2B.md)).
+
+A client's `Dst` row addresses select a bank by its `Bank`, XORed into the row (bit 9, or bit 8 for a 32-bit access). Each client has a control register, `UNPACK_TO_DEST_DVALID_CTRL`, `MATH_DEST_DVALID_CTRL`, `SFPU_DEST_DVALID_CTRL` and `PACK_DEST_DVALID_CTRL` for clients 0 through 3, with fields `wait_mask`, `wait_polarity`, `toggle_mask` and `disable_auto_bank_id_toggle`. A client's access waits until the bank it addresses has `(DataValid & wait_mask) == (wait_polarity & wait_mask)`. A "last" of client `c` on bank `b` (an access so marked, or [`CLEARDVALID`](CLEARDVALID.md)'s `DestPulseLast`) does:
+
+```c
+void DstLast(unsigned c, unsigned b, uint4_t ToggleMask, bool NoAutoToggle) {
+  // Quasar only. ToggleMask and NoAutoToggle are client c's toggle_mask and disable_auto_bank_id_toggle.
+  if (TTArchitecture == Quasar) {
+    DstBanks[b].DataValid ^= ToggleMask;
+    if (!NoAutoToggle && ToggleMask != 0) {
+      DstClients[c].Bank ^= 1;
+    }
+  }
+}
+```
 
 Note that the power-on reset state can result in reads of `UnpredictableValue()`. Software should scrub `Dst` at initialization time, preferably with an `SFPSTORE` of all 1024 rows to a known value, or minimally with a [`ZEROACC`](ZEROACC.md) of all rows to clear `DstRowValid` to `false`.
 

@@ -97,8 +97,8 @@ if (TTArchitecture == Quasar) {
   }
   uint10_t Base = (DstRow & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
   Base += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
-  uint10_t Row = Base ^ (Wait32b ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9));
-  uint10_t WRow = Base ^ (SrcBFmt == TF32 ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9));
+  uint10_t Row = Base ^ (Wait32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9));
+  uint10_t WRow = Base ^ (SrcBFmt == TF32 ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9));
   uint6_t SrcBRow = (SrcRow + RWCs[CurrentThread].SrcB) & 0x3f;
   // With four or eight rows and bit 0 of Row set, SrcB row SrcBRow goes to every row moved.
   bool RowBroadcast = NumRows > 1 && (Row & 1);

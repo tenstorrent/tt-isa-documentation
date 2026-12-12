@@ -74,7 +74,7 @@ if (TTArchitecture == Quasar) {
   // The row the instruction addresses, in the Matrix Unit's Dst bank.
   uint10_t Row = (Imm14 & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
   Row += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
-  Row ^= UseDst32b ? (MatrixUnit.DstBank << 8) : (MatrixUnit.DstBank << 9);
+  Row ^= UseDst32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9);
   if (Mode == ZEROACC_MODE_ONE_ROW) {
     if (Imm14 >> 10) {
       UnsupportedFunctionality(); // Bits this mode does not read
