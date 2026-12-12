@@ -8,6 +8,8 @@ See also [`SETDVALID`](SETDVALID.md). It is also possible to use [`SETRWC`](SETR
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
+This document also describes Quasar. On Quasar, `CLEARDVALID` can also act on `Dst`'s data-valid bits and bank pointers (see [`Dst`](Dst.md)), and on `SrcS`, which is not described here.
+
 ## Syntax
 
 ```c
@@ -17,13 +19,77 @@ TT_CLEARDVALID(((/* bool */ FlipSrcB) << 1) +
                  /* bool */ Reset)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_CLEARDVALID(((/* bool */ FlipSrcB) << 1) +
+                 /* bool */ FlipSrcA,
+                 /* u2 */ ClearSrcS,
+                 /* u4 */ DestDvalidReset,
+                 /* u4 */ DestClientBankReset,
+                 /* u4 */ DestPulseLast,
+               ((/* bool */ KeepReadingSameSrc) << 1) +
+                 /* bool */ Reset)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_CLEARDVALID.svg)
 
+On Quasar, `Reset` is bit 0, `KeepReadingSameSrc` bit 1, `DestPulseLast` bits 5 through 2, `DestClientBankReset` bits 9 through 6, `DestDvalidReset` bits 13 through 10, `ClearSrcS` bits 21 and 20, `FlipSrcA` bit 22 and `FlipSrcB` bit 23; bits 19 through 14 are 0.
+
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar) {
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  if (Reset) {
+    UnsupportedFunctionality();
+  }
+  // ClearSrcS acts on SrcS, which is not described here.
+
+  // A "last" of each client DestPulseLast names, on the bank its pointer names (Dst.md), then the
+  // data-valid bits DestDvalidReset names cleared in both banks, then the bank pointers
+  // DestClientBankReset names set to bank 0.
+  for (unsigned c = 0; c < 4; ++c) {
+    if ((DestPulseLast >> c) & 1) {
+      uint4_t ToggleMask = c == 0 ? ConfigState.UNPACK_TO_DEST_DVALID_CTRL_toggle_mask
+                         : c == 1 ? ConfigState.MATH_DEST_DVALID_CTRL_toggle_mask
+                         : c == 2 ? ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask
+                         : ConfigState.PACK_DEST_DVALID_CTRL_toggle_mask;
+      bool NoAutoToggle = c == 0 ? ConfigState.UNPACK_TO_DEST_DVALID_CTRL_disable_auto_bank_id_toggle
+                        : c == 1 ? ConfigState.MATH_DEST_DVALID_CTRL_disable_auto_bank_id_toggle
+                        : c == 2 ? ConfigState.SFPU_DEST_DVALID_CTRL_disable_auto_bank_id_toggle
+                        : ConfigState.PACK_DEST_DVALID_CTRL_disable_auto_bank_id_toggle;
+      DstLast(c, DstClients[c].Bank, ToggleMask, NoAutoToggle);
+    }
+  }
+  for (unsigned b = 0; b < 2; ++b) {
+    DstBanks[b].DataValid &= ~DestDvalidReset;
+  }
+  for (unsigned Client = 0; Client < 4; ++Client) {
+    if ((DestClientBankReset >> Client) & 1) {
+      DstClients[Client].Bank = 0;
+    }
+  }
+
+  // Give SrcA and/or SrcB banks back to the Unpackers, as on Wormhole and Blackhole. Giving back a
+  // bank the Matrix Unit does not hold is not described here.
+  if (FlipSrcA) {
+    SrcA[MatrixUnit.SrcABank].AllowedClient = SrcClient::Unpackers;
+    if (!KeepReadingSameSrc) {
+      MatrixUnit.SrcABank ^= 1;
+    }
+  }
+  if (FlipSrcB) {
+    SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
+    if (!KeepReadingSameSrc) {
+      MatrixUnit.SrcBBank ^= 1;
+    }
+  }
+  return;
+}
 if (Reset) {
   UnsupportedFunctionality(); // Reset is unsafe and drops SrcA/B banks: see https://github.com/tenstorrent/tt-metal/issues/22383
   MatrixUnit.SrcABank = 0;
@@ -53,6 +119,9 @@ if (Reset) {
 ```
 
 ## Ordering after an `UNPACR` that gives the same bank
+
+This section describes Wormhole and Blackhole.
+
 
 `CLEARDVALID` does not wait for anything: it acts on `MatrixUnit.SrcABank` / `MatrixUnit.SrcBBank` as soon as the Matrix Unit (FPU) executes it, whoever owns that bank. On Blackhole, if the issuing thread has just given that bank to the Matrix Unit (FPU) with an [`UNPACR`](UNPACR_Regular.md) with `FlipSrc` or with [`UNPACR_NOP`](UNPACR_NOP.md), `CLEARDVALID` can execute before the Unpacker has finished and given the bank over. The bank is then still the Unpackers', so `CLEARDVALID` leaves it as it is but still moves `MatrixUnit.SrcABank` / `MatrixUnit.SrcBBank` past it, and when the hand-over then lands the bank belongs to the Matrix Unit (FPU) out of turn: from then on the Matrix Unit (FPU) and the Unpackers use the two banks out of step, and later Matrix Unit (FPU) instructions can read stale data. The flip bits of [`SETRWC`](SETRWC.md) behave the same way.
 
