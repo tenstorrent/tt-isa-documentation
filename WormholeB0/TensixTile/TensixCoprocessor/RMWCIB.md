@@ -4,6 +4,8 @@
 
 **Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
 
+This document also describes Quasar. On Quasar, there is a single configuration state, so `RMWCIB` always writes `Config[0]`.
+
 ## Syntax
 
 ```c
@@ -15,9 +17,18 @@ TT_RMWCIB3(/* u8 */ Mask, /* u8 */ NewValue, /* u8 */ Index4)
 
 Note that `/* u2 */ Index1` is specified as the digit at the end of the instruction name.
 
+On Quasar, the syntax is instead the following, again with `Index1` the digit in the instruction name, and `Index4` either `Index4Low` (first form) or `256 + Index4Low` (second form):
+
+```c
+TT_RMWCIB0(/* u8 */ Index4Low, /* u8 */ Mask, /* u8 */ NewValue)
+TT_RMWCIB0_BUT_ALIAS_BIT_8_OF_CFG_REG_ADDR_WITH_LSB_OF_OPCODE(/* u8 */ Index4Low, /* u8 */ Mask, /* u8 */ NewValue)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_RMWCIB.svg)
+
+On Quasar, the encoding differs: `NewValue` is bits 7 through 0, `Mask` bits 15 through 8 and `Index4Low` bits 23 through 16, and the opcode in bits 31 through 24 is `0xB2 + 2 * Index1`, plus 1 for the second form (whose opcode's lowest bit is bit 8 of `Index4`).
 
 ## Functional model
 
@@ -27,17 +38,25 @@ if (Index4 >= (CFG_STATE_SIZE*4)) {
   return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }
 
-uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
-uint8_t* CfgAddress = (uint8_t*)&Config[StateID][Index4] + Index1;
+uint1_t StateID = 0; // Quasar has a single configuration state
+if (TTArchitecture <= Blackhole) {
+  StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
+}
+// Byte Index1 of the word
+uint32_t Shift = Index1 * 8;
+uint32_t Mask32 = Mask;
+uint32_t NewValue32 = NewValue;
 atomic {
-  uint8_t OldValue = *CfgAddress;
-  *CfgAddress = (NewValue & Mask) | (OldValue & ~Mask);
+  uint32_t OldValue = Config[StateID][Index4];
+  Config[StateID][Index4] = ((NewValue32 & Mask32) << Shift) | (OldValue & ~(Mask32 << Shift));
 }
 ```
 
 Note that `Index4` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, though be aware that the `// Registers for THREAD` section of `cfg_defines.h` is for indexing into `ThreadConfig` rather than `Config` (see [`SETC16`](SETC16.md) for that).
 
 ## Instruction scheduling
+
+This section describes Wormhole and Blackhole.
 
 On Wormhole, a Matrix Unit (FPU) instruction reads `ALU_ACC_CTRL_Zero_Flag_disabled_src` when it starts executing, not when it is issued, so if it is still waiting behind earlier Matrix Unit work, an `RMWCIB` of the flag issued after it can change how it treats `SrcA` and `SrcB` datums whose exponent is zero. To change the flag without affecting instructions already issued, first use `STALLWAIT` with block B7 and conditions C7 and C14. The instruction right after the `RMWCIB` uses the new value.
 
@@ -48,5 +67,7 @@ On Blackhole, Matrix Unit (FPU) instructions take `ALU_ACC_CTRL_Zero_Flag_disabl
 The same holds for `ALU_FORMAT_SPEC_REG0_SrcA` (used when `DISABLE_IMPLIED_SRCA_FMT` is set) and `ALU_ACC_CTRL_Fp32_enabled`, which software changes with `RMWCIB` between `MOVD2B` / `MOVB2D` / `MOVA2D` instructions to move the high and low halves of 32-bit `Dst` datums separately: each instruction uses the values written before it in the thread's instruction stream.
 
 ## Performance
+
+This section describes Wormhole and Blackhole.
 
 This instruction executes in a single cycle, though if the Configuration Unit is busy with other instructions, it might have to wait at the Wait Gate until the Configuration Unit can accept it.

@@ -4,6 +4,8 @@
 
 **Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
 
+This document also describes Quasar. On Quasar, there is a single configuration state, so `RDCFG` always reads `Config[0]`.
+
 ## Syntax
 
 ```c
@@ -17,7 +19,10 @@ TT_RDCFG(/* u6 */ ResultReg, /* u11 */ CfgIndex)
 ## Functional model
 
 ```c
-uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
+uint1_t StateID = 0; // Quasar has a single configuration state
+if (TTArchitecture <= Blackhole) {
+  StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
+}
 if (CfgIndex >= (CFG_STATE_SIZE*4)) {
   NonContractualBehavior();
   if (TTArchitecture == Blackhole) {
@@ -37,6 +42,8 @@ Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in 
 
 ## Performance
 
+This section describes Wormhole and Blackhole.
+
 This instruction requires at least two cycles to execute, and then additional cycles if there is contention for GPR writes.
 
 On Wormhole, the issuing thread is blocked for the entire duration, though there is pipelining within the Configuration Unit allowing _other_ threads to start other Configuration Unit instructions during `RDCFG`'s subsequent cycles.
@@ -50,3 +57,5 @@ On Wormhole, due to a hardware bug, if multiple threads issue `RDCFG` instructio
 On Blackhole, software must ensure that the instruction(s) immediately after `RDCFG` are not trying to consume the GPR written by the `RDCFG` instruction. In _most_ cases, this applies to the one instruction after `RDCFG`, but it can apply to more than one instruction if there is contention for the GPR write. After issuing one or more `RDCFG` instructions, software is encouraged to use `STALLWAIT` to wait for the Configuration Unit to no longer be busy.
 
 On Blackhole, software must also ensure that no [Scalar Unit (ThCon)](ScalarUnit.md) instruction which writes the same GPR is still executing when `RDCFG` starts, for example by placing a `STALLWAIT` with condition C0 and block mask B7 between the two. The thread can start `RDCFG` while an earlier `ADDDMAREG`, `SUBDMAREG`, `MULDMAREG`, `BITWOPDMAREG`, `SHIFTDMAREG` or `CMPDMAREG` is still executing, and the Scalar Unit's write to the GPR can then land after `RDCFG`'s, so the GPR ends up holding the Scalar Unit's result rather than the configuration value. Inserting NOPs is not a reliable alternative.
+
+On Quasar, the Configuration Unit and the Scalar Unit (ThCon) run side by side: if the thread's instruction right before `RDCFG` is an [`ADDDMAREG`](ADDDMAREG.md), [`SUBDMAREG`](SUBDMAREG.md), [`MULDMAREG`](MULDMAREG.md), [`BITWOPDMAREG`](BITWOPDMAREG.md), [`SHIFTDMAREG`](SHIFTDMAREG.md) or [`CMPDMAREG`](CMPDMAREG.md) writing the GPR that `RDCFG` writes, then that GPR ends up an `UnpredictableValue()`. A [`STALLWAIT`](STALLWAIT.md) that waits for the Scalar Unit and blocks every unit, placed between the two, avoids this.

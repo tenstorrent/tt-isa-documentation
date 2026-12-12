@@ -4,6 +4,8 @@
 
 **Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
 
+This document also describes Quasar. On Quasar, there is a single configuration state, so `WRCFG` always writes `Config[0]`.
+
 ## Syntax
 
 ```c
@@ -22,13 +24,19 @@ if (CfgIndex >= (CFG_STATE_SIZE*4)) {
   return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }
 
-uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
+uint1_t StateID = 0; // Quasar has a single configuration state
+if (TTArchitecture <= Blackhole) {
+  StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
+}
 
 if (Is128Bit) {
   if ((CfgIndex & 3) || (InputReg & 3)) {
     NonContractualBehavior(); // Current silicon ignores the low two bits of each (not architecturally guaranteed)
   }
-  memcpy(&Config[StateID][CfgIndex & ~3], &GPRs[CurrentThread][InputReg & ~3], 16);
+  // Four consecutive GPRs to four consecutive words
+  for (unsigned i = 0; i < 4; ++i) {
+    Config[StateID][(CfgIndex & ~3) + i] = GPRs[CurrentThread][(InputReg & ~3) + i];
+  }
 } else {
   Config[StateID][CfgIndex] = GPRs[CurrentThread][InputReg];
 }
@@ -38,10 +46,16 @@ Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in 
 
 ## Performance
 
+This section describes Wormhole and Blackhole.
+
 This instruction requires two cycles to execute, but is fully pipelined, so a `WRCFG` instruction can be started every cycle. The issuing thread is not blocked, so it can potentially start its next instruction (of any kind) during `WRCFG`'s 2nd cycle.
 
 ## Instruction scheduling
 
+This section describes Wormhole and Blackhole, but for the last paragraph.
+
 Software must ensure that the instruction immediately after `WRCFG` is not trying to consume the configuration written by the `WRCFG` instruction. A NOP instruction can be inserted to ensure this (any kind of Tensix NOP suffices, though plain `NOP` is conventional).
 
 On Wormhole, if the consuming instruction is an unpacker instruction (e.g. `UNPACR`) and the configuration is one of the `THCON_` fields, then there need to be at least _two_ instructions between `WRCFG` and the consuming instruction.
+
+On Quasar, the Configuration Unit and the Scalar Unit (ThCon) run side by side, and a GPR write by [`ADDDMAREG`](ADDDMAREG.md), [`SUBDMAREG`](SUBDMAREG.md), [`MULDMAREG`](MULDMAREG.md), [`BITWOPDMAREG`](BITWOPDMAREG.md), [`SHIFTDMAREG`](SHIFTDMAREG.md), [`CMPDMAREG`](CMPDMAREG.md) or [`RDCFG`](RDCFG.md) can land after a `WRCFG` right behind it has read that GPR: if either of the thread's two instructions before `WRCFG` writes a GPR that `WRCFG` reads (only the one right before, for `RDCFG`), with nothing in between that waits for the Scalar Unit, then the configuration words `WRCFG` writes are an `UnpredictableValue()`. A [`STALLWAIT`](STALLWAIT.md) that waits for the Scalar Unit and blocks every unit, placed between the two, avoids this; [`SETDMAREG`](SETDMAREG_Immediate.md) has no such window.

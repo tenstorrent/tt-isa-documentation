@@ -14,6 +14,8 @@ The `Config` variable contains assorted thread-agnostic configuration fields, wi
 
 Instructions access the bank selected by the issuing thread's `ThreadConfig[CurrentThread].CFG_STATE_ID_StateID`. On Blackhole, setting that field to 1 (using [`SETC16`](SETC16.md)) is `UnsupportedFunctionality`, so in supported use every thread stays at state 0 and instructions only ever access `Config[0]`.
 
+On Quasar, there is a single configuration state: instructions only ever access `Config[0]`, and there is no `CFG_STATE_ID_StateID`. `CFG_STATE_SIZE * 4` is 376 there. `Config[0][j]` keeps only the bits that the fields of word `j` define; a read returns 0 in every other bit.
+
 Additionally:
 - `Config[i].Packers[0].Field` is `Config[i].THCON_SEC0_REG1_Field`
 - `Config[i].Packers[1].Field` is `Config[i].THCON_SEC0_REG8_Field`
@@ -90,7 +92,7 @@ void ConfigWrite(uint1_t i, unsigned j, uint32_t Value) {
 
 `SeedPRNGs` (re-)seeds all the PRNGs (see [the Vector Unit's PRNG](VectorUnit.md#prng)), and `InvalidateInstructionCaches` invalidates the instruction caches of the baby RISCV cores whose bits are set. Beyond that:
   * A 128-bit [`WRCFG`](WRCFG.md) that writes `STATE_RESET_EN_ADDR32` as one of its four words stores all four before clearing, so its other three words are cleared too, not left with the values it wrote.
-  * [`RMWCIB`](RMWCIB.md) only changes the stored value. Its write to `STATE_RESET_EN_ADDR32` clears nothing. Its write to `PRNG_SEED_Seed_Val_ADDR32` or `RISCV_IC_INVALIDATE_InvalidateAll_ADDR32` seeds or invalidates nothing, which software should not rely on (`NonContractualBehavior`).
+  * On Wormhole and Blackhole, [`RMWCIB`](RMWCIB.md) only changes the stored value. Its write to `STATE_RESET_EN_ADDR32` clears nothing. Its write to `PRNG_SEED_Seed_Val_ADDR32` or `RISCV_IC_INVALIDATE_InvalidateAll_ADDR32` seeds or invalidates nothing, which software should not rely on (`NonContractualBehavior`).
 
 Writes to `ThreadConfig` have these immediate effects:
   * On Wormhole, writing to any of `ThreadConfig[i][CG_CTRL_EN_Regblocks_ADDR32]` or `ThreadConfig[i][CG_CTRL_EN_Hyst_ADDR32]` or `ThreadConfig[i][CG_CTRL_KICK_Regblocks_ADDR32]` (using `SETC16`) will have an immediate effect on the clock gaters.
