@@ -232,6 +232,29 @@ The exact set of instructions blocked from starting by each bit, on Wormhole and
 <tr><th align="left"><code>ZEROACC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
 <tr><th align="left"><code>ZEROSRC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr></table>
 
+On Quasar, the exact set of instructions blocked from starting by each bit is:
+
+|Block bits|Instructions|
+|---|---|
+|B0|`INC_DST_TILE_FACE_ROW_IDX`, `INC_SRC_TILE_FACE_ROW_IDX`, `SETDVALID`, `SET_DST_TILE_FACE_ROW_IDX`, `SET_SRC_TILE_FACE_ROW_IDX`|
+|B0, B2|`PACR0_FACE`, `PACR0_FACE_INC`, `PACR0_ROW`, `PACR0_ROW_INC`, `PACR0_TILE`, `PACR0_TILE_INC`, `PACR1_FACE`, `PACR1_FACE_INC`, `PACR1_ROW`, `PACR1_ROW_INC`, `PACR1_TILE`, `PACR1_TILE_INC`, `PACR_STRIDE`, `PACR_UNTILIZE`, `RV_PACR`|
+|B0, B3|`RV_UNPACR`, `UNPACR0_FACE`, `UNPACR0_FACE_INC`, `UNPACR0_ROW`, `UNPACR0_ROW_INC`, `UNPACR0_STRIDE`, `UNPACR0_TILE`, `UNPACR0_TILE_INC`, `UNPACR1_FACE`, `UNPACR1_FACE_INC`, `UNPACR1_ROW`, `UNPACR1_ROW_INC`, `UNPACR1_STRIDE`, `UNPACR1_TILE`, `UNPACR1_TILE_INC`, `UNPACR2_FACE`, `UNPACR2_FACE_INC`, `UNPACR2_ROW`, `UNPACR2_ROW_INC`, `UNPACR2_STRIDE`, `UNPACR2_TILE`, `UNPACR2_TILE_INC`, `UNPACR_DEST_FACE`, `UNPACR_DEST_FACE_INC`, `UNPACR_DEST_ROW`, `UNPACR_DEST_ROW_INC`, `UNPACR_DEST_STRIDE`, `UNPACR_DEST_TILE`, `UNPACR_DEST_TILE_INC`, `UNPACR_NOP`, `UNPACR_TILE_MISC`, `UNPACR_TILIZE`|
+|B0, B5|`ADDGPR`, `ATCAS`, `ATINCGET`, `ATINCGETPTR`, `ATSWAP`, `BITWOPGPR`, `CMPGPR`, `DMANOP`, `LOADIND`, `LOADREG`, `MULGPR`, `SETGPR`, `SHIFTGPR`, `STOREIND`, `STOREREG`, `SUBGPR`|
+|B1|`ATGETM`, `ATRELM`, `SEMGET`, `SEMINIT`, `SEMPOST`, `SEMWAIT`, `STALLWAIT`, `WAIT_FREE`, `WAIT_TILES`|
+|B6|`CLEARDVALID`, `ELWADD`, `ELWADDDI`, `ELWMUL`, `ELWMULDI`, `ELWSUB`, `ELWSUBDI`, `GAPOOL`, `GMPOOL`, `INCRWC`, `MOVA2D`, `MOVB2A`, `MOVB2D`, `MOVD2A`, `MOVD2B`, `MOVDBGA2D`, `MOVDBGB2D`, `MVMUL`, `MVMULDI`, `SETRWC`, `SHIFTXB`, `ZEROACC`, `ZEROSRC`|
+|B7|`CFGSHIFTMASK`, `CFGSHIFTMASK_BUT_ALIAS_BIT_8_OF_CFG_REG_ADDR_WITH_LSB_OF_OPCODE`, `COMMIT_SHADOW`, `RDCFG`, `RMWCIB0`, `RMWCIB0_BUT_ALIAS_BIT_8_OF_CFG_REG_ADDR_WITH_LSB_OF_OPCODE`, `RMWCIB1`, `RMWCIB1_BUT_ALIAS_BIT_8_OF_CFG_REG_ADDR_WITH_LSB_OF_OPCODE`, `RMWCIB2`, `RMWCIB2_BUT_ALIAS_BIT_8_OF_CFG_REG_ADDR_WITH_LSB_OF_OPCODE`, `RMWCIB3`, `RMWCIB3_BUT_ALIAS_BIT_8_OF_CFG_REG_ADDR_WITH_LSB_OF_OPCODE`, `RV_WRCFG`, `WRCFG`|
+|B8|`SFPABS`, `SFPADD`, `SFPADDI`, `SFPAND`, `SFPCAST`, `SFPCOMPC`, `SFPCONFIG`, `SFPDIVP2`, `SFPENCC`, `SFPEXEXP`, `SFPEXMAN`, `SFPGT`, `SFPIADD`, `SFPLE`, `SFPLOAD`, `SFPLOADI`, `SFPLOADMACRO`, `SFPLUT`, `SFPLUTFP32`, `SFPLZ`, `SFPMAD`, `SFPMOV`, `SFPMUL`, `SFPMUL24`, `SFPMULI`, `SFPNONLINEAR`, `SFPNOP`, `SFPNOT`, `SFPOR`, `SFPPOPC`, `SFPPUSHC`, `SFPSETCC`, `SFPSETEXP`, `SFPSETMAN`, `SFPSETSGN`, `SFPSHFT`, `SFPSHFT2`, `SFPSTORE`, `SFPSWAP`, `SFPTRANSP`, `SFPXOR`, `SFP_STOCH_RND`|
+|Only all nine bits together|`HALT`, `NOP`|
+|None, not even all nine bits together|`MOP_CFG`, `POP_TILES`, `PUSH_TILES`|
+
+On Quasar, also:
+* B4 blocks nothing, as Quasar has no mover.
+* `MOP` and `REPLAY` are processed by the MOP Expander and the Replay Expander, so never reach the Wait Gate. Which block bits hold `RESOURCEDECL` is not yet described.
+* `PUSH_TILES` and `POP_TILES` leave the thread for their own queues without passing the Wait Gate, so they pass any latched wait: only an earlier instruction of the same thread that is still held keeps them back.
+* An `UNPACR_NOP` with bits 9 and 8 both set, and an `UNPACR_TILE_MISC` with bits 23 through 21 all set, reach no unpacker: only B0 holds them.
+* `RV_PACR` and `RV_UNPACR` pass the Wait Gate on B0 alone, and then wait at instruction issue while B2 (`RV_PACR`) or B3 (`RV_UNPACR`) is latched.
+* Unless `CHICKEN_BITS.disable_forced_cfg_thcon_parallelization` is set, B7 holds nothing while any thread's Scalar Unit (ThCon) is busy, and B5 holds nothing while a Configuration Unit instruction is in progress. So a block mask with B7 does not keep a Configuration Unit instruction behind the wait's conditions while any thread runs a Scalar Unit instruction; a block mask of `0x1FF` is not affected.
+
 As the blocking happens at the Wait Gate, and instructions pass through the Wait Gate in order, once the first blocked instruction reaches the Wait Gate, no instructions of any kind can pass through the Wait Gate until the `STALLWAIT`'s conditions are met.
 
 If multiple block bits are set in the block mask, then an instruction will be blocked if it is blocked by _any_ of the selected block bits. In particular, if all block bits are set, then all instructions will be blocked from passing through the Wait Gate: the `STALLWAIT` will be the last instruction executed by the thread until the selected conditions are met.

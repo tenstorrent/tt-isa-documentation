@@ -32,6 +32,7 @@ Logic within the Wait Gate then inspects this state every cycle, where `Instruct
 ```c
 auto& Wait = WaitGate[CurrentThread].LatchedWaitInstruction;
 if (Wait.Opcode != NOP) {
+  // On Quasar, B5 and B7 can drop out of Wait.BlockMask for a cycle (STALLWAIT's Quasar block mask notes)
   if (Wait.BlockMask == 0x1FF || (BlockMaskBits(Instruction.Opcode) & Wait.BlockMask)) {
     // Instruction waits at the gate for this cycle.
   }
@@ -44,7 +45,8 @@ if (Wait.Opcode != NOP) {
 Supporting definitions:
 ```c
 uint9_t BlockMaskBits(uint8_t Opcode) {
-  // The bits marked in Opcode's row of STALLWAIT's block mask table (none for NOP, all nine for STALLWAIT).
+  // The bits marked in Opcode's row of STALLWAIT's block mask table (none for NOP, all nine for STALLWAIT); on Quasar,
+  // those of the row naming Opcode in STALLWAIT's Quasar table (B1 for STALLWAIT).
 }
 
 bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
