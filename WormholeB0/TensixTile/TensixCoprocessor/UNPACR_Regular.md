@@ -623,6 +623,9 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
   if (AllDatumsAreZero) {
     Datum = 0;
   }
+  if (AllDatumsAreZero != CurrentUnpacker.LastAllDatumsAreZero && PreviousUnpacrMayStillBeRunning()) {
+    Datum = UnpredictableValue(); // Zeroed or not by the previous UNPACR's AllDatumsAreZero; see "Instruction scheduling"
+  }
   if (UpsampleZeroes == 7) {
     Datum = UnpredictableValue(); // Upsample_rate 3: some datums land as other values (the zeroes land as stated)
   }
@@ -770,6 +773,7 @@ if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
   CurrentUnpacker.SrcBGateMoved = GateQuarter != CurrentUnpacker.SrcBGateQuarter;
   CurrentUnpacker.SrcBGateQuarter = GateQuarter;
 }
+CurrentUnpacker.LastAllDatumsAreZero = AllDatumsAreZero;
 ```
 
 Supporting definitions:
@@ -778,6 +782,10 @@ Supporting definitions:
 // Whether this thread's previous UNPACR on unpacker 0 can still be writing its datums when this one starts. That
 // depends on timing; see "back-to-back UNPACR to Dst and to SrcA" in SrcASrcB.md.
 bool PreviousUnpacrMayStillBeWriting();
+
+// Whether an earlier UNPACR on this unpacker, from any thread, may still be running when this one starts. That depends
+// on timing; see "Instruction scheduling" below.
+bool PreviousUnpacrMayStillBeRunning();
 
 uint32_t ReadL1Bytes(double Addr, double NumBytes) {
   if (Addr < 0 || Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
@@ -1018,6 +1026,8 @@ On Wormhole, while clock gating of the ThCon unit is enabled (`CG_CTRL_EN` bit 1
 On Blackhole, an `UNPACR` on Unpacker 0 that writes to `SrcA` must not start while an earlier `UNPACR` on the same unpacker with `UnpackToDst` is still writing to `Dst`. Otherwise one or two of the earlier instruction's last 16-datum writes to `Dst` are also written to `SrcA` (at the row number their `Dst` address would give, modulo 64), overwriting whatever the second `UNPACR` or earlier ones left in those rows. The unpacker does not wait for this by itself, and neither does a configuration write in between (e.g. the `WRCFG` or `RMWCIB` that clears `Unpack_if_sel`), even with a `STALLWAIT` that blocks only the Configuration Unit. A `STALLWAIT` with block mask B3 (or B0) and condition C1 before the second `UNPACR` orders them, as does any earlier instruction in the thread that waits for C1 (e.g. a `SEMPOST` behind `STALLWAIT` B1 with C1). Wormhole doesn't need this.
 
 On Blackhole, due to a hardware bug, an `UNPACR` must not reach an unpacker before an earlier `UNPACR` on the same unpacker has finished if the earlier one's `OutDataFormat` is `BFP2` and the later one's is anything else, or if the earlier one's is `BFP8`, `BFP4`, `FP8` or `INT8` and the later one's is `BFP2`. Doing so is `UndefinedBehavior`: if the earlier one's is `BFP2`, the last 32 datums it should write are never written (those positions keep their old contents); otherwise it also writes to positions past its last datum, or the unpacker hangs. A `STALLWAIT` with block mask B3 (or B0) and condition C1 (C2 for Unpacker 1) before the later `UNPACR` orders them, as does any earlier instruction in the thread that waits for that condition (e.g. a `STALLWAIT` with block mask B7 and condition C1 before the `WRCFG` that changes `OutDataFormat`).
+
+On both Wormhole and Blackhole, an `UNPACR` whose `AllDatumsAreZero` differs from that of the previous `UNPACR` on the same unpacker can have some of its first datums zeroed, or not, as the previous `UNPACR`'s `AllDatumsAreZero` says, if it reaches the unpacker before the previous one has finished: the unpacker reads L1 for the next `UNPACR` ahead, and applies `AllDatumsAreZero` to the data as it arrives. How many datums this affects depends on timing, so the functional model gives every datum of such an `UNPACR` an `UnpredictableValue`. A `STALLWAIT` with block mask B3 (or B0) and condition C1 (C2 for Unpacker 1) before the later `UNPACR` orders them, as does any earlier instruction in the thread that waits for that condition.
 
 ## Performance
 

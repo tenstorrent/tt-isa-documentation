@@ -41,6 +41,7 @@ struct Unpacker {
   uint4_t LastOutDataFormat = FP32; // Blackhole only; see "Implied data format" below
   uint2_t SrcBGateQuarter = 0;      // Blackhole, Unpackers[1] only; see below
   bool SrcBGateMoved = false;       // Blackhole, Unpackers[1] only; see below
+  bool LastAllDatumsAreZero = false; // Wormhole and Blackhole; see UNPACR's "Instruction scheduling"
   if (TTArchitecture == Quasar) {
     uint2_t MoveStride = 0;         // Used by Unpackers[0] only; see above
     uint2_t MoveHalf = 2;           // Used by Unpackers[0] only; see above
