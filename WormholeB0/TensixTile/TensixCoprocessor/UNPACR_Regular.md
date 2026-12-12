@@ -408,7 +408,7 @@ if (UnpackToDst && (ColShift || Transpose)) {
 }
 if (UnpackToDst) {
   if (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
-    UnsupportedFunctionality(); // Silicon behavior is "Row &= 0x3CF", which is not useful; do not use this mode
+    NonContractualBehavior(); // Not useful: rows 16 to 63 of each group of 64 mostly go to rows 0 to 15 (see the Dst write)
   }
 } else {
   if (!ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
@@ -451,6 +451,25 @@ if (TTArchitecture == Wormhole && WhichUnpacker == 1) {
   uint32_t ThrottleBytes = 16u << (DatumSizeBytes == 0.25 ? 0 : ThrottleMode);
   SrcBBurstRows = std::min(std::max(uint32_t(ThrottleBytes / (16 * DatumSizeBytes)), 1u), 8u);
   SrcBBurstStartRow = OutAddr / 16;
+}
+uint32_t DstBurstRows = 0, DstBurstStartRow = 0; // Unpack to Dst with SetOvrdWithAddr (see the Dst write)
+if (UnpackToDst && ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
+  DstBurstStartRow = OutAddr / 16 - 4;
+  if (InAddr_Datums != floor(InAddr_Datums / 16.) * 16. && (InputNumDatums == UINT32_MAX ||
+      DstBurstStartRow / 16 != ((OutAddr + (InputNumDatums + ExtraDatum) * (UpsampleZeroes + 1) - 1) / 16 - 4) / 16)) {
+    UnsupportedFunctionality(); // The datums reach Dst in groups that straddle rows, starting where is not described
+  }
+  uint2_t DstThrottleMode = ThrottleMode;
+  if (DatumSizeBytes == 0.25) {
+    DstThrottleMode = 0; // BFP2a/BFP2 always run at x1
+  } else if ((TTArchitecture == Blackhole) && !ConfigState.THCON_SEC[0].REG1_ovrd_default_throttle_mode) {
+    DstThrottleMode = (DatumSizeBytes == 1) ? 3 : 2;
+  }
+  uint32_t ThrottleBytes = 16u << DstThrottleMode;
+  if ((TTArchitecture == Blackhole) && (DstThrottleMode == 2) && (DatumSizeBytes >= 2)) {
+    ThrottleBytes = 128;
+  }
+  DstBurstRows = std::min(std::max(uint32_t(ThrottleBytes / (16 * DatumSizeBytes)), 1u), 8u);
 }
 bool SrcBX8 = false;
 if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (InputNumDatums > 16)) { // check for SrcA (and on Blackhole SrcB) burst drop cases
@@ -668,6 +687,12 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
         } else {
           // Write to Dst (no SrcA bank is written, though the write still waits for SrcA[Bank] above):
           Row -= 4;
+          if (DstBurstRows) {
+            // Rows are written in bursts of DstBurstRows rows, starting at DstBurstStartRow; each burst's rows count
+            // on from its first row with bits 4 and 5 cleared, so a burst that crosses a group of 16 rows goes past it.
+            unsigned BurstFirstRow = DstBurstStartRow + (Row - DstBurstStartRow) / DstBurstRows * DstBurstRows;
+            Row = (BurstFirstRow & 0x3cf) + (Row - BurstFirstRow);
+          }
           Row &= 0x3ff;
           if (OutDataFormat in {FP32, TF32, INT32}) {
             Dst32b[Row][Col] = Datum;
@@ -965,7 +990,7 @@ bool IsBFPFormat(uint4_t x) {
 
 ## Instruction scheduling
 
-An `UNPACR` with `UnpackToDst` uses `ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr` at each of its writes to `Dst`, not only when it starts. If a `SETC16` sets `SetOvrdWithAddr` back to `true` while the `UNPACR` is still writing, its remaining writes go to `Row & 0x3CF` (as in the `UnsupportedFunctionality` case above): datums meant for rows 16 to 63 of each group of 64 overwrite rows 0 to 15 of that group. E.g. an unpack of 1024 FP32 datums followed directly by that `SETC16` leaves the last 256 datums in rows 0 to 15 and nothing in rows 16 to 63. Software must not issue that `SETC16` until the `UNPACR` has finished: a `STALLWAIT` with block mask B7 and condition C1 before it orders them, as does any earlier instruction in the thread that waits for C1 (e.g. a `SEMPOST` behind `STALLWAIT` B1 with C1).
+An `UNPACR` with `UnpackToDst` uses `ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr` at each of its writes to `Dst`, not only when it starts. If a `SETC16` sets `SetOvrdWithAddr` back to `true` while the `UNPACR` is still writing, its remaining writes go to `Row & 0x3CF` (as in the `NonContractualBehavior` case above): datums meant for rows 16 to 63 of each group of 64 overwrite rows 0 to 15 of that group. E.g. an unpack of 1024 FP32 datums followed directly by that `SETC16` leaves the last 256 datums in rows 0 to 15 and nothing in rows 16 to 63. Software must not issue that `SETC16` until the `UNPACR` has finished: a `STALLWAIT` with block mask B7 and condition C1 before it orders them, as does any earlier instruction in the thread that waits for C1 (e.g. a `SEMPOST` behind `STALLWAIT` B1 with C1).
 
 On Wormhole, while clock gating of the ThCon unit is enabled (`CG_CTRL_EN` bit 12, in any thread's `ThreadConfig`) with a short hysteresis (2 cycles shows this; the reset value, 16, does not), the size of the BFP exponent section that an `UNPACR` skips follows a change to the tile descriptor's `YDim`, `ZDim` or `WDim` only once a Scalar Unit instruction (e.g. `DMANOP`, `SETDMAREG`, `REG2FLOP`) has executed since the change. Until then every `UNPACR` of a BFP tile with an exponent section uses the size from the old dimensions, so it reads its datums from the wrong address, however many other instructions come between (`NOP`, ADC instructions, `STALLWAIT`, other `UNPACR`s). After changing those fields with `WRCFG` or `RMWCIB`, issue a `DMANOP` before the next such `UNPACR`. With clock gating off, or at the reset hysteresis, the `WRCFG` rule (two instructions between) suffices.
 
