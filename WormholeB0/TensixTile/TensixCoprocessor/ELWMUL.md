@@ -18,6 +18,8 @@ When `Dst += SrcA * SrcB` is performed for integers, the computation is really `
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
@@ -30,6 +32,18 @@ TT_ELWMUL(((/* bool */ FlipSrcB) << 1) +
             /* u10 */ DstRow)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_ELWMUL(((/* bool */ FlipSrcB) << 1) +
+            /* bool */ FlipSrcA,
+            /* bool */ AddDst,
+          ((/* bool */ BroadcastSrcBRow) << 1) +
+            /* bool */ BroadcastSrcBCol0,
+            /* u3 */ AddrMod,
+            /* u11 */ DstRow)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_ELWMUL.svg)
@@ -38,7 +52,9 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_ELWMUL_BH.svg)
 
-`ELWMUL` always adds to `Dst`, and the second argument of `TT_ELWMUL` (the bit that is `AddDst` in [`ELWADD`](ELWADD.md)) should be `false`. On Wormhole, setting it to `true` changes nothing; this is `NonContractualBehavior`.
+On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `BroadcastSrcBCol0` bit 19, `BroadcastSrcBRow` bit 20, `AddDst` bit 21, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
+
+On Wormhole and Blackhole, `ELWMUL` always adds to `Dst`, and the second argument of `TT_ELWMUL` (the bit that is `AddDst` in [`ELWADD`](ELWADD.md)) should be `false`. On Wormhole, setting it to `true` changes nothing; this is `NonContractualBehavior`. On Quasar, `ELWMUL` adds to `Dst` only with `AddDst` set, as `ELWADD` does.
 
 ## Functional model
 
@@ -51,8 +67,15 @@ while (SrcA[MatrixUnit.SrcABank].AllowedClient != MatrixUnit
 }
 ```
 
+On Quasar, it also waits for the data-valid condition of the `Dst` bank it writes, which is not described here.
+
 Once dispatched to the Matrix Unit (FPU):
 ```c
+if (TTArchitecture == Quasar) {
+  QuasarElementwise(/* Mul */ true, /* Sub */ false, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow,
+                    BroadcastSrcBCol0, AddrMod, DstRow);
+  return;
+}
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 

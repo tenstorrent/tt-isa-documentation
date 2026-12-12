@@ -14,6 +14,8 @@ When `Dst += SrcA - SrcB` is performed for integers, the computation is really `
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
@@ -26,6 +28,18 @@ TT_ELWSUB(((/* bool */ FlipSrcB) << 1) +
             /* u10 */ DstRow)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_ELWSUB(((/* bool */ FlipSrcB) << 1) +
+            /* bool */ FlipSrcA,
+            /* bool */ AddDst,
+          ((/* bool */ BroadcastSrcBRow) << 1) +
+            /* bool */ BroadcastSrcBCol0,
+            /* u3 */ AddrMod,
+            /* u11 */ DstRow)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_ELWSUB.svg)
@@ -34,9 +48,20 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_ELWSUB_BH.svg)
 
+On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `BroadcastSrcBCol0` bit 19, `BroadcastSrcBRow` bit 20, `AddDst` bit 21, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
+
 ## Functional model
 
-`ELWSUB`'s functional model is identical to [`ELWADD`'s functional model](ELWADD.md#functional-model), except that:
+On Quasar, `ELWSUB` waits as [`ELWADD`](ELWADD.md#functional-model) does, and once dispatched to the Matrix Unit (FPU) runs [`QuasarElementwise`](ELWADD.md#quasar):
+```c
+if (TTArchitecture == Quasar) {
+  QuasarElementwise(/* Mul */ false, /* Sub */ true, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow,
+                    BroadcastSrcBCol0, AddrMod, DstRow);
+  return;
+}
+```
+
+On Wormhole and Blackhole, `ELWSUB`'s functional model is identical to [`ELWADD`'s functional model](ELWADD.md#functional-model), except that:
 * `int32_t Result = SrcAValInt + SrcBValInt;` changes to `int32_t Result = SrcAValInt - SrcBValInt;`
 * `float Result = SrcAValFP + SrcBValFP;` changes to `float Result = SrcAValFP - SrcBValFP;`
 

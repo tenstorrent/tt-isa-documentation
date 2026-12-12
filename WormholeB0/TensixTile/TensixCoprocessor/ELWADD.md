@@ -14,6 +14,8 @@ When `Dst += SrcA + SrcB` is performed for integers, the computation is really `
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
@@ -26,6 +28,18 @@ TT_ELWADD(((/* bool */ FlipSrcB) << 1) +
             /* u10 */ DstRow)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_ELWADD(((/* bool */ FlipSrcB) << 1) +
+            /* bool */ FlipSrcA,
+            /* bool */ AddDst,
+          ((/* bool */ BroadcastSrcBRow) << 1) +
+            /* bool */ BroadcastSrcBCol0,
+            /* u3 */ AddrMod,
+            /* u11 */ DstRow)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_ELWADD.svg)
@@ -33,6 +47,8 @@ TT_ELWADD(((/* bool */ FlipSrcB) << 1) +
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_ELWADD_BH.svg)
+
+On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `BroadcastSrcBCol0` bit 19, `BroadcastSrcBRow` bit 20, `AddDst` bit 21, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
 
 ## Functional model
 
@@ -45,8 +61,15 @@ while (SrcA[MatrixUnit.SrcABank].AllowedClient != MatrixUnit
 }
 ```
 
+On Quasar, it also waits for the data-valid condition of the `Dst` bank it writes, which is not described here.
+
 Once dispatched to the Matrix Unit (FPU):
 ```c
+if (TTArchitecture == Quasar) {
+  QuasarElementwise(/* Mul */ false, /* Sub */ false, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow,
+                    BroadcastSrcBCol0, AddrMod, DstRow);
+  return;
+}
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 
@@ -173,3 +196,194 @@ For floating-point computation, the functional model should be taken as a rough 
 On Blackhole, `DstRowValid` is indexed as described in [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md): the valid bit of `Row` is `DstRowValid[UseDst32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`. This differs from the indices in the functional model only when `DEST_ACCESS_CFG_remap_addrs` or `DEST_ACCESS_CFG_swizzle_32b` is set, and it holds for every Matrix Unit instruction that reads or writes `Dst`.
 
 If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8, rows 0 through 3 of the aligned 8x16 block of `Dst` are read (when `AddDst` is set) as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero). This, and the model's leaving their `DstRowValid` bits as they were, is `NonContractualBehavior`: software should keep bit 2 of `DstRow` clear.
+
+## Quasar
+
+On Quasar, `ELWADD`, `ELWSUB` and `ELWMUL` share one model, `QuasarElementwise`, which each instruction's functional model calls. It computes each datum with the Matrix Unit's exact arithmetic ([`QuasarMatrixDatum`](MatrixUnitArithmetic.md#quasar)), on lane r0 alone: `ELWMUL` multiplies `SrcA` by `SrcB` on pair 0; `ELWADD` presents `SrcA` times one on pair 0 and one times `SrcB` on pair 1, which the lane adds without multiplying; `ELWSUB` is `ELWADD` with the sign of `SrcB` flipped as it is read. With `AddDst` the result is added to `Dst`; without, `Dst` is overwritten.
+
+```c
+// The multiplier pair of Src datums A and B (each 20 bits and a zero flag) at the fidelity phase:
+// SrcA's slice by bit 0 of the phase and SrcB's by bit 1, or with Int8 each magnitude's low byte.
+// SrcB's whole mantissa reaches the lane rebuilt from its slice and its low three bits.
+QuasarPair QuasarPairOf(QuasarLaneControl c, uint20_t A, bool AZero, uint20_t B, bool BZero) {
+  uint10_t ManA = (A >> 8) & 0x3ff;
+  uint10_t ManB = (B >> 8) & 0x3ff;
+  QuasarPair p;
+  p.ExpA = A & 0xff;
+  p.ExpB = B & 0xff;
+  p.SliceA = c.Int8 ? ManA & 0xff : QuasarMulSlice(ManA, c.FidelityPhase & 1);
+  p.SliceB = c.Int8 ? ManB & 0xff : QuasarMulSlice(ManB, c.FidelityPhase >> 1);
+  p.ManA = ManA;
+  p.ManB = ((p.SliceB & 0x7f) << 3) | (ManB & 7);
+  p.SignA = (A >> 18) & 1;
+  p.SignB = (B >> 18) & 1;
+  p.ZeroA = AZero;
+  p.ZeroB = BZero;
+  p.ExpZeroA = AZero;
+  p.ExpZeroB = BZero;
+  return p;
+}
+
+// One output datum, in FP32 layout, from SrcA datum A and SrcB datum B (each with its zero flag) and
+// the Dst datum d. One is in SrcA's format: exponent 0x0F for FP16 and 0x7F otherwise, mantissa 0, or
+// with Int8 a magnitude of 1. Sub flips B's sign (ELWSUB). The other pairs are zero-flagged.
+uint32_t QuasarElementwiseDatum(QuasarLaneControl c, uint8_t SrcAFmt, uint20_t A, bool AZero, uint20_t B,
+                                bool BZero, bool Sub, QuasarDst d) {
+  uint20_t One = (c.Int8 ? 0x100 : 0) | (SrcAFmt == FP16 ? 0x0f : 0x7f);
+  QuasarPair None = {0, 0, 0, 0, 0, 0, 0, 0, true, true, true, true};
+  QuasarFp4Pair NoneFp4 = {0, 0, 0, 0, 0, 0, true, true, true, true};
+  QuasarPair p[16];
+  QuasarFp4Pair q[16];
+  for (unsigned i = 0; i < 16; ++i) {
+    p[i] = None;
+    q[i] = NoneFp4;
+  }
+  if (c.Add) {
+    // SrcA times one, which the lanes are handed already sliced, whatever the phase.
+    p[0] = QuasarPairOf(c, A, AZero, One, false);
+    p[0].SliceB = c.Int8 ? 1 : 0x80;
+    p[0].ManB = c.Int8 ? 8 : 0;
+    p[1] = QuasarPairOf(c, One, false, Sub ? B ^ 0x40000 : B, BZero);
+  } else {
+    p[0] = QuasarPairOf(c, A, AZero, B, BZero);
+    p[1] = QuasarPairOf(c, One, false, 0, true);
+  }
+  return QuasarMatrixDatum(c, p, q, d);
+}
+
+void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool AddDst, bool BroadcastSrcBRow,
+                       bool BroadcastSrcBCol0, uint3_t AddrMod, uint11_t DstRow) {
+  if (TTArchitecture != Quasar) {
+    return; // Wormhole and Blackhole: the functional model above
+  }
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+
+  // Determine the data formats.
+  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
+    SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
+  }
+  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+  if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
+    SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
+  }
+  bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
+  bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
+  bool FlushSrcA = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
+  uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
+  if (ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en
+   || ThreadConfig[CurrentThread].FP16A_FORCE_Enable
+   || !(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, FP32})
+   || SrcBFmt in {MXFP4_2x_A, MXFP4_2x_B}
+   || (SrcAFmt == FP32) != (SrcBFmt == FP32)
+   || INT8MathEnabled != (SrcAFmt in {INT8, UINT8})
+   || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})
+   || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
+   || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
+   || (DstRow >> 10)) {
+    UnsupportedFunctionality();
+  }
+  if (SrcAFmt in {6, 7, 12, 13} || SrcBFmt in {6, 7, 12, 13}) {
+    UndefinedBehavior(); // Not a Quasar format
+  }
+  if (SrcB[MatrixUnit.SrcBBank].Packed) {
+    UndefinedBehavior(); // Reading whole datums from a bank of packed MXFP4_2x data
+  }
+  if (FlipSrcB && SrcB[MatrixUnit.SrcBBank ^ 1].Packed) {
+    UndefinedBehavior(); // Erratum TEN-4332: SrcB's signs and upper mantissas read wrong
+  }
+  if (SrcAFmt == FP32) {
+    // FP32 datums are taken as they are, with 8-bit exponents but the bias of 5-bit ones.
+    NonContractualBehavior();
+  }
+  if (INT8MathEnabled && FidelityPhase != 0) {
+    NonContractualBehavior(); // Computes what phase 0 does
+    FidelityPhase = 0;
+  }
+  QuasarLaneControl c = {false, !Mul, SrcAFmt in {BF16, TF32}, Fp32Enabled, INT8MathEnabled, false, FidelityPhase, AddDst};
+  // Dst: 32-bit rows with Fp32_enabled or INT8_math_enabled, else 16-bit cells whose three shared bits
+  // hold the exponent's top three bits (Exp8), the mantissa's low three (Man10), or the OR of both.
+  bool UseDst32b = Fp32Enabled || INT8MathEnabled;
+  bool Exp8 = SrcAFmt != FP16;
+  bool Man10 = SrcAFmt in {FP16, TF32, INT8, UINT8};
+
+  // Determine the rows.
+  if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
+    NonContractualBehavior(); // Past the end of Dst: the offset wraps
+  }
+  uint10_t Row = (DstRow & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+  Row += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+  Row ^= UseDst32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9);
+  if (UseDst32b && Row >= 512) {
+    UndefinedBehavior(); // Not a Dst32b row
+  }
+  uint1_t Bank = UseDst32b ? (Row >> 8) & 1 : Row >> 9;
+  Row &= 0x3f8;
+  uint6_t SrcARow = RWCs[CurrentThread].SrcA & 0x38;
+  uint6_t SrcBRow = RWCs[CurrentThread].SrcB & (BroadcastSrcBRow ? 0x3f : 0x38);
+
+  // Compute each datum from its old value: a Dst row that DstRowValid marks undefined reads as zero
+  // unless Zero_Flag_disabled_dst is set. Each row is read whole before any of it is written.
+  for (unsigned i = 0; i < 8; ++i) {
+    for (unsigned j = 0; j < 16; ++j) {
+      uint20_t A = SrcA[MatrixUnit.SrcABank][SrcARow + i][j];
+      bool AZero = FlushSrcA && SrcA[MatrixUnit.SrcABank].ZeroFlag[SrcARow + i][j];
+      uint6_t BRow = SrcBRow + (BroadcastSrcBRow ? 0 : i);
+      unsigned BCol = BroadcastSrcBCol0 ? 0 : j;
+      uint20_t B = SrcB[MatrixUnit.SrcBBank][BRow][BCol];
+      bool BZero = SrcB[MatrixUnit.SrcBBank].ZeroFlag[BRow][BCol];
+      if (BZero && !FlushSrcA) {
+        UndefinedBehavior(); // The lanes get bits an earlier SrcB read left
+      }
+      uint10_t HiRow = UseDst32b ? Adj32(Row + i) : Row + i;
+      uint16_t Hi = DstBits[HiRow][j];
+      uint16_t Lo = UseDst32b ? DstBits[Adj32Low(Row + i)][j] : 0;
+      if (!DstRowValid[HiRow] && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_dst) {
+        Hi = 0;
+        Lo = 0;
+      }
+      QuasarDst d;
+      d.Sign = Hi >> 15;
+      d.Exp = UseDst32b ? Hi & 0xff : (Exp8 ? Hi & 0xe0 : 0) | (Hi & 0x1f);
+      d.Man = (((Hi >> 8) & 0x7f) << 3) | (UseDst32b ? Lo >> 13 : Man10 ? (Hi >> 5) & 7 : 0);
+      d.Lo = Lo & 0x1fff;
+      uint32_t v = QuasarElementwiseDatum(c, SrcAFmt, A, AZero, B, BZero, Sub, d);
+      if (UseDst32b) {
+        DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | ((v >> 23) & 0xff);
+        DstBits[Adj32Low(Row + i)][j] = v & 0xffff;
+      } else {
+        uint3_t Shared = (Exp8 ? (v >> 28) & 7 : 0) | (Man10 ? (v >> 13) & 7 : 0);
+        DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | (Shared << 5) | ((v >> 23) & 0x1f);
+      }
+    }
+  }
+
+  // Mark the rows written as valid.
+  for (unsigned k = 0; k < 8; ++k) {
+    DstRowValid[UseDst32b ? Adj32(Row + k) : Row + k] = true;
+  }
+  MatrixUnit.Fp32LowBits = Fp32Enabled;
+
+  // Record the format the bank now holds: INT32 with INT8_math_enabled; with Fp32_enabled FP32 (none
+  // for FP32 Src formats); else FP16 or BF16 for those, none (0xff) for the rest.
+  DstBanks[Bank].FormatRecord = INT8MathEnabled ? INT32 : Fp32Enabled ? (SrcAFmt == FP32 ? 0xff : FP32) : (SrcAFmt in {FP16, BF16}) ? SrcAFmt : 0xff;
+
+  // Possibly flip source banks.
+  if (FlipSrcA) {
+    if (!ThreadConfig[CurrentThread].CLR_DVALID_SrcA_Disable) {
+      SrcA[MatrixUnit.SrcABank].AllowedClient = SrcClient::Unpackers;
+    }
+    MatrixUnit.SrcABank ^= 1;
+  }
+  if (FlipSrcB) {
+    if (!ThreadConfig[CurrentThread].CLR_DVALID_SrcB_Disable) {
+      SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
+    }
+    MatrixUnit.SrcBBank ^= 1;
+  }
+
+  // Advance the RWCs.
+  ApplyAddrMod(AddrMod);
+}
+```
