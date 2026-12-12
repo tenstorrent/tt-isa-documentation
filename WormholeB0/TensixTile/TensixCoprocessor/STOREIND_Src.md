@@ -6,6 +6,8 @@ The index into [`SrcA` or `SrcB`](SrcASrcB.md) is formed using a pair of GPRs, o
 
 This instruction (in all three of its modes) is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
+Quasar does not have this mode of `STOREIND`.
+
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
 ## Syntax

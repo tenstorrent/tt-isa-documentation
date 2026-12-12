@@ -8,6 +8,8 @@ The L1 address is formed using a pair of GPRs, one of which can be incremented a
 
 This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
+On Quasar, use of this instruction is `UnsupportedFunctionality`.
+
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
 ## Syntax

@@ -8,6 +8,8 @@ See also [`STOREREG`](STOREREG.md) for a similar instruction with a different ad
 
 This instruction (in all three of its modes) is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
+On Quasar, use of this instruction is `UnsupportedFunctionality`.
+
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
 ## Syntax

@@ -2,6 +2,8 @@
 
 **Summary:** Read 128 bits of packer configuration or state, and write between 16 and 128 bits of that to GPRs. Can also be used to set four consecutive GPRs to zero.
 
+On Quasar, where `SETDMAREG` is called `SETGPR`, use of this mode is `UnsupportedFunctionality`.
+
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
 ## Syntax

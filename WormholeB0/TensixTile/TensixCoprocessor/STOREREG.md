@@ -6,6 +6,8 @@ See also [`STOREIND`](STOREIND_MMIO.md) for a similar instruction with a differe
 
 Writes to addresses outside the NoC overlay's stream registers (`0xFFB40000` through `0xFFB7FFFF`) are `UnsupportedFunctionality`, and their use is strongly discouraged: they have no known usage.
 
+On Quasar, use of this instruction is `UnsupportedFunctionality`.
+
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
 ## Syntax

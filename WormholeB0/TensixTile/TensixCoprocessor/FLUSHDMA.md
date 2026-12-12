@@ -4,6 +4,8 @@
 
 This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage, and `STALLWAIT` should be used instead.
 
+Quasar does not have this instruction.
+
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
 ## Syntax
