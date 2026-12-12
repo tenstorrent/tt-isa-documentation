@@ -39,8 +39,8 @@ See the functional specification (below) for state and functions referenced here
 
 |Address|Write Behavior|Read Behavior|
 |---|---|---|
-|`RISCV_DEBUG_REG_WDT`<br/>`0xFFB1_21E0`|`wdt = new_val`|`return wdt`|
-|`RISCV_DEBUG_REG_WDT_CNTL`<br/>`0xFFB1_21E4`|`wdt_cntl = new_val`|`return wdt_cntl`|
+|`RISCV_DEBUG_REG_WDT`<br/>`0xFFB1_21E0`|`if (new_val != 0) wdt = new_val`|`return wdt`|
+|`RISCV_DEBUG_REG_WDT_CNTL`<br/>`0xFFB1_21E4`|`wdt_cntl = new_val & 7`|`return wdt_cntl`|
 |`RISCV_DEBUG_REG_WDT_STATUS`<br/>`0xFFB1_21E8`|No effect|`return (wdt == 0) && (wdt_cntl & 1)`|
 |`RISCV_DEBUG_REG_WALL_CLOCK_L`<br/>`0xFFB1_21F0`|`counter_high_at = counter >> 32`<br/>(No other effect)|`counter_high_at = counter >> 32`<br/>`return counter & 0xffffffff`|
 |`RISCV_DEBUG_REG_WALL_CLOCK_L+4`<br/>`0xFFB1_21F4`|No effect|`return counter >> 32`|
@@ -55,7 +55,7 @@ Relevant state:
 uint64_t counter = 0;
 uint32_t counter_high_at = 0;
 uint32_t wdt = 0xFFFFFFFF;
-uint32_t wdt_cntl;
+uint32_t wdt_cntl = 0;
 uint32_t test_sum = 0;
 ```
 
