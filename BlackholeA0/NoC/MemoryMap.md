@@ -25,7 +25,7 @@ The high-level contents at this address are:
 |`NIU_BASE + 0x0300`|`0xFFB2_0300` to `0xFFB2_0377`|NoC router debug information|Read only|
 |`NIU_BASE + 0x0378`|`0xFFB2_0378` to `0xFFB2_037F`|[NIU interrupt status](#interrupt-status)|Read only|
 |`NIU_BASE + 0x0380`|`0xFFB2_0380` to `0xFFB2_03FF`|NIU debug information|Read only|
-|`NIU_BASE + 0x0400`|`0xFFB2_0400` to `0xFFB2_04FF`|NIU security fence configuration; in DRAM tiles, the NoC can't reach it while bit 15 of [`NIU_CFG_0`](#niu_cfg_0) is set (see [Security and Isolation at the System Level](../../SystemSecurity.md#on-chip-fences-are-not-an-isolation-boundary))|Read / write|
+|`NIU_BASE + 0x0400`|`0xFFB2_0400` to `0xFFB2_04FF`|[NIU security fence](#niu-security-fence) configuration; in DRAM tiles, the NoC can't reach it while bit 15 of [`NIU_CFG_0`](#niu_cfg_0) is set (see [Security and Isolation at the System Level](../../SystemSecurity.md#on-chip-fences-are-not-an-isolation-boundary))|Read / write|
 |`NIU_BASE + 0x0500`|`0xFFB2_0500` to `0xFFB2_05FF`|NoC router per-port per-VC packet counters|Read only|
 |`NIU_BASE + 0x0800`|`0xFFB2_0800` to `0xFFB2_0843`|[NIU request initiator](#niu-request-initiators) #1|Read / write|
 |`NIU_BASE + 0x0844`|`0xFFB2_0844` to `0xFFB2_084B`|[NIU identification details](#niu-identification-details) (again)|Read only|
@@ -59,6 +59,7 @@ Each NIU has four request initiators, starting at addresses `NIU_BASE + i * NOC_
 |`NOC_AT_LEN_BE_1`|`0xFFB2_0024`|High 32 bits of `NOC_AT_LEN_BE`, to form either a 64-bit length or a 64-bit byte-enable mask|
 |`NOC_AT_DATA`|`0xFFB2_0028`|For inline writes, and most types of atomics, contains the 32 bits of immediate data|
 |`NOC_BRCST_EXCLUDE`|`0xFFB2_002C`|For broadcast requests, additional configuration allowing for non-rectangular broadcasts (24 bits: the high 8 bits are not stored and always read as zero)|
+|`NOC_SEC_CTRL`|`0xFFB2_0034`|Security field sent with each request (32 bits, zero after reset): bits 31:4 are sent as written, but bits 3:0 are not; in their place, every request from the NIU carries the NIU's own level, `SEC_FENCE_MASTER_LEVEL` (see [NIU security fence](#niu-security-fence))|
 |[`NOC_CMD_CTRL`](#noc_cmd_ctrl)|`0xFFB2_0040`|Writing `1` to the low bit indicates that software wishes to initiate a request using the fields of this initiator; hardware will transition the bit back to `0` once the request has been initiated|
 
 > [!WARNING]
@@ -251,6 +252,24 @@ void WriteEccCtrl(uint32_t new_val) {
   }
 }
 ```
+
+## NIU Security Fence
+
+Each NIU's security fence configuration sits at `NIU_BASE + 0x400` to `NIU_BASE + 0x4FF`, and only NoC requests reach it: a RISCV core loading from these addresses in its own tile reads zero. Its registers are:
+
+|Name|Example Address|Software access|Contents|
+|---|---|---|---|
+|`SEC_FENCE_RANGE[i]`|<code>0xFFB2_0400&nbsp;+&nbsp;i*4</code><br/>(for `0 ≤ i < 32`)|Read / write|Eight address ranges, four 32-bit words each|
+|`SEC_FENCE_ATTR[i]`|<code>0xFFB2_0480&nbsp;+&nbsp;i*4</code><br/>(for `0 ≤ i < 8`)|Read / write|One 32-bit word of attributes per range|
+|`SEC_FENCE_MASTER_LEVEL`|`0xFFB2_04A0`|Read / write|The level that every request from this NIU carries in the low 4 bits of its security field, in place of bits 3:0 of [`NOC_SEC_CTRL`](#niu-request-initiators) (4 bits; the high 28 bits are not stored and always read as zero)|
+|`SEC_FENCE_VIOLATION_FIFO_STATUS`|`0xFFB2_04A4`|Read only|Status of the fence's record of refused requests (`0x0000_0100` after reset)|
+|`SEC_FENCE_VIOLATION_FIFO_RDDATA`|`0xFFB2_04A8`|Read only|The fence's record of refused requests|
+|`SEC_FENCE_DEFAULT_ATTR`|`0xFFB2_04EC`|Read / write|Attributes of the default range (9 bits; the high 23 bits are not stored and always read as zero)|
+|`SEC_FENCE_DEFAULT_RANGE[i]`|<code>0xFFB2_04F0&nbsp;+&nbsp;i*4</code><br/>(for `0 ≤ i < 4`)|Read / write|The default range, four 32-bit words|
+
+All of these are zero after reset unless noted, and the other words in the window read as zero.
+
+:warning: Due to a hardware bug, a read of any of the four `SEC_FENCE_DEFAULT_RANGE` words returns `SEC_FENCE_DEFAULT_RANGE[0]`, so writes to the other three words (which do not change the first) cannot be read back.
 
 ## NIU and NoC Router Configuration
 
