@@ -72,9 +72,10 @@ uint32_t Mul24ShiftAdd(uint32_t p_m, uint32_t z) {
     uint32_t z_m = (1u << 23) + (z & 0x7fffff);
     uint32_t z_m_grs = z_m << 3;
     p_m >>= (r_e - p_e) & 31;
-    if ((z_m = z_m_grs >> s)) {
-      p_m += z_m;
-      p_m += (((z_m << s) ^ z_m_grs) > 0xffff) << 16;
+    uint32_t z_m_shifted = z_m_grs >> s;
+    if (z_m_shifted != 0) {
+      p_m += z_m_shifted;
+      p_m += (((z_m_shifted << s) ^ z_m_grs) > 0xffff) << 16;
       p_m &= 0x7fffff;
     }
   }
