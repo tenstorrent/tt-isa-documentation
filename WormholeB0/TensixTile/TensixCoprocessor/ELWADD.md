@@ -380,6 +380,7 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   if (FlipSrcB) {
     if (!ThreadConfig[CurrentThread].CLR_DVALID_SrcB_Disable) {
       SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
+      SrcB[MatrixUnit.SrcBBank].MetadataValid = false;
     }
     MatrixUnit.SrcBBank ^= 1;
   }

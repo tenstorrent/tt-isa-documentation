@@ -627,6 +627,7 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
   if (FlipSrcB) {
     if (!ThreadConfig[CurrentThread].CLR_DVALID_SrcB_Disable) {
       SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
+      SrcB[MatrixUnit.SrcBBank].MetadataValid = false;
     }
     MatrixUnit.SrcBBank ^= 1;
   }
