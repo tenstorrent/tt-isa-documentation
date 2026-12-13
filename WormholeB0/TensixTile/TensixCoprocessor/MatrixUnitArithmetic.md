@@ -128,20 +128,28 @@ int64_t ShiftRound(int64_t x, unsigned n) {
   return (x + (int64_t(1) << (n - 1))) >> n; // Arithmetic shift, i.e. rounding down.
 }
 
+// The low 13 bits of the Dst term's mantissa that a lane holds from earlier instructions, used
+// when Dst is 16 bits wide. MatrixUnit.UsedDst32b is set by every ELWADD, ELWSUB, ELWMUL, MVMUL,
+// DOTPV, GAPOOL or GMPOOL with a 32-bit Dst (ALU_ACC_CTRL_Fp32_enabled or
+// ALU_ACC_CTRL_INT8_math_enabled), and only reset clears it. Bit 12 is a new UnpredictableValue
+// for every datum.
+uint13_t DstLow() {
+  return MatrixUnit.UsedDst32b ? UnpredictableValue() & 0x1000 : 0;
+}
+
 // The output datum, in FP32 layout: for a 16-bit Dst, the BF16 or FP16 value is the top
 // 7 or 10 mantissa bits of the result (the rest are 0), with an FP16 result's 5-bit
 // exponent in the exponent field, ready for the narrowing to Dst16b's layout.
-// DstLow is described below the code.
-uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d, uint13_t DstLow) {
+uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   if (c.StochasticRounding) NonContractualBehavior();
 
   // The Dst term: 24 significant bits, 23 of them fractional. In a 16-bit Dst, the low
-  // 13 bits are DstLow.
+  // 13 bits are DstLow().
   bool DstIsZero = d.Exp == 0 || (c.Add && !c.AddDst);
   uint8_t DstExp = (c.Add && !c.AddDst) ? 0 : d.Exp;
   uint1_t DstSign = DstIsZero ? 0 : d.Sign;
   uint24_t DstMan = DstIsZero ? 0 : 0x800000 | d.Man;
-  if (!c.Fp32 && !c.StochasticRounding) DstMan |= DstLow;
+  if (!c.Fp32 && !c.StochasticRounding) DstMan |= DstLow();
 
   // The common exponent.
   uint9_t Exp = r0.Exp;
@@ -204,7 +212,7 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d, uin
 }
 
 // ELWMUL, ELWADD, ELWSUB: one output datum (SrcBVal's sign already flipped for ELWSUB).
-uint32_t ElementwiseDatum(LaneControl c, uint19_t SrcAVal, uint19_t SrcBVal, DstOperand d, uint13_t DstLow) {
+uint32_t ElementwiseDatum(LaneControl c, uint19_t SrcAVal, uint19_t SrcBVal, DstOperand d) {
   const Operand One = {0, c.Exp8 ? 127 : 15, 0, false};
   const Operand Zero = {0, 0, 0, true};
   Operand a[8] = {Zero, Zero, Zero, Zero, Zero, Zero, Zero, Zero};
@@ -218,12 +226,12 @@ uint32_t ElementwiseDatum(LaneControl c, uint19_t SrcAVal, uint19_t SrcBVal, Dst
     b[0] = ReadOperand(SrcBVal, !c.SrcBZeroFlagDisabled);
   }
   LaneSum r0 = LaneSumOfProducts(c, a, b);
-  return LanePairResult(c, r0, r0, d, DstLow);
+  return LanePairResult(c, r0, r0, d);
 }
 
 // MVMUL, DOTPV, GAPOOL: one output datum, from row i of SrcB (SrcBRow[k] = SrcB[i][k])
 // and column j of SrcA (SrcACol[k] = SrcA[k][j]).
-uint32_t SumOfProductsDatum(LaneControl c, uint19_t SrcACol[16], uint19_t SrcBRow[16], DstOperand d, uint13_t DstLow) {
+uint32_t SumOfProductsDatum(LaneControl c, uint19_t SrcACol[16], uint19_t SrcBRow[16], DstOperand d) {
   Operand a[2][8], b[2][8];
   for (unsigned k = 0; k < 16; ++k) {
     a[k / 8][k % 8] = ReadOperand(SrcACol[k]);
@@ -231,11 +239,11 @@ uint32_t SumOfProductsDatum(LaneControl c, uint19_t SrcACol[16], uint19_t SrcBRo
   }
   LaneSum r0 = LaneSumOfProducts(c, a[0], b[0]);
   LaneSum r1 = LaneSumOfProducts(c, a[1], b[1]);
-  return LanePairResult(c, r0, r1, d, DstLow);
+  return LanePairResult(c, r0, r1, d);
 }
 ```
 
-`DstLow` is 0 when `Dst` is 32 bits wide or with stochastic rounding (it is not used). When `Dst` is 16 bits wide, the lane uses 13 bits it holds from earlier instructions as the low 13 bits of the `Dst` term's mantissa. They are 0 until the first `ELWADD`, `ELWSUB`, `ELWMUL`, `MVMUL`, `DOTPV`, `GAPOOL` or `GMPOOL` with a 32-bit `Dst` (`ALU_ACC_CTRL_Fp32_enabled` or `ALU_ACC_CTRL_INT8_math_enabled`) after reset. After one, bit 12 of `DstLow` is an `UnpredictableValue()`, separately for every datum, and bits 11 through 0 are 0. Bit 12 matters only when the `Dst` term is not shifted (its exponent is the common exponent), where it can round the term up. Software that mixes 32-bit and 16-bit `Dst` accumulation should expect 16-bit results that occasionally differ by one unit in the last place of the 10-bit accumulator. This holds on both Wormhole and Blackhole, whose lanes keep these bits the same way.
+Bit 12 of `DstLow()` matters only when the `Dst` term is not shifted (its exponent is the common exponent), where it can round the term up. Software that mixes 32-bit and 16-bit `Dst` accumulation should expect 16-bit results that occasionally differ by one unit in the last place of the 10-bit accumulator. This holds on both Wormhole and Blackhole, whose lanes keep these bits the same way.
 
 ## Differences on Wormhole
 

@@ -31,6 +31,7 @@ struct {
   uint1_t SrcABank = 0;
   uint1_t SrcBBank = 0;
   uint6_t LastSrcARowAddr; // Wormhole only; see SHIFTXA
+  bool UsedDst32b = false; // Wormhole and Blackhole; see DstLow in MatrixUnitArithmetic
   if (TTArchitecture == Quasar) {
     bool Fp32LowBits = false; // ALU_ACC_CTRL_Fp32_enabled as the last arithmetic instruction read it; see GMPOOL
   }
