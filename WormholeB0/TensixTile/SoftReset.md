@@ -211,7 +211,7 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 
 **Upon entering soft reset:** Any in-flight [Matrix Unit (FPU)](TensixCoprocessor/MatrixUnit.md) instructions will be aborted.
 
-**Whilst held in soft reset:** New Matrix Unit (FPU) instructions don't wait for the Matrix Unit to leave soft reset, and neither does the thread that issued them. Their writes to `Dst` are discarded, but [`SETRWC`](TensixCoprocessor/SETRWC.md) and [`INCRWC`](TensixCoprocessor/INCRWC.md) still change the RWCs, and `SETRWC` still gives `SrcA` and `SrcB` banks back to the unpackers. Unpacker 0 will be unable to write to `Dst`.
+**Whilst held in soft reset:** New Matrix Unit (FPU) instructions don't wait for the Matrix Unit to leave soft reset, and neither does the thread that issued them. Their writes to `Dst` are discarded, but [`SETRWC`](TensixCoprocessor/SETRWC.md) and [`INCRWC`](TensixCoprocessor/INCRWC.md) still change the RWCs, and `SETRWC` still gives `SrcA` and `SrcB` banks back to the unpackers. An `UNPACR` writing to `Dst` doesn't wait either, and its writes to `Dst` are discarded. A [debug read of `Dst`](TensixCoprocessor/Dst.md#debug-reads-of-dst) returns zeros, and on Wormhole it is `UndefinedBehavior`: in practice it also changes what some rows of `Dst` hold.
 
 **Upon leaving soft reset:** The PRNGs optionally used for stochastic rounding will be reset.
 
