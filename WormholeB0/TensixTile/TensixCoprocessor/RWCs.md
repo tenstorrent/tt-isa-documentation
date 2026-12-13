@@ -10,7 +10,7 @@ struct {
   uint_t<TTArchitecture == Quasar ? 10 : 6> SrcA, SrcA_Cr;
   uint_t<TTArchitecture == Quasar ? 10 : 6> SrcB, SrcB_Cr;
   uint2_t FidelityPhase;
-  if (TTArchitecture <= Blackhole) {
+  if (TTArchitecture == Wormhole) {
     uint1_t ExtraAddrModBit;
   }
   if (TTArchitecture >= Blackhole) {
@@ -56,7 +56,7 @@ void ApplyAddrMod(uint3_t AddrMod, bool UpdateFidelityPhase = true) {
     else RWC.FidelityPhase += Dst.FidelityIncr;
   }
 
-  if (TTArchitecture <= Blackhole) {
+  if (TTArchitecture == Wormhole) {
     auto& Bias = ThreadConfig[CurrentThread].ADDR_MOD_BIAS_SEC[Index];
     if (Bias.BiasIncr & 3) RWC.ExtraAddrModBit += 1;
     else if (Bias.BiasClear) RWC.ExtraAddrModBit = 0;

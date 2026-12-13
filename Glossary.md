@@ -131,8 +131,8 @@ a fixed `N`. For example:
 ```c
 struct {
   uint_t<TTArchitecture == Wormhole ? 12 : 10> Dst; // 12 bits on Wormhole, 10 bits elsewhere
-  if (TTArchitecture <= Blackhole) {
-    uint1_t ExtraAddrModBit; // Exists on Wormhole and Blackhole only
+  if (TTArchitecture == Wormhole) {
+    uint1_t ExtraAddrModBit; // Exists on Wormhole only
   }
 } RWCs[TTArchitecture == Quasar ? 4 : 3];
 ```
