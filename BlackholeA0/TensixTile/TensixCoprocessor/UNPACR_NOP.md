@@ -96,9 +96,17 @@ if (ClearFmt == INT8) {
 } else {
   ClearVal = WriteSrcBF16(ClearValue == 2 ? 0x3f80 : Reg & 0xffff);
 }
+
+uint19_t WriteSrcInt8(uint8_t x, bool Unsigned) {
+  // Sign and magnitude (or, when Unsigned, an 8-bit magnitude) in the low mantissa bits,
+  // with exponent 16 when the magnitude is nonzero
+  uint19_t Sign = Unsigned ? 0 : x >> 7;
+  uint8_t Mag = Unsigned ? x : x & 0x7f;
+  return (Sign << 18) | (Mag << 8) | (Mag ? 16 : 0);
+}
 ```
 
-`WriteSrcTF32`, `WriteSrcFP16` and `WriteSrcBF16` are as in [`UNPACR`](../../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_Regular.md); `WriteSrcInt8` stores sign and magnitude (or, when `Unsigned`, an 8-bit magnitude) in the low mantissa bits, with exponent 16 when the magnitude is nonzero and 0 otherwise. `Reg` and `Unsigned` are read when the clear happens, after its wait; the formats when the unpacker accepts the instruction.
+`WriteSrcTF32`, `WriteSrcFP16` and `WriteSrcBF16` are as in [`UNPACR`](../../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_Regular.md). `Reg` and `Unsigned` are read when the clear happens, after its wait; the formats when the unpacker accepts the instruction.
 
 `ClrTo1FmtCtrl` has no effect on the value; the value 3 together with `ClearValue` 2 turns the instruction into something other than a clear, not described here, which is `UnsupportedFunctionality`. `ClearValue` 2 and 3 on unpacker 0 also leave the hazard described under "Clearing both banks" armed.
 
