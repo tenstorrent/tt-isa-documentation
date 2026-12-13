@@ -154,7 +154,7 @@ Instructions on other units also have extra considerations for instructions sche
 * `SFPADDI` and `SFPMULI`: The usual `unsigned VC = VD;` assignment in the functional model is skipped, as the `SFPLOADMACRO` logic determines a value for `Insn.VC`.
 * `SFPSHFT2` in `SFPSHFT2_MOD1_SHFT_IMM` mode: If the `SFPLOADMACRO` logic does `Insn.VB = VD`, then the usual `unsigned VB = Imm12 & 15;` assignment in the functional model is skipped.
 
-If an instruction scheduled via `SFPLOADMACRO` arrives at a sub-unit on the same cycle as software issues a regular Vector Unit (SFPU) instruction to that sub-unit, then the scheduled instruction takes priority and the regular instruction is silently discarded.
+If an instruction scheduled via `SFPLOADMACRO` arrives at a sub-unit on the same cycle as software issues a regular Vector Unit (SFPU) instruction to that sub-unit, the behaviour is `UndefinedBehavior`; in practice the scheduled instruction takes priority and the regular instruction is silently discarded. Whether the two arrive on the same cycle can depend on issue timing, so software should keep them apart (see [Instruction scheduling](#instruction-scheduling)).
 
 ## Instruction scheduling
 
