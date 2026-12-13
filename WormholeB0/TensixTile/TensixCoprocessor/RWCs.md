@@ -19,7 +19,7 @@ struct {
 } RWCs[TTArchitecture == Quasar ? 4 : 3];
 ```
 
-On Wormhole, `Dst` and `Dst_Cr` are 12 bits wide, so they count to 4095 before wrapping to 0. Every instruction that addresses [`Dst`](Dst.md) uses only the low 10 bits of the row it computes, so the two extra bits change no access; they show only in the counters' own values, e.g. when read over the debug bus. On Blackhole and Quasar, `Dst` and `Dst_Cr` are 10 bits wide. On Quasar, `SrcA`, `SrcA_Cr`, `SrcB` and `SrcB_Cr` are 10 bits wide too.
+On Wormhole, every instruction that addresses [`Dst`](Dst.md) uses only the low 10 bits of the row it computes, so the two extra bits of `Dst` and `Dst_Cr` change no access; they show only in the counters' own values, e.g. when read over the debug bus.
 
 The array (four entries on Quasar, which has four Tensix threads; three otherwise) is always indexed as `[CurrentThread]`, i.e. each Tensix thread has its own set of RWCs, and each thread has exclusive access to its own RWCs (there is no cross-thread access).
 
