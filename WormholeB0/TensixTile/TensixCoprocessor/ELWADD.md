@@ -230,13 +230,13 @@ QuasarPair QuasarPairOf(QuasarLaneControl c, uint20_t A, bool AZero, uint20_t B,
 uint32_t QuasarElementwiseDatum(QuasarLaneControl c, uint8_t SrcAFmt, uint20_t A, bool AZero, uint20_t B,
                                 bool BZero, bool Sub, QuasarDst d) {
   uint20_t One = (c.Int8 ? 0x100 : 0) | (SrcAFmt == FP16 ? 0x0f : 0x7f);
-  QuasarPair None = {0, 0, 0, 0, 0, 0, 0, 0, true, true, true, true};
-  QuasarFp4Pair NoneFp4 = {0, 0, 0, 0, 0, 0, true, true, true, true};
+  QuasarPair NoPair = {0, 0, 0, 0, 0, 0, 0, 0, true, true, true, true};
+  QuasarFp4Pair NoFp4Pair = {0, 0, 0, 0, 0, 0, true, true, true, true};
   QuasarPair p[16];
   QuasarFp4Pair q[16];
   for (unsigned i = 0; i < 16; ++i) {
-    p[i] = None;
-    q[i] = NoneFp4;
+    p[i] = NoPair;
+    q[i] = NoFp4Pair;
   }
   if (c.Add) {
     // SrcA times one, which the lanes are handed already sliced, whatever the phase.
