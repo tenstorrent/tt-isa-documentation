@@ -78,13 +78,14 @@ if (TTArchitecture == Quasar) {
   }
 
   // The source banks are given back to the Unpackers whatever CLR_DVALID_SrcA_Disable and
-  // CLR_DVALID_SrcB_Disable say.
+  // CLR_DVALID_SrcB_Disable say, a SrcB bank with its sparsity metadata.
   if (FlipSrcA) {
     SrcA[MatrixUnit.SrcABank].AllowedClient = SrcClient::Unpackers;
     MatrixUnit.SrcABank ^= 1;
   }
   if (FlipSrcB) {
     SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
+    SrcB[MatrixUnit.SrcBBank].MetadataValid = false;
     MatrixUnit.SrcBBank ^= 1;
   }
   return;

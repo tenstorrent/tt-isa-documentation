@@ -74,8 +74,8 @@ if (TTArchitecture == Quasar) {
     }
   }
 
-  // Give SrcA and/or SrcB banks back to the Unpackers, as on Wormhole and Blackhole. Giving back a
-  // bank the Matrix Unit does not hold is not described here.
+  // Give SrcA and/or SrcB banks back to the Unpackers, as on Wormhole and Blackhole, a SrcB bank with
+  // its sparsity metadata. Giving back a bank the Matrix Unit does not hold is not described here.
   if (FlipSrcA) {
     SrcA[MatrixUnit.SrcABank].AllowedClient = SrcClient::Unpackers;
     if (!KeepReadingSameSrc) {
@@ -84,6 +84,7 @@ if (TTArchitecture == Quasar) {
   }
   if (FlipSrcB) {
     SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
+    SrcB[MatrixUnit.SrcBBank].MetadataValid = false;
     if (!KeepReadingSameSrc) {
       MatrixUnit.SrcBBank ^= 1;
     }
