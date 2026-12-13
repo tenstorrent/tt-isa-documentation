@@ -192,7 +192,7 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 
 **Upon entering soft reset:** Any in-flight [Vector Unit (SFPU)](TensixCoprocessor/VectorUnit.md) instructions will be aborted, and any instructions scheduled for future execution via [`SFPLOADMACRO`](TensixCoprocessor/SFPLOADMACRO.md) will be forgotten.
 
-**Whilst held in soft reset:** New Vector Unit (SFPU) instructions will not start (they might or might not be silently discarded).
+**Whilst held in soft reset:** New Vector Unit (SFPU) instructions are discarded: they don't wait for the Vector Unit to leave soft reset, and neither does the thread that issued them.
 
 **Upon leaving soft reset:** The Vector Unit's PRNG will be reset. All `LaneConfig` and `LoadMacroConfig` will be set to zero. The conditional execution stack will be emptied, and the conditional execution mode will be set to "unconditional". Every mutable [`LReg`](TensixCoprocessor/LReg.md) will be set according to the below table.
 
@@ -211,7 +211,7 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 
 **Upon entering soft reset:** Any in-flight [Matrix Unit (FPU)](TensixCoprocessor/MatrixUnit.md) instructions will be aborted.
 
-**Whilst held in soft reset:** New Matrix Unit (FPU) instructions will not start (they might or might not be silently discarded). Unpacker 0 will be unable to write to `Dst`.
+**Whilst held in soft reset:** New Matrix Unit (FPU) instructions don't wait for the Matrix Unit to leave soft reset, and neither does the thread that issued them. Their writes to `Dst` are discarded, but [`SETRWC`](TensixCoprocessor/SETRWC.md) and [`INCRWC`](TensixCoprocessor/INCRWC.md) still change the RWCs, and `SETRWC` still gives `SrcA` and `SrcB` banks back to the unpackers. Unpacker 0 will be unable to write to `Dst`.
 
 **Upon leaving soft reset:** The PRNGs optionally used for stochastic rounding will be reset.
 
@@ -221,7 +221,7 @@ Bits 0, 1, and 7 collectively serve as soft reset for both unpackers. If any of 
 
 **Upon entering soft reset:** Any in-flight `UNPACR` and `UNPACR_NOP` instructions will be aborted.
 
-**Whilst held in soft reset:** New `UNPACR` and `UNPACR_NOP` instructions will not start (they might or might not be silently discarded). Any in-flight [`STOREIND`](TensixCoprocessor/STOREIND_Src.md) instructions writing to `SrcA` or `SrcB` might behave strangely.
+**Whilst held in soft reset:** New `UNPACR` and `UNPACR_NOP` instructions wait, and so does every later instruction of the thread that issued them; they run once the unpackers leave soft reset. Any in-flight [`STOREIND`](TensixCoprocessor/STOREIND_Src.md) instructions writing to `SrcA` or `SrcB` might behave strangely.
 
 **Upon leaving soft reset:** No additional action.
 
