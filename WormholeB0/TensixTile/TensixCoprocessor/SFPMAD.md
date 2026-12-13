@@ -1,8 +1,10 @@
 # `SFPMAD` (Vectorized floating-point multiply then add)
 
-**Summary:** Performs lanewise FP32 `VD = VA * VB + VC`, or on Blackhole `VD = ±(VA * VB) ± VC`. In some modes, the `VA` and/or `VD` indices from the instruction bits are ignored, and instead come from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes).
+**Summary:** Performs lanewise FP32 `VD = VA * VB + VC`, or on Blackhole and Quasar `VD = ±(VA * VB) ± VC`. In some modes, the `VA` and/or `VD` indices from the instruction bits are ignored, and instead come from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes).
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
+
+This document also describes Quasar. Quasar computes as Blackhole does, except that a product whose exponent overflows, added to an infinity of the opposite sign, gives NaN.
 
 > [!TIP]
 > Compared to Wormhole, some of the major upgrades to `SFPMAD` in Blackhole are: `SFPMAD_MOD1_NEGATE_VA` and `SFPMAD_MOD1_NEGATE_VC` modifiers, improved edge-case handling of NaNs and of negative zero, and automatic instruction scheduling.
@@ -34,6 +36,9 @@ lanewise {
       if (Mod1 & SFPMAD_MOD1_NEGATE_VA) a ^= 0x80000000; // Never set on Wormhole
       if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c ^= 0x80000000; // Never set on Wormhole
       uint32_t d = TTArchitecture == Wormhole ? fma_model_wh(a, b, c) : fma_model_bh(a, b, c); // compute a * b + c
+      if (TTArchitecture == Quasar && ProductOverflowMeetsOppositeInfinity(a, b, c)) {
+        d = 0x7fc00000;
+      }
       unsigned vd;
       if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) && VD != 16) {
         vd = LReg[7].u32 & 15;
@@ -55,17 +60,27 @@ Supporting definitions:
 #define SFPMAD_MOD1_NEGATE_VC 2 // Blackhole only
 #define SFPMAD_MOD1_INDIRECT_VA 4
 #define SFPMAD_MOD1_INDIRECT_VD 8
+
+// Whether a and b are finite with ExpA + ExpB - 127 >= 255, and c is an infinity of the sign opposite to a * b's
+bool ProductOverflowMeetsOppositeInfinity(uint32_t a, uint32_t b, uint32_t c) {
+  uint32_t ExpA = (a >> 23) & 0xff;
+  uint32_t ExpB = (b >> 23) & 0xff;
+  bool Finite = ExpA != 0xff && ExpB != 0xff;
+  return Finite && ExpA + ExpB >= 382 && (c & 0x7fffffff) == 0x7f800000 && ((a ^ b ^ c) >> 31);
+}
 ```
 
 ## IEEE754 conformance / divergence
 
 Denormal inputs are treated as if they were zero.
 
-If any input is NaN or ±Infinity, then the result will be NaN or ±Infinity, following the usual IEEE754 rules. If a NaN is emitted, then on Wormhole the least significant bit of the mantissa is guaranteed to be set; other bits of the mantissa might or might not be set, and the sign bit might or might not be set. On Blackhole, it is always the canonical NaN with bit pattern `0x7fc00000`.
+If any input is NaN or ±Infinity, then the result will be NaN or ±Infinity, following the usual IEEE754 rules. If a NaN is emitted, then on Wormhole the least significant bit of the mantissa is guaranteed to be set; other bits of the mantissa might or might not be set, and the sign bit might or might not be set. On Blackhole and Quasar, it is always the canonical NaN with bit pattern `0x7fc00000`.
 
 The multiply and the add are _partially_ fused, but not _completely_ fused: the result of the multiplication is kept in higher precision than FP32, but is not kept in the infinite precision required to be a completely fused operation. A single rounding step is performed, with the rounding mode always round to nearest with ties to even. If multiplying by one or adding zero, then the partially fused operation is equivalent to a standalone add or standalone multiply (handling of denormals, and on Wormhole of negative zero, notwithstanding).
 
-On Wormhole, if the output (before rounding) is denormal or negative zero, it'll be flushed to positive zero. On Blackhole, if the output (after rounding) is denormal, it'll be flushed to sign-preserved zero.
+On Wormhole, if the output (before rounding) is denormal or negative zero, it'll be flushed to positive zero. On Blackhole and Quasar, if the output (after rounding) is denormal, it'll be flushed to sign-preserved zero.
+
+On Quasar, a finite product whose exponent overflows counts as an infinity when added to an infinity of the opposite sign, so the result is NaN (on Blackhole, it is that infinity).
 
 A [bit-perfect software model](../../../Miscellaneous/FMA/README.md) is provided for anyone either trying to exactly reproduce the hardware behavior or trying to understand exactly where and how it diverges from IEEE754.
 
