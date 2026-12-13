@@ -4,6 +4,8 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
+This document also describes Quasar. On Quasar, `LReg[VC]` changes nothing: no `Mul24ShiftAdd` follows the multiply.
+
 > [!TIP]
 > This instruction is new in Blackhole. Note that the multiply is 23b * 23b, even though the opcode name suggests a 24b multiply.
 
@@ -31,13 +33,8 @@ lanewise {
       uint32_t a = LReg[va].u32;
       uint32_t b = LReg[VB].u32;
       uint32_t c = LReg[VC].u32;
-      uint32_t d;
-      if (Mod1 & SFPMUL24_MOD1_UPPER) {
-        d = ((a & 0x7fffffull) * (b & 0x7fffffull)) >> 23;
-      } else {
-        d = (a * b) & 0x7fffff;
-      }
-      if ((c >> 23) & 0xff) {
+      uint32_t d = Mul23(a, b, Mod1 & SFPMUL24_MOD1_UPPER);
+      if (TTArchitecture == Blackhole && ((c >> 23) & 0xff)) {
         // The floating-point datapath, reused, adds c to the product; no known usage
         NonContractualBehavior();
         d = Mul24ShiftAdd(d, c);
@@ -62,6 +59,11 @@ Supporting definitions:
 #define SFPMUL24_MOD1_UPPER 1
 #define SFPMUL24_MOD1_INDIRECT_VA 4
 #define SFPMUL24_MOD1_INDIRECT_VD 8
+
+uint32_t Mul23(uint32_t a, uint32_t b, bool Upper) {
+  uint64_t Product = (a & 0x7fffffull) * (b & 0x7fffffull);
+  return Upper ? Product >> 23 : Product & 0x7fffff;
+}
 
 uint32_t Mul24ShiftAdd(uint32_t p_m, uint32_t z) {
   unsigned z_e = (z >> 23) & 0xff;
