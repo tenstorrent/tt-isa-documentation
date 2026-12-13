@@ -8,11 +8,15 @@
 |1.0 ≤ `Abs(LReg[3])` < 2.0|`VD = Lut8ToFp32(LReg[1] >> 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[1])`|
 |2.0 ≤ `Abs(LReg[3])`      |`VD = Lut8ToFp32(LReg[2] >> 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[2])`|
 
+On Quasar, the three coefficient words are instead [`LutCoefficients[Lane][0]`](VectorUnit.md#lut-coefficients), `LutCoefficients[Lane][1]` and `LReg[11]`.
+
 After this computation, the sign bit of the result can optionally be replaced with the original sign bit of `LReg[3]`. In another optional mode, the `VD` index from the instruction bits is ignored, and instead comes from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes).
 
-Only `Mod0` equal to `SFPLUT_MOD0_SGN_RETAIN`, with `VD` below 8, is supported. Any other `Mod0` or `VD` is `NonContractualBehavior`; it has no known usage.
+On Wormhole and Blackhole, only `Mod0` equal to `SFPLUT_MOD0_SGN_RETAIN`, with `VD` below 8, is supported. Any other `Mod0` or `VD` is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -27,7 +31,7 @@ TT_SFPLUT(/* u4 */ VD, /* u4 */ Mod0, 0)
 ## Functional model
 
 ```c
-if (Mod0 != SFPLUT_MOD0_SGN_RETAIN || VD >= 8) {
+if (TTArchitecture != Quasar && (Mod0 != SFPLUT_MOD0_SGN_RETAIN || VD >= 8)) {
   NonContractualBehavior(); // No known usage
 }
 if (Mod0 & 3) { // Reserved instruction modifiers
@@ -39,12 +43,19 @@ lanewise {
     if (LaneEnabled) {
       uint32_t l3 = LReg[3].u32;
       uint32_t b = l3 & 0x7FFFFFFF; // absolute value
-      uint32_t coeffs = (b < 0x3F800000) ? LReg[0].u32 : // b < 1.0f
-                        (b < 0x40000000) ? LReg[1].u32 : // b < 2.0f
-                        LReg[2].u32;
+      uint32_t coeffs;
+      if (TTArchitecture == Quasar) {
+        coeffs = (b < 0x3F800000) ? LutCoefficients[Lane][0] : // b < 1.0f
+                 (b < 0x40000000) ? LutCoefficients[Lane][1] : // b < 2.0f
+                 LReg[11].u32;
+      } else {
+        coeffs = (b < 0x3F800000) ? LReg[0].u32 : // b < 1.0f
+                 (b < 0x40000000) ? LReg[1].u32 : // b < 2.0f
+                 LReg[2].u32;
+      }
       uint32_t a = Lut8ToFp32((coeffs >> 8) & 0xFF);
       uint32_t c = Lut8ToFp32( coeffs       & 0xFF);
-      uint32_t d = TTArchitecture == Blackhole ? fma_model_bh(a, b, c) : fma_model_wh(a, b, c); // compute a * b + c
+      uint32_t d = TTArchitecture == Wormhole ? fma_model_wh(a, b, c) : fma_model_bh(a, b, c); // compute a * b + c
       if (Mod0 & SFPLUT_MOD0_SGN_RETAIN) {
         d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }

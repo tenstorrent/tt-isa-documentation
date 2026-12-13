@@ -2,6 +2,8 @@
 
 **Summary:** Operating lanewise, performs one of the FP32 multiply then add variants from one of the following tables. After the computation, the sign bit of the result can optionally be replaced with the original sign bit of `LReg[3]`.
 
+On Quasar, the tables read [`LutCoefficients[Lane][0]`](VectorUnit.md#lut-coefficients), `LutCoefficients[Lane][1]` and `LReg[11]` in place of `LReg[0]`, `LReg[1]` and `LReg[2]`, and `LReg[12]`, `LReg[13]` and `LReg[14]` in place of `LReg[4]`, `LReg[5]` and `LReg[6]`.
+
 ### `SFPLUTFP32_MOD1_FP32_3ENTRY_TABLE`
 
 |Input Range|Computation|
@@ -44,9 +46,11 @@ This is almost identical to `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, except that th
 |2.0 ≤ `Abs(LReg[3])` < 4.0|`VD = Lut16ToFp32(LReg[2]      ) * Abs(LReg[3]) + Lut16ToFp32(LReg[6]      )`|
 |4.0 ≤ `Abs(LReg[3])`      |`VD = Lut16ToFp32(LReg[2] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[6] >> 16)`|
 
-Only `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, with or without `SFPLUTFP32_MOD1_SGN_RETAIN` (so `Mod1` equal to 2 or 6), with `VD` below 8, is supported. Any other `Mod1` or `VD` is `NonContractualBehavior`; it has no known usage.
+On Wormhole and Blackhole, only `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, with or without `SFPLUTFP32_MOD1_SGN_RETAIN` (so `Mod1` equal to 2 or 6), with `VD` below 8, is supported. Any other `Mod1` or `VD` is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -67,9 +71,19 @@ On Blackhole, bits 19:16 hold `Mod1Mirror`, giving this encoding:
 ## Functional model
 
 ```c
-if ((Mod1 != SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1 &&
-     Mod1 != (SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1 | SFPLUTFP32_MOD1_SGN_RETAIN)) || VD >= 8) {
+if (TTArchitecture != Quasar &&
+    ((Mod1 != SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1 &&
+      Mod1 != (SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1 | SFPLUTFP32_MOD1_SGN_RETAIN)) || VD >= 8)) {
   NonContractualBehavior(); // No known usage
+}
+if (TTArchitecture == Quasar) {
+  if ((Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) == SFPLUTFP32_MOD1_INDIRECT_VD) {
+    UnsupportedFunctionality(); // Mod1 equal to 8, 9, 12 or 13
+  }
+  if ((Mod1 & 1) && (Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) != SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1) {
+    // Only the six-entry tables read Mod1 bit 0
+    NonContractualBehavior();
+  }
 }
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
@@ -80,10 +94,22 @@ lanewise {
       uint32_t i = b < 0x3f800000 ? 0  // b < 1.0f
                  : b < 0x40000000 ? 1  // b < 2.0f
                  :                  2;
+      uint32_t ka, kc; // The coefficient words of entry i
+      if (TTArchitecture == Quasar) {
+        if (i < 2) {
+          ka = LutCoefficients[Lane][i];
+        } else {
+          ka = LReg[11].u32;
+        }
+        kc = LReg[12 + i].u32;
+      } else {
+        ka = LReg[0 + i].u32;
+        kc = LReg[4 + i].u32;
+      }
       if (Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1) {
         if ((Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) == SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) {
-          a = Lut16ToFp32((LReg[i].u32 >> 16) & 0xffff);
-          c = Lut16ToFp32( LReg[i].u32        & 0xffff);
+          a = Lut16ToFp32((ka >> 16) & 0xffff);
+          c = Lut16ToFp32( ka        & 0xffff);
         } else {
           uint32_t cut = ((Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2) == SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2)
                        ? 0x40800000  // 4.0f
@@ -94,14 +120,17 @@ lanewise {
                      : b < 0x40000000 ? 16 // b < 2.0f
                      : b < cut        ?  0
                      :                  16;
-          a = Lut16ToFp32((LReg[0 + i].u32 >> j) & 0xffff);
-          c = Lut16ToFp32((LReg[4 + i].u32 >> j) & 0xffff);
+          a = Lut16ToFp32((ka >> j) & 0xffff);
+          c = Lut16ToFp32((kc >> j) & 0xffff);
         }
       } else {
-        a = LReg[0 + i].u32;
-        c = LReg[4 + i].u32;
+        a = ka;
+        c = kc;
       }
-      uint32_t d = TTArchitecture == Blackhole ? fma_model_bh(a, b, c) : fma_model_wh(a, b, c); // compute a * b + c
+      uint32_t d = TTArchitecture == Wormhole ? fma_model_wh(a, b, c) : fma_model_bh(a, b, c); // compute a * b + c
+      if (TTArchitecture == Quasar && ProductOverflowMeetsOppositeInfinity(a, b, c)) { // See SFPMAD
+        d = 0x7fc00000;
+      }
       if (Mod1 & SFPLUTFP32_MOD1_SGN_RETAIN) {
         d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }
