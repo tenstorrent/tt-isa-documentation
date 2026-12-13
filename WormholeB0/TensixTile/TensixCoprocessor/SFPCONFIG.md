@@ -4,7 +4,11 @@
 
 All of this state is described as having 32 lanes for the purpose of exposition, but `SFPCONFIG` always takes input from just the first 8 lanes, and vertically broadcasts 8 lanes up to 32 lanes.
 
+On Quasar, `SFPCONFIG` also sets [`LutCoefficients`](VectorUnit.md#lut-coefficients), which [`SFPLUT`](SFPLUT.md) and [`SFPLUTFP32`](SFPLUTFP32.md) read.
+
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -25,6 +29,13 @@ When `MOD1_IMM16_IS_VALUE` is specified, the value (usually) comes from `Imm16`.
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar) {
+  if ((Mod1 & 6) && VD >= 9 && VD <= 14) UnsupportedFunctionality();
+  if ((Mod1 & 6) && VD <= 7) {
+    // Changes nothing: these cases ignore MOD1_BITWISE_OR and the like.
+    NonContractualBehavior();
+  }
+}
 for (unsigned Lane = 0; Lane < 32; ++Lane) {
   if (Mod1 & MOD1_IMM16_IS_LANE_MASK) {
     // Software should generally avoid taking this branch if also
@@ -62,8 +73,14 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
     }
     break; }
   case 9: case 10:
-    // Current silicon is seen to do nothing, but this is not verified
-    UnsupportedFunctionality();
+    if (TTArchitecture == Quasar) {
+      // Write to LutCoefficients. Not enough Imm16 bits to specify a
+      // 32-bit value, so these cases completely ignore MOD1_IMM16_IS_VALUE.
+      LutCoefficients[Lane][VD - 9] = LReg[0][Lane & 7].u32;
+    } else {
+      // Current silicon is seen to do nothing, but this is not verified
+      UnsupportedFunctionality();
+    }
     break;
   case 11: case 12: case 13: case 14: {
     // Write to LReg[VD].

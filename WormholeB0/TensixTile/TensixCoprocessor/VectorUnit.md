@@ -175,6 +175,16 @@ bool IsLaneEnabled(unsigned Lane) {
 
 The `FlagStack` is used by the [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), and [`SFPCOMPC`](SFPCOMPC.md) instructions. Compilers are encouraged to map SIMT `if` / `else` onto this stack. Some kinds of non-uniform control flow can also be accommodated using the `SFPMAD_MOD1_INDIRECT_VA` and/or `SFPMAD_MOD1_INDIRECT_VD` mode flags of the [`SFPMAD`](SFPMAD.md), [`SFPMULI`](SFPMULI.md), and [`SFPADDI`](SFPADDI.md) instructions (and on Blackhole [`SFPMUL24`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPMUL24.md)).
 
+## LUT coefficients
+
+This section describes Quasar.
+
+```c
+uint32_t LutCoefficients[32][2] = {0}; // Quasar only
+```
+
+[`SFPCONFIG`](SFPCONFIG.md) writes `LutCoefficients` from `LReg[0]`, lanes `Lane`, `Lane + 8`, `Lane + 16` and `Lane + 24` alike, and [`SFPLUT`](SFPLUT.md) and [`SFPLUTFP32`](SFPLUTFP32.md) read it. No other instruction reads or writes it.
+
 ## PRNG
 
 Some modes of the [`SFPMOV`](SFPMOV.md), [`SFPCAST`](SFPCAST.md) (on Blackhole, [`SFPCAST`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntFloat.md)), and [`SFPSTOCHRND`](SFPSTOCHRND.md) instructions make use of a hardware PRNG, the behavior of which is:
