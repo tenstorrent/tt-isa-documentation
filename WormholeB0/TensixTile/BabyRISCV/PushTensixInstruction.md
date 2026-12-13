@@ -76,12 +76,12 @@ Any access to `RISCV_DEBUG_REG_INSTRN_BUF_CTRL0` or `RISCV_DEBUG_REG_INSTRN_BUF_
 
 |Bit&nbsp;index|Purpose|
 |--:|---|
-|0|If set to `true`, the debug bus has control of the FIFO before the T0 Replay Expander. While the debug bus has control, normal writes from RISCV B are very likely to be silently discarded, as are normal writes from RISCV T0.|
-|1|If set to `true`, the debug bus has control of the FIFO before the T1 Replay Expander. While the debug bus has control, normal writes from RISCV B are very likely to be silently discarded, as are normal writes from RISCV T1.|
-|2|If set to `true`, the debug bus has control of the FIFO before the T2 Replay Expander. While the debug bus has control, normal writes from RISCV B are very likely to be silently discarded, as are normal writes from RISCV T2.|
+|0|If set to `true`, the debug bus has control of the FIFO before the T0 Replay Expander. While the debug bus has control, normal pushes from RISCV B and RISCV T0 into this FIFO are discarded, and neither RISCV waits.|
+|1|If set to `true`, the debug bus has control of the FIFO before the T1 Replay Expander. While the debug bus has control, normal pushes from RISCV B and RISCV T1 into this FIFO are discarded, and neither RISCV waits.|
+|2|If set to `true`, the debug bus has control of the FIFO before the T2 Replay Expander. While the debug bus has control, normal pushes from RISCV B and RISCV T2 into this FIFO are discarded, and neither RISCV waits.|
 |3|Reserved.|
-|4|When the debug bus has control of the FIFO before the T0 Replay Expander, the value in `RISCV_DEBUG_REG_INSTRN_BUF_CTRL1` is pushed onto said FIFO whenever software changes the value of this bit from `false` to `true`. Software should not push when said FIFO is full.|
-|5|When the debug bus has control of the FIFO before the T1 Replay Expander, the value in `RISCV_DEBUG_REG_INSTRN_BUF_CTRL1` is pushed onto said FIFO whenever software changes the value of this bit from `false` to `true`. Software should not push when said FIFO is full.|
-|6|When the debug bus has control of the FIFO before the T2 Replay Expander, the value in `RISCV_DEBUG_REG_INSTRN_BUF_CTRL1` is pushed onto said FIFO whenever software changes the value of this bit from `false` to `true`. Software should not push when said FIFO is full.|
+|4|When the debug bus has control of the FIFO before the T0 Replay Expander, the value in `RISCV_DEBUG_REG_INSTRN_BUF_CTRL1` is pushed onto said FIFO whenever software changes the value of this bit from `false` to `true`. A push while said FIFO is full is discarded.|
+|5|When the debug bus has control of the FIFO before the T1 Replay Expander, the value in `RISCV_DEBUG_REG_INSTRN_BUF_CTRL1` is pushed onto said FIFO whenever software changes the value of this bit from `false` to `true`. A push while said FIFO is full is discarded.|
+|6|When the debug bus has control of the FIFO before the T2 Replay Expander, the value in `RISCV_DEBUG_REG_INSTRN_BUF_CTRL1` is pushed onto said FIFO whenever software changes the value of this bit from `false` to `true`. A push while said FIFO is full is discarded.|
 |7|Reserved.|
 |≥ 8|Reserved, always zero.|
