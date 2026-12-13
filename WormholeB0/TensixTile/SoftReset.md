@@ -265,7 +265,7 @@ Part of bit 17 affects the connection between all packers and `Dst`.
 
 **Upon entering soft reset:** No particular action.
 
-**Whilst held in soft reset:** New [Scalar Unit (ThCon)](TensixCoprocessor/ScalarUnit.md), [`PACR`](TensixCoprocessor/PACR.md), [`PACR_SETREG`](TensixCoprocessor/PACR_SETREG.md), `UNPACR`, `UNPACR_NOP`, and [`XMOV`](TensixCoprocessor/XMOV.md) instructions will not start, and any such in-flight instructions accessing L1 might behave strangely.
+**Whilst held in soft reset:** Issuing a [Scalar Unit (ThCon)](TensixCoprocessor/ScalarUnit.md), [`PACR`](TensixCoprocessor/PACR.md), [`PACR_SETREG`](TensixCoprocessor/PACR_SETREG.md), `UNPACR`, `UNPACR_NOP`, or [`XMOV`](TensixCoprocessor/XMOV.md) instruction, or having one in flight, is `UndefinedBehavior`. In practice, none of the ones tried waits for bit 8 to be released. On Wormhole, a `PACR`'s writes from packers 2 and 3 never reach L1, while its writes from packers 0 and 1, `UNPACR` to `Dst`, [`STOREIND`](TensixCoprocessor/STOREIND_Src.md) to `SrcA`, and [`SETDMAREG`](TensixCoprocessor/SETDMAREG.md) behave as they would with bit 8 clear. On Blackhole, `PACR` and `UNPACR` behave as they would with bit 8 clear, and `SETDMAREG` is discarded.
 
 **Upon leaving soft reset:** No additional action.
 
