@@ -2,6 +2,8 @@
 
 The Matrix Unit (FPU) performs arithmetic on low-precision (≤ 19-bit) matrices in [`SrcA` and `SrcB`](SrcASrcB.md), usually accumulating the results onto matrices in [`Dst`](Dst.md) (in either 16-bit or 32-bit precision). AI workloads are expected to make heavy use of the [`MVMUL`](MVMUL.md) instruction for matrix multiplication, though there is also [`GMPOOL`](GMPOOL.md) for performing `max` reduction along columns, and [`ELWMUL`](ELWMUL.md) / [`ELWADD`](ELWADD.md) / [`ELWSUB`](ELWSUB.md) for performing element-wise matrix arithmetic. Various data movement instructions also exist.
 
+This document also describes Quasar, whose Matrix Unit has no [`DOTPV`](DOTPV.md), [`SHIFTXA`](SHIFTXA.md), [`TRNSPSRCB`](TRNSPSRCB.md), [`GATESRCRST`](GATESRCRST.md) or [`CLREXPHIST`](CLREXPHIST.md) instruction and none of the [legacy instructions](#legacy-instructions). The latency and throughput figures below, and the [performance](#performance) figures, are not Quasar's.
+
 The Vector Unit (SFPU) can be used instead of the Matrix Unit (FPU) when other operations are required, or when _all_ operands need 32-bit precision rather than just the accumulator, albeit the Vector Unit (SFPU) is not nearly as performant as the Matrix Unit (FPU).
 
 Most Matrix Unit (FPU) instructions use [RWCs](RWCs.md) as part of specifying which rows of `Dst` and `SrcA` and `SrcB` to operate on, and which [fidelity phase](SrcASrcB.md#fidelity-phases-floating-point) to use. The RWCs can be incremented as part of the instruction, and software is encouraged to use this auto-increment functionality rather than spending cycles on standalone [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions.
@@ -78,7 +80,7 @@ To calculate the performance of an entire Wormhole ASIC, multiply the above numb
 
 ## Floating-point arithmetic
 
-The instruction pages describe floating-point arithmetic with C `float` operations, as a rough guide. The exact arithmetic of `ELWADD`, `ELWSUB`, `ELWMUL`, `MVMUL`, `DOTPV` and `GAPOOL`, bit for bit, is in [Matrix Unit floating-point arithmetic](MatrixUnitArithmetic.md).
+The instruction pages describe floating-point arithmetic with C `float` operations, as a rough guide. The exact arithmetic of `ELWADD`, `ELWSUB`, `ELWMUL`, `MVMUL`, `DOTPV` and `GAPOOL`, bit for bit, is in [Matrix Unit floating-point arithmetic](MatrixUnitArithmetic.md), for Quasar in its [Quasar section](MatrixUnitArithmetic.md#quasar), which the Quasar models of these instructions call.
 
 ## Pseudocode helpers
 
