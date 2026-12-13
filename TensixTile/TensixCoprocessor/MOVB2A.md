@@ -129,6 +129,11 @@ uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.AL
 if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
   SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
 }
+if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
+  NonContractualBehavior(); // No known usage
+  // The move runs as if SrcBFmt were FP16.
+  SrcBFmt = FP16;
+}
 bool FlushDenormals = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
 
 // Determine the row range.
@@ -150,30 +155,30 @@ if (Move4Rows) {
 }
 
 // Actually copy the row(s): none past the aligned group of 16 SrcA rows that contains the first.
-unsigned FirstSrcARow = SrcARow;
-for (; NumRows; --NumRows, ++SrcARow, ++SrcBRow) {
-  if ((SrcARow & ~15) != (FirstSrcARow & ~15)) continue;
+for (unsigned i = 0; i < NumRows; ++i) {
+  if (((SrcARow + i) & ~15) != (SrcARow & ~15)) continue;
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
-    uint19_t SrcVal = SrcB[MatrixUnit.SrcBBank][SrcBRow][Column];
+    uint19_t SrcVal = SrcB[MatrixUnit.SrcBBank][SrcBRow + i][Column];
     if (FlushDenormals && !(SrcVal & 0xff)) SrcVal = 0;
     SrcVal = TruncateSrc(SrcVal, SrcBFmt);
-    SrcA[MatrixUnit.SrcABank][SrcARow][Column] = SrcVal;
+    SrcA[MatrixUnit.SrcABank][SrcARow + i][Column] = SrcVal;
   }
 }
 if (TTArchitecture == Blackhole) {
-  // Blackhole erratum: SrcA rows FirstSrcARow + 4 through FirstSrcARow + 7 that are in the same
-  // aligned group of 16 rows as FirstSrcARow can also become zero, for one-row and four-row moves
-  // alike (so none when FirstSrcARow % 16 == 12). In practice, they become zero when the last
+  // Blackhole erratum: SrcA rows SrcARow + 4 through SrcARow + 7 that are in the same
+  // aligned group of 16 rows as SrcARow can also become zero, for one-row and four-row moves
+  // alike (so none when SrcARow % 16 == 12). In practice, they become zero when the last
   // Matrix Unit (FPU) instruction to read Dst read eight rows of it at once (MVMUL, DOTPV, ELWMUL,
   // or ELWADD / ELWSUB accumulating onto Dst), or when no such instruction has read Dst since reset;
   // they keep their contents when it was MOVD2A, MOVD2B, GAPOOL or GMPOOL. Instructions that
   // don't read Dst (e.g. ELWADD without accumulation, MOVA2D, MOVB2D, MOVB2A, TRNSPSRCB, ZEROACC)
   // don't change which.
-  for (unsigned Row = FirstSrcARow + 4; Row < FirstSrcARow + 8 && (Row & ~15) == (FirstSrcARow & ~15); ++Row) {
+  for (unsigned i = 4; i < 8; ++i) {
+    if (((SrcARow + i) & ~15) != (SrcARow & ~15)) continue;
     for (unsigned Column = 0; Column < 16; ++Column) {
       if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
-      if (UnpredictableValue()) SrcA[MatrixUnit.SrcABank][Row][Column] = 0;
+      if (UnpredictableValue()) SrcA[MatrixUnit.SrcABank][SrcARow + i][Column] = 0;
     }
   }
 }
@@ -184,7 +189,7 @@ ApplyAddrMod(AddrMod);
 
 On Quasar, the first `MOVB2A` (or other Matrix Unit (FPU) instruction reading `SrcB`) to read a `SrcB` bank that an unpack has just filled can read some of that unpack's datums with the bank's old exponents (erratum TEN-4367): software uses [`STALLWAIT`](STALLWAIT.md) on the `SrcB`-valid condition with block bit B6 before that first read.
 
-On Blackhole, to keep SrcA rows `FirstSrcARow + 4` through `FirstSrcARow + 7` intact, software should issue a `MOVD2A`, `MOVD2B`, `GAPOOL` or `GMPOOL` after the last `MVMUL`, `DOTPV`, `ELWMUL`, or accumulating `ELWADD` / `ELWSUB` (or after reset, if there was none), and before the `MOVB2A`.
+On Blackhole, to keep SrcA rows `SrcARow + 4` through `SrcARow + 7` intact, software should issue a `MOVD2A`, `MOVD2B`, `GAPOOL` or `GMPOOL` after the last `MVMUL`, `DOTPV`, `ELWMUL`, or accumulating `ELWADD` / `ELWSUB` (or after reset, if there was none), and before the `MOVB2A`.
 
 ## Instruction scheduling
 

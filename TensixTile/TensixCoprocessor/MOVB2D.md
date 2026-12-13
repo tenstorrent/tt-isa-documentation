@@ -211,6 +211,14 @@ if ((UseDst32b || UseDst32bLo) != (Fp32Enabled || INT8MathEnabled)) {
     UndefinedBehavior(); // DstRowValid update addressing is incorrect in this case
   }
 }
+if (UseDst32b && UseDst32bLo) {
+  if (TTArchitecture == Blackhole) {
+    // HW erratum TEN-4245: the low 16 bits of each Dst32b datum also get Val16b (see below).
+    NonContractualBehavior();
+  } else {
+    UndefinedBehavior(); // Wormhole behavior is unlikely to be useful
+  }
+}
 
 // Determine the row range.
 unsigned NumRows;
@@ -233,29 +241,21 @@ if (Broadcast1RowTo8) {
 }
 
 // Actually copy the row(s).
-uint10_t FirstDstRow = DstRow;
-bool OneRow = NumRows == 1;
-for (; NumRows; --NumRows, ++DstRow, SrcRow += !Broadcast1RowTo8) {
+for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
-    uint19_t SrcBVal = SrcB[MatrixUnit.SrcBBank][SrcRow][BroadcastCol0 ? 0 : Column];
+    uint19_t SrcBVal = SrcB[MatrixUnit.SrcBBank][Broadcast1RowTo8 ? SrcRow : SrcRow + i][BroadcastCol0 ? 0 : Column];
     if (FlushDenormals && !(SrcBVal & 0xff)) SrcBVal = 0;
     SrcBVal = TruncateSrc(SrcBVal, SrcBFmt);
     uint16_t Val16b = Use8bExponent ? RemoveLowMantissa(SrcBVal) : RemoveHighExponent(SrcBVal);
     if (UseDst32b) {
       uint16_t LowMantissa = ((SrcBVal >> 8) & 7) << 13; // The bits removed by RemoveLowMantissa.
       if (UseDst32bLo) {
-        if (TTArchitecture == Blackhole) {
-          // HW erratum TEN-4245: the low 16 bits also get Val16b (see below).
-          NonContractualBehavior();
-          LowMantissa |= Val16b;
-        } else {
-          UndefinedBehavior(); // Wormhole behavior is unlikely to be useful
-        }
+        LowMantissa |= Val16b; // HW erratum TEN-4245 (see above)
       }
       // Dst holds TF32 as Sign,HiMan(7b),Exp(8b),LoMan(3b),Zeros(13b)
       // This is compatible with Dst FP32, where Zeros extends LoMan.
-      Dst32b[DstRow][Column] = (uint32_t(Val16b) << 16) | LowMantissa;
+      Dst32b[DstRow + i][Column] = (uint32_t(Val16b) << 16) | LowMantissa;
     } else if (UseDst32bLo) {
       // This is unlikely to be useful, unless software is deliberately
       // packing two bf16 or fp16 values into 32 bits and storing them in Dst32b.
@@ -264,11 +264,11 @@ for (; NumRows; --NumRows, ++DstRow, SrcRow += !Broadcast1RowTo8) {
       // UseDst32bLo=true to store the low 16b. If the first MOVB2D uses any other
       // SrcAFmt, then a mixture of Dst16b and Dst32b accesses will occur, which
       // can be made to work, but software needs to really know what it is doing.
-      Dst32b[DstRow][Column] = (Dst32b[DstRow][Column] & 0xffff0000) | Val16b;
+      Dst32b[DstRow + i][Column] = (Dst32b[DstRow + i][Column] & 0xffff0000) | Val16b;
     } else {
       // Dst holds BF16 as Sign,Man(7b),Exp(8b)
       // Dst holds FP16 as Sign,Man(10b),Exp(5b)
-      Dst16b[DstRow][Column] = Val16b;
+      Dst16b[DstRow + i][Column] = Val16b;
     }
   }
 }
@@ -276,14 +276,25 @@ for (; NumRows; --NumRows, ++DstRow, SrcRow += !Broadcast1RowTo8) {
 // Mark rows of Dst as valid. The width of the valid bits follows the configuration, whatever
 // width the move writes (see below), and columns that BLOCK_DEST_MOV skips make no difference.
 // A four-row or eight-row move marks rows of the aligned block of eight rows containing DstRow,
-// whichever of them it writes.
+// whichever of them it writes: all eight, or with bit 2 of DstRow set only the last four.
 bool ValidIs32b = Fp32Enabled || INT8MathEnabled;
-if (OneRow) {
-  DstRowValid[ValidIs32b ? Adj32(FirstDstRow) : FirstDstRow] = true;
+uint10_t Block = DstRow & 0x3f8;
+if (NumRows != 1) {
+  for (unsigned i = 0; i < 8; ++i) {
+    bool Marked = i >= 4 || !DstRowBit2;
+    bool Written = Block + i >= DstRow && Block + i < DstRow + NumRows;
+    if (Marked != Written && !DstRowValid[ValidIs32b ? Adj32NoSwizzle(Block + i) : Adj16(Block + i)]) {
+      NonContractualBehavior(); // See below
+    }
+  }
+}
+if (NumRows == 1) {
+  DstRowValid[ValidIs32b ? Adj32NoSwizzle(DstRow) : Adj16(DstRow)] = true;
 } else {
-  uint10_t Block = FirstDstRow & 0x3f8;
-  for (unsigned i = DstRowBit2 ? 4 : 0; i < 8; ++i) {
-    DstRowValid[ValidIs32b ? Adj32(Block + i) : Block + i] = true;
+  for (unsigned i = 0; i < 8; ++i) {
+    if (i >= 4 || !DstRowBit2) {
+      DstRowValid[ValidIs32b ? Adj32NoSwizzle(Block + i) : Adj16(Block + i)] = true;
+    }
   }
 }
 
@@ -292,11 +303,9 @@ ApplyAddrMod(AddrMod);
 ```
 
 Where the rows the model marks as valid differ from the rows written, this is `NonContractualBehavior`:
-* A four-row `MOVB2D` with bit 2 of `DstRow` clear also marks the four rows after those it writes, which then read as whatever they hold; software should not read them before writing them.
-* An eight-row `MOVB2D` with bit 2 of `DstRow` set leaves rows 0 through 3 of its block unmarked; software should keep bit 2 of `DstRow` clear for eight-row moves.
+* A four-row `MOVB2D` with bit 2 of `DstRow` clear also marks the four rows after those it writes (where they were not already valid), which then read as whatever they hold; software should not read them before writing them.
+* An eight-row `MOVB2D` with bit 2 of `DstRow` set leaves rows 0 through 3 of its block unmarked (where they were not already valid); software should keep bit 2 of `DstRow` clear for eight-row moves.
 * A `MOVB2D` with `UseDst32bLo` set while neither `ALU_ACC_CTRL_Fp32_enabled` nor `ALU_ACC_CTRL_INT8_math_enabled` is set marks `Dst16b` valid bits. To write the low halves of `Dst32b` rows, software should set `ALU_ACC_CTRL_INT8_math_enabled`; on Wormhole `ALU_ACC_CTRL_Fp32_enabled` also works, but on Blackhole it makes the move a TF32 move, which with `UseDst32bLo` gets erratum TEN-4245.
-
-On Blackhole, `DstRowValid` is indexed as described in [`Dst`](Dst.md): the valid bit of `Row` is `DstRowValid[ValidIs32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`.
 
 On Blackhole, the data writes of that last kind of move are also clocked like a `Dst16b` access to `Row`: while the clock gaters of `Dst` are enabled (as they are from reset; see [`RISCV_DEBUG_REG_DEST_CG_CTRL`](../../BlackholeA0/TensixTile/ClockGating.md#riscv_debug_reg_dest_cg_ctrl)), the move clocks the quarter of `Dst` that a `Dst16b` access to `Row` would write, so with `DEST_ACCESS_CFG` at zero its writes to `Dst32b` rows 128 and above are lost, unless that part of `Dst` happens to be clocked by another write at the time. This is `NonContractualBehavior` too.
 

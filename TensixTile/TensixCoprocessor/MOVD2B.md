@@ -204,15 +204,22 @@ if (Move4Rows) {
 }
 
 // Actually copy the row(s): none past SrcB row 63.
-unsigned FirstSrcRow = SrcRow;
-for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
-  if (SrcRow < FirstSrcRow) continue; // SrcRow wrapped past 63
+for (unsigned i = 0; i < NumRows; ++i) {
+  if (SrcRow + i > 63) continue;
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
     uint19_t SrcBVal;
     if (UseDst32b) {
       // Read from Dst in 32-bit mode.
-      uint32_t DstVal = Dst32b[DstRow][Column];
+      uint32_t DstVal = Dst32b[DstRow + i][Column];
+      if (!DstRowValid[Adj32NoSwizzle(DstRow + i)]) {
+        // A row that ZEROACC marked as undefined reads as zero.
+        if (ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_dst) {
+          NonContractualBehavior(); // It reads the row's bits (see ZEROACC)
+        } else {
+          DstVal = 0;
+        }
+      }
       if (UseDst32bLo) {
         // This is unlikely to be useful, unless software has deliberately
         // packed two bf16 or fp16 values into 32 bits and written them to Dst32b.
@@ -236,7 +243,15 @@ for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
       }
     } else {
       // Read from Dst in 16-bit mode.
-      uint16_t DstVal = Dst16b[DstRow][Column];
+      uint16_t DstVal = Dst16b[DstRow + i][Column];
+      if (!DstRowValid[Adj16(DstRow + i)]) {
+        // A row that ZEROACC marked as undefined reads as zero.
+        if (ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_dst) {
+          NonContractualBehavior(); // It reads the row's bits (see ZEROACC)
+        } else {
+          DstVal = 0;
+        }
+      }
       if (UseDst32bLo) {
         // DstVal isn't wide enough to contain 32-bit data.
         UndefinedBehavior();
@@ -253,7 +268,7 @@ for (; NumRows; --NumRows, ++DstRow, ++SrcRow) {
         UndefinedBehavior();
       }
     }
-    SrcB[MatrixUnit.SrcBBank][SrcRow][Column] = SrcBVal;
+    SrcB[MatrixUnit.SrcBBank][SrcRow + i][Column] = SrcBVal;
   }
 }
 
