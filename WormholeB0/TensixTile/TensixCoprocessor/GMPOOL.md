@@ -220,12 +220,12 @@ for (unsigned j = 0; j < 16; ++j) {
   }
   if (UseDst32b) {
     Dst32b[DstRow][j] = DstVal;
-    for (unsigned i = 1; i < 4; ++i) { // Zero or garbage to other three Dst rows.
+    for (unsigned i = 1; i < 4; ++i) { // Zero to the other three Dst rows, or with ArgMax their next IndexPhase.
       Dst32b[DstRow + i][j] = ArgMax ? (Dst32b[DstRow + i][j] + 0x100) & 0xf00 : 0;
     }
   } else {
     Dst16b[DstRow][j] = DstVal >> 16;
-    for (unsigned i = 1; i < 4; ++i) { // Zero to other three Dst rows.
+    for (unsigned i = 1; i < 4; ++i) { // Zero to the other three Dst rows.
       Dst16b[DstRow + i][j] = 0;
     }
   }
