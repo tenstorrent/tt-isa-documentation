@@ -4,6 +4,8 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
+This document also describes Quasar. On Quasar, `Mod1` can also take `VD`'s value from `LReg[LReg[7] & 15]`, and negating `VD` is a reserved modifier.
+
 ## Syntax
 
 ```c
@@ -17,17 +19,18 @@ TT_SFPADDI(/* u16 */ Imm16, /* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
-uint4_t ReservedMod1 = TTArchitecture == Blackhole ? 5 : 7;
+uint4_t ReservedMod1 = TTArchitecture == Wormhole ? 7 : TTArchitecture == Blackhole ? 5 : 3;
 if (Mod1 & ReservedMod1) { // Reserved instruction modifiers
   NonContractualBehavior();
-  Mod1 &= ~ReservedMod1; // Current silicon behavior (not architecturally guaranteed)
+  // Current silicon behavior (not architecturally guaranteed); on Quasar, SFPMAD_MOD1_NEGATE_VC still negates
+  Mod1 &= ~(TTArchitecture == Quasar ? 1 : ReservedMod1);
 }
-unsigned VC = VD;
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
-      uint32_t c = LReg[VC].u32;
-      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c ^= 0x80000000; // Blackhole only (a reserved bit on Wormhole)
+      unsigned vc = Mod1 & SFPADDI_MOD1_INDIRECT_VC ? LReg[7].u32 & 15 : VD;
+      uint32_t c = LReg[vc].u32;
+      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c ^= 0x80000000; // Never set on Wormhole
       uint32_t a = BF16ToFP32(Imm16);
       uint32_t d = TTArchitecture == Wormhole ? fma_model_wh(a, 0x3f800000, c) : fma_model_bh(a, 0x3f800000, c); // compute a * 1.0 + c
       unsigned vd;
@@ -48,6 +51,7 @@ Supporting definitions:
 
 ```c
 #define SFPMAD_MOD1_NEGATE_VC 2
+#define SFPADDI_MOD1_INDIRECT_VC 4 // Quasar only
 #define SFPMAD_MOD1_INDIRECT_VD 8
 
 uint32_t BF16ToFP32(uint16_t x) {
