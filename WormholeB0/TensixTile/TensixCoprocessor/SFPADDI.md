@@ -26,9 +26,10 @@ unsigned VC = VD;
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
-      float c = LReg[VC].f32;
-      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c = -c; // Blackhole only (a reserved bit on Wormhole)
-      float d = BF16ToFP32(Imm16) * 1.0 + c;
+      uint32_t c = LReg[VC].u32;
+      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c ^= 0x80000000; // Blackhole only (a reserved bit on Wormhole)
+      uint32_t a = BF16ToFP32(Imm16);
+      uint32_t d = TTArchitecture == Wormhole ? fma_model_wh(a, 0x3f800000, c) : fma_model_bh(a, 0x3f800000, c); // compute a * 1.0 + c
       unsigned vd;
       if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) && VD != 16) {
         vd = LReg[7].u32 & 15;
@@ -36,7 +37,7 @@ lanewise {
         vd = VD;
       }
       if (vd < 8 || vd == 16) {
-        LReg[vd].f32 = d;
+        LReg[vd].u32 = d;
       }
     }
   }
@@ -49,8 +50,8 @@ Supporting definitions:
 #define SFPMAD_MOD1_NEGATE_VC 2
 #define SFPMAD_MOD1_INDIRECT_VD 8
 
-float BF16ToFP32(uint16_t x) {
-  return std::bit_cast<float>(uint32_t(x) << 16);
+uint32_t BF16ToFP32(uint16_t x) {
+  return uint32_t(x) << 16;
 }
 ```
 
