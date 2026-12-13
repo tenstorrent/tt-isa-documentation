@@ -74,34 +74,36 @@ if ((Mod1 != SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1 &&
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
-      float l3 = LReg[3].f32;
-      float b = fabsf(l3);
-      float a, c;
-      uint32_t i = b < 1.0 ? 0
-                 : b < 2.0 ? 1
-                 :           2;
+      uint32_t l3 = LReg[3].u32;
+      uint32_t b = l3 & 0x7fffffff; // absolute value
+      uint32_t a, c;
+      uint32_t i = b < 0x3f800000 ? 0  // b < 1.0f
+                 : b < 0x40000000 ? 1  // b < 2.0f
+                 :                  2;
       if (Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1) {
         if ((Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) == SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) {
           a = Lut16ToFp32((LReg[i].u32 >> 16) & 0xffff);
           c = Lut16ToFp32( LReg[i].u32        & 0xffff);
         } else {
-          float cut = ((Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2) == SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2) ? 4.0 : 3.0;
-          uint32_t j = b < 0.5 ?  0
-                     : b < 1.0 ? 16
-                     : b < 1.5 ?  0
-                     : b < 2.0 ? 16
-                     : b < cut ?  0
-                     :           16;
+          uint32_t cut = ((Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2) == SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2)
+                       ? 0x40800000  // 4.0f
+                       : 0x40400000; // 3.0f
+          uint32_t j = b < 0x3f000000 ?  0 // b < 0.5f
+                     : b < 0x3f800000 ? 16 // b < 1.0f
+                     : b < 0x3fc00000 ?  0 // b < 1.5f
+                     : b < 0x40000000 ? 16 // b < 2.0f
+                     : b < cut        ?  0
+                     :                  16;
           a = Lut16ToFp32((LReg[0 + i].u32 >> j) & 0xffff);
           c = Lut16ToFp32((LReg[4 + i].u32 >> j) & 0xffff);
         }
       } else {
-        a = LReg[0 + i].f32;
-        c = LReg[4 + i].f32;
+        a = LReg[0 + i].u32;
+        c = LReg[4 + i].u32;
       }
-      float d = a * b + c;
+      uint32_t d = TTArchitecture == Blackhole ? fma_model_bh(a, b, c) : fma_model_wh(a, b, c); // compute a * b + c
       if (Mod1 & SFPLUTFP32_MOD1_SGN_RETAIN) {
-        d = copysignf(d, l3);
+        d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }
       unsigned vd;
       if ((Mod1 & SFPLUTFP32_MOD1_INDIRECT_VD) && VD != 16) {
@@ -110,7 +112,7 @@ lanewise {
         vd = VD;
       }
       if (vd < 8 || vd == 16) {
-        LReg[vd].f32 = d;
+        LReg[vd].u32 = d;
       }
     }
   }
@@ -128,11 +130,11 @@ Supporting definitions:
 
 #define SFPLUTFP32_MOD1_INDIRECT_VD 8 // Overlaps with SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE!
 
-float Lut16ToFp32(uint16_t x) {
+uint32_t Lut16ToFp32(uint16_t x) {
   uint32_t Sign = x >> 15;
   uint32_t Exp  = (x >> 10) & 0x1f;
   uint32_t Man  = x & 0x3ff;
-  return std::bit_cast<float>((Sign << 31) | ((Exp == 0x1f ? 0 : 112 + Exp) << 23) | (Man << 13));
+  return (Sign << 31) | ((Exp == 0x1f ? 0 : 112 + Exp) << 23) | (Man << 13);
 }
 ```
 
@@ -152,7 +154,7 @@ Note that `Lut16ToFp32` interprets some bit patterns in a way which matches IEEE
 
 ## IEEE754 conformance / divergence
 
-The evaluation of `float d = a * b + c;` is as per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
+As per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
 
 ## Instruction scheduling
 
