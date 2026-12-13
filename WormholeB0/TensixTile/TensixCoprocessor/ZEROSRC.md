@@ -91,36 +91,18 @@ if (!ClearSrcA && !ClearSrcB) NonContractualBehavior(); // Clears nothing: most 
 if (BothBanks && (SingleBankMatrixUnit || !ClearSrcA || !ClearSrcB)) NonContractualBehavior(); // No known usage
 if (!BothBanks && !SingleBankMatrixUnit) NonContractualBehavior(); // No known usage
 
-// Determine what to clear.
-bool ClearSrcABank[2] = {false, false};
-bool ClearSrcBBank[2] = {false, false};
-if (ClearSrcA) {
-  if (BothBanks) {
-    ClearSrcABank[0] = true;
-    ClearSrcABank[1] = true;
-  } else if (SingleBankMatrixUnit) {
-    ClearSrcABank[MatrixUnit.SrcABank] = true;
-  } else {
-    ClearSrcABank[Unpackers[0].SrcBank] = true;
-  }
-}
-if (ClearSrcB) {
-  if (BothBanks) {
-    ClearSrcBBank[0] = true;
-    ClearSrcBBank[1] = true;
-  } else if (SingleBankMatrixUnit) {
-    ClearSrcBBank[MatrixUnit.SrcBBank] = true;
-  } else {
-    ClearSrcBBank[Unpackers[1].SrcBank] = true;
-  }
-}
+// Determine what to clear: both banks, or the Matrix Unit's bank, or the Unpackers' bank.
+uint1_t SrcABank = SingleBankMatrixUnit ? MatrixUnit.SrcABank : Unpackers[0].SrcBank;
+uint1_t SrcBBank = SingleBankMatrixUnit ? MatrixUnit.SrcBBank : Unpackers[1].SrcBank;
 
 // Do the clearing.
 for (unsigned Bank = 0; Bank < 2; ++Bank) {
   for (unsigned i = 0; i < 64; ++i) {
     for (unsigned j = 0; j < 16; ++j) {
-      if (ClearSrcABank[Bank]) SrcA[Bank][i][j] = (NegativeInfSrcA && TTArchitecture != Blackhole) ? ~0u : 0u;
-      if (ClearSrcBBank[Bank]) SrcB[Bank][i][j] = 0u;
+      if (ClearSrcA && (BothBanks || Bank == SrcABank)) {
+        SrcA[Bank][i][j] = (NegativeInfSrcA && TTArchitecture != Blackhole) ? ~0u : 0u;
+      }
+      if (ClearSrcB && (BothBanks || Bank == SrcBBank)) SrcB[Bank][i][j] = 0u;
     }
   }
 }
