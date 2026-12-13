@@ -166,8 +166,8 @@ On Blackhole, for the purpose of computing the result, the `Mod1` field from the
 
 > [!CAUTION]
 > On Blackhole, if `SFPLUTFP32_MOD1_INDIRECT_VD` is set in `Mod1` (as it is in `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE`) but clear in `Mod1Mirror`, the stalling logic misses two things:
-> * The read of `LReg[7]`: if the previous instruction was a two-cycle instruction (e.g. `SFPMAD`) writing `LReg[7]`, then `SFPLUTFP32` uses the old value of `LReg[7] & 15` as its destination.
-> * The write to `LReg[LReg[7] & 15]`, unless `LReg[7] & 15` equals `VD`: an instruction issued right after `SFPLUTFP32` which reads that `LReg` gets its old value.
+> * The read of `LReg[7]`: if the previous instruction was a two-cycle instruction (e.g. `SFPMAD`) writing `LReg[7]`, then `SFPLUTFP32` uses the old value of `LReg[7] & 15` as its destination, so the `LReg`s that the old and the new `LReg[7] & 15` name are `UnpredictableValue`.
+> * The write to `LReg[LReg[7] & 15]`, unless `LReg[7] & 15` equals `VD`: an instruction issued right after `SFPLUTFP32` which reads that `LReg` gets its old value, so what that instruction computes from it is `UnpredictableValue`.
 >
 > Software should either set `SFPLUTFP32_MOD1_INDIRECT_VD` in `Mod1Mirror` whenever it's set in `Mod1`, or ensure a gap of at least one cycle on both sides of the `SFPLUTFP32`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this. The `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE` workaround above (`LReg[7] & 15` equal to `VD`, written by an instruction that isn't two-cycle) avoids both.
 
