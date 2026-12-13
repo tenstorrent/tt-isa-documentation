@@ -2,6 +2,8 @@
 
 Once enabled (by using a `SETC16` instruction to set `TENSIX_TRISC_SYNC_TrackTensixInstructions` to `true` and one or more of `TENSIX_TRISC_SYNC_TrackGPR` / `TENSIX_TRISC_SYNC_TrackTDMARegs` / `TENSIX_TRISC_SYNC_TrackGlobalCfg` to `true`), Auto TTSync makes the programming model slightly easier by ensuring that some common patterns seen in RISCV T0 / T1 / T2 code are race-free by default, rather than requiring explicit programmer care to make them race-free.
 
+Tracking of Tensix Backend Configuration also needs the `TT_SETC16(CFG_STATE_ID_StateID_ADDR32, x)` which [`SETC16`](../../../WormholeB0/TensixTile/TensixCoprocessor/SETC16.md#instruction-scheduling) requires after reset: until the first one, Auto TTSync treats pushed Tensix instructions as accessing no configuration at all, so it orders no RISCV access to configuration against them.
+
 ## Tracked resources
 
 Eight separate resources are tracked:
@@ -39,6 +41,8 @@ If the pushed Tensix instruction reads or writes a resource which RISCV stores t
 * If the Tensix instruction reads the resource, it'll observe the value from before the RISCV store.
 * If the Tensix instruction writes the resource, the final value of the resource will be the write from RISCV.
 
+For Tensix GPRs, this does not hold for a Tensix instruction which writes them: the RISCV store is released once the instruction has passed through the Wait Gate, but the instruction writes the GPRs some cycles later (a `LOADIND` only once its L1 read has returned), and its write can land after the RISCV store. The final value of the GPRs which both write is therefore `UnpredictableValue` (in practice the RISCV store's after a `SETDMAREG`, the `LOADIND`'s after a `LOADIND`).
+
 If the pushed Tensix instruction is `MOP`, the resource declaration comes from the `MOP` instruction rather than any instruction in the expansion, and RISCV will wait for _all_ instructions in the expansion to pass through the Wait Gate. Otherwise, if the pushed Tensix instruction is `REPLAY`, the resource declaration comes from the `REPLAY` instruction rather than any instruction in the expansion, and again RISCV will wait for _all_ instructions in the expansion to pass through the Wait Gate. Other types of Tensix instruction do not change between being pushed and arriving at the Wait Gate.
 
 ### Store to push Tensix instruction followed by load from Tensix Backend Configuration / Tensix GPRs / TDMA-RISC
@@ -47,6 +51,8 @@ If the pushed Tensix instruction is `MOP`, the resource declaration comes from t
 > Due to a hardware bug, this scenario isn't fully automatic. It requires that the pushed Tensix instruction is drained out of the RISCV store queue before the RISCV load is issued. One way of ensuring this is to execute a RISCV `fence` instruction between the store and the load.
 
 If the pushed Tensix instruction writes a resource which RISCV loads from, then the RISCV load will be automatically stalled until the Tensix instruction has passed through the Wait Gate, thereby maintaining the illusion of events happening in program order: the value observed by RISCV will be from _after_ the Tensix instruction executes.
+
+For Tensix GPRs, the RISCV load is likewise released once the Tensix instruction has passed through the Wait Gate, which is before the instruction has written the GPRs (for example a `SETDMAREG` or a `LOADIND`), so the value which RISCV observes is `UnpredictableValue`: in practice the value from _before_ the instruction executes. To observe the instruction's write, wait for the instruction to finish by other means, for example [Manual TTSync](ManualTTSync.md).
 
 If the pushed Tensix instruction is `MOP`, the resource declaration comes from the `MOP` instruction rather than any instruction in the expansion, and RISCV will wait for _all_ instructions in the expansion to pass through the Wait Gate. Otherwise, if the pushed Tensix instruction is `REPLAY`, the resource declaration comes from the `REPLAY` instruction rather than any instruction in the expansion, and again RISCV will wait for _all_ instructions in the expansion to pass through the Wait Gate. Other types of Tensix instruction do not change between being pushed and arriving at the Wait Gate.
 
