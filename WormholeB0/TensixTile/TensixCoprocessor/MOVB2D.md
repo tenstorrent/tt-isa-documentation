@@ -296,7 +296,7 @@ ApplyAddrMod(AddrMod);
 Where the rows the model marks as valid differ from the rows written, this is `NonContractualBehavior`:
 * A four-row `MOVB2D` with bit 2 of `DstRow` clear also marks the four rows after those it writes, which then read as whatever they hold; software should not read them before writing them.
 * An eight-row `MOVB2D` with bit 2 of `DstRow` set leaves rows 0 through 3 of its block unmarked; software should keep bit 2 of `DstRow` clear for eight-row moves.
-* A `MOVB2D` with `UseDst32bLo` set while neither `ALU_ACC_CTRL_Fp32_enabled` nor `ALU_ACC_CTRL_INT8_math_enabled` is set writes the low halves of `Dst32b` rows but marks the `Dst16b` rows' valid bits (`ValidIs32b` is `false`). To write the low halves of `Dst32b` rows, software should set `ALU_ACC_CTRL_INT8_math_enabled`. On Wormhole `ALU_ACC_CTRL_Fp32_enabled` also works; on Blackhole it makes the move a TF32 move, which with `UseDst32bLo` gets erratum TEN-4245, as the model shows.
+* A `MOVB2D` with `UseDst32bLo` set while neither `ALU_ACC_CTRL_Fp32_enabled` nor `ALU_ACC_CTRL_INT8_math_enabled` is set marks `Dst16b` valid bits. To write the low halves of `Dst32b` rows, software should set `ALU_ACC_CTRL_INT8_math_enabled`; on Wormhole `ALU_ACC_CTRL_Fp32_enabled` also works, but on Blackhole it makes the move a TF32 move, which with `UseDst32bLo` gets erratum TEN-4245.
 
 On Blackhole, `DstRowValid` is indexed as described in [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md): the valid bit of `Row` is `DstRowValid[ValidIs32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`.
 

@@ -177,8 +177,6 @@ Each instance of `MopCfg` is mapped into the address space of one RISCV core as 
 |**`MopCfg[7]`**|`SkipA0`|`Loop0Last`|
 |**`MopCfg[8]`**|`SkipB` (only used if `HasB`)|`Loop1Last`|
 
-On Blackhole, a template 1 `MOP` instruction can additionally override the `MopCfg`-sourced `OuterCount` and `InnerCount` using instruction bits [19:10] and [9:0] respectively (a non-zero field overrides the corresponding count); see the functional model. These override fields have no known usage, and are therefore `NonContractualBehavior`.
-
 Though the functional model shows `MopCfg` being sampled at the start of `ExpandTemplate0` / `ExpandTemplate1`, actual hardware (mostly) samples the values as required during the expansion process. As such, software should not change `MopCfg` while an expansion is in progress. [RISCV TTSync](../BabyRISCV/TTSync.md) can be used to wait for expansions to finish, and software is strongly encouraged to use it prior to writing new MOP Expander configuration.
 
 ## Performance
