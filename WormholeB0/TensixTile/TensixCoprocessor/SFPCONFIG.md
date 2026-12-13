@@ -44,16 +44,16 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
     // instruction with VD set to 12+i will write the instruction bits to
     // InstructionTemplate[i], which can be more efficient than using SFPCONFIG
     // (this requires DISABLE_BACKDOOR_LOAD to be false, which is the default).
-    LoadMacroConfig[Lane].InstructionTemplate[VD] = LReg[0][Lane & 7];
+    LoadMacroConfig[Lane].InstructionTemplate[VD] = LReg[0][Lane & 7].u32;
     break;
   case 4: case 5: case 6: case 7: {
     // Write to LoadMacroConfig::Sequence.
-    uint32_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7];
+    uint32_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7].u32;
     LoadMacroConfig[Lane].Sequence[VD - 4] = Value;
     break; }
   case 8: {
     // Write or manipulate LoadMacroConfig::Misc.
-    uint12_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7];
+    uint12_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7].u32;
     switch (Mod1 & 6) {
     case 0:                LoadMacroConfig[Lane].Misc  = Value; break;
     case MOD1_BITWISE_OR:  LoadMacroConfig[Lane].Misc |= Value; break;
@@ -85,7 +85,7 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
   case 15: {
     // Write or manipulate LaneConfig.
     uint18_t Original = LaneConfig[Lane];
-    uint18_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7];
+    uint18_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7].u32;
     switch (Mod1 & 6) {
     case 0:                LaneConfig[Lane]  = Value; break;
     case MOD1_BITWISE_OR:  LaneConfig[Lane] |= Value; break;
