@@ -31,7 +31,7 @@ struct {
 
 The record is the 8-bit format code of the bank's last write by an unpack, a Matrix Unit (FPU) instruction or a Vector Unit (SFPU) store; which code each writes is not described here yet. The moves out of `Dst` read it ([`MOVD2B`](MOVD2B.md)).
 
-A client's `Dst` row addresses select a bank by its `Bank`, XORed into the row (bit 9, or bit 8 for a 32-bit access). Each client has a control register, `UNPACK_TO_DEST_DVALID_CTRL`, `MATH_DEST_DVALID_CTRL`, `SFPU_DEST_DVALID_CTRL` and `PACK_DEST_DVALID_CTRL` for clients 0 through 3, with fields `wait_mask`, `wait_polarity`, `toggle_mask` and `disable_auto_bank_id_toggle`. A client's access waits until the bank it addresses has `(DataValid & wait_mask) == (wait_polarity & wait_mask)`. A "last" of client `c` on bank `b` (an access so marked, or [`CLEARDVALID`](CLEARDVALID.md)'s `DestPulseLast`) does:
+A client's `Dst` row addresses select a bank by its `Bank`, XORed into the row (bit 9, or bit 8 for a 32-bit access). Each client has a control register, `UNPACK_TO_DEST_DVALID_CTRL`, `MATH_DEST_DVALID_CTRL`, `SFPU_DEST_DVALID_CTRL` and `PACK_DEST_DVALID_CTRL` for clients 0 through 3, with fields `wait_mask`, `wait_polarity`, `toggle_mask` and `disable_auto_bank_id_toggle`. A client's access waits until the bank it addresses has `(DataValid & wait_mask) == (wait_polarity & wait_mask)`. A "last" of client `c` on bank `b` (an access so marked, [`CLEARDVALID`](CLEARDVALID.md)'s `DestPulseLast`, or [`SFPNOP`](SFPNOP.md)'s `DestDone`) does:
 
 ```c
 void DstLast(unsigned c, unsigned b, uint4_t ToggleMask, bool NoAutoToggle) {
