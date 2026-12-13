@@ -287,7 +287,7 @@ for (unsigned j = THCON_CFGREG_BASE_ADDR32; j < GLOBAL_CFGREG_BASE_ADDR32; ++j) 
 
 ## Scalar Unit (ThCon) soft reset
 
-**Upon entering soft reset:** Any in-flight [Scalar Unit (ThCon)](TensixCoprocessor/ScalarUnit.md) instruction taking more than one cycle to execute is likely to be aborted, though software should not rely on this (especially if soft reset is only asserted for a handful of cycles).
+**Upon entering soft reset:** Doing so while a [Scalar Unit (ThCon)](TensixCoprocessor/ScalarUnit.md) instruction taking more than one cycle to execute is in flight is `UndefinedBehavior`. In practice, depending on timing, an in-flight [`ATINCGET`](TensixCoprocessor/ATINCGET.md) either completes, or updates L1 without writing its result to the GPR, or does nothing, or leaves the Scalar Unit unable to finish the thread's next `ATINCGET`, so that the thread waits forever.
 
 **Whilst held in soft reset:** [`DMANOP`](TensixCoprocessor/DMANOP.md) and [`SETDMAREG`](TensixCoprocessor/SETDMAREG.md) instructions can execute, but other [Scalar Unit (ThCon)](TensixCoprocessor/ScalarUnit.md) instructions will not start.
 
