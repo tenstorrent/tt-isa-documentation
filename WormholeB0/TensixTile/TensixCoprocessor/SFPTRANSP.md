@@ -7,15 +7,25 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
+This document also describes Quasar.
+
 ## Syntax
 
 ```c
 TT_SFPTRANSP(0, 0, /* u4 */ VD, 0)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TTI_SFPTRANSP
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPTRANSP.svg)
+
+On Quasar, bits 23 through 0 are reserved, `VD` included.
 
 ## Cross-lane data movement pattern
 
@@ -39,10 +49,10 @@ void Transpose4(unsigned Base) {
   for (unsigned Column = 0; Column < 8; ++Column) {
     for (unsigned i = 0; i < 4; ++i) {
       for (unsigned j = 0; j < i; ++j) {
-        auto ij = LReg[Base + i][j * 8 + Column];
-        auto ji = LReg[Base + j][i * 8 + Column];
-        if (LaneEnabled[j * 8 + Column]) LReg[Base + i][j * 8 + Column] = ji;
-        if (LaneEnabled[i * 8 + Column]) LReg[Base + j][i * 8 + Column] = ij;
+        uint32_t ij = LReg[Base + i][j * 8 + Column].u32;
+        uint32_t ji = LReg[Base + j][i * 8 + Column].u32;
+        if (LaneEnabled[j * 8 + Column]) LReg[Base + i][j * 8 + Column].u32 = ji;
+        if (LaneEnabled[i * 8 + Column]) LReg[Base + j][i * 8 + Column].u32 = ij;
       }
     }
   }
