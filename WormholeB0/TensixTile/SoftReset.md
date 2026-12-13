@@ -221,7 +221,7 @@ Bits 0, 1, and 7 collectively serve as soft reset for both unpackers. If any of 
 
 **Upon entering soft reset:** Any in-flight `UNPACR` and `UNPACR_NOP` instructions will be aborted.
 
-**Whilst held in soft reset:** New `UNPACR` and `UNPACR_NOP` instructions wait, and so does every later instruction of the thread that issued them; they run once the unpackers leave soft reset. Any in-flight [`STOREIND`](TensixCoprocessor/STOREIND_Src.md) instructions writing to `SrcA` or `SrcB` might behave strangely.
+**Whilst held in soft reset:** New `UNPACR` and `UNPACR_NOP` instructions wait, and so does every later instruction of the thread that issued them; they run once the unpackers leave soft reset. A [`STOREIND`](TensixCoprocessor/STOREIND_Src.md) writing to `SrcA` or `SrcB` is not affected: it doesn't wait for the unpackers to leave soft reset, and writes as it would with these bits clear.
 
 **Upon leaving soft reset:** No additional action.
 
