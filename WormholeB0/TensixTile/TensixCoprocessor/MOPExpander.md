@@ -177,7 +177,7 @@ Each instance of `MopCfg` is mapped into the address space of one RISCV core as 
 |**`MopCfg[7]`**|`SkipA0`|`Loop0Last`|
 |**`MopCfg[8]`**|`SkipB` (only used if `HasB`)|`Loop1Last`|
 
-Though the functional model shows `MopCfg` being sampled at the start of `ExpandTemplate0` / `ExpandTemplate1`, actual hardware (mostly) samples the values as required during the expansion process. As such, software should not change `MopCfg` while an expansion is in progress. [RISCV TTSync](../BabyRISCV/TTSync.md) can be used to wait for expansions to finish, and software is strongly encouraged to use it prior to writing new MOP Expander configuration.
+Though the functional model shows `MopCfg` being sampled at the start of `ExpandTemplate0` / `ExpandTemplate1`, actual hardware (mostly) samples the values as required during the expansion process. A write to `MopCfg[i]` while thread i's MOP Expander is expanding a `MOP` instruction, or has one queued before it, is therefore `UndefinedBehavior`: in practice the rest of that expansion, and the expansions of the queued `MOP` instructions, use the new instructions from wherever the write lands. [RISCV TTSync](../BabyRISCV/TTSync.md) can be used to wait for expansions to finish, and software is strongly encouraged to use it prior to writing new MOP Expander configuration.
 
 ## Performance
 
