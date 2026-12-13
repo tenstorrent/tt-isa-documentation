@@ -52,7 +52,7 @@ On Blackhole, assuming no contention, it is fully pipelined, so an `RDCFG` instr
 
 ## Instruction scheduling
 
-On Wormhole, due to a hardware bug, if multiple threads issue `RDCFG` instructions on the same cycle, then one of those instructions will execute but the others will be silently dropped. Accordingly, if software uses `RDCFG`, it must ensure that it does not do so from multiple threads simultaneously.
+On Wormhole, due to a hardware bug, if multiple threads issue `RDCFG` instructions on the same cycle, then one of those instructions will execute but the others will be silently dropped, leaving their `ResultReg` unchanged, so the `ResultReg` of each such `RDCFG` is `UnpredictableValue`. Accordingly, if software uses `RDCFG`, it must ensure that it does not do so from multiple threads simultaneously.
 
 On Blackhole, software must ensure that the instruction(s) immediately after `RDCFG` are not trying to consume the GPR written by the `RDCFG` instruction. In _most_ cases, this applies to the one instruction after `RDCFG`, but it can apply to more than one instruction if there is contention for the GPR write. After issuing one or more `RDCFG` instructions, software is encouraged to use `STALLWAIT` to wait for the Configuration Unit to no longer be busy.
 
