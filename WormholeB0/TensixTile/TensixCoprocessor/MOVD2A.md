@@ -296,4 +296,4 @@ The rest of this section describes Wormhole and Blackhole.
 
 If `MOVD2A` is used, then on the next cycle, the only instructions that the Matrix Unit (FPU) can accept are `MOVD2A` and `MOVB2A`. If a thread presents any other Matrix Unit (FPU) instruction, then hardware will automatically stall the thread for one cycle. On Blackhole, this restriction instead applies for the next two cycles, and the automatic stall is for up to two cycles.
 
-On Blackhole with implied formats, a `MOVD2A` into a bank the Matrix Unit does not own takes `SrcAFmt` from `SFPU_DEST_FMT_Base`, as the model shows. This is `NonContractualBehavior`: software should set `DISABLE_IMPLIED_SRCA_FMT_Base` when using this instruction.
+On Blackhole with implied formats, software should set `DISABLE_IMPLIED_SRCA_FMT_Base` before a `MOVD2A` into a bank the Matrix Unit does not own.
