@@ -91,20 +91,19 @@ if (TTArchitecture == Quasar) {
   return;
 }
 if (SrcA) {
-  if (SrcACr) SrcAVal += RWC.SrcA_Cr;
-  RWC.SrcA = SrcAVal;
-  RWC.SrcA_Cr = SrcAVal;
+  RWC.SrcA = SrcACr ? RWC.SrcA_Cr + SrcAVal : SrcAVal;
+  RWC.SrcA_Cr = RWC.SrcA;
 }
 if (SrcB) {
-  if (SrcBCr) SrcBVal += RWC.SrcB_Cr;
-  RWC.SrcB = SrcBVal;
-  RWC.SrcB_Cr = SrcBVal;
+  RWC.SrcB = SrcBCr ? RWC.SrcB_Cr + SrcBVal : SrcBVal;
+  RWC.SrcB_Cr = RWC.SrcB;
 }
-if (Dst || DstCtoCr) {
-  if (DstCtoCr) DstVal += RWC.Dst;
-  else if (DstCr) DstVal += RWC.Dst_Cr;
-  RWC.Dst = DstVal;
-  RWC.Dst_Cr = DstVal;
+if (DstCtoCr) {
+  RWC.Dst += DstVal;
+  RWC.Dst_Cr = RWC.Dst;
+} else if (Dst) {
+  RWC.Dst = DstCr ? RWC.Dst_Cr + DstVal : DstVal;
+  RWC.Dst_Cr = RWC.Dst;
 }
 if (Fidelity) {
   RWC.FidelityPhase = 0;
@@ -126,7 +125,7 @@ if (FlipSrcB) {
 
 On Quasar, a `FlipSrcA` or `FlipSrcB` that gives back a bank an [`UNPACR_NOP`](UNPACR_NOP.md) has given to the Matrix Unit (FPU), before any wait has seen it given over, is `UndefinedBehavior`; see [`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank).
 
-On Blackhole, bit 4 of the last operand, `Sp`, is also meaningful. When it is set, `RWCs[CurrentThread].Sp` (the stack pointer used by [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) with `MOD0_FMT_INT32_ALL`) is set to the 10-bit value formed by the low two bits of `DstVal` followed by `SrcBVal` and `SrcAVal` (the instruction's own fields, before the carriage-return additions above), whatever the other mask bits:
+On Blackhole, bit 4 of the last operand, `Sp`, is also meaningful. When it is set, `RWCs[CurrentThread].Sp` (the stack pointer used by [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) with `MOD0_FMT_INT32_ALL`) is set to the 10-bit value formed by the low two bits of `DstVal` followed by `SrcBVal` and `SrcAVal`, whatever the other mask bits:
 
 ```c
 if (TTArchitecture == Blackhole && Sp) {
