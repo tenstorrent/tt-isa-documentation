@@ -6,7 +6,7 @@ There is a hardware block within each Tensix tile for accelerating `memcpy` and 
 
 The mover is made available to RISCV cores via [TDMA-RISC](TDMA-RISC.md), and is made available to the Tensix coprocessor via the Tensix [`XMOV`](TensixCoprocessor/XMOV.md) instruction.
 
-The mover is the only entity capable of writing to RISCV NC Instruction RAM, though the RAM will become corrupted if the mover is writing to it at the same time as the RISCV NC Frontend is reading from it.
+The mover is the only entity capable of writing to RISCV NC Instruction RAM, though if the mover writes to it in the same cycle as the RISCV NC Frontend reads from it, its contents become `UnpredictableValue` (see [RISCV NC Instruction RAM](BabyRISCV/InstructionRAM.md)).
 
 Other options also exist for accelerated `memcpy` from L1 to L1: the NoC can be instructed to perform a large read or write where both the source tile and the destination tile are set to the local tile, or unpackers and packers can be instructed.
 
