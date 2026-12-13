@@ -2,7 +2,12 @@
 
 **Summary:** In its simplest mode, `SFPSWAP` swaps the contents of two vectors. In the next mode up, it takes two vectors of FP32 or two vectors of 32-bit sign-magnitude integers, simultaneously computes the lanewise minimum and lanewise maximum, and returns both vectors. In its most complex mode, it can be used for argmin+argmax: conditionally swap a pair of vectors (lanewise) based on the results of comparing a different pair of vectors (lanewise).
 
+> [!TIP]
+> Compared to Wormhole and Blackhole, `SFPSWAP` in Quasar compares two's complement integers, or with `Fp32` set FP32 values in which -0 equals +0 and a NaN is neither smaller nor larger than anything. Values that compare equal are never swapped by min lanes and always swapped by max lanes. `Mod1` of 9 or more is `UnsupportedFunctionality`.
+
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
+
+This document also describes Quasar.
 
 ## Syntax
 
@@ -10,13 +15,24 @@
 TT_SFPSWAP(0, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPSWAP(/* u1 */ Fp32, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_SFPSWAP.svg)
 
+On Quasar, bit 12 is `Fp32`, and bits 23 through 13 are reserved.
+
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Mod1 > SFPSWAP_MOD1_SUBVEC_MIN3_MAX012) {
+  UnsupportedFunctionality();
+}
 uint32_t VDGetsMin;
 switch (Mod1) {
 case SFPSWAP_MOD1_SWAP:            /* VDGetsMin not used */    break; // Unconditional swap of VD and VC.
@@ -44,9 +60,14 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
         ShouldSwap = true;
       } else {
         // Min+max or argmin+argmax, implemented as a conditional swap. Note that
-        // equal values are not always left alone: max lanes swap equal positive
-        // values, and min lanes swap equal negative values.
-        ShouldSwap = SignMagIsSmaller(VCVal, VDVal) || ((VCVal == VDVal) && (VCVal & 0x80000000));
+        // equal values are not always left alone: on Wormhole and Blackhole, max
+        // lanes swap equal positive values, and min lanes swap equal negative
+        // values; on Quasar, max lanes swap all equal values.
+        if (TTArchitecture == Quasar) {
+          ShouldSwap = QuasarIsSmaller(VCVal, VDVal, Fp32);
+        } else {
+          ShouldSwap = SignMagIsSmaller(VCVal, VDVal) || ((VCVal == VDVal) && (VCVal & 0x80000000));
+        }
         if (!VDGetsMin.Bit[Lane]) {
           ShouldSwap = !ShouldSwap;
         }
@@ -56,16 +77,16 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
       }
       if (ShouldSwap) {
         if (LaneConfig[Lane].ENABLE_DEST_INDEX) {
+          uint4_t VCA = 4 + (VC & 3);
+          uint4_t VDA = 4 + (VD & 3);
+          uint32_t VCAVal = LReg[VCA][Lane].u32;
+          uint32_t VDAVal = LReg[VDA][Lane].u32;
           // If VC/VD in LReg[0] ... LReg[3], write min+max results there as
           // part of doing argmin+argmax.
           if (VC < 4) LReg[VC][Lane].u32 = VDVal;
           if (VD < 4) LReg[VD][Lane].u32 = VCVal;
           // Then the argmin+argmax part: perform a conditional swap in
           // LReg[4] ... LReg[7] based on the VC/VD comparison.
-          uint4_t VCA = 4 + (VC & 3);
-          uint4_t VDA = 4 + (VD & 3);
-          uint32_t VCAVal = LReg[VCA][Lane].u32;
-          uint32_t VDAVal = LReg[VDA][Lane].u32;
           LReg[VCA][Lane].u32 = VDAVal;
           if (VD < 8) LReg[VDA][Lane].u32 = VCAVal; // Rides on the write of VD, which VD >= 8 doesn't make
         } else {
@@ -103,6 +124,21 @@ bool SignMagIsSmaller(uint32_t C, uint32_t D) {
   D ^= (uint32_t)((int32_t)D >> 30) >> 1;
   return (int32_t)C < (int32_t)D;
 }
+
+bool QuasarIsSmaller(uint32_t C, uint32_t D, bool Fp32) {
+  if (!Fp32) {
+    return (int32_t)C < (int32_t)D; // Two's complement integers
+  }
+  // FP32, where a NaN is unordered (neither smaller nor larger than anything),
+  // and -0 equals +0.
+  if ((C & 0x7fffffff) > 0x7f800000 || (D & 0x7fffffff) > 0x7f800000) {
+    return false;
+  }
+  if (((C | D) & 0x7fffffff) == 0) {
+    return false;
+  }
+  return SignMagIsSmaller(C, D);
+}
 ```
 
 ## Instruction scheduling
@@ -112,6 +148,8 @@ If `SFPSWAP` is used, then on the next cycle, the only instruction that the Vect
 On Wormhole, that stall does not cover everything, though: if the next Vector Unit (SFPU) instruction after `SFPSWAP` is [`SFPSTOCHRND`](SFPSTOCHRND.md) or [`SFPSHFT2`](SFPSHFT2.md) (except with `Mod1` of 3), its write and the `SFPSWAP`'s second write can collide and corrupt `LReg` contents, and if the `SFPSWAP` wrote `LReg[7]` and the next instruction writes to `LReg[LReg[7] & 15]` (the indirect `VD` modes of [`SFPMAD`](SFPMAD.md), [`SFPMULI`](SFPMULI.md), [`SFPADDI`](SFPADDI.md), [`SFPLUT`](SFPLUT.md) and [`SFPLUTFP32`](SFPLUTFP32.md)), it can take that index from `LReg[7]` as it was before the `SFPSWAP`. Likewise, if the next Vector Unit (SFPU) instruction writes only half of `LReg[VC]` or `LReg[VD]` ([`SFPLOADI`](SFPLOADI.md) with `Mod0` of 8 or 10, or [`SFPLOAD`](SFPLOAD.md) with `Mod0` of 14 or 15), the half it should leave alone is overwritten too (with zeros, for these modes); while `LaneConfig.ENABLE_DEST_INDEX` is set, the same goes for `LReg[4 + (VC & 3)]` and, if `VD < 8`, `LReg[4 + (VD & 3)]`. Software must insert an `SFPNOP` between `SFPSWAP` and any of these. Without it, while `LaneConfig.ENABLE_DEST_INDEX` is clear in every lane: after `SFPSTOCHRND`, or `SFPSHFT2` with `Mod1` of 5 or more, with a `VD` below 8, the `SFPSWAP`'s `LReg[VC]` (if `VC < 8`), the next instruction's `LReg[VD]`, `LReg[(VD | VC) & 3]` and `LReg[((VD | VC) & 3) + 4]` are `UnpredictableValue` in every lane; after `SFPSHFT2` with `Mod1` of 0, 1 or 2, `LReg[0]` through `LReg[3]` are `UnpredictableValue` in every lane; and an indirect `VD` leaves an `UnpredictableValue` in both the `LReg` that `LReg[7] & 15` named before the `SFPSWAP` and the one it names after it (where below 8), in each lane. The half that a half write should leave alone is `UnpredictableValue`.
 
 On Blackhole, that stall is all the instruction after `SFPSWAP` needs: its writes never collide with the `SFPSWAP`'s second write, whether it is [`SFPSTOCHRND`](SFPSTOCHRND.md), [`SFPSHFT2`](SFPSHFT2.md), an instruction whose `VD` comes from `LReg[7]`, or a write of half an `LReg`, so no `SFPNOP` is needed before any of these.
+
+On Quasar, likewise, that stall is all the instruction after `SFPSWAP` needs. But `SFPSWAP`'s reads of `VC` and `VD` are not seen by the automatic stalling that follows [`SFPMAD`](SFPMAD.md#instruction-scheduling) and the other instructions which write their result a cycle late: if the Vector Unit (SFPU) instruction right before `SFPSWAP` is such an instruction and writes `VC` or `VD`, that `LReg` is `UnpredictableValue()` in every lane when `SFPSWAP` executes. An [`SFPNOP`](SFPNOP.md) or any unrelated Vector Unit (SFPU) instruction in between is sufficient.
 
 > [!CAUTION]
 > On Blackhole, automatic stalling does not apply to `SFPSWAP` instructions executed as part of an [`SFPLOADMACRO`](SFPLOADMACRO.md) sequence. When constructing such sequences, software should be aware that `SFPSWAP` executes for two cycles: it reads `VC` and `VD` on its 1<sup>st</sup> cycle to compare them, and then if a swap is to be performed, the 2<sup>nd</sup> cycle involves reading `VC` and `VD` again and then writing them (swapped around).
