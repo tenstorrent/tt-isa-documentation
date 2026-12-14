@@ -48,7 +48,7 @@ Once instructions pass through the Wait Gate in the frontend, they'll be dispatc
 2. [Unpackers](Unpackers/README.md)
 3. [Matrix Unit (FPU)](MatrixUnit.md)
 4. [Packers](Packers/README.md)
-5. [Vector Unit (SFPU)](VectorUnit.md)
+5. [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md)
 6. [Scalar Unit (ThCon)](ScalarUnit.md)
 7. [Configuration Unit](ConfigurationUnit.md)
 8. [Mover](XMOV.md)
@@ -59,4 +59,4 @@ Instructions entering the backend remember which thread they originally came fro
 * Where backend (or frontend) state exists per thread, it allows the instruction to manipulate the state of the correct thread. Notably, this applies to [GPRs](ScalarUnit.md#gprs), [ADCs](ADCs.md), [RWCs](RWCs.md), and mutex ownership.
 * It allows synchronization mechanisms (such as [`STALLWAIT`](STALLWAIT.md) and [RISCV TTSync](../BabyRISCV/TTSync.md)) to query whether a given backend unit is busy executing instructions from a given thread.
 
-The majority of backend state exists just once, rather than existing per thread. Most notably, this is the case for [`Dst`](Dst.md) and for [`LReg`](LReg.md); software needs to carefully manage concurrent access to these memories, as otherwise threads can overwrite each other's data (conversely, with careful use, threads can deliberately share data). The setup is slightly different for [`SrcA` and `SrcB`](SrcASrcB.md): there are two copies of each of these, and at any given time, unpackers will be accessing one copy, and the Matrix Unit (FPU) will be accessing the other copy. Software merely has to manage flipping between the two copies, along with ensuring that each relevant backend execution unit is only in use by one thread at a time.
+The majority of backend state exists just once, rather than existing per thread. Most notably, this is the case for [`Dst`](Dst.md) and for [`LReg`](../../../TensixTile/TensixCoprocessor/LReg.md); software needs to carefully manage concurrent access to these memories, as otherwise threads can overwrite each other's data (conversely, with careful use, threads can deliberately share data). The setup is slightly different for [`SrcA` and `SrcB`](SrcASrcB.md): there are two copies of each of these, and at any given time, unpackers will be accessing one copy, and the Matrix Unit (FPU) will be accessing the other copy. Software merely has to manage flipping between the two copies, along with ensuring that each relevant backend execution unit is only in use by one thread at a time.

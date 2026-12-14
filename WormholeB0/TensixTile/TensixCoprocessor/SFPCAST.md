@@ -2,7 +2,7 @@
 
 **Summary:** Performs lanewise conversion of 32-bit sign-magnitude integers to FP32. The conversion is exact for inputs <code>|x| ≤ 2<sup>24</sup></code>. Inputs outside this range require rounding, which can either be stochastic or round to nearest with ties to even.
 
-**Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
+**Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md), simple sub-unit
 
 This document also describes Quasar. On Quasar, `Mod1` also selects conversions between sign-magnitude and two's complement integers, and from FP32 to sign-magnitude integers (rounding to nearest with ties to even or stochastically).
 

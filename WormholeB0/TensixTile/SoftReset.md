@@ -190,11 +190,11 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 
 ## Vector Unit (SFPU) soft reset
 
-**Upon entering soft reset:** Any in-flight [Vector Unit (SFPU)](TensixCoprocessor/VectorUnit.md) instructions will be aborted, and any instructions scheduled for future execution via [`SFPLOADMACRO`](TensixCoprocessor/SFPLOADMACRO.md) will be forgotten.
+**Upon entering soft reset:** Any in-flight [Vector Unit (SFPU)](../../TensixTile/TensixCoprocessor/VectorUnit.md) instructions will be aborted, and any instructions scheduled for future execution via [`SFPLOADMACRO`](TensixCoprocessor/SFPLOADMACRO.md) will be forgotten.
 
 **Whilst held in soft reset:** New Vector Unit (SFPU) instructions are discarded: they don't wait for the Vector Unit to leave soft reset, and neither does the thread that issued them.
 
-**Upon leaving soft reset:** The Vector Unit's PRNG will be reset. All `LaneConfig` and `LoadMacroConfig` will be set to zero. The conditional execution stack will be emptied, and the conditional execution mode will be set to "unconditional". Every mutable [`LReg`](TensixCoprocessor/LReg.md) will be set according to the below table.
+**Upon leaving soft reset:** The Vector Unit's PRNG will be reset. All `LaneConfig` and `LoadMacroConfig` will be set to zero. The conditional execution stack will be emptied, and the conditional execution mode will be set to "unconditional". Every mutable [`LReg`](../../TensixTile/TensixCoprocessor/LReg.md) will be set according to the below table.
 
 <table><thead><tr><th/><th>Value when coming out of soft reset (all lanes)</th></tr></thead>
 <tr><th><code>LReg[0]</code><br/>...<br/><code>LReg[7]</code></th><td>Zero</td></tr>

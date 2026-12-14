@@ -1,8 +1,8 @@
 # `SFPMUL24` (Vectorized multiply of 23-bit integers)
 
-**Summary:** Performs lanewise multiplication of two 23-bit integers, returning either the low 23 bits or high 23 bits of their product. In some modes, the `VA` and/or `VD` indices from the instruction bits are ignored, and instead come from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes). Due to how the floating-point datapath is reused for `SFPMUL24`, an exotic shift/add-like operation (`Mul24ShiftAdd` below) follows the multiply when the exponent field of `LReg[VC]` is not zero. This is `NonContractualBehavior`, so software should turn this operation into a no-op by always setting `VC == 9` (which refers to the constant zero; see the definition of [`LReg[9]`](LReg.md)).
+**Summary:** Performs lanewise multiplication of two 23-bit integers, returning either the low 23 bits or high 23 bits of their product. In some modes, the `VA` and/or `VD` indices from the instruction bits are ignored, and instead come from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes). Due to how the floating-point datapath is reused for `SFPMUL24`, an exotic shift/add-like operation (`Mul24ShiftAdd` below) follows the multiply when the exponent field of `LReg[VC]` is not zero. This is `NonContractualBehavior`, so software should turn this operation into a no-op by always setting `VC == 9` (which refers to the constant zero; see the definition of [`LReg[9]`](../../../TensixTile/TensixCoprocessor/LReg.md)).
 
-**Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
+**Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md), MAD sub-unit
 
 This document also describes Quasar. On Quasar, `LReg[VC]` changes nothing: no `Mul24ShiftAdd` follows the multiply.
 
@@ -87,4 +87,4 @@ uint32_t Mul24ShiftAdd(uint32_t p_m, uint32_t z) {
 
 ## Instruction scheduling
 
-As per [`SFPMAD`](../../../WormholeB0/TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling).
+As per [`SFPMAD`](../../../TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling).

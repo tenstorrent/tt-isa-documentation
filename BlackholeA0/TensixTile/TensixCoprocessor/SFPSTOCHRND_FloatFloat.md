@@ -1,3 +1,3 @@
 # `SFPSTOCHRND` (Vectorized reduce floating-point precision)
 
-This document is shared with the Wormhole tree; see [`SFPSTOCHRND_FloatFloat.md` in the Wormhole tree](../../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTOCHRND_FloatFloat.md). The functionality is similar, but not identical, between Wormhole and Blackhole.
+This document is shared across architectures; see [`SFPSTOCHRND_FloatFloat.md` in the shared tree](../../../TensixTile/TensixCoprocessor/SFPSTOCHRND_FloatFloat.md).

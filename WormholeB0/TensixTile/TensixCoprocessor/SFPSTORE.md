@@ -1,6 +1,6 @@
 # `SFPSTORE` (Move from `LReg` to `Dst`)
 
-**Summary:** Move (up to) 32 datums from an `LReg` to the even or odd columns of four consecutive rows of [`Dst`](Dst.md). To bridge the gap between [`LReg` data types](LReg.md#data-types) and [`Dst` data types](Dst.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a preceding [`SFPSTOCHRND`](SFPSTOCHRND.md) or [`SFPCAST`](SFPCAST.md) instruction to achieve a richer set of conversions.
+**Summary:** Move (up to) 32 datums from an `LReg` to the even or odd columns of four consecutive rows of [`Dst`](Dst.md). To bridge the gap between [`LReg` data types](../../../TensixTile/TensixCoprocessor/LReg.md#data-types) and [`Dst` data types](Dst.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a preceding [`SFPSTOCHRND`](../../../TensixTile/TensixCoprocessor/SFPSTOCHRND.md) or [`SFPCAST`](SFPCAST.md) instruction to achieve a richer set of conversions.
 
 > [!TIP]
 > Compared to Wormhole, some modes of `SFPSTORE` have changes in Blackhole:
@@ -10,7 +10,7 @@
 >
 > There is also a minor change to the encoding of `AddrMod`, though this is invisible to the programmer if using the `TT_SFPSTORE` macro (or one of its siblings).
 
-**Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
+**Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md)
 
 ## Syntax
 
@@ -30,7 +30,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 One of the following data type conversions is specified using the `Mod0` field:
 
-|`SFPSTORE` Mode|Expected [`LReg` data type](LReg.md#data-types)|→|Resultant [`Dst` data type](Dst.md#data-types)|
+|`SFPSTORE` Mode|Expected [`LReg` data type](../../../TensixTile/TensixCoprocessor/LReg.md#data-types)|→|Resultant [`Dst` data type](Dst.md#data-types)|
 |---|---|---|---|
 |`MOD0_FMT_FP16`|FP32 (not containing NaN)|→|FP16 (†)|
 |`MOD0_FMT_BF16`|FP32 (on Wormhole, not containing NaN)|→|BF16 (†)|

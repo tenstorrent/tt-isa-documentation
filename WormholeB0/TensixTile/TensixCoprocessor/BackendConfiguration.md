@@ -90,7 +90,7 @@ void ConfigWrite(uint1_t i, unsigned j, uint32_t Value) {
 }
 ```
 
-`SeedPRNGs` (re-)seeds all the PRNGs (see [the Vector Unit's PRNG](VectorUnit.md#prng)), and `InvalidateInstructionCaches` invalidates the instruction caches of the baby RISCV cores whose bits are set. Beyond that:
+`SeedPRNGs` (re-)seeds all the PRNGs (see [the Vector Unit's PRNG](../../../TensixTile/TensixCoprocessor/VectorUnit.md#prng)), and `InvalidateInstructionCaches` invalidates the instruction caches of the baby RISCV cores whose bits are set. Beyond that:
   * A 128-bit [`WRCFG`](WRCFG.md) that writes `STATE_RESET_EN_ADDR32` as one of its four words stores all four before clearing, so its other three words are cleared too, not left with the values it wrote.
   * On Wormhole and Blackhole, [`RMWCIB`](RMWCIB.md) only changes the stored value. Its write to `STATE_RESET_EN_ADDR32` clears nothing. Its write to `PRNG_SEED_Seed_Val_ADDR32` or `RISCV_IC_INVALIDATE_InvalidateAll_ADDR32` seeds or invalidates nothing, which software should not rely on (`NonContractualBehavior`).
 
@@ -114,7 +114,7 @@ A few configuration fields affect RISCV cores rather than affecting backend exec
 Though most configuration lives in either `Config` or `ThreadConfig`, some configuration lives elsewhere:
 * The [Replay Expanders](REPLAY.md) are configured in-band using (a mode of) the [`REPLAY`](REPLAY.md) instruction.
 * The [MOP Expanders](MOPExpander.md) have separate write-only configuration mapped into the RISCV address space.
-* The majority of the configuration for the Vector Unit (SFPU) lives in its `LaneConfig` and `LoadMacroConfig`, which is set in-band using [`SFPCONFIG`](SFPCONFIG.md).
+* The majority of the configuration for the Vector Unit (SFPU) lives in its `LaneConfig` and `LoadMacroConfig`, which is set in-band using [`SFPCONFIG`](../../../TensixTile/TensixCoprocessor/SFPCONFIG.md).
 * A few pieces of packer and unpacker configuration are set exclusively via [TDMA-RISC](../TDMA-RISC.md).
 * Packers and unpackers make use of [ADCs](ADCs.md), which are technically auto-incrementable addressing counters rather than configuration, but similarly act as implicit state used by an instruction.
 * Matrix Unit (FPU) and Vector Unit (SFPU) instructions make use of [RWCs](RWCs.md), which are technically auto-incrementable addressing counters rather than configuration, but similarly act as implicit state used by an instruction.
