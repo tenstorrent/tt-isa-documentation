@@ -2,7 +2,7 @@
 
 **Summary:** Similar to a [`ZEROSRC`](../../../TensixTile/TensixCoprocessor/ZEROSRC.md) instruction, but sequenced after previous instructions to the same unpacker, and optionally setting data valid afterwards. Blackhole's encoding of this instruction differs from Wormhole's throughout.
 
-**Backend execution unit:** [Unpackers](../../../WormholeB0/TensixTile/TensixCoprocessor/Unpackers/README.md)
+**Backend execution unit:** [Unpackers](../../../TensixTile/TensixCoprocessor/Unpackers/README.md)
 
 ## Syntax
 

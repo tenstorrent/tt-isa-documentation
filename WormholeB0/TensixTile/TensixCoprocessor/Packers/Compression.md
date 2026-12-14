@@ -32,4 +32,4 @@ Compression can be performed during packing, though doing so is `UnsupportedFunc
 
 ## Decompressing during unpacking
 
-Unpackers can consume the format described on this page; see [unpacker decompression](../Unpackers/README.md#decompression) for details.
+Unpackers can consume the format described on this page; see [unpacker decompression](../../../../TensixTile/TensixCoprocessor/Unpackers/README.md#decompression) for details.
