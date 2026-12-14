@@ -18,11 +18,11 @@ TT_MOVDBGA2D(/* bool */ UseDst32bLo,
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_MOVDBGA2D.svg)
+![](../../Diagrams/Out/Bits32_MOVDBGA2D.svg)
 
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_MOVDBGA2D_BH.svg)
+![](../../Diagrams/Out/Bits32_MOVDBGA2D_BH.svg)
 
 ## Functional model
 

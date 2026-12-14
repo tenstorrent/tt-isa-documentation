@@ -4,7 +4,7 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), load sub-unit (or, if scheduled via `SFPLOADMACRO`, simple sub-unit or MAD sub-unit or round sub-unit)
 
-This document also describes Quasar. On Quasar, `SFPNOP` can also hand on a `Dst` bank (see [`Dst`](../../WormholeB0/TensixTile/TensixCoprocessor/Dst.md)), and `SrcS` banks, which are not described here.
+This document also describes Quasar. On Quasar, `SFPNOP` can also hand on a `Dst` bank (see [`Dst`](Dst.md)), and `SrcS` banks, which are not described here.
 
 ## Syntax
 

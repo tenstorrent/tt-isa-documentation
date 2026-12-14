@@ -30,11 +30,11 @@ TT_MOVD2A(/* bool */ UseDst32bLo,
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_MOVD2A.svg)
+![](../../Diagrams/Out/Bits32_MOVD2A.svg)
 
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_MOVD2A_BH.svg)
+![](../../Diagrams/Out/Bits32_MOVD2A_BH.svg)
 
 On Quasar, `DstRow` is bits 10 through 0, `Rows` bits 13 and 12, `AddrMod` bits 16 through 14, `SrcRow` bits 22 through 17 and `UseDst32bLo` bit 23; bit 11 is 0. `Rows` is 0 for one row, 1 for four rows and 2 for eight rows. Bit 10 of `DstRow` selects nothing (with the low six bits of `SrcRow` plus `RWCs[CurrentThread].SrcA`, only the low six bits select a `SrcA` row).
 
@@ -288,11 +288,11 @@ uint19_t ShuffleTF32(uint19_t x) {
 
 ## Instruction scheduling
 
-On Quasar, a `MOVD2A` right after an [`SFPSTORE`](SFPSTORE.md) of a `Dst` datum it reads, or while a store that an [`SFPLOADMACRO`](SFPLOADMACRO.md) scheduled has yet to write that datum (or wrote it within the two cycles before), can read the datum's old or new contents: the SrcA datum it makes is an `UnpredictableValue()`.
+On Quasar, a `MOVD2A` right after an [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) of a `Dst` datum it reads, or while a store that an [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) scheduled has yet to write that datum (or wrote it within the two cycles before), can read the datum's old or new contents: the SrcA datum it makes is an `UnpredictableValue()`.
 
 The rest of this section describes Wormhole and Blackhole.
 
-`MOVD2A` does not wait at the Wait Gate for `SrcA[MatrixUnit.SrcABank].AllowedClient == SrcClient::MatrixUnit`: it writes the bank that `MatrixUnit.SrcABank` selects even while the Unpackers own it, which is the bank unpacker 0 writes next. If unpacker 0 writes that bank (an [`UNPACR`](UNPACR_Regular.md), or an [`UNPACR_NOP`](UNPACR_NOP_ZEROSRC.md) that clears it) before giving it to the Matrix Unit, and `MOVD2A` runs before the Matrix Unit has the bank, then which of the two writes survives depends on timing, and the result is `UndefinedBehavior`. This includes an unpacker instruction issued before `MOVD2A`, even from the same thread, as the Unpackers can finish it after `MOVD2A` writes. Software should first make sure the Matrix Unit has the bank: with [`STALLWAIT`](STALLWAIT.md) (block bit B6 and condition code C10, or C7 on Blackhole), with an earlier instruction from the same thread that waits for it (e.g. `MOVA2D` or `ELWADD`), or by having the thread that issued the unpacker's instructions wait for that unpacker to finish (`STALLWAIT` condition C1) before it signals this thread. The `STALLWAIT` needs no Matrix Unit drain (C7, or C4 on Blackhole) when an earlier instruction of the same thread that clears `SrcA`'s data valid (`ELWADD`, `MVMUL` or `SETRWC` with `CLR_A`) is still in the Matrix Unit: the condition waits for the bank that instruction moves `MatrixUnit.SrcABank` to. If the Unpackers give the bank without writing it ([`SETDVALID`](SETDVALID.md), or the [`UNPACR_NOP`](UNPACR_NOP_SETDVALID.md) that only gives it), what `MOVD2A` wrote is still there once the Matrix Unit has the bank.
+`MOVD2A` does not wait at the Wait Gate for `SrcA[MatrixUnit.SrcABank].AllowedClient == SrcClient::MatrixUnit`: it writes the bank that `MatrixUnit.SrcABank` selects even while the Unpackers own it, which is the bank unpacker 0 writes next. If unpacker 0 writes that bank (an [`UNPACR`](../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_Regular.md), or an [`UNPACR_NOP`](../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_NOP_ZEROSRC.md) that clears it) before giving it to the Matrix Unit, and `MOVD2A` runs before the Matrix Unit has the bank, then which of the two writes survives depends on timing, and the result is `UndefinedBehavior`. This includes an unpacker instruction issued before `MOVD2A`, even from the same thread, as the Unpackers can finish it after `MOVD2A` writes. Software should first make sure the Matrix Unit has the bank: with [`STALLWAIT`](../../WormholeB0/TensixTile/TensixCoprocessor/STALLWAIT.md) (block bit B6 and condition code C10, or C7 on Blackhole), with an earlier instruction from the same thread that waits for it (e.g. `MOVA2D` or `ELWADD`), or by having the thread that issued the unpacker's instructions wait for that unpacker to finish (`STALLWAIT` condition C1) before it signals this thread. The `STALLWAIT` needs no Matrix Unit drain (C7, or C4 on Blackhole) when an earlier instruction of the same thread that clears `SrcA`'s data valid (`ELWADD`, `MVMUL` or `SETRWC` with `CLR_A`) is still in the Matrix Unit: the condition waits for the bank that instruction moves `MatrixUnit.SrcABank` to. If the Unpackers give the bank without writing it ([`SETDVALID`](../../WormholeB0/TensixTile/TensixCoprocessor/SETDVALID.md), or the [`UNPACR_NOP`](../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_NOP_SETDVALID.md) that only gives it), what `MOVD2A` wrote is still there once the Matrix Unit has the bank.
 
 If `MOVD2A` is used, then on the next cycle, the only instructions that the Matrix Unit (FPU) can accept are `MOVD2A` and `MOVB2A`. If a thread presents any other Matrix Unit (FPU) instruction, then hardware will automatically stall the thread for one cycle. On Blackhole, this restriction instead applies for the next two cycles, and the automatic stall is for up to two cycles.
 

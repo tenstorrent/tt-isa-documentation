@@ -1,10 +1,10 @@
 # `SETDVALID` (Give `SrcA` / `SrcB` banks to Matrix Unit)
 
-**Summary:** The `SrcA` and/or `SrcB` banks currently being used by the Unpackers are given to the [Matrix Unit (FPU)](MatrixUnit.md), and then the relevant Unpacker(s) are prepared for writing to the other `SrcA` and/or `SrcB` bank.
+**Summary:** The `SrcA` and/or `SrcB` banks currently being used by the Unpackers are given to the [Matrix Unit (FPU)](../../../TensixTile/TensixCoprocessor/MatrixUnit.md), and then the relevant Unpacker(s) are prepared for writing to the other `SrcA` and/or `SrcB` bank.
 
-On Blackhole, this instruction is `NonContractualBehavior`: the implied data format it gives each bank is not tied to the bank's data. It is the output data format of the most recent `UNPACR` the bank's unpacker executed, which may have written the other bank or `Dst` (see [implied data format](SrcASrcB.md#implied-data-format-blackhole-only)). [`UNPACR_NOP`](UNPACR_NOP.md) is the alternative.
+On Blackhole, this instruction is `NonContractualBehavior`: the implied data format it gives each bank is not tied to the bank's data. It is the output data format of the most recent `UNPACR` the bank's unpacker executed, which may have written the other bank or `Dst` (see [implied data format](../../../TensixTile/TensixCoprocessor/SrcASrcB.md#implied-data-format-blackhole-only)). [`UNPACR_NOP`](UNPACR_NOP.md) is the alternative.
 
-See also [`CLEARDVALID`](CLEARDVALID.md).
+See also [`CLEARDVALID`](../../../TensixTile/TensixCoprocessor/CLEARDVALID.md).
 
 **Backend execution unit:** [Miscellaneous Unit](MiscellaneousUnit.md)
 

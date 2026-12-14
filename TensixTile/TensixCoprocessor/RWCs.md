@@ -73,18 +73,18 @@ On Quasar, each thread's eight sets are configuration registers rather than `Thr
 ## Instructions
 
 The [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions exist purely to manipulate RWCs. Other instructions consume RWCs and use two `AddrMod` bits to specify the desired manipulation to RWCs:
-* Matrix multiplication: [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`GAPOOL`](GAPOOL.md)
+* Matrix multiplication: [`MVMUL`](MVMUL.md), [`DOTPV`](../../WormholeB0/TensixTile/TensixCoprocessor/DOTPV.md), [`GAPOOL`](GAPOOL.md)
 * Element-wise operations: [`ELWMUL`](ELWMUL.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md)
 * Columnar reduction: [`GMPOOL`](GMPOOL.md)
 * Data movement: [`SHIFTXB`](SHIFTXB.md), [`MOVA2D`](MOVA2D.md), [`MOVDBGA2D`](MOVDBGA2D.md), [`MOVB2A`](MOVB2A.md), [`MOVB2D`](MOVB2D.md), [`MOVD2A`](MOVD2A.md), [`MOVD2B`](MOVD2B.md)
 * Clearing: [`ZEROACC`](ZEROACC.md) (some modes only)
 * Legacy: `MFCONV3S1`, `CONV3S1`, `CONV3S2`, `MPOOL3S1`, `MPOOL3S2`, `APOOL3S1`, `APOOL3S2`
-* Vector: [`SFPLOAD`](SFPLOAD.md), [`SFPLOADMACRO`](SFPLOADMACRO.md), [`SFPSTORE`](SFPSTORE.md) (though they neither consume nor increment `FidelityPhase`)
+* Vector: [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md), [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md), [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) (though they neither consume nor increment `FidelityPhase`)
 
-On Wormhole and Blackhole, the [`SETC16`](SETC16.md) instruction is used to set the various bits of `ThreadConfig` which are used to apply the `AddrMod` bits.
+On Wormhole and Blackhole, the [`SETC16`](../../WormholeB0/TensixTile/TensixCoprocessor/SETC16.md) instruction is used to set the various bits of `ThreadConfig` which are used to apply the `AddrMod` bits.
 
-In a few cases, the `AddrMod` bits are able to perform a manipulation which the [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions are incapable of. In these cases, it can sometimes be useful to have an instruction which doesn't _consume_ RWCs, but still has `AddrMod` bits and applies them to RWCs. On Wormhole and Blackhole, it is possible to use [`SFPLOAD`](SFPLOAD.md) for this purpose: if `VD` is 8 or more and `Mod0` is not `MOD0_FMT_INT32_ALL`, then the instruction will do nothing other than `ApplyPartialAddrMod(AddrMod)`, which leaves `FidelityPhase` unchanged. [`ZEROACC`](ZEROACC.md) with `Mode = ZEROACC_MODE_16_ROWS` and `Imm10 = 0xff` is not suitable: on Wormhole it applies `AddrMod` and clears nothing only as `NonContractualBehavior`, and on Blackhole it clears 16 rows of `Dst`. Nor are the `...3S1` and `...3S2` instructions, as they compute `Dst += 0` (see [Matrix Unit](MatrixUnit.md)).
+In a few cases, the `AddrMod` bits are able to perform a manipulation which the [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions are incapable of. In these cases, it can sometimes be useful to have an instruction which doesn't _consume_ RWCs, but still has `AddrMod` bits and applies them to RWCs. On Wormhole and Blackhole, it is possible to use [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) for this purpose: if `VD` is 8 or more and `Mod0` is not `MOD0_FMT_INT32_ALL`, then the instruction will do nothing other than `ApplyPartialAddrMod(AddrMod)`, which leaves `FidelityPhase` unchanged. [`ZEROACC`](ZEROACC.md) with `Mode = ZEROACC_MODE_16_ROWS` and `Imm10 = 0xff` is not suitable: on Wormhole it applies `AddrMod` and clears nothing only as `NonContractualBehavior`, and on Blackhole it clears 16 rows of `Dst`. Nor are the `...3S1` and `...3S2` instructions, as they compute `Dst += 0` (see [Matrix Unit](MatrixUnit.md)).
 
 ## See also
 
-Packers and unpackers instead use [ADCs](ADCs.md) as their auto-incrementing addressing counters.
+Packers and unpackers instead use [ADCs](../../WormholeB0/TensixTile/TensixCoprocessor/ADCs.md) as their auto-incrementing addressing counters.

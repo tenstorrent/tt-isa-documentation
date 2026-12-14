@@ -16,7 +16,7 @@ The supported data type combinations are:
 
 There is also support for broadcasting a 1x16 row of `SrcB`, albeit in a slightly odd way: it'll be broadcasted up to a 7x16 matrix, and then half the rows set to zero, multiplied with a 16x16 matrix from `SrcA` as per usual, and added to a 7x16 matrix in `Dst`. Equivalently, this can be seen as starting with a 1x16 row, multiplying it with a 16x16 matrix, then doing the exotic broadcast and zeroing, then adding to `Dst`. If this mode is used, the data movement pattern is:
 
-![](../../../Diagrams/Out/CrossLane_MVMUL.svg)
+![](../../Diagrams/Out/CrossLane_MVMUL.svg)
 
 The broadcast mode also has an unusual interaction with the `Dst` valid bits (see [`ZEROACC`](ZEROACC.md)): the set of rows whose valid bit is updated is _not_ the set of rows written. Hardware marks the whole upper half of the aligned 8x16 block of `Dst` as valid, plus the single row `DstRow`. The consequences are:
 * `DstRow + 2` is written, but its valid bit is not updated, so it continues to read as zero if it was undefined beforehand.
@@ -50,11 +50,11 @@ TT_MVMUL(((/* bool */ FlipSrcB) << 1) +
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_MVMUL.svg)
+![](../../Diagrams/Out/Bits32_MVMUL.svg)
 
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_MVMUL_BH.svg)
+![](../../Diagrams/Out/Bits32_MVMUL_BH.svg)
 
 On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `Mode` bits 21 through 19, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. `Mode` 0 computes eight rows, 1 and 3 one row (`OneRow`), and 2 is sparse (`Sparse`); its bit 2, bits 18 and 17 and bit 11 are read by nothing, and setting any of them is `NonContractualBehavior`. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
 
@@ -249,7 +249,7 @@ ApplyAddrMod(AddrMod);
 
 For floating-point computation, the functional model should be taken as a rough guide rather than an exact description: operations might be performed in a different order to that shown, various operations might be fused together, and precision could be either lower or higher than what is shown. Denormals will be flushed to zero, and handling of NaN/infinity does _not_ conform to IEEE754. The exact arithmetic is given in [Matrix Unit floating-point arithmetic](MatrixUnitArithmetic.md).
 
-On Blackhole, `DstRowValid` is indexed as described in [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md): the valid bit of `Row` is `DstRowValid[UseDst32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`. This differs from the indices in the functional model only when `DEST_ACCESS_CFG_remap_addrs` or `DEST_ACCESS_CFG_swizzle_32b` is set, and it holds for every Matrix Unit instruction that reads or writes `Dst`.
+On Blackhole, `DstRowValid` is indexed as described in [`Dst`](Dst.md): the valid bit of `Row` is `DstRowValid[UseDst32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`. This differs from the indices in the functional model only when `DEST_ACCESS_CFG_remap_addrs` or `DEST_ACCESS_CFG_swizzle_32b` is set, and it holds for every Matrix Unit instruction that reads or writes `Dst`.
 
 If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8 (and `BroadcastSrcBRow` is not used), rows 0 through 3 of the aligned 8x16 block of `Dst` are read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero). This, and the model's leaving their `DstRowValid` bits as they were, is `NonContractualBehavior`: software should keep bit 2 of `DstRow` clear.
 

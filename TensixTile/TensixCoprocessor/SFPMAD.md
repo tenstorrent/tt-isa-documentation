@@ -109,7 +109,7 @@ On Blackhole, `SFPMAD` requires two cycles to compute its result. If `SFPMAD` is
 >
 > If `SFPMAD` is followed by one of the above cases, with `SFPMAD` writing to a location which is not detected by the automatic stalling logic, software must ensure a gap of at least one cycle between `SFPMAD` and the consuming instruction. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
 
-A Matrix Unit (FPU) instruction pushed right behind an [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) that this stall holds back can access `Dst` before the `SFPSTORE` does; see [`Dst`](../../WormholeB0/TensixTile/TensixCoprocessor/Dst.md#blackhole).
+A Matrix Unit (FPU) instruction pushed right behind an [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) that this stall holds back can access `Dst` before the `SFPSTORE` does; see [`Dst`](Dst.md#blackhole).
 
 ## Performance
 

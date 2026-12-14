@@ -18,21 +18,21 @@ TT_SHIFTXB(/* u2 */ AddrMod,
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SHIFTXB.svg)
+![](../../Diagrams/Out/Bits32_SHIFTXB.svg)
 
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_SHIFTXB_BH.svg)
+![](../../Diagrams/Out/Bits32_SHIFTXB_BH.svg)
 
 ## Cross-lane data movement pattern
 
 When `ShiftInZero==false`:
 
-![](../../../Diagrams/Out/CrossLane_SHIFTXB0.svg)
+![](../../Diagrams/Out/CrossLane_SHIFTXB0.svg)
 
 When `ShiftInZero==true`:
 
-![](../../../Diagrams/Out/CrossLane_SHIFTXB1.svg)
+![](../../Diagrams/Out/CrossLane_SHIFTXB1.svg)
 
 ## Functional model
 

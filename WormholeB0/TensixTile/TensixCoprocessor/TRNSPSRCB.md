@@ -2,7 +2,7 @@
 
 **Summary:** Transposes the 16x16 matrix present in `SrcB` rows 16 (inclusive) through 32 (exclusive).
 
-**Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
+**Backend execution unit:** [Matrix Unit (FPU)](../../../TensixTile/TensixCoprocessor/MatrixUnit.md)
 
 ## Syntax
 

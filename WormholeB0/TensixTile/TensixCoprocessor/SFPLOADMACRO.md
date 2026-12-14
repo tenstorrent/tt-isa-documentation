@@ -1,6 +1,6 @@
 # `SFPLOADMACRO` (Move from `Dst` to `LReg` and then schedule up to four additional vector instructions)
 
-**Summary:** This instruction starts by executing as per [`SFPLOAD`](SFPLOAD.md) to move (up to) 32 datums from [`Dst`](Dst.md) to an `LReg`. It then schedules up to four additional Vector Unit (SFPU) instructions for execution in future cycles, with this consisting of at most one instruction from each of the following four columns:
+**Summary:** This instruction starts by executing as per [`SFPLOAD`](SFPLOAD.md) to move (up to) 32 datums from [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md) to an `LReg`. It then schedules up to four additional Vector Unit (SFPU) instructions for execution in future cycles, with this consisting of at most one instruction from each of the following four columns:
 
 |Simple (at most one †)|MAD (at most one)|Round (at most one †)|Store (at most one)|
 |---|---|---|---|
@@ -145,7 +145,7 @@ There are some extra considerations for `StoreSubUnit`:
 * The call to `ApplyPartialAddrMod` in `SFPSTORE`'s functional model is skipped for `SFPSTORE` instructions scheduled via `SFPLOADMACRO`.
 * The computation of `uint10_t Addr` in `SFPSTORE`'s functional model is totally different for `SFPSTORE` instructions scheduled via `SFPLOADMACRO`: the computation in `SFPSTORE` will resolve to whatever was computed in `SFPLOADMACRO`, regardless of whether `SFPLOADMACRO` (or any other intermediate instruction) advanced any RWCs.
 * In `SFPSTORE`'s functional model, `LaneConfig[Lane].DISABLE_BACKDOOR_LOAD` is replaced with `true` for `SFPSTORE` instructions scheduled via `SFPLOADMACRO`.
-* On Blackhole, the four rows of `Dst` which the `SFPSTORE` writes are marked as defined (see [`ZEROACC`](ZEROACC.md)) when `SFPLOADMACRO` issues, rather than when the `SFPSTORE` executes.
+* On Blackhole, the four rows of `Dst` which the `SFPSTORE` writes are marked as defined (see [`ZEROACC`](../../../TensixTile/TensixCoprocessor/ZEROACC.md)) when `SFPLOADMACRO` issues, rather than when the `SFPSTORE` executes.
 
 Instructions on other units also have extra considerations for instructions scheduled via `SFPLOADMACRO`:
 * All instructions: any occurrence of `LaneConfig.DISABLE_BACKDOOR_LOAD` or `LaneConfig[Lane].DISABLE_BACKDOOR_LOAD` in the functional model is replaced with `true`.
@@ -166,7 +166,7 @@ If the MAD sub-unit's byte of a `Sequence` has bit 6 set (so `Insn.VD = 16`) but
 
 On Wormhole, a scheduled `SFPSTORE` whose delay counts cycles writes `Dst` 3 + `Delay` cycles after its `SFPLOADMACRO`, and nothing holds a Matrix Unit (FPU) instruction back while the store waits, whichever kind of delay it has: as with a regular [`SFPSTORE`](SFPSTORE.md#instruction-scheduling), if a Matrix Unit (FPU) instruction writes the same half of `Dst` in the cycle the store writes, the behaviour is `UndefinedBehavior`; in practice the Matrix Unit's write is lost. For example, an `SFPLOADMACRO` whose store has a delay of 4 cycles, then an `SFPLOADI`, then an `ELWADD` into other rows of the same half loses the `ELWADD`'s write, as does a delay of 7 cycles with three `NOP`s before the `ELWADD`. [`STALLWAIT`](STALLWAIT.md) with block bit B6 and condition C14 before the Matrix Unit (FPU) instruction waits until the schedule has drained, which avoids this.
 
-On Blackhole, a scheduled `SFPSTORE` is protected from the other clients of `Dst` for only seven cycles after the `SFPLOADMACRO`, so a store with a delay of 5 or more cycles, or one whose delay counts instructions, can meet a Matrix Unit (FPU) instruction or an unpack in the same half of `Dst`; see [`Dst`](Dst.md#blackhole) for what then happens and how far apart to keep them.
+On Blackhole, a scheduled `SFPSTORE` is protected from the other clients of `Dst` for only seven cycles after the `SFPLOADMACRO`, so a store with a delay of 5 or more cycles, or one whose delay counts instructions, can meet a Matrix Unit (FPU) instruction or an unpack in the same half of `Dst`; see [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md#blackhole) for what then happens and how far apart to keep them.
 
 On Blackhole, the automatic stalling described in [`SFPMAD`](../../../TensixTile/TensixCoprocessor/SFPMAD.md#instruction-scheduling) does not apply to instructions scheduled via `SFPLOADMACRO`: if an instruction in the MAD column writes an `LReg` (or `LReg[16]`), and an instruction reads that `LReg` on the very next cycle, where either of the two instructions was scheduled via `SFPLOADMACRO`, then the read observes the old value, and everything the reading instruction computes from it is `UnpredictableValue` (whether the two end up on consecutive cycles can depend on issue timing). Software should ensure that at least one cycle separates them.
 

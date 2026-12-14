@@ -1,6 +1,6 @@
 # `SFPSTORE` (Move from `LReg` to `Dst`)
 
-**Summary:** Move (up to) 32 datums from an `LReg` to the even or odd columns of four consecutive rows of [`Dst`](Dst.md). To bridge the gap between [`LReg` data types](../../../TensixTile/TensixCoprocessor/LReg.md#data-types) and [`Dst` data types](Dst.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a preceding [`SFPSTOCHRND`](../../../TensixTile/TensixCoprocessor/SFPSTOCHRND.md) or [`SFPCAST`](SFPCAST.md) instruction to achieve a richer set of conversions.
+**Summary:** Move (up to) 32 datums from an `LReg` to the even or odd columns of four consecutive rows of [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md). To bridge the gap between [`LReg` data types](../../../TensixTile/TensixCoprocessor/LReg.md#data-types) and [`Dst` data types](../../../TensixTile/TensixCoprocessor/Dst.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a preceding [`SFPSTOCHRND`](../../../TensixTile/TensixCoprocessor/SFPSTOCHRND.md) or [`SFPCAST`](SFPCAST.md) instruction to achieve a richer set of conversions.
 
 > [!TIP]
 > Compared to Wormhole, some modes of `SFPSTORE` have changes in Blackhole:
@@ -30,7 +30,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 One of the following data type conversions is specified using the `Mod0` field:
 
-|`SFPSTORE` Mode|Expected [`LReg` data type](../../../TensixTile/TensixCoprocessor/LReg.md#data-types)|→|Resultant [`Dst` data type](Dst.md#data-types)|
+|`SFPSTORE` Mode|Expected [`LReg` data type](../../../TensixTile/TensixCoprocessor/LReg.md#data-types)|→|Resultant [`Dst` data type](../../../TensixTile/TensixCoprocessor/Dst.md#data-types)|
 |---|---|---|---|
 |`MOD0_FMT_FP16`|FP32 (not containing NaN)|→|FP16 (†)|
 |`MOD0_FMT_BF16`|FP32 (on Wormhole, not containing NaN)|→|BF16 (†)|
@@ -153,9 +153,9 @@ for (unsigned i = 0; i < 4; ++i) {
 ApplyPartialAddrMod(AddrMod);
 ```
 
-The rows are marked as defined even when no lane is enabled, and when the instruction is written to `InstructionTemplate` (`VD ≥ 12`) instead of writing `Dst`. The cells it doesn't write keep their previous contents, so a row that [`ZEROACC`](ZEROACC.md) marked undefined then reads as whatever it held before the `ZEROACC`, not as zero. Software storing under lane flags to rows that may be undefined should store to every column of the group's rows, or write them first.
+The rows are marked as defined even when no lane is enabled, and when the instruction is written to `InstructionTemplate` (`VD ≥ 12`) instead of writing `Dst`. The cells it doesn't write keep their previous contents, so a row that [`ZEROACC`](../../../TensixTile/TensixCoprocessor/ZEROACC.md) marked undefined then reads as whatever it held before the `ZEROACC`, not as zero. Software storing under lane flags to rows that may be undefined should store to every column of the group's rows, or write them first.
 
-See [RWCs](RWCs.md) for the definition of `ApplyPartialAddrMod`.
+See [RWCs](../../../TensixTile/TensixCoprocessor/RWCs.md) for the definition of `ApplyPartialAddrMod`.
 
 Supporting definitions:
 ```c
@@ -236,4 +236,4 @@ uint16_t SignMag11ToFP16(uint32_t x) {
 
 ## Instruction scheduling
 
-On Wormhole, if an `SFPSTORE` writes to `Dst` in the same cycle as a Matrix Unit (FPU) instruction writes to the same half of `Dst`, the behaviour is `UndefinedBehavior`. The halves are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data. In practice, the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7) prior to `SFPSTORE`. Condition code C7 only considers the current thread's instructions, so if another thread is using the Matrix Unit (FPU), including for `MOVA2D` or `MOVB2D`, software needs to ensure some other way that the two do not write to the same half of `Dst` at the same time, for example by having them work on different halves. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).
+On Wormhole, if an `SFPSTORE` writes to `Dst` in the same cycle as a Matrix Unit (FPU) instruction writes to the same half of `Dst`, the behaviour is `UndefinedBehavior`. The halves are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data. In practice, the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](../../../TensixTile/TensixCoprocessor/MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](../../../TensixTile/TensixCoprocessor/ELWADD.md), [`ELWSUB`](../../../TensixTile/TensixCoprocessor/ELWSUB.md), [`ELWMUL`](../../../TensixTile/TensixCoprocessor/ELWMUL.md), [`GAPOOL`](../../../TensixTile/TensixCoprocessor/GAPOOL.md) or [`GMPOOL`](../../../TensixTile/TensixCoprocessor/GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7) prior to `SFPSTORE`. Condition code C7 only considers the current thread's instructions, so if another thread is using the Matrix Unit (FPU), including for `MOVA2D` or `MOVB2D`, software needs to ensure some other way that the two do not write to the same half of `Dst` at the same time, for example by having them work on different halves. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).

@@ -42,11 +42,11 @@ TT_ELWSUB(((/* bool */ FlipSrcB) << 1) +
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_ELWSUB.svg)
+![](../../Diagrams/Out/Bits32_ELWSUB.svg)
 
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_ELWSUB_BH.svg)
+![](../../Diagrams/Out/Bits32_ELWSUB_BH.svg)
 
 On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `BroadcastSrcBCol0` bit 19, `BroadcastSrcBRow` bit 20, `AddDst` bit 21, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
 

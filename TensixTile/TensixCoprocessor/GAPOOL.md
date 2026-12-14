@@ -30,11 +30,11 @@ TT_GAPOOL(((/* bool */ FlipSrcB) << 1) +
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_GAPOOL.svg)
+![](../../Diagrams/Out/Bits32_GAPOOL.svg)
 
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_GAPOOL_BH.svg)
+![](../../Diagrams/Out/Bits32_GAPOOL_BH.svg)
 
 On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 17 through 15, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. Bit 19 must be `1`; clear, it is `UnsupportedFunctionality`. Bits 21, 20, 18, 14 and 11 are read by nothing, and setting any of them is `NonContractualBehavior`. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
 

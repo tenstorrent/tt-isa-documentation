@@ -1,8 +1,8 @@
 # Format Conversion
 
-The available unpacker format conversions vary slightly based on whether unpacking to [`SrcA` or `SrcB`](../SrcASrcB.md) or unpacking to [`Dst`](../Dst.md):
+The available unpacker format conversions vary slightly based on whether unpacking to [`SrcA` or `SrcB`](../../../../TensixTile/TensixCoprocessor/SrcASrcB.md) or unpacking to [`Dst`](../../../../TensixTile/TensixCoprocessor/Dst.md):
 
-<table><thead><tr><th>L1 data type</th><th>→</th><th><a href="../SrcASrcB.md#data-types"><code>SrcA</code> data type</a></th><th><a href="../SrcASrcB.md#data-types"><code>SrcB</code> data type</a></th><th><a href="../Dst.md#data-types"><code>Dst</code> data type</a></th></tr></thead>
+<table><thead><tr><th>L1 data type</th><th>→</th><th><a href="../../../../TensixTile/TensixCoprocessor/SrcASrcB.md#data-types"><code>SrcA</code> data type</a></th><th><a href="../../../../TensixTile/TensixCoprocessor/SrcASrcB.md#data-types"><code>SrcB</code> data type</a></th><th><a href="../../../../TensixTile/TensixCoprocessor/Dst.md#data-types"><code>Dst</code> data type</a></th></tr></thead>
 <tr><td>FP32 or TF32</td><td>→</td><td colspan="2">TF32 or BF16 or FP16</td><td>FP32 or BF16 or FP16</td></tr>
 <tr><td>BF16</td><td>→</td><td colspan="2">TF32 or BF16</td><td>BF16</td></tr>
 <tr><td><a href="../FloatBitPatterns.md#bfp">BFP8 or BFP4 or BFP2</a> (†) or INT8 (sign-magnitude)</td><td>→</td><td colspan="2">TF32 or BF16</td><td>BF16</td></tr>
@@ -22,7 +22,7 @@ The available unpacker format conversions vary slightly based on whether unpacki
 
 ## Configuring the conversion
 
-The below table shows how to configure the conversion when unpacking to [`SrcA` or `SrcB`](../SrcASrcB.md): `F`→`G` means that `InDataFormat` should be set to `F` and `OutDataFormat` should be set to `G`, whereas just `F` means that both of `InDataFormat` and `OutDataFormat` should be set to `F`:
+The below table shows how to configure the conversion when unpacking to [`SrcA` or `SrcB`](../../../../TensixTile/TensixCoprocessor/SrcASrcB.md): `F`→`G` means that `InDataFormat` should be set to `F` and `OutDataFormat` should be set to `G`, whereas just `F` means that both of `InDataFormat` and `OutDataFormat` should be set to `F`:
 
 ||To TF32|To BF16|To FP16|To Integer "16"|To Integer "8"|
 |:-:|:-:|:-:|:-:|:-:|:-:|
@@ -41,7 +41,7 @@ The below table shows how to configure the conversion when unpacking to [`SrcA` 
 |**From INT8**|`BFP8` (†)|`BFP8` (†)|❌|❌|`INT8` (‡)|
 |**From UINT8**|❌|❌|❌|❌|`INT8` (‡)|
 
-The below table shows the same, but for when unpacking to [`Dst`](../Dst.md):
+The below table shows the same, but for when unpacking to [`Dst`](../../../../TensixTile/TensixCoprocessor/Dst.md):
 
 ||To FP32|To BF16|To FP16|To Integer "32"|To Integer "16"|To Integer "8"|
 |:-:|:-:|:-:|:-:|:-:|:-:|:-:|

@@ -130,7 +130,7 @@ On Wormhole, `Config` in the above table is referencing [Tensix backend configur
 
 ## `SrcA` data soft reset
 
-All columns of `SrcA` data can be held in reset as part of bit 10, or groups of four columns can be held in reset using bits 19 through 22. Software is encouraged to use [`ZEROSRC`](TensixCoprocessor/ZEROSRC.md) rather than relying heavily on `SrcA` data soft reset.
+All columns of `SrcA` data can be held in reset as part of bit 10, or groups of four columns can be held in reset using bits 19 through 22. Software is encouraged to use [`ZEROSRC`](../../TensixTile/TensixCoprocessor/ZEROSRC.md) rather than relying heavily on `SrcA` data soft reset.
 
 **Upon entering soft reset:** The relevant columns of `SrcA` (all banks, all rows) will have their data set to zero.
 
@@ -140,7 +140,7 @@ All columns of `SrcA` data can be held in reset as part of bit 10, or groups of 
 
 ## `SrcB` data soft reset
 
-All columns of `SrcB` data can be held in reset as part of bit 16 (and, on Blackhole, bit 10). Software is encouraged to use [`ZEROSRC`](TensixCoprocessor/ZEROSRC.md) rather than relying heavily on `SrcB` data soft reset.
+All columns of `SrcB` data can be held in reset as part of bit 16 (and, on Blackhole, bit 10). Software is encouraged to use [`ZEROSRC`](../../TensixTile/TensixCoprocessor/ZEROSRC.md) rather than relying heavily on `SrcB` data soft reset.
 
 **Upon entering soft reset:** The relevant columns of `SrcB` (all banks, all rows) will have their data set to zero.
 
@@ -150,7 +150,7 @@ All columns of `SrcB` data can be held in reset as part of bit 16 (and, on Black
 
 ## `SrcA` `AllowedClient` soft reset
 
-Software is encouraged to use [`CLEARDVALID`](TensixCoprocessor/CLEARDVALID.md) rather than relying heavily on `SrcA` `AllowedClient` soft reset.
+Software is encouraged to use [`CLEARDVALID`](../../TensixTile/TensixCoprocessor/CLEARDVALID.md) rather than relying heavily on `SrcA` `AllowedClient` soft reset.
 
 **Upon entering soft reset:**
 ```c
@@ -166,7 +166,7 @@ SrcA[1].AllowedClient = SrcClient::Unpackers;
 
 ## `SrcB` `AllowedClient` soft reset
 
-Software is encouraged to use [`CLEARDVALID`](TensixCoprocessor/CLEARDVALID.md) rather than relying heavily on `SrcB` `AllowedClient` soft reset.
+Software is encouraged to use [`CLEARDVALID`](../../TensixTile/TensixCoprocessor/CLEARDVALID.md) rather than relying heavily on `SrcB` `AllowedClient` soft reset.
 
 **Upon entering soft reset:**
 ```c
@@ -209,9 +209,9 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 > [!CAUTION]
 > On Blackhole, software should not use bit 10. If it is asserted while a Matrix Unit (FPU) instruction is just starting, the thread that issued that instruction can be left waiting for it forever. Pulsing it can also leave the Matrix Unit discarding its writes to some columns of `Dst` until the next chip reset (Vector Unit and unpacker writes to `Dst` are not affected). Bit 10 only takes effect on cycles where the Matrix Unit's clock is running, so if clock gating is enabled and the Matrix Unit is idle, a pulse of bit 10 might have no effect at all, including on `SrcA` and `SrcB`.
 
-**Upon entering soft reset:** Any in-flight [Matrix Unit (FPU)](TensixCoprocessor/MatrixUnit.md) instructions will be aborted.
+**Upon entering soft reset:** Any in-flight [Matrix Unit (FPU)](../../TensixTile/TensixCoprocessor/MatrixUnit.md) instructions will be aborted.
 
-**Whilst held in soft reset:** New Matrix Unit (FPU) instructions don't wait for the Matrix Unit to leave soft reset, and neither does the thread that issued them. Their writes to `Dst` are discarded, but [`SETRWC`](TensixCoprocessor/SETRWC.md) and [`INCRWC`](TensixCoprocessor/INCRWC.md) still change the RWCs, and `SETRWC` still gives `SrcA` and `SrcB` banks back to the unpackers. An `UNPACR` writing to `Dst` doesn't wait either, and its writes to `Dst` are discarded. A [debug read of `Dst`](TensixCoprocessor/Dst.md#debug-reads-of-dst) returns zeros, and on Wormhole it is `UndefinedBehavior`: in practice it also changes what some rows of `Dst` hold.
+**Whilst held in soft reset:** New Matrix Unit (FPU) instructions don't wait for the Matrix Unit to leave soft reset, and neither does the thread that issued them. Their writes to `Dst` are discarded, but [`SETRWC`](../../TensixTile/TensixCoprocessor/SETRWC.md) and [`INCRWC`](../../TensixTile/TensixCoprocessor/INCRWC.md) still change the RWCs, and `SETRWC` still gives `SrcA` and `SrcB` banks back to the unpackers. An `UNPACR` writing to `Dst` doesn't wait either, and its writes to `Dst` are discarded. A [debug read of `Dst`](../../TensixTile/TensixCoprocessor/Dst.md#debug-reads-of-dst) returns zeros, and on Wormhole it is `UndefinedBehavior`: in practice it also changes what some rows of `Dst` hold.
 
 **Upon leaving soft reset:** The PRNGs optionally used for stochastic rounding will be reset.
 
@@ -247,7 +247,7 @@ Part of bit 17 affects the connection between all packers and `Dst`.
 
 ## `ZEROACC` soft reset
 
-**Upon entering soft reset:** Behaves as if a [`ZEROACC`](TensixCoprocessor/ZEROACC.md) instruction was executed with `Mode == ZEROACC_MODE_ALL_OF_DST` and `Revert == true`. In other words, if a `ZEROACC` instruction had previously been used to set any rows of `Dst` to `Undefined`, those rows revert back to whatever value they held before being set to `Undefined`.
+**Upon entering soft reset:** Behaves as if a [`ZEROACC`](../../TensixTile/TensixCoprocessor/ZEROACC.md) instruction was executed with `Mode == ZEROACC_MODE_ALL_OF_DST` and `Revert == true`. In other words, if a `ZEROACC` instruction had previously been used to set any rows of `Dst` to `Undefined`, those rows revert back to whatever value they held before being set to `Undefined`.
 
 **Whilst held in soft reset:** `ZEROACC` instructions are silently discarded.
 

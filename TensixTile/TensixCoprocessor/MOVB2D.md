@@ -33,11 +33,11 @@ TT_MOVB2D(/* bool */ UseDst32bLo,
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_MOVB2D.svg)
+![](../../Diagrams/Out/Bits32_MOVB2D.svg)
 
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, and the three modifier bits below it are one bit lower, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_MOVB2D_BH.svg)
+![](../../Diagrams/Out/Bits32_MOVB2D_BH.svg)
 
 On Quasar, `DstRow` is bits 10 through 0, `BroadcastCol0` bit 11, `Rows` bits 13 and 12, `AddrMod` bits 16 through 14, `SrcRow` bits 22 through 17 and `UseDst32bLo` bit 23. `Rows` is 0 for one row, 1 for four rows and 2 for eight rows. Bit 10 of `DstRow` selects nothing (with the low six bits of `SrcRow` plus `RWCs[CurrentThread].SrcB`, only the low six bits select a `SrcB` row).
 
@@ -298,16 +298,16 @@ Where the rows the model marks as valid differ from the rows written, this is `N
 * An eight-row `MOVB2D` with bit 2 of `DstRow` set leaves rows 0 through 3 of its block unmarked; software should keep bit 2 of `DstRow` clear for eight-row moves.
 * A `MOVB2D` with `UseDst32bLo` set while neither `ALU_ACC_CTRL_Fp32_enabled` nor `ALU_ACC_CTRL_INT8_math_enabled` is set marks `Dst16b` valid bits. To write the low halves of `Dst32b` rows, software should set `ALU_ACC_CTRL_INT8_math_enabled`; on Wormhole `ALU_ACC_CTRL_Fp32_enabled` also works, but on Blackhole it makes the move a TF32 move, which with `UseDst32bLo` gets erratum TEN-4245.
 
-On Blackhole, `DstRowValid` is indexed as described in [`Dst.md` in the Blackhole tree](../../../BlackholeA0/TensixTile/TensixCoprocessor/Dst.md): the valid bit of `Row` is `DstRowValid[ValidIs32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`.
+On Blackhole, `DstRowValid` is indexed as described in [`Dst`](Dst.md): the valid bit of `Row` is `DstRowValid[ValidIs32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`.
 
-On Blackhole, the data writes of that last kind of move are also clocked like a `Dst16b` access to `Row`: while the clock gaters of `Dst` are enabled (as they are from reset; see [`RISCV_DEBUG_REG_DEST_CG_CTRL`](../../../BlackholeA0/TensixTile/ClockGating.md#riscv_debug_reg_dest_cg_ctrl)), the move clocks the quarter of `Dst` that a `Dst16b` access to `Row` would write, so with `DEST_ACCESS_CFG` at zero its writes to `Dst32b` rows 128 and above are lost, unless that part of `Dst` happens to be clocked by another write at the time. This is `NonContractualBehavior` too.
+On Blackhole, the data writes of that last kind of move are also clocked like a `Dst16b` access to `Row`: while the clock gaters of `Dst` are enabled (as they are from reset; see [`RISCV_DEBUG_REG_DEST_CG_CTRL`](../../BlackholeA0/TensixTile/ClockGating.md#riscv_debug_reg_dest_cg_ctrl)), the move clocks the quarter of `Dst` that a `Dst16b` access to `Row` would write, so with `DEST_ACCESS_CFG` at zero its writes to `Dst32b` rows 128 and above are lost, unless that part of `Dst` happens to be clocked by another write at the time. This is `NonContractualBehavior` too.
 
 ## Instruction scheduling
 
-On Quasar, a `MOVB2D` right after an [`SFPSTORE`](SFPSTORE.md) of a `Dst` datum it writes, which the store holds back, or in the cycle right after an [`SFPLOADMACRO`](SFPLOADMACRO.md) whose scheduled store writes that datum, can leave either value: the datum is an `UnpredictableValue()`.
+On Quasar, a `MOVB2D` right after an [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) of a `Dst` datum it writes, which the store holds back, or in the cycle right after an [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) whose scheduled store writes that datum, can leave either value: the datum is an `UnpredictableValue()`.
 
 The rest of this section describes Wormhole and Blackhole.
 
 If `MOVB2D` is used, then for the next three cycles, software should avoid reading from the region of `Dst` which was written to. To partially enforce this, if a thread presents an instruction from the following list (regardless of where in `Dst` it might access), hardware will automatically stall the thread for an appropriate number of cycles: `MOVD2A`, `MOVD2B`, `ELWMUL`, `MVMUL`, `DOTPV`, `GMPOOL`, `GAPOOL`, `MFCONV3S1`, `CONV3S1`, `MPOOL3S1`, `APOOL3S1`, `CONV3S2`, `MPOOL3S2`, `APOOL3S2`.
 
-[`PACR`](PACR.md) and [`SFPLOAD`](SFPLOAD.md) are not in this list, and if the Matrix Unit (FPU) is still working on earlier instructions from the thread when the thread issues `MOVB2D`, its write to `Dst` can happen later than three cycles after the thread issues it. Software can use [`STALLWAIT`](STALLWAIT.md) (with condition code C7, and block bit B2 for `PACR` or B8 for `SFPLOAD`) to wait for it; see [`Dst`](Dst.md#instruction-scheduling) and [`SFPLOAD`](SFPLOAD.md#instruction-scheduling).
+[`PACR`](../../WormholeB0/TensixTile/TensixCoprocessor/PACR.md) and [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) are not in this list, and if the Matrix Unit (FPU) is still working on earlier instructions from the thread when the thread issues `MOVB2D`, its write to `Dst` can happen later than three cycles after the thread issues it. Software can use [`STALLWAIT`](../../WormholeB0/TensixTile/TensixCoprocessor/STALLWAIT.md) (with condition code C7, and block bit B2 for `PACR` or B8 for `SFPLOAD`) to wait for it; see [`Dst`](Dst.md#instruction-scheduling) and [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md#instruction-scheduling).

@@ -1,6 +1,6 @@
 # `UNPACR_NOP` (Set `SrcA` or `SrcB` to a constant, sequenced with UNPACR)
 
-**Summary:** Similar to a [`ZEROSRC`](ZEROSRC.md) instruction, but sequenced after previous instructions to the same unpacker, and optionally setting data valid afterwards. Blackhole's encoding of this instruction differs from Wormhole's throughout.
+**Summary:** Similar to a [`ZEROSRC`](../../../TensixTile/TensixCoprocessor/ZEROSRC.md) instruction, but sequenced after previous instructions to the same unpacker, and optionally setting data valid afterwards. Blackhole's encoding of this instruction differs from Wormhole's throughout.
 
 **Backend execution unit:** [Unpackers](../../../WormholeB0/TensixTile/TensixCoprocessor/Unpackers/README.md)
 
@@ -121,4 +121,4 @@ The two unpackers share the hardware signal that selects both banks, so a `BothB
 
 Software that uses `BothBanks` anyway should order it against the other unpacker with [`STALLWAIT`](STALLWAIT.md): wait for both unpackers to be idle before the clear, and for the clearing unpacker to be idle before the other unpacker's next instruction.
 
-(The datum layout is that of [`SrcA`](../../../WormholeB0/TensixTile/TensixCoprocessor/SrcASrcB.md): sign in bit 18, mantissa in bits 17 through 8, exponent in bits 7 through 0.)
+(The datum layout is that of [`SrcA`](../../../TensixTile/TensixCoprocessor/SrcASrcB.md): sign in bit 18, mantissa in bits 17 through 8, exponent in bits 7 through 0.)

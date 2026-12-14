@@ -1,6 +1,6 @@
 # `SFPLOAD` (Move from `Dst` to `LReg`)
 
-**Summary:** Move (up to) 32 datums from the even or odd columns of four consecutive rows of [`Dst`](Dst.md) to an `LReg`. To bridge the gap between [`Dst` data types](Dst.md#data-types) and [`LReg` data types](../../../TensixTile/TensixCoprocessor/LReg.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a subsequent `SFPSTOCHRND` or `SFPCAST` instruction to achieve a richer set of conversions.
+**Summary:** Move (up to) 32 datums from the even or odd columns of four consecutive rows of [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md) to an `LReg`. To bridge the gap between [`Dst` data types](../../../TensixTile/TensixCoprocessor/Dst.md#data-types) and [`LReg` data types](../../../TensixTile/TensixCoprocessor/LReg.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a subsequent `SFPSTOCHRND` or `SFPCAST` instruction to achieve a richer set of conversions.
 
 > [!TIP]
 > Compared to Wormhole, some modes of `SFPLOAD` have changes in Blackhole:
@@ -31,7 +31,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 One of the following data type conversions is specified using the `Mod0` field:
 
-|`SFPLOAD` Mode|Expected [`Dst` data type](Dst.md#data-types)|→|Resultant [`LReg` data type](../../../TensixTile/TensixCoprocessor/LReg.md#data-types)|
+|`SFPLOAD` Mode|Expected [`Dst` data type](../../../TensixTile/TensixCoprocessor/Dst.md#data-types)|→|Resultant [`LReg` data type](../../../TensixTile/TensixCoprocessor/LReg.md#data-types)|
 |---|---|---|---|
 |`MOD0_FMT_FP16`|FP16 (configurable handling of infinity)|→|FP32|
 |`MOD0_FMT_BF16`|BF16|→|FP32|
@@ -148,7 +148,7 @@ if (VD < 8) {
 ApplyPartialAddrMod(AddrMod);
 ```
 
-See [RWCs](RWCs.md) for the definition of `ApplyPartialAddrMod`.
+See [RWCs](../../../TensixTile/TensixCoprocessor/RWCs.md) for the definition of `ApplyPartialAddrMod`.
 
 Supporting definitions:
 ```c
@@ -224,8 +224,8 @@ uint32_t SignMagToTwosComp(uint32_t x) {
 
 At least three unrelated Tensix instructions need to execute after a Matrix Unit (FPU) instruction which writes (or accumulates) to `Dst` and an `SFPLOAD` instruction which wants to read that same region of `Dst`. If software lacks useful instructions to fill the gap, any kind of Tensix NOP instruction can be used for this purpose. Software can also use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7, or C4 on Blackhole), though the recommendation (in this context) is to insert three unrelated Tensix instructions rather than using `STALLWAIT`.
 
-On Wormhole, three instructions are not always enough: if the Matrix Unit (FPU) is still working on earlier instructions from the thread when the thread issues the instruction which writes to `Dst` (any of them: [`MOVA2D`](MOVA2D.md) and [`MOVB2D`](MOVB2D.md) as well as arithmetic such as [`MVMUL`](MVMUL.md) or [`ELWMUL`](ELWMUL.md)), that instruction starts later than the thread issues it, and an `SFPLOAD` of its rows can read their old contents even with four or more unrelated Tensix instructions between the two (e.g. `MVMUL`, `MOVA2D`, four `NOP`s, then `SFPLOAD`; three `MOVB2D`s, `MVMUL`, four `NOP`s, then `SFPLOAD`; three `MVMUL`s to the same rows, six `NOP`s, then `SFPLOAD`). What such an `SFPLOAD` loads is then `UnpredictableValue`. As how much later depends on what the Matrix Unit (FPU) is doing, counting instructions (or `NOP`s) is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7) between the instruction which writes to `Dst` and the `SFPLOAD`. Condition code C7 only considers the current thread's instructions, so if that instruction was issued by another thread, that thread needs to wait for it (e.g. `STALLWAIT` with condition code C7) before telling this thread (e.g. via a semaphore) that the rows are ready. The same applies to `SFPLOAD` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).
+On Wormhole, three instructions are not always enough: if the Matrix Unit (FPU) is still working on earlier instructions from the thread when the thread issues the instruction which writes to `Dst` (any of them: [`MOVA2D`](../../../TensixTile/TensixCoprocessor/MOVA2D.md) and [`MOVB2D`](../../../TensixTile/TensixCoprocessor/MOVB2D.md) as well as arithmetic such as [`MVMUL`](../../../TensixTile/TensixCoprocessor/MVMUL.md) or [`ELWMUL`](../../../TensixTile/TensixCoprocessor/ELWMUL.md)), that instruction starts later than the thread issues it, and an `SFPLOAD` of its rows can read their old contents even with four or more unrelated Tensix instructions between the two (e.g. `MVMUL`, `MOVA2D`, four `NOP`s, then `SFPLOAD`; three `MOVB2D`s, `MVMUL`, four `NOP`s, then `SFPLOAD`; three `MVMUL`s to the same rows, six `NOP`s, then `SFPLOAD`). What such an `SFPLOAD` loads is then `UnpredictableValue`. As how much later depends on what the Matrix Unit (FPU) is doing, counting instructions (or `NOP`s) is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7) between the instruction which writes to `Dst` and the `SFPLOAD`. Condition code C7 only considers the current thread's instructions, so if that instruction was issued by another thread, that thread needs to wait for it (e.g. `STALLWAIT` with condition code C7) before telling this thread (e.g. via a semaphore) that the rows are ready. The same applies to `SFPLOAD` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).
 
 `MOD0_FMT_LO16_ONLY` and `MOD0_FMT_HI16_ONLY` read `LReg[VD]` to keep the half of it that they do not write. They are therefore subject to the scheduling rule of [`SFPMAD`](../../../TensixTile/TensixCoprocessor/SFPMAD.md) and the other instructions whose pages say that the Vector Unit (SFPU) must not execute an instruction which reads from their result on the next cycle: if such an instruction writes `LReg[VD]` and an `SFPLOAD` with `MOD0_FMT_LO16_ONLY` or `MOD0_FMT_HI16_ONLY` executes on the next cycle, the half of `LReg[VD]` that should be kept is instead an `UnpredictableValue()`. An [`SFPNOP`](../../../TensixTile/TensixCoprocessor/SFPNOP.md) instruction can be inserted between the two to avoid this.
 
-On Wormhole, an `SFPLOAD` that reads `Dst` while a packer is still reading the same half of `Dst` (e.g. an `SFPLOAD` shortly after a [`PACR`](PACR.md) of other rows in that half) can load the row the packer is reading instead of its own; see [`Dst`](Dst.md#instruction-scheduling). Software should wait for the packers first, or keep the two in different halves of `Dst`.
+On Wormhole, an `SFPLOAD` that reads `Dst` while a packer is still reading the same half of `Dst` (e.g. an `SFPLOAD` shortly after a [`PACR`](PACR.md) of other rows in that half) can load the row the packer is reading instead of its own; see [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md#instruction-scheduling). Software should wait for the packers first, or keep the two in different halves of `Dst`.

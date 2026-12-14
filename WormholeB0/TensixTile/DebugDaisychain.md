@@ -209,7 +209,7 @@ The layout of the 128 bits is then:
 
 ## RWCs
 
-Some [RWC values](TensixCoprocessor/RWCs.md) can be presented on the debug daisychain.
+Some [RWC values](../../TensixTile/TensixCoprocessor/RWCs.md) can be presented on the debug daisychain.
 
 When `DaisySel == 3` and `SignalSel == 2`:
 
@@ -279,7 +279,7 @@ When `DaisySel == 3` and `SignalSel == 4` (on Blackhole):
 
 ## `SrcA` and `SrcB` access control
 
-State relating to [`SrcA` and `SrcB` access control](TensixCoprocessor/SrcASrcB.md) can be presented on the debug daisychain when `DaisySel == 6` and `SignalSel == 9`:
+State relating to [`SrcA` and `SrcB` access control](../../TensixTile/TensixCoprocessor/SrcASrcB.md) can be presented on the debug daisychain when `DaisySel == 6` and `SignalSel == 9`:
 
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|

@@ -147,7 +147,7 @@ uint18_t LaneConfig[32] = {0}; // Indexed by lane; LaneConfig[Lane].Field is the
 |6|1|`DEST_RD_COL_EXCHANGE`|If `true`, [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) always loads from odd columns of `Dst`|
 |7|1|`DEST_WR_COL_EXCHANGE`|If `true`, [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) always stores to odd columns of `Dst`|
 |8|1|`EXCHANGE_SRCB_SRCC`|If `true`, causes [`SFPSWAP`](SFPSWAP.md) to invert the comparison result (thus computing `max` and `min` rather than `min` and `max`)|
-|9|2|`BLOCK_DEST_MOV`|Used to disable individual columns during [`MOVA2D`](../../WormholeB0/TensixTile/TensixCoprocessor/MOVA2D.md), [`MOVB2D`](../../WormholeB0/TensixTile/TensixCoprocessor/MOVB2D.md), [`MOVD2A`](../../WormholeB0/TensixTile/TensixCoprocessor/MOVD2A.md), and [`MOVD2B`](../../WormholeB0/TensixTile/TensixCoprocessor/MOVD2B.md) instructions|
+|9|2|`BLOCK_DEST_MOV`|Used to disable individual columns during [`MOVA2D`](MOVA2D.md), [`MOVB2D`](MOVB2D.md), [`MOVD2A`](MOVD2A.md), and [`MOVD2B`](MOVD2B.md) instructions|
 |11|1|Reserved||
 |12|4|`ROW_MASK`|Used as part of [`IsLaneEnabled`](VectorUnit.md#lane-predication-masks)|
 |16|2|Reserved||

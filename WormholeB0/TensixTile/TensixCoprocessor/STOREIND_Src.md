@@ -1,8 +1,8 @@
 # `STOREIND` (SrcA/SrcB write 4xBF16 from 2xGPR)
 
-**Summary:** Write four BF16 values to either [`SrcA` or `SrcB`](SrcASrcB.md), with the values coming from a pair of Tensix GPRs.
+**Summary:** Write four BF16 values to either [`SrcA` or `SrcB`](../../../TensixTile/TensixCoprocessor/SrcASrcB.md), with the values coming from a pair of Tensix GPRs.
 
-The index into [`SrcA` or `SrcB`](SrcASrcB.md) is formed using a pair of GPRs, one of which can be incremented as part of the instruction. Various pieces of Unpacker state are also used as part of forming the index.
+The index into [`SrcA` or `SrcB`](../../../TensixTile/TensixCoprocessor/SrcASrcB.md) is formed using a pair of GPRs, one of which can be incremented as part of the instruction. Various pieces of Unpacker state are also used as part of forming the index.
 
 This instruction (in all three of its modes) is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 

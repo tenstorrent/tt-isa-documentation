@@ -4,7 +4,7 @@
 
 This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
-**Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
+**Backend execution unit:** [Matrix Unit (FPU)](../../../TensixTile/TensixCoprocessor/MatrixUnit.md)
 
 ## Syntax
 

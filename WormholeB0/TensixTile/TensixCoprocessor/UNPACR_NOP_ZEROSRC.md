@@ -1,6 +1,6 @@
 # `UNPACR_NOP` (Set `SrcA` or `SrcB` to zero, sequenced with UNPACR)
 
-**Summary:** Similar to a [`ZEROSRC`](ZEROSRC.md) instruction, but sequenced after previous instructions to the same unpacker.
+**Summary:** Similar to a [`ZEROSRC`](../../../TensixTile/TensixCoprocessor/ZEROSRC.md) instruction, but sequenced after previous instructions to the same unpacker.
 
 **Backend execution unit:** [Unpackers](Unpackers/README.md)
 
@@ -65,7 +65,7 @@ for (unsigned Bank = 0; Bank < 2; ++Bank) {
 
 ## Instruction scheduling
 
-If this instruction does its clearing in the same cycle as the Matrix Unit executes a [`ZEROSRC`](ZEROSRC.md) with `SingleBankMatrixUnit` or `BothBanks` set, it takes that `ZEROSRC`'s choice of bank: it clears `MatrixUnit.SrcABank` / `MatrixUnit.SrcBBank` (or, for `BothBanks`, both banks) rather than `UnpackBank`, and `UnpackBank` is left as it was. This happens whichever of `SrcA` / `SrcB` the `ZEROSRC` itself clears.
+If this instruction does its clearing in the same cycle as the Matrix Unit executes a [`ZEROSRC`](../../../TensixTile/TensixCoprocessor/ZEROSRC.md) with `SingleBankMatrixUnit` or `BothBanks` set, it takes that `ZEROSRC`'s choice of bank: it clears `MatrixUnit.SrcABank` / `MatrixUnit.SrcBBank` (or, for `BothBanks`, both banks) rather than `UnpackBank`, and `UnpackBank` is left as it was. This happens whichever of `SrcA` / `SrcB` the `ZEROSRC` itself clears.
 
 Whatever the `ZEROSRC`'s choice of bank, the two instructions also share the `SrcA` clear value in that cycle: if the `ZEROSRC` has `NegativeInfSrcA` set (even if it only clears `SrcB`), or this instruction clears `SrcA` with `NegativeInfSrcA` set, every `SrcA` bank cleared in that cycle is set to negative infinity.
 

@@ -2,7 +2,7 @@
 
 **Summary:** An aligned block of 16 rows of `SrcA` is shifted left or right by one lane, with the vacant lane filled with zero, and written to the first 16 rows of `SrcA`. On Wormhole, a hardware bug makes it difficult to choose the block; on Blackhole, the block is always the first 16 rows. This instruction is `NonContractualBehavior`.
 
-**Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
+**Backend execution unit:** [Matrix Unit (FPU)](../../../TensixTile/TensixCoprocessor/MatrixUnit.md)
 
 ## Syntax
 
@@ -71,7 +71,7 @@ for (unsigned i = 0; i < 16; ++i) {
 
 Due to a hardware bug, `SHIFTXA` on Wormhole cannot specify which aligned block of 16 rows to use as input. `MatrixUnit.LastSrcARowAddr` in the above description is whatever the most recent `MFCONV3S1`, `CONV3S1`, `MPOOL3S1`, `APOOL3S1`, `CONV3S2`, `MPOOL3S2`, `APOOL3S2`, `MVMUL`, `ELWSUB`, `ELWADD`, `ELWMUL`, `DOTPV`, `GMPOOL`, `GAPOOL`, `MOVA2D`, `MOVB2D`, `MOVD2A`, `MOVD2B`, or `MOVB2A` instruction computed as its (starting) `SrcA` row address: its `SrcA` row field (if it has one) plus the `SrcA` RWC, before `AddrMod` is applied. Other instructions, `SHIFTXA` included, leave it unchanged. On Blackhole, the input is always the first 16 rows of `SrcA`, shifted in place.
 
-The truncation by `TruncateSrc` happens on Wormhole only (see [`MatrixUnit.md`](MatrixUnit.md#pseudocode-helpers)); on Blackhole, all 19 bits of each datum move unchanged. `SHIFTXA` leaves the RWCs unchanged.
+The truncation by `TruncateSrc` happens on Wormhole only (see [`MatrixUnit.md`](../../../TensixTile/TensixCoprocessor/MatrixUnit.md#pseudocode-helpers)); on Blackhole, all 19 bits of each datum move unchanged. `SHIFTXA` leaves the RWCs unchanged.
 
 Supporting definitions:
 ```c

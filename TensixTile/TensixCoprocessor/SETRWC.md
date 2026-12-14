@@ -44,7 +44,7 @@ TT_SETRWC(((/* bool */ FlipSrcB) << 1) +
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SETRWC.svg)
+![](../../Diagrams/Out/Bits32_SETRWC.svg)
 
 On Quasar, `Val` is bits 15 through 6 (the bits `Sp` takes on Blackhole), bit 4 is `Sp`, and the other fields are where the diagram shows them. Bits 17, 16 and 5 are reserved: setting any of them is `NonContractualBehavior`, and current hardware ignores them. With `DstCtoCr` set, any of them set is `UndefinedBehavior`, as is any of the fields the model lists.
 
@@ -123,9 +123,9 @@ if (FlipSrcB) {
 }
 ```
 
-On Quasar, a `FlipSrcA` or `FlipSrcB` that gives back a bank an [`UNPACR_NOP`](UNPACR_NOP.md) has given to the Matrix Unit (FPU), before any wait has seen it given over, is `UndefinedBehavior`; see [`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank).
+On Quasar, a `FlipSrcA` or `FlipSrcB` that gives back a bank an [`UNPACR_NOP`](../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) has given to the Matrix Unit (FPU), before any wait has seen it given over, is `UndefinedBehavior`; see [`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank).
 
-On Blackhole, bit 4 of the last operand, `Sp`, is also meaningful. When it is set, `RWCs[CurrentThread].Sp` (the stack pointer used by [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) with `MOD0_FMT_INT32_ALL`) is set to the 10-bit value formed by the low two bits of `DstVal` followed by `SrcBVal` and `SrcAVal`, whatever the other mask bits:
+On Blackhole, bit 4 of the last operand, `Sp`, is also meaningful. When it is set, `RWCs[CurrentThread].Sp` (the stack pointer used by [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) and [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) with `MOD0_FMT_INT32_ALL`) is set to the 10-bit value formed by the low two bits of `DstVal` followed by `SrcBVal` and `SrcAVal`, whatever the other mask bits:
 
 ```c
 if (TTArchitecture == Blackhole && Sp) {
