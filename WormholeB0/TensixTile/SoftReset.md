@@ -239,7 +239,7 @@ Each packer has a single reset bit associated with it. Note that bit 17 also aff
 
 Part of bit 17 affects the connection between all packers and `Dst`.
 
-**Upon entering soft reset:** Invokes [the `Reset` function](TensixCoprocessor/Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers (software is encouraged to use [`CLREXPHIST`](TensixCoprocessor/CLREXPHIST.md) for this, rather than relying heavily on soft reset).
+**Upon entering soft reset:** Invokes [the `Reset` function](TensixCoprocessor/Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers (software is encouraged to use [`CLREXPHIST`](../../TensixTile/TensixCoprocessor/CLREXPHIST.md) for this, rather than relying heavily on soft reset).
 
 **Whilst held in soft reset:** A [`PACR`](TensixCoprocessor/PACR.md) instruction reading from `Dst` is `UndefinedBehavior`. In practice, the thread that issued it doesn't wait for it, but it writes nothing to L1 and never finishes, even after bit 17 leaves soft reset, so anything that later waits for the packers waits forever.
 

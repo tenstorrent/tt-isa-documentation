@@ -159,7 +159,7 @@ If using [`MOVA2D`](MOVA2D.md) or [`MOVB2D`](MOVB2D.md) with this type, `ALU_ACC
 
 ## Fidelity phases (floating-point)
 
-For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](../../WormholeB0/TensixTile/TensixCoprocessor/DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving floating-point types in `SrcA` / `SrcB`, software can make a performance versus precision tradeoff by varying which fidelity phases it chooses to use:
+For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving floating-point types in `SrcA` / `SrcB`, software can make a performance versus precision tradeoff by varying which fidelity phases it chooses to use:
 
 |`SrcA` / `SrcB` data type|Phases for minimal precision|Phases for "reasonable" precision|Phases for full precision|
 |---|---|---|---|
@@ -190,7 +190,7 @@ Meanwhile, for TF32 and FP16 data types (including FP8 / BFP8a / BFP4a / BFP2a c
 
 ## Fidelity phases (integer)
 
-For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](../../WormholeB0/TensixTile/TensixCoprocessor/DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving integer types in `SrcA` / `SrcB`, software can get increased performance by skipping fidelity phases if it knows bounds on the magnitude of the input data in `SrcA` / `SrcB`:
+For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving integer types in `SrcA` / `SrcB`, software can get increased performance by skipping fidelity phases if it knows bounds on the magnitude of the input data in `SrcA` / `SrcB`:
 
 <table><tr><th/><th><code>abs(SrcB) ≤ 15</code></th><th><code>abs(SrcB) ≤ 1023</code></th></tr>
 <tr><th align="left"><code>abs(SrcA) ≤ 31</code></th><td>Just phase 3</td><td>Phases 1 and 3</td></tr>

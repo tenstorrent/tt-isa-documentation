@@ -2,7 +2,9 @@
 
 **Summary:** Transposes the 16x16 matrix present in `SrcB` rows 16 (inclusive) through 32 (exclusive).
 
-**Backend execution unit:** [Matrix Unit (FPU)](../../../TensixTile/TensixCoprocessor/MatrixUnit.md)
+Quasar does not have this instruction.
+
+**Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
 ## Syntax
 
@@ -12,11 +14,11 @@ TTI_TRNSPSRCB
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_TRNSPSRCB.svg)
+![](../../Diagrams/Out/Bits32_TRNSPSRCB.svg)
 
 ## Cross-lane data movement pattern
 
-![](../../../Diagrams/Out/CrossLane_TRNSPSRCB.svg)
+![](../../Diagrams/Out/CrossLane_TRNSPSRCB.svg)
 
 ## Functional model
 

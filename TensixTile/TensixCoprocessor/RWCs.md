@@ -71,7 +71,7 @@ On Quasar, each thread's eight sets are configuration registers rather than `Thr
 ## Instructions
 
 The [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions exist purely to manipulate RWCs. Other instructions consume RWCs and use two `AddrMod` bits to specify the desired manipulation to RWCs:
-* Matrix multiplication: [`MVMUL`](MVMUL.md), [`DOTPV`](../../WormholeB0/TensixTile/TensixCoprocessor/DOTPV.md), [`GAPOOL`](GAPOOL.md)
+* Matrix multiplication: [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`GAPOOL`](GAPOOL.md)
 * Element-wise operations: [`ELWMUL`](ELWMUL.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md)
 * Columnar reduction: [`GMPOOL`](GMPOOL.md)
 * Data movement: [`SHIFTXB`](SHIFTXB.md), [`MOVA2D`](MOVA2D.md), [`MOVDBGA2D`](MOVDBGA2D.md), [`MOVB2A`](MOVB2A.md), [`MOVB2D`](MOVB2D.md), [`MOVD2A`](MOVD2A.md), [`MOVD2B`](MOVD2B.md)
