@@ -17,7 +17,7 @@ TT_SETADC(((/* bool */ PK) << 2) +
             /* u18 */ NewValue)
 ```
 
-The high two bits of `NewValue` are `ThreadOverride`. An override can corrupt the named thread's ADCs if that thread, or another override, reaches them in the same cycle; see [overriding another thread's ADCs](../../WormholeB0/TensixTile/TensixCoprocessor/ADCs.md#overriding-another-threads-adcs).
+The high two bits of `NewValue` are `ThreadOverride`. An override can corrupt the named thread's ADCs if that thread, or another override, reaches them in the same cycle; see [overriding another thread's ADCs](ADCs.md#overriding-another-threads-adcs).
 
 ## Encoding
 

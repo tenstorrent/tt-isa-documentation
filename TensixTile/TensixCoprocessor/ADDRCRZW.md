@@ -22,7 +22,7 @@ TT_ADDRCRZW(((/* bool */ PK) << 2) +
               /* bool */ Z0)
 ```
 
-There is no syntax to specify `/* u2 */ ThreadOverride`; if a non-zero value is desired for this field, the raw encoding must be used. An override can corrupt the named thread's ADCs if that thread, or another override, reaches them in the same cycle; see [overriding another thread's ADCs](../../WormholeB0/TensixTile/TensixCoprocessor/ADCs.md#overriding-another-threads-adcs).
+There is no syntax to specify `/* u2 */ ThreadOverride`; if a non-zero value is desired for this field, the raw encoding must be used. An override can corrupt the named thread's ADCs if that thread, or another override, reaches them in the same cycle; see [overriding another thread's ADCs](ADCs.md#overriding-another-threads-adcs).
 
 ## Encoding
 

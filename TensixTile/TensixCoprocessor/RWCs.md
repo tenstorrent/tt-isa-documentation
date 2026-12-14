@@ -85,4 +85,4 @@ In a few cases, the `AddrMod` bits are able to perform a manipulation which the 
 
 ## See also
 
-Packers and unpackers instead use [ADCs](../../WormholeB0/TensixTile/TensixCoprocessor/ADCs.md) as their auto-incrementing addressing counters.
+Packers and unpackers instead use [ADCs](ADCs.md) as their auto-incrementing addressing counters.

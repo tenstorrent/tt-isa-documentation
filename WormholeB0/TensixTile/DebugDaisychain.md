@@ -180,7 +180,7 @@ The layout of the 128 bits is then:
 
 ## ADCs
 
-Some [ADC values](TensixCoprocessor/ADCs.md) can be presented on the debug daisychain when `DaisySel == 6`:
+Some [ADC values](../../TensixTile/TensixCoprocessor/ADCs.md) can be presented on the debug daisychain when `DaisySel == 6`:
 
 |`SignalSel`|Contents of 128 bits comes from|
 |--:|---|
