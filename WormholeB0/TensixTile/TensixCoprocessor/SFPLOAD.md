@@ -13,10 +13,18 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md), load sub-unit
 
+This document also describes Quasar. On Quasar, `SFPLOAD` can also load from `SrcS`, which is not described here, and its modes differ: see [Quasar](#quasar).
+
 ## Syntax
 
 ```c
 TT_SFPLOAD(/* u4 */ VD, /* u4 */ Mod0, /* u2 */ AddrMod, /* u10 */ Imm10)
+```
+
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPLOAD(/* u4 */ VD, /* u4 */ Mod0, /* u3 */ AddrMod, /* bool */ Done, /* u11 */ Imm11)
 ```
 
 ## Encoding
@@ -26,6 +34,12 @@ TT_SFPLOAD(/* u4 */ VD, /* u4 */ Mod0, /* u2 */ AddrMod, /* u10 */ Imm10)
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../../Diagrams/Out/Bits32_SFPLOAD_BH.svg)
+
+On Quasar, the encoding is instead:
+
+![](../../../Diagrams/Out/Bits32_SFPLOAD_Quasar.svg)
+
+Bit 12 is reserved, and setting it is `UnsupportedFunctionality`. Bit 10 of `Imm11` selects `SrcS` (when set) or `Dst`, and bit 0 is reserved: setting it is `UnsupportedFunctionality` too.
 
 ## Data type conversions
 
@@ -67,6 +81,10 @@ Note that this pattern is the exact inverse of [`SFPSTORE`](SFPSTORE.md).
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar) {
+  QuasarLoad(VD, Mod0, AddrMod, Done, Imm11);
+  return;
+}
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 
@@ -164,6 +182,7 @@ Supporting definitions:
 #define MOD0_FMT_LO16      9
 #define MOD0_FMT_INT32_ALL 10
 #define MOD0_FMT_ZERO      11
+#define MOD0_FMT_UINT8     11 // Quasar
 #define MOD0_FMT_INT32_SM  12
 #define MOD0_FMT_INT8_COMP 13
 #define MOD0_FMT_LO16_ONLY 14
@@ -220,7 +239,128 @@ uint32_t SignMagToTwosComp(uint32_t x) {
 }
 ```
 
+## Quasar
+
+On Quasar, `SFPLOAD` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It does not consult `DstRowValid`: a row that [`ZEROACC`](../../../TensixTile/TensixCoprocessor/ZEROACC.md) marked undefined loads its stored bits. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names. The modes otherwise differ from Wormhole and Blackhole: `MOD0_FMT_FP16` flushes denormals to signed zero and, with `ENABLE_FP16A_INF` clear, reads exponent 31 as infinity or NaN; mode 10 is a stack mode, which is not described here; mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT32_SM` and `MOD0_FMT_INT8_COMP` load 0.
+
+```c
+void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
+  if (TTArchitecture != Quasar) {
+    return; // Wormhole and Blackhole: the functional model above
+  }
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  if (Imm11 & 1) {
+    UnsupportedFunctionality(); // Reserved
+  }
+  if (Imm11 & 0x400) {
+    // A load from SrcS rather than Dst, which is not described here.
+  } else {
+    // Resolve MOD0_FMT_SRCB from the format record of the Vector Unit's Dst bank.
+    uint4_t Mode = Mod0;
+    if (Mode == MOD0_FMT_SRCB) {
+      if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
+        UnsupportedFunctionality(); // Not described here
+      }
+      uint8_t Rec = DstBanks[DstClients[2].Bank].FormatRecord;
+      Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Rec & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+      switch (Rec) {
+      case FP32:  Mode = MOD0_FMT_FP32; break;
+      case FP16:  Mode = MOD0_FMT_FP16; break;
+      case BF16:  Mode = MOD0_FMT_BF16; break;
+      case INT32: Mode = MOD0_FMT_INT32; break;
+      case INT8:  Mode = MOD0_FMT_INT8; break;
+      case INT16: Mode = MOD0_FMT_INT16; break;
+      case UINT8: Mode = MOD0_FMT_UINT8; break;
+      }
+    } else if (Mode == MOD0_FMT_INT32_ALL) {
+      UnsupportedFunctionality(); // A stack mode, not described here
+    }
+
+    // Form the Dst row, in the Vector Unit's Dst bank.
+    bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_SM};
+    if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
+      NonContractualBehavior(); // Past the end of Dst: the offset wraps
+    }
+    uint10_t Addr = (Imm11 & 0x3ff) + RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+    Addr += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+    Addr += (RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base) & 3;
+    Addr ^= Is32b ? (DstClients[2].Bank << 8) : (DstClients[2].Bank << 9);
+    if (Is32b && Addr >= 512) {
+      UndefinedBehavior(); // Not a Dst32b row
+    }
+
+    for (unsigned Lane = 0; Lane < 32; ++Lane) {
+      if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
+      if (LaneEnabled[Lane] && VD < 8) {
+        uint10_t Row = (Addr & ~3) + (Lane / 8);
+        uint4_t Column = (Lane & 7) * 2;
+        if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
+          Column += 1;
+        }
+        uint16_t Hi = DstBits[Is32b ? Adj32(Row) : Row][Column];
+        uint16_t Lo = DstBits[Is32b ? Adj32Low(Row) : Row][Column]; // Read only by 32-bit modes
+        LReg[VD][Lane].u32 = QuasarLoadDatum(Mode, Hi, Lo, LaneConfig[Lane].ENABLE_FP16A_INF, LReg[VD][Lane].u32);
+        if (VD < 4 && LaneConfig[Lane].ENABLE_DEST_INDEX && LaneConfig[Lane].CAPTURE_DEFAULT_DEST_INDEX) {
+          LReg[VD + 4][Lane].u32 = (Row << 4) | Column;
+        }
+      }
+    }
+
+    // Advance Dst / SrcA / SrcB RWCs (but _not_ Fidelity RWC).
+    ApplyPartialAddrMod(AddrMod);
+
+    // With Done, a "last" of the Vector Unit's Dst client on the bank the row is in.
+    if (Done) {
+      DstLast(2, Is32b ? (Addr >> 8) & 1 : Addr >> 9, ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask,
+              ConfigState.SFPU_DEST_DVALID_CTRL_disable_auto_bank_id_toggle);
+    }
+  }
+}
+
+uint32_t QuasarReadFP16(uint16_t x, bool ENABLE_FP16A_INF) {
+  // Dst contained Sign,Man(10b),Exp(5b)
+  uint32_t Sign = x >> 15;
+  uint32_t Man = (x >> 5) & 0x3ff;
+  uint32_t Exp = x & 0x1f;
+  if (Exp == 0) {
+    Man = 0; // Denormals become signed zero
+  } else if (Exp == 0x1f && Man == (ENABLE_FP16A_INF ? 0x3ff : 0)) {
+    Exp = 255, Man = 0; // Infinity
+  } else if (Exp == 0x1f && !ENABLE_FP16A_INF) {
+    Exp = 255; // NaN
+  } else {
+    Exp += 112; // Rebias from 5b Exp to 8b Exp
+  }
+  return (Sign << 31) | (Exp << 23) | (Man << 13);
+}
+
+uint32_t QuasarLoadDatum(uint4_t Mode, uint16_t Hi, uint16_t Lo, bool ENABLE_FP16A_INF, uint32_t Old) {
+  // Hi and Lo are the Dst cells read (Lo only by 32-bit modes), Old the LReg lane's previous contents.
+  uint32_t Datum = 0; // Also MOD0_FMT_INT32_SM and MOD0_FMT_INT8_COMP
+  switch (Mode) {
+  case MOD0_FMT_FP16:      Datum = QuasarReadFP16(Hi, ENABLE_FP16A_INF); break;
+  case MOD0_FMT_BF16:      Datum = uint32_t(DstDecodeBF16(Hi)) << 16; break;
+  case MOD0_FMT_FP32:      Datum = (uint32_t(DstDecodeBF16(Hi)) << 16) | Lo; break;
+  case MOD0_FMT_INT32:     Datum = (uint32_t(DstDecodeBF16(Hi)) << 16) | Lo; break;
+  case MOD0_FMT_INT8:      Datum = SignMag8ToSignMag32(Hi); break;
+  case MOD0_FMT_UINT8:     Datum = (Hi >> 5) & 0xff; break;
+  case MOD0_FMT_LO16_ONLY: Datum = (Old & 0xffff0000) | Hi; break;
+  case MOD0_FMT_HI16_ONLY: Datum = (uint32_t(Hi) << 16) | (Old & 0x0000ffff); break;
+  case MOD0_FMT_INT16:     Datum = SignMag16ToSignMag32(Hi); break;
+  case MOD0_FMT_UINT16:    Datum = Hi; break;
+  case MOD0_FMT_LO16:      Datum = Hi; break;
+  case MOD0_FMT_HI16:      Datum = uint32_t(Hi) << 16; break;
+  }
+  return Datum;
+}
+```
+
+On Quasar, `SFPLOAD` writes `LReg[VD]` only for `VD` below 8; `VD` of 12 or more can instead write the instruction to `InstructionTemplate`, as described in [`SFPLOADMACRO`](SFPLOADMACRO.md), and the instruction then still waits, applies `AddrMod` and does what `Done` says.
+
 ## Instruction scheduling
+
+On Quasar, an `SFPLOAD` of `Dst` rows that a Matrix Unit (FPU) instruction of the same thread writes can read their old contents if two or fewer instructions come between the two, and so can an `SFPLOAD` right after an [`SFPSTORE`](SFPSTORE.md) of the same cells (or with one instruction other than a Vector Unit (SFPU) instruction between them, if the `SFPSTORE` stores an `LReg` that the Vector Unit instruction before it writes a cycle late), and an `SFPLOAD` of rows that an unpack to `Dst` may still be writing (until the thread that issued the unpack has waited for unpacker 0). What such an `SFPLOAD` loads is then `UnpredictableValue`. The paragraph below on `MOD0_FMT_LO16_ONLY` and `MOD0_FMT_HI16_ONLY` also describes Quasar; the rest of this section describes Wormhole and Blackhole.
 
 At least three unrelated Tensix instructions need to execute after a Matrix Unit (FPU) instruction which writes (or accumulates) to `Dst` and an `SFPLOAD` instruction which wants to read that same region of `Dst`. If software lacks useful instructions to fill the gap, any kind of Tensix NOP instruction can be used for this purpose. Software can also use [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) (with block bit B8 and condition code C7, or C4 on Blackhole), though the recommendation (in this context) is to insert three unrelated Tensix instructions rather than using `STALLWAIT`.
 

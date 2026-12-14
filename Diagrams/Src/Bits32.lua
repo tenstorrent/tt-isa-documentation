@@ -1122,6 +1122,16 @@ local diagrams = {
       {24, 8, "0x70"},
     }
   end,
+  SFPLOAD_Quasar = function()
+    return Bits32{
+      {0, 11, "Imm11"},
+      {11, 1, "Done", y=1},
+      {13, 3, "AddrMod", y=1},
+      {16, 4, "Mod0"},
+      {20, 4, "VD"},
+      {24, 8, "0x70"},
+    }
+  end,
   SFPLOADMACRO = function()
     return Bits32{
       {0, 1, "VDHi", y=1, edge="right"},
