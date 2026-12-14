@@ -13,7 +13,7 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md), load sub-unit
 
-This document also describes Quasar. On Quasar, `SFPLOAD` can also load from `SrcS`, which is not described here, and its modes differ: see [Quasar](#quasar).
+This document also describes Quasar. On Quasar, `SFPLOAD` can also load from [`SrcS`](../../../TensixTile/TensixCoprocessor/SrcS.md), and its modes differ: see [Quasar](#quasar).
 
 ## Syntax
 
@@ -243,6 +243,8 @@ uint32_t SignMagToTwosComp(uint32_t x) {
 
 On Quasar, `SFPLOAD` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It does not consult `DstRowValid`: a row that [`ZEROACC`](../../../TensixTile/TensixCoprocessor/ZEROACC.md) marked undefined loads its stored bits. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names. The modes otherwise differ from Wormhole and Blackhole: `MOD0_FMT_FP16` flushes denormals to signed zero and, with `ENABLE_FP16A_INF` clear, reads exponent 31 as infinity or NaN; mode 10 is a stack mode, which is not described here; mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT32_SM` and `MOD0_FMT_INT8_COMP` load 0.
 
+With bit 10 of `Imm11` set, `SFPLOAD` reads [`SrcS`](../../../TensixTile/TensixCoprocessor/SrcS.md) instead of `Dst`: the bank the Vector Unit reads, once that bank holds data, with the same lanes, columns and conversions as a load of `Dst`. It takes no part in `Dst`'s data-valid scheme: with `Done` set it hands its `SrcS` bank on. `MOD0_FMT_SRCB` takes its format from the bank's format record alone. The row is six bits wide and adds only the low two bits of the `Dst` RWC's part (`QuasarLoadSrcS`).
+
 ```c
 void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
   if (TTArchitecture != Quasar) {
@@ -254,7 +256,7 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
     UnsupportedFunctionality(); // Reserved
   }
   if (Imm11 & 0x400) {
-    // A load from SrcS rather than Dst, which is not described here.
+    QuasarLoadSrcS(VD, Mod0, AddrMod, Done, Imm11);
   } else {
     // Resolve MOD0_FMT_SRCB from the format record of the Vector Unit's Dst bank.
     uint4_t Mode = Mod0;
@@ -315,6 +317,72 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
       DstLast(2, Is32b ? (Addr >> 8) & 1 : Addr >> 9, ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask,
               ConfigState.SFPU_DEST_DVALID_CTRL_disable_auto_bank_id_toggle);
     }
+  }
+}
+
+void QuasarLoadSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
+  if (TTArchitecture != Quasar) {
+    return; // Quasar only
+  }
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  // The SrcS bank the Vector Unit reads, which holds data by now (SrcSBanks[Bank].DataValid).
+  uint1_t Bank = SrcSClients[1].Bank;
+
+  // Resolve MOD0_FMT_SRCB from the format record of that bank.
+  uint4_t Mode = Mod0;
+  if (Mode == MOD0_FMT_SRCB) {
+    switch (SrcSBanks[Bank].FormatRecord) {
+    case FP32:  Mode = MOD0_FMT_FP32; break;
+    case FP16:  Mode = MOD0_FMT_FP16; break;
+    case BF16:  Mode = MOD0_FMT_BF16; break;
+    case INT32: Mode = MOD0_FMT_INT32; break;
+    case INT8:  Mode = MOD0_FMT_INT8; break;
+    case INT16: Mode = MOD0_FMT_INT16; break;
+    case UINT8: Mode = MOD0_FMT_UINT8; break;
+    default:    UnsupportedFunctionality(); break; // A format with no mode of its own
+    }
+  } else if (Mode == MOD0_FMT_INT32_ALL) {
+    UnsupportedFunctionality(); // A stack mode, not described here
+  }
+
+  // Form the SrcS row: six bits wide, with only the low two bits of the Dst RWC's part.
+  bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_SM};
+  if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
+    NonContractualBehavior(); // Past the end of Dst: the offset wraps
+  }
+  uint10_t Addr = (Imm11 & 0x3ff) + ((RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base) & 3);
+  Addr += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+  Addr += RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base;
+  Addr &= 0x3f;
+  if (Addr >= (Is32b ? 12 : 24)) {
+    UndefinedBehavior(); // Not a SrcS row
+  }
+
+  for (unsigned Lane = 0; Lane < 32; ++Lane) {
+    if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
+    if (LaneEnabled[Lane] && VD < 8) {
+      if (VD < 4 && LaneConfig[Lane].ENABLE_DEST_INDEX && LaneConfig[Lane].CAPTURE_DEFAULT_DEST_INDEX) {
+        UnsupportedFunctionality(); // Not described here
+      }
+      // A 32-bit row's high half and, four 16-bit rows on, its low half (SrcS.md).
+      uint5_t Row = Is32b ? 8 * (Addr >> 2) + (Lane / 8) : (Addr & ~3) + (Lane / 8);
+      uint4_t Column = (Lane & 7) * 2;
+      if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
+        Column += 1;
+      }
+      uint16_t Hi = SrcSBits[Bank][Row][Column];
+      uint16_t Lo = SrcSBits[Bank][Is32b ? Row + 4 : Row][Column]; // Read only by 32-bit modes
+      LReg[VD][Lane].u32 = QuasarLoadDatum(Mode, Hi, Lo, LaneConfig[Lane].ENABLE_FP16A_INF, LReg[VD][Lane].u32);
+    }
+  }
+
+  // Advance Dst / SrcA / SrcB RWCs (but _not_ Fidelity RWC).
+  ApplyPartialAddrMod(AddrMod);
+
+  // With Done, the Vector Unit hands the bank on (SrcS.md).
+  if (Done) {
+    SrcSVectorReadDone();
   }
 }
 
