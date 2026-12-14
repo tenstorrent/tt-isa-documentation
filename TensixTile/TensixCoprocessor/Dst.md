@@ -421,17 +421,12 @@ void Store8(uint32_t Addr, uint8_t Value) {
 
 ## Debug reads of `Dst`
 
-On Wormhole:
+On Wormhole and Blackhole, RISCV cores can also read `Dst` through the debug array registers (`RISCV_DEBUG_REG_DBG_ARRAY_RD_EN`, `RISCV_DEBUG_REG_DBG_ARRAY_RD_CMD` and `RISCV_DEBUG_REG_DBG_ARRAY_RD_DATA`), which are not otherwise described here. Any such read of `Dst` is `UndefinedBehavior`, whether or not the packers have work in flight. The read borrows packer 0's `Dst` read port, which the hardware expects to be idle. The read itself returns the right data, but packer 0 is left in a state that only a [soft reset of packer 0](../../WormholeB0/TensixTile/SoftReset.md#packer-soft-reset) clears:
+* Packer 0 is left busy, even if no [`PACR`](../../WormholeB0/TensixTile/TensixCoprocessor/PACR.md) has run since reset: a later [`STALLWAIT`](STALLWAIT.md) or other wait on the packers never finishes, and packer 0's next `PACR` either never finishes (and nor does anything its thread issues after it) or packs the wrong data.
+* If `PACR`s are queued or in flight on packer 0 at the time of the read, most of the rows they write to L1 from then on hold the wrong data (the debug read's own rows, zeros, or rows meant for an earlier `PACR`), and then packer 0 is left busy as above.
+* On Wormhole, if packer 0 has run a `PACR` since reset, the read also makes packer 0 write 256 bytes of other data into L1 at its current output address, which after a `PACR` with `Last` set is the start of the tile it just packed. Reading a single row is enough.
 
-`Dst` can also be read by RISCV cores through the debug array registers (`RISCV_DEBUG_REG_DBG_ARRAY_RD_EN`, `RISCV_DEBUG_REG_DBG_ARRAY_RD_CMD` and `RISCV_DEBUG_REG_DBG_ARRAY_RD_DATA`), which are not otherwise described here. Such a read borrows packer 0's `Dst` read port, and due to a hardware bug it disturbs packer 0, even though the read itself returns the right data:
-* Packer 0 is left busy: a later [`STALLWAIT`](STALLWAIT.md) or other wait on the packers never finishes, and neither does packer 0's next [`PACR`](../../WormholeB0/TensixTile/TensixCoprocessor/PACR.md). This happens even if no `PACR` has run since reset.
-* If packer 0 has run a `PACR` since reset, the read also makes packer 0 write 256 bytes of other data into L1 at its current output address, which after a `PACR` with `Last` set is the start of the tile it just packed. Reading a single row is enough.
-
-A [soft reset of packer 0](../../WormholeB0/TensixTile/SoftReset.md#packer-soft-reset) after the reads makes its next `PACR` work again, but doesn't undo the write to L1. Software should therefore soft reset packer 0 after reading `Dst` this way, and should not read `Dst` this way after a `PACR` whose output it still needs (or should repeat that `PACR` afterwards).
-
-On Blackhole:
-
-`Dst` can also be read by RISCV cores through the debug array registers (`RISCV_DEBUG_REG_DBG_ARRAY_RD_EN`, `RISCV_DEBUG_REG_DBG_ARRAY_RD_CMD` and `RISCV_DEBUG_REG_DBG_ARRAY_RD_DATA`), which are not otherwise described here. Such a read borrows packer 0's `Dst` read port, and due to a hardware bug it leaves packer 0 busy, even though the read itself returns the right data: a later [`STALLWAIT`](STALLWAIT.md) or other wait on the packers never finishes, and packer 0's next [`PACR`](../../BlackholeA0/TensixTile/TensixCoprocessor/PACR.md) either never finishes or packs the wrong data. This happens even if no `PACR` has run since reset. A [soft reset of packer 0](../../WormholeB0/TensixTile/SoftReset.md#packer-soft-reset) after the reads makes its next `PACR` work correctly again, so software should do that after reading `Dst` this way.
+Nothing reports any of this: the thread waiting on packer 0 just stops, and the packed data is silently wrong. A soft reset of packer 0 makes its next `PACR` work again, but it doesn't undo the wrong data already written to L1, and it aborts whatever packer 0 has in flight, including `PACR`s other threads issued. To look at `Dst`, software should pack it to L1 with `PACR`, or on Blackhole read it through the [RISCV window](#riscv-access-to-dst).
 
 ## Pseudocode helpers
 
