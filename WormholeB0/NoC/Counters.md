@@ -81,7 +81,7 @@ At the initiating NIU, as software writes to `NOC_CMD_CTRL`:
 At the initiating NIU, as the virtual channel number for the first hop from the NIU to the router is assigned:
 * Increment `NIU_MST_CMD_ACCEPTED`.
 * Increment `NIU_MST_RD_REQ_STARTED`.
-* Revert the relevant `NOC_CMD_CTRL` back to `0` (or, if `NOC_AT_LEN_BE > MaxPacketBytes`, leave `NOC_CMD_CTRL` as `1` but decrement `NOC_AT_LEN_BE` by `MaxPacketBytes` and increment both of `NOC_TARG_ADDR_LO` and `NOC_RET_ADDR_LO` (on Blackhole, `NOC_TARG_ADDR` and `NOC_RET_ADDR`) by `MaxPacketBytes` - see [automatic request splitting](#automatic-request-splitting)).
+* Revert the relevant `NOC_CMD_CTRL` back to `0` (or, if `NOC_AT_LEN_BE > MaxPacketBytes`, leave `NOC_CMD_CTRL` as `1` but decrement `NOC_AT_LEN_BE` by `MaxPacketBytes` and increment both of `NOC_TARG_ADDR_LO` and `NOC_RET_ADDR_LO` by `MaxPacketBytes` - see [automatic request splitting](#automatic-request-splitting)).
 
 At the initiating NIU, as the read request packet leaves the NIU:
 * Increment `NIU_MST_RD_REQ_SENT`.
@@ -131,7 +131,7 @@ At the initiating NIU, as software writes to `NOC_CMD_CTRL`:
 At the initiating NIU, as the virtual channel number for the first hop from the NIU to the router is assigned:
 * Increment `NIU_MST_CMD_ACCEPTED`.
 * If `NOC_CMD_RESP_MARKED` is set, increment `NIU_MST_NONPOSTED_WR_REQ_STARTED`. Otherwise increment `NIU_MST_POSTED_WR_REQ_STARTED`.
-* Revert the relevant `NOC_CMD_CTRL` back to `0` (or, if `!NOC_CMD_WR_BE && NOC_AT_LEN_BE > MaxPacketBytes`, leave `NOC_CMD_CTRL` as `1` but decrement `NOC_AT_LEN_BE` by `MaxPacketBytes` and increment both of `NOC_TARG_ADDR_LO` and `NOC_RET_ADDR_LO` (on Blackhole, `NOC_TARG_ADDR` and `NOC_RET_ADDR`) by `MaxPacketBytes` - see [automatic request splitting](#automatic-request-splitting)).
+* Revert the relevant `NOC_CMD_CTRL` back to `0` (or, if `!NOC_CMD_WR_BE && NOC_AT_LEN_BE > MaxPacketBytes`, leave `NOC_CMD_CTRL` as `1` but decrement `NOC_AT_LEN_BE` by `MaxPacketBytes` and increment both of `NOC_TARG_ADDR_LO` and `NOC_RET_ADDR_LO` by `MaxPacketBytes` - see [automatic request splitting](#automatic-request-splitting)).
 
 At the initiating NIU, before the data reads from L1 or register space are complete:
 * If `NOC_CMD_RESP_MARKED` is set, increment `NIU_MST_NONPOSTED_WR_REQ_SENT` by one and `NIU_MST_NONPOSTED_WR_DATA_WORD_SENT` by the number of data flits. Otherwise increment `NIU_MST_POSTED_WR_REQ_SENT` by one and `NIU_MST_POSTED_WR_DATA_WORD_SENT` by the number of data flits.
@@ -187,4 +187,5 @@ Each individual NoC packet can contain up to 256 data flits, and as each flit co
 * `NOC_AT_LEN_BE` should be set to the total length in bytes.
 * Both of `NOC_TARG_ADDR_LO` and `NOC_RET_ADDR_LO` need to be aligned to `FlitBytes` (32 byte boundaries on Wormhole, 64 on Blackhole).
 * After writing `1` to `NOC_CMD_CTRL` of the relevant request initiator, software must not write to `NOC_CMD_CTRL` of _any_ request initiator (at the same NIU) until `NOC_CMD_CTRL` of the relevant request initiator reverts back to `0`. If software breaks this rule, the other initiator's request can be held back until later, unrelated requests have been initiated, and a later request from any initiator can then wait indefinitely; only an NIU reset recovers. On Blackhole, with the [request FIFOs](../../BlackholeA0/NoC/MemoryMap.md#niu-request-fifos) enabled, the rule doesn't apply: no request leaves its FIFO until every packet of the split request has been initiated.
+* Each packet after the first is sent with `NOC_AT_LEN_BE` decreased and `NOC_TARG_ADDR_LO` and `NOC_RET_ADDR_LO` increased by `MaxPacketBytes` per packet before it. Only these low 32 bits of the addresses change: nothing carries into `NOC_TARG_ADDR_MID` or `NOC_RET_ADDR_MID`. On Wormhole, software reads the initiator's registers stepped this way: once `NOC_CMD_CTRL` reverts to `0`, they hold the last packet's values. On Blackhole, software's registers keep the values it wrote, and the stepped values are in the initiator's copies of what was last sent, at `NIU_BASE + 0x80` onwards (in the same order as the registers); `NOC_AT_LEN_BE_1` and `NOC_AT_LEN_BE` there step as one 64-bit length.
 * Counters are incremented and decremented as they normally would be for a sequence of individual requests, except that the initial increments of `NIU_MST_REQS_OUTSTANDING_ID` and `NIU_MST_WRITE_REQS_OUTGOING_ID` (if applicable) are done all at once rather than one at a time. If software is relying on these counters, it needs to be aware that these counters are only 8 bits wide, so a large increment could cause overflow. In practice, this limits the maximum total length to 255 packets of `MaxPacketBytes`: just under 2 MiB on Wormhole, just under 4 MiB on Blackhole.
