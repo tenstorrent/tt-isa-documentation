@@ -5,7 +5,7 @@ On Wormhole and Blackhole, there are two unpackers per Tensix Coprocessor. Unpac
 ![](../../../Diagrams/Out/UnpackerPipeline.svg)
 
 In its most basic configuration, with all optional features disabled, an unpacker just moves a contiguous range of datums from `L1` to a contiguous range of `Dst` or `SrcA` or `SrcB`. Various optional features can then be added on:
-* [Format conversions](../../../WormholeB0/TensixTile/TensixCoprocessor/Unpackers/FormatConversion.md), which notably includes converting BFP data to FP16 or BF16.
+* [Format conversions](FormatConversion.md), which notably includes converting BFP data to FP16 or BF16.
 * [Decompression](#decompression), to allow data containing lots of zeroes to take up less space in L1 (though attempting to compress data which _doesn't_ contain lots of zeroes will instead cause it to take up _more_ space in L1).
 * [Upsampling](#upsampling), to either insert a fixed number of zeroes after each datum, or skip a fixed number of output positions after each datum.
 * Only when writing to `SrcA`: X/Y transposition.

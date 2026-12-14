@@ -1,12 +1,12 @@
 # Format Conversion
 
-The available unpacker format conversions vary slightly based on whether unpacking to [`SrcA` or `SrcB`](../../../../TensixTile/TensixCoprocessor/SrcASrcB.md) or unpacking to [`Dst`](../../../../TensixTile/TensixCoprocessor/Dst.md):
+The available unpacker format conversions vary slightly based on whether unpacking to [`SrcA` or `SrcB`](../SrcASrcB.md) or unpacking to [`Dst`](../Dst.md):
 
-<table><thead><tr><th>L1 data type</th><th>→</th><th><a href="../../../../TensixTile/TensixCoprocessor/SrcASrcB.md#data-types"><code>SrcA</code> data type</a></th><th><a href="../../../../TensixTile/TensixCoprocessor/SrcASrcB.md#data-types"><code>SrcB</code> data type</a></th><th><a href="../../../../TensixTile/TensixCoprocessor/Dst.md#data-types"><code>Dst</code> data type</a></th></tr></thead>
+<table><thead><tr><th>L1 data type</th><th>→</th><th><a href="../SrcASrcB.md#data-types"><code>SrcA</code> data type</a></th><th><a href="../SrcASrcB.md#data-types"><code>SrcB</code> data type</a></th><th><a href="../Dst.md#data-types"><code>Dst</code> data type</a></th></tr></thead>
 <tr><td>FP32 or TF32</td><td>→</td><td colspan="2">TF32 or BF16 or FP16</td><td>FP32 or BF16 or FP16</td></tr>
 <tr><td>BF16</td><td>→</td><td colspan="2">TF32 or BF16</td><td>BF16</td></tr>
-<tr><td><a href="../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#bfp">BFP8 or BFP4 or BFP2</a> (†) or INT8 (sign-magnitude)</td><td>→</td><td colspan="2">TF32 or BF16</td><td>BF16</td></tr>
-<tr><td><a href="../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#bfp">BFP8a or BFP4a or BFP2a</a> (†)</td><td>→</td><td colspan="3">FP16</td></tr>
+<tr><td><a href="../FloatBitPatterns.md#bfp">BFP8 or BFP4 or BFP2</a> (†) or INT8 (sign-magnitude)</td><td>→</td><td colspan="2">TF32 or BF16</td><td>BF16</td></tr>
+<tr><td><a href="../FloatBitPatterns.md#bfp">BFP8a or BFP4a or BFP2a</a> (†)</td><td>→</td><td colspan="3">FP16</td></tr>
 <tr><td>FP16 or FP8 (e5m2) (‡)</td><td>→</td><td colspan="3">FP16</td></tr>
 <tr><td>INT32 (sign-magnitude)</td><td>→</td><td colspan="2">Not possible</td><td>Integer "32"</td></tr>
 <tr><td>INT16 (opaque data)</td><td>→</td><td colspan="3">Integer "16" (opaque data)</td></tr>
@@ -16,13 +16,13 @@ The available unpacker format conversions vary slightly based on whether unpacki
 
 > (†) Each datum is either 8 or 4 or 2 bits in L1. Exponents usually come from a separate array in L1 containing one exponent value per 16 datums, though the unpack instruction can instead opt to provide a fixed exponent for all datums.
 >
-> (‡) Like IEEE754 for normal values, but different bit pattern for infinity, and no bit patterns meaning NaN. See [FP16 bit patterns](../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16) for details.
+> (‡) Like IEEE754 for normal values, but different bit pattern for infinity, and no bit patterns meaning NaN. See [FP16 bit patterns](../FloatBitPatterns.md#fp16) for details.
 >
-> On Blackhole, FP8 can instead mean e4m3 (1 sign bit, 4 bit exponent, 3 bit mantissa), selected per unpacker by `THCON_SEC0.REG1_Unp_LF8_4b_exp` or `THCON_SEC1.REG1_Unp_LF8_4b_exp`. In either form, Blackhole converts an FP8 datum whose exponent and mantissa bits are all ones to FP16 with a mantissa of all ones. The exact conversion is in [`UNPACR`'s functional model](../../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md#functional-model).
+> On Blackhole, FP8 can instead mean e4m3 (1 sign bit, 4 bit exponent, 3 bit mantissa), selected per unpacker by `THCON_SEC0.REG1_Unp_LF8_4b_exp` or `THCON_SEC1.REG1_Unp_LF8_4b_exp`. In either form, Blackhole converts an FP8 datum whose exponent and mantissa bits are all ones to FP16 with a mantissa of all ones. The exact conversion is in [`UNPACR`'s functional model](../UNPACR_Regular.md#functional-model).
 
 ## Configuring the conversion
 
-The below table shows how to configure the conversion when unpacking to [`SrcA` or `SrcB`](../../../../TensixTile/TensixCoprocessor/SrcASrcB.md): `F`→`G` means that `InDataFormat` should be set to `F` and `OutDataFormat` should be set to `G`, whereas just `F` means that both of `InDataFormat` and `OutDataFormat` should be set to `F`:
+The below table shows how to configure the conversion when unpacking to [`SrcA` or `SrcB`](../SrcASrcB.md): `F`→`G` means that `InDataFormat` should be set to `F` and `OutDataFormat` should be set to `G`, whereas just `F` means that both of `InDataFormat` and `OutDataFormat` should be set to `F`:
 
 ||To TF32|To BF16|To FP16|To Integer "16"|To Integer "8"|
 |:-:|:-:|:-:|:-:|:-:|:-:|
@@ -41,7 +41,7 @@ The below table shows how to configure the conversion when unpacking to [`SrcA` 
 |**From INT8**|`BFP8` (†)|`BFP8` (†)|❌|❌|`INT8` (‡)|
 |**From UINT8**|❌|❌|❌|❌|`INT8` (‡)|
 
-The below table shows the same, but for when unpacking to [`Dst`](../../../../TensixTile/TensixCoprocessor/Dst.md):
+The below table shows the same, but for when unpacking to [`Dst`](../Dst.md):
 
 ||To FP32|To BF16|To FP16|To Integer "32"|To Integer "16"|To Integer "8"|
 |:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -65,9 +65,9 @@ The below table shows the same, but for when unpacking to [`Dst`](../../../../Te
 >
 > (‡) Additional `ALU_FORMAT_SPEC_REG0_SrcAUnsigned` or `ALU_FORMAT_SPEC_REG0_SrcBUnsigned` configuration required to specify type. Unlike other configuration registers which influence the behavior of unpack instructions, these `Src?Unsigned` configuration registers need to be held constant for the entire duration of the unpack operation.
 
-On Blackhole, a few pairs outside the first table run into `SrcA` or `SrcB` as if `OutDataFormat` were `InDataFormat`, or for `InDataFormat` TF32 as if it were FP32; this is not architecturally guaranteed, and the exact list is in [`UNPACR`'s functional model](../../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md#functional-model).
+On Blackhole, a few pairs outside the first table run into `SrcA` or `SrcB` as if `OutDataFormat` were `InDataFormat`, or for `InDataFormat` TF32 as if it were FP32; this is not architecturally guaranteed, and the exact list is in [`UNPACR`'s functional model](../UNPACR_Regular.md#functional-model).
 
-The exact location of `InDataFormat` and `OutDataFormat` varies based on how the [`UNPACR`](../../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md) instruction was configured and invoked. Full details can be found within [`UNPACR`'s functional model](../../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md#functional-model); the abridged summary is:
+The exact location of `InDataFormat` and `OutDataFormat` varies based on how the [`UNPACR`](../UNPACR_Regular.md) instruction was configured and invoked. Full details can be found within [`UNPACR`'s functional model](../UNPACR_Regular.md#functional-model); the abridged summary is:
 
 ||Unpacking to `SrcA` or `Dst` (`i < 8`)|Unpacking to `SrcB` (`i < 2`)|
 |---|---|---|
