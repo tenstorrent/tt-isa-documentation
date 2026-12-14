@@ -6,10 +6,10 @@ The ADC manipulation instructions are:
 
 |Dimension|Set Instructions|Increment Instruction|CR Increment Instruction|
 |---:|---|---|---|
-|**X**|[`SETADC`](SETADC.md), [`SETADCXY`](SETADCXY.md), [`SETADCXX`](SETADCXX.md)|[`INCADCXY`](INCADCXY.md)|[`ADDRCRXY`](ADDRCRXY.md)|
-|**Y**|[`SETADC`](SETADC.md), [`SETADCXY`](SETADCXY.md)|[`INCADCXY`](INCADCXY.md)|[`ADDRCRXY`](ADDRCRXY.md)|
-|**Z**|[`SETADC`](SETADC.md), [`SETADCZW`](SETADCZW.md)|[`INCADCZW`](INCADCZW.md)|[`ADDRCRZW`](ADDRCRZW.md)|
-|**W**|[`SETADC`](SETADC.md), [`SETADCZW`](SETADCZW.md)|[`INCADCZW`](INCADCZW.md)|[`ADDRCRZW`](ADDRCRZW.md)|
+|**X**|[`SETADC`](../../../TensixTile/TensixCoprocessor/SETADC.md), [`SETADCXY`](../../../TensixTile/TensixCoprocessor/SETADCXY.md), [`SETADCXX`](../../../TensixTile/TensixCoprocessor/SETADCXX.md)|[`INCADCXY`](../../../TensixTile/TensixCoprocessor/INCADCXY.md)|[`ADDRCRXY`](../../../TensixTile/TensixCoprocessor/ADDRCRXY.md)|
+|**Y**|[`SETADC`](../../../TensixTile/TensixCoprocessor/SETADC.md), [`SETADCXY`](../../../TensixTile/TensixCoprocessor/SETADCXY.md)|[`INCADCXY`](../../../TensixTile/TensixCoprocessor/INCADCXY.md)|[`ADDRCRXY`](../../../TensixTile/TensixCoprocessor/ADDRCRXY.md)|
+|**Z**|[`SETADC`](../../../TensixTile/TensixCoprocessor/SETADC.md), [`SETADCZW`](../../../TensixTile/TensixCoprocessor/SETADCZW.md)|[`INCADCZW`](../../../TensixTile/TensixCoprocessor/INCADCZW.md)|[`ADDRCRZW`](../../../TensixTile/TensixCoprocessor/ADDRCRZW.md)|
+|**W**|[`SETADC`](../../../TensixTile/TensixCoprocessor/SETADC.md), [`SETADCZW`](../../../TensixTile/TensixCoprocessor/SETADCZW.md)|[`INCADCZW`](../../../TensixTile/TensixCoprocessor/INCADCZW.md)|[`ADDRCRZW`](../../../TensixTile/TensixCoprocessor/ADDRCRZW.md)|
 
 Note that the Scalar Unit (ThCon) instruction [`REG2FLOP`](../../../TensixTile/TensixCoprocessor/REG2FLOP_ADC.md) can move values from GPRs to ADCs.
 

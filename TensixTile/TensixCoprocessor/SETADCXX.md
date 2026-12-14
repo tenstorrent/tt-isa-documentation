@@ -2,7 +2,9 @@
 
 **Summary:**
 
-**Backend execution unit:** [Miscellaneous Unit](MiscellaneousUnit.md)
+Quasar does not have this instruction.
+
+**Backend execution unit:** [Miscellaneous Unit](../../WormholeB0/TensixTile/TensixCoprocessor/MiscellaneousUnit.md)
 
 ## Syntax
 
@@ -16,7 +18,7 @@ TT_SETADCXX(((/* bool */ PK) << 2) +
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SETADCXX.svg)
+![](../../Diagrams/Out/Bits32_SETADCXX.svg)
 
 ## Functional model
 

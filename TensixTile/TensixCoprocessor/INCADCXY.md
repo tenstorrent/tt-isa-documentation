@@ -2,7 +2,9 @@
 
 **Summary:**
 
-**Backend execution unit:** [Miscellaneous Unit](MiscellaneousUnit.md)
+Quasar does not have this instruction.
+
+**Backend execution unit:** [Miscellaneous Unit](../../WormholeB0/TensixTile/TensixCoprocessor/MiscellaneousUnit.md)
 
 ## Syntax
 
@@ -16,11 +18,11 @@ TT_INCADCXY(((/* bool */ PK) << 2) +
               /* u3 */ X0Inc)
 ```
 
-There is no syntax to specify `/* u2 */ ThreadOverride`; if a non-zero value is desired for this field, the raw encoding must be used. An override can corrupt the named thread's ADCs if that thread, or another override, reaches them in the same cycle; see [overriding another thread's ADCs](ADCs.md#overriding-another-threads-adcs).
+There is no syntax to specify `/* u2 */ ThreadOverride`; if a non-zero value is desired for this field, the raw encoding must be used. An override can corrupt the named thread's ADCs if that thread, or another override, reaches them in the same cycle; see [overriding another thread's ADCs](../../WormholeB0/TensixTile/TensixCoprocessor/ADCs.md#overriding-another-threads-adcs).
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_INCADCXY.svg)
+![](../../Diagrams/Out/Bits32_INCADCXY.svg)
 
 ## Functional model
 
