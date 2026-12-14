@@ -1,6 +1,6 @@
 # `STREAMWRCFG` (Move from NoC Overlay to thread-agnostic backend configuration)
 
-**Summary:** Move 32 bits from NoC Overlay to thread-agnostic backend configuration. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is written to. This instruction cannot be used to write to `ThreadConfig` (see [`SETC16`](SETC16.md) for that).
+**Summary:** Move 32 bits from NoC Overlay to thread-agnostic backend configuration. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is written to. This instruction cannot be used to write to `ThreadConfig` (see [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md) for that).
 
 This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
@@ -27,7 +27,7 @@ uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 Config[StateID][CfgIndex] = NOC_STREAM_READ_REG(StreamIndex, RegIndex);
 ```
 
-Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, though be aware that the `// Registers for THREAD` section of `cfg_defines.h` is for indexing into `ThreadConfig` rather than `Config` (see [`SETC16`](SETC16.md) for that).
+Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, though be aware that the `// Registers for THREAD` section of `cfg_defines.h` is for indexing into `ThreadConfig` rather than `Config` (see [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md) for that).
 
 ## Performance
 

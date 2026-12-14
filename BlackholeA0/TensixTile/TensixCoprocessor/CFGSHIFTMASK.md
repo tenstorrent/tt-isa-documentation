@@ -1,6 +1,6 @@
 # `CFGSHIFTMASK` (Mutate thread-agnostic backend configuration)
 
-**Summary:** Mutate 32 bits of thread-agnostic backend configuration using one of the `SCRATCH_SEC[].val` configuration registers. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is written to. This instruction cannot be used to write to `ThreadConfig` (see [`SETC16`](SETC16.md) for that).
+**Summary:** Mutate 32 bits of thread-agnostic backend configuration using one of the `SCRATCH_SEC[].val` configuration registers. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is written to. This instruction cannot be used to write to `ThreadConfig` (see [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md) for that).
 
 Only one form is supported: `MaskMode` 1, `AluMode` 3, `MaskWidth` 31 and `RotateAmt` 0, which adds a whole `SCRATCH_SEC[].val` to the configuration word. Any other value of these fields is `NonContractualBehavior`; it has no known usage.
 
@@ -53,7 +53,7 @@ case 7: CfgValue -=  ScratchValue; break;
 Config[StateID][CfgIndex] = CfgValue;
 ```
 
-Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, though be aware that the `// Registers for THREAD` section of `cfg_defines.h` is for indexing into `ThreadConfig` rather than `Config` (see [`SETC16`](SETC16.md) for that).
+Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, though be aware that the `// Registers for THREAD` section of `cfg_defines.h` is for indexing into `ThreadConfig` rather than `Config` (see [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md) for that).
 
 ## Performance
 

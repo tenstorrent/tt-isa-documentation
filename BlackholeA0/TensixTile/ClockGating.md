@@ -14,7 +14,7 @@ The NIU and the router have their own enables, in [`NIU_CFG_0`](../NoC/MemoryMap
 |1|Matrix Unit (FPU)|
 |2|Matrix Unit tiles|
 |3|Vector Unit (SFPU)|
-|4|[Mover](Mover.md)|
+|4|[Mover](../../TensixTile/Mover.md)|
 |5|Packers|
 |6|Unpacker 0|
 |7|Unpacker 1|

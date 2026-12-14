@@ -236,7 +236,7 @@ void TDMA_RISC_Command_Processor() {
 }
 ```
 
-For the definition of the `Mover` function, see [the mover](Mover.md). Note the various `<< 4` in the call to the `Mover` function.
+For the definition of the `Mover` function, see [the mover](../../TensixTile/Mover.md). Note the various `<< 4` in the call to the `Mover` function.
 
 ---
 

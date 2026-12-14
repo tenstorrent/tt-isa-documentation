@@ -12,7 +12,7 @@ The `ThreadConfig` variable contains assorted thread-specific configuration fiel
 
 The `Config` variable contains assorted thread-agnostic configuration fields, with two banks (any Tensix thread can access any bank). In instruction descriptions, `Config[i].Field` is shorthand for `(Config[i][Field_ADDR32] & Field_MASK) >> Field_SHAMT`.
 
-Instructions access the bank selected by the issuing thread's `ThreadConfig[CurrentThread].CFG_STATE_ID_StateID`. On Blackhole, setting that field to 1 (using [`SETC16`](SETC16.md)) is `UnsupportedFunctionality`, so in supported use every thread stays at state 0 and instructions only ever access `Config[0]`.
+Instructions access the bank selected by the issuing thread's `ThreadConfig[CurrentThread].CFG_STATE_ID_StateID`. On Blackhole, setting that field to 1 (using [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md)) is `UnsupportedFunctionality`, so in supported use every thread stays at state 0 and instructions only ever access `Config[0]`.
 
 On Quasar, there is a single configuration state: instructions only ever access `Config[0]`, and there is no `CFG_STATE_ID_StateID`. `CFG_STATE_SIZE * 4` is 376 there. `Config[0][j]` keeps only the bits that the fields of word `j` define; a read returns 0 in every other bit.
 
@@ -34,7 +34,7 @@ Different instructions are used to access these variables:
 |---|---|---|
 |**Tensix implicit read**|Various instructions|Various instructions|
 |**Tensix explicit read**|`RDCFG`; on Blackhole also [`CFGSHIFTMASK`](../../../BlackholeA0/TensixTile/TensixCoprocessor/CFGSHIFTMASK.md)|No explicit reads|
-|**Tensix write**|[`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md), [`RMWCIB`](../../../TensixTile/TensixCoprocessor/RMWCIB.md), [`REG2FLOP`](../../../TensixTile/TensixCoprocessor/REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWRCFG.md) and [`CFGSHIFTMASK`](../../../BlackholeA0/TensixTile/TensixCoprocessor/CFGSHIFTMASK.md)|[`SETC16`](SETC16.md)|
+|**Tensix write**|[`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md), [`RMWCIB`](../../../TensixTile/TensixCoprocessor/RMWCIB.md), [`REG2FLOP`](../../../TensixTile/TensixCoprocessor/REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWRCFG.md) and [`CFGSHIFTMASK`](../../../BlackholeA0/TensixTile/TensixCoprocessor/CFGSHIFTMASK.md)|[`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md)|
 |**RISCV read**|`lw`, `lh`, `lhu`, `lb`, `lbu`|`lw`, `lh`, `lhu`, `lb`, `lbu`|
 |**RISCV write**|`sw` only|No RISCV writes|
 
@@ -61,7 +61,7 @@ On Blackhole, [Auto TTSync](../../../BlackholeA0/TensixTile/BabyRISCV/AutoTTSync
 
 ## Special cases
 
-RISCV cores cannot directly write to `ThreadConfig` using store instructions. Instead they need to push a [`SETC16`](SETC16.md) instruction.
+RISCV cores cannot directly write to `ThreadConfig` using store instructions. Instead they need to push a [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md) instruction.
 
 The [`REG2FLOP`](../../../TensixTile/TensixCoprocessor/REG2FLOP_Configuration.md) instruction can only write to `Config[i][j]` when `THCON_CFGREG_BASE_ADDR32 ≤ j < GLOBAL_CFGREG_BASE_ADDR32`.
 

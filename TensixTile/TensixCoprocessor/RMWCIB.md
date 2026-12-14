@@ -1,6 +1,6 @@
 # `RMWCIB` (Write up to 8 bits to thread-agnostic backend configuration)
 
-**Summary:** Write up to 8 bits to thread-agnostic backend configuration. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is written to. This instruction cannot be used to write to `ThreadConfig` (see [`SETC16`](../../WormholeB0/TensixTile/TensixCoprocessor/SETC16.md) for that).
+**Summary:** Write up to 8 bits to thread-agnostic backend configuration. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is written to. This instruction cannot be used to write to `ThreadConfig` (see [`SETC16`](SETC16.md) for that).
 
 **Backend execution unit:** [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md)
 
@@ -52,7 +52,7 @@ atomic {
 }
 ```
 
-Note that `Index4` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, though be aware that the `// Registers for THREAD` section of `cfg_defines.h` is for indexing into `ThreadConfig` rather than `Config` (see [`SETC16`](../../WormholeB0/TensixTile/TensixCoprocessor/SETC16.md) for that).
+Note that `Index4` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, though be aware that the `// Registers for THREAD` section of `cfg_defines.h` is for indexing into `ThreadConfig` rather than `Config` (see [`SETC16`](SETC16.md) for that).
 
 ## Instruction scheduling
 

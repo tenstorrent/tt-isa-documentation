@@ -4,7 +4,9 @@
 
 On Blackhole, setting `CFG_STATE_ID_StateID` to 1 (so that the thread's instructions use `Config[1]`) is `UnsupportedFunctionality`, and its use is strongly discouraged: keep every thread at state 0, programming `Config[0]` alone.
 
-**Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
+Quasar does not have this instruction.
+
+**Backend execution unit:** [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md)
 
 ## Syntax
 
@@ -14,7 +16,7 @@ TT_SETC16(/* u8 */ CfgIndex, /* u16 */ NewValue)
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SETC16.svg)
+![](../../Diagrams/Out/Bits32_SETC16.svg)
 
 ## Functional model
 
@@ -52,7 +54,7 @@ if (TTArchitecture == Blackhole && CfgIndex == CFG_STATE_ID_StateID_ADDR32
 ThreadConfig[CurrentThread][CfgIndex].Value = NewValue;
 ```
 
-Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, but only for the `// Registers for THREAD` section of `cfg_defines.h` (use [`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md) for all other sections of `cfg_defines.h`).
+Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, but only for the `// Registers for THREAD` section of `cfg_defines.h` (use [`WRCFG`](WRCFG.md) for all other sections of `cfg_defines.h`).
 
 ## Instruction scheduling
 
@@ -60,6 +62,6 @@ Matrix Unit (FPU) and Vector Unit (SFPU) instructions read `DEST_TARGET_REG_CFG_
 
 On Wormhole, `CFG_STATE_ID_StateID` is different: a Matrix Unit (FPU) instruction picks its `Config` bank by the thread's `CFG_STATE_ID_StateID` when it starts executing, not when it is issued, so if the Matrix Unit instruction just before a `SETC16` of `CFG_STATE_ID_StateID` is still waiting behind earlier Matrix Unit work, it uses the configuration (data formats, `ALU_ACC_CTRL_Fp32_enabled` and so on) of the bank the `SETC16` selects. To switch banks without affecting instructions already issued, first use `STALLWAIT` with block B7 and conditions C7 and C14.
 
-On Blackhole, when `CfgIndex == CFG_STATE_ID_StateID_ADDR32`, some scheduling restrictions apply to work around hardware bugs in [Auto TTSync](../../../BlackholeA0/TensixTile/BabyRISCV/AutoTTSync.md):
+On Blackhole, when `CfgIndex == CFG_STATE_ID_StateID_ADDR32`, some scheduling restrictions apply to work around hardware bugs in [Auto TTSync](../../BlackholeA0/TensixTile/BabyRISCV/AutoTTSync.md):
 1. After coming out of reset, `TT_SETC16(CFG_STATE_ID_StateID_ADDR32, x)` needs to be executed for _some_ `x`.
 2. The RISCV frontend can fuse together up to four adjacent `.ttinsn` instructions. If any instruction within a fused bundle is `TT_SETC16(CFG_STATE_ID_StateID_ADDR32, x)`, software must ensure that any instructions after it in the bundle do not depend upon the value `x`.

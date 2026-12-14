@@ -91,11 +91,11 @@ The block mask consists of nine bits, named B0 (least significant bit) through B
 
 ||Approximate meaning|
 |---|---|
-|**B0**|Block thread from starting new [Miscellaneous Unit](../../WormholeB0/TensixTile/TensixCoprocessor/MiscellaneousUnit.md), [Mover](../../WormholeB0/TensixTile/TensixCoprocessor/XMOV.md), [Scalar Unit (ThCon)](ScalarUnit.md), [Packer](../../WormholeB0/TensixTile/TensixCoprocessor/Packers/README.md), or Unpacker instructions|
+|**B0**|Block thread from starting new [Miscellaneous Unit](../../WormholeB0/TensixTile/TensixCoprocessor/MiscellaneousUnit.md), [Mover](XMOV.md), [Scalar Unit (ThCon)](ScalarUnit.md), [Packer](../../WormholeB0/TensixTile/TensixCoprocessor/Packers/README.md), or Unpacker instructions|
 |**B1**|Block thread from starting new [Sync Unit](SyncUnit.md) instructions|
 |**B2**|Block thread from starting new [Packer](../../WormholeB0/TensixTile/TensixCoprocessor/Packers/README.md) instructions|
 |**B3**|Block thread from starting new Unpacker instructions|
-|**B4**|Block thread from starting new [Mover](../../WormholeB0/TensixTile/TensixCoprocessor/XMOV.md) instructions|
+|**B4**|Block thread from starting new [Mover](XMOV.md) instructions|
 |**B5**|Block thread from starting new [Scalar Unit (ThCon)](ScalarUnit.md) instructions|
 |**B6**|Block thread from starting new [Matrix Unit (FPU)](MatrixUnit.md) instructions|
 |**B7**|Block thread from starting new [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md) instructions|
