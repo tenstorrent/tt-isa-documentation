@@ -113,7 +113,7 @@ Each datum in `Dst32b` is 32 bits wide, holding one of:
 * **FP32 (1 sign bit, 8 bit exponent, 23 bit mantissa)**. TF32 data can also be stored in this form, though most computation instructions will operate on it with full FP32 precision for as long as it is in `Dst32b`.
 * **Integer "32" (1 sign bit, 31 bit magnitude)**. This is a sign/magnitude format rather than a two's complement format, though the Vector Unit (SFPU) can convert between the two.
 
-Note that the coprocessor does not entirely conform to IEEE 754 for FP32 / FP16 / BF16. See [floating-point bit patterns](../../WormholeB0/TensixTile/TensixCoprocessor/FloatBitPatterns.md) for details.
+Note that the coprocessor does not entirely conform to IEEE 754 for FP32 / FP16 / BF16. See [floating-point bit patterns](FloatBitPatterns.md) for details.
 
 ## Data type bit layout
 
@@ -127,7 +127,7 @@ Most of the time, software does not need to care about the exact bit layout of t
 
 ![](../../Diagrams/Out/Bits32_Dst16_FP16.svg)
 
-The representation of infinity differs from IEEE 754, and NaN is not supported; see [FP16 bit patterns](../../WormholeB0/TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16) for details.
+The representation of infinity differs from IEEE 754, and NaN is not supported; see [FP16 bit patterns](FloatBitPatterns.md#fp16) for details.
 
 **Integer "8":**
 

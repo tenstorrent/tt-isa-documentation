@@ -88,7 +88,7 @@ uint16_t L1AccumulateFP16(uint16_t L1, uint16_t Datum) {
 }
 ```
 
-Each datum is accumulated independently of its neighbors. For FP16, every bit pattern with a non-zero exponent is a normal value (there are no bit patterns meaning infinity or NaN; see [FP16 bit patterns](../FloatBitPatterns.md#fp16)).
+Each datum is accumulated independently of its neighbors. For FP16, every bit pattern with a non-zero exponent is a normal value (there are no bit patterns meaning infinity or NaN; see [FP16 bit patterns](../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16)).
 
 For the integer output formats, the addition is:
 

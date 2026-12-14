@@ -5,8 +5,8 @@ The available unpacker format conversions vary slightly based on whether unpacki
 <table><thead><tr><th>L1 data type</th><th>→</th><th><a href="../../../../TensixTile/TensixCoprocessor/SrcASrcB.md#data-types"><code>SrcA</code> data type</a></th><th><a href="../../../../TensixTile/TensixCoprocessor/SrcASrcB.md#data-types"><code>SrcB</code> data type</a></th><th><a href="../../../../TensixTile/TensixCoprocessor/Dst.md#data-types"><code>Dst</code> data type</a></th></tr></thead>
 <tr><td>FP32 or TF32</td><td>→</td><td colspan="2">TF32 or BF16 or FP16</td><td>FP32 or BF16 or FP16</td></tr>
 <tr><td>BF16</td><td>→</td><td colspan="2">TF32 or BF16</td><td>BF16</td></tr>
-<tr><td><a href="../FloatBitPatterns.md#bfp">BFP8 or BFP4 or BFP2</a> (†) or INT8 (sign-magnitude)</td><td>→</td><td colspan="2">TF32 or BF16</td><td>BF16</td></tr>
-<tr><td><a href="../FloatBitPatterns.md#bfp">BFP8a or BFP4a or BFP2a</a> (†)</td><td>→</td><td colspan="3">FP16</td></tr>
+<tr><td><a href="../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#bfp">BFP8 or BFP4 or BFP2</a> (†) or INT8 (sign-magnitude)</td><td>→</td><td colspan="2">TF32 or BF16</td><td>BF16</td></tr>
+<tr><td><a href="../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#bfp">BFP8a or BFP4a or BFP2a</a> (†)</td><td>→</td><td colspan="3">FP16</td></tr>
 <tr><td>FP16 or FP8 (e5m2) (‡)</td><td>→</td><td colspan="3">FP16</td></tr>
 <tr><td>INT32 (sign-magnitude)</td><td>→</td><td colspan="2">Not possible</td><td>Integer "32"</td></tr>
 <tr><td>INT16 (opaque data)</td><td>→</td><td colspan="3">Integer "16" (opaque data)</td></tr>
@@ -16,7 +16,7 @@ The available unpacker format conversions vary slightly based on whether unpacki
 
 > (†) Each datum is either 8 or 4 or 2 bits in L1. Exponents usually come from a separate array in L1 containing one exponent value per 16 datums, though the unpack instruction can instead opt to provide a fixed exponent for all datums.
 >
-> (‡) Like IEEE754 for normal values, but different bit pattern for infinity, and no bit patterns meaning NaN. See [FP16 bit patterns](../FloatBitPatterns.md#fp16) for details.
+> (‡) Like IEEE754 for normal values, but different bit pattern for infinity, and no bit patterns meaning NaN. See [FP16 bit patterns](../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16) for details.
 >
 > On Blackhole, FP8 can instead mean e4m3 (1 sign bit, 4 bit exponent, 3 bit mantissa), selected per unpacker by `THCON_SEC0.REG1_Unp_LF8_4b_exp` or `THCON_SEC1.REG1_Unp_LF8_4b_exp`. In either form, Blackhole converts an FP8 datum whose exponent and mantissa bits are all ones to FP16 with a mantissa of all ones. The exact conversion is in [`UNPACR`'s functional model](../../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md#functional-model).
 

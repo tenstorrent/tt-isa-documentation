@@ -18,7 +18,7 @@ The `[17]` is not entirely uniform:
 ## Data types
 
 Each datum in `LReg` is 32 bits wide, holding one of:
-* **FP32 (1 sign bit, 8 bit exponent, 23 bit mantissa)**. This is what most CPU architectures call `float`. This is the same format as [`Dst32b`](Dst.md)'s FP32, albeit `LReg` operations get _closer_ to being fully IEEE754 compliant - see [floating-point bit patterns](../../WormholeB0/TensixTile/TensixCoprocessor/FloatBitPatterns.md) for details.
+* **FP32 (1 sign bit, 8 bit exponent, 23 bit mantissa)**. This is what most CPU architectures call `float`. This is the same format as [`Dst32b`](Dst.md)'s FP32, albeit `LReg` operations get _closer_ to being fully IEEE754 compliant - see [floating-point bit patterns](FloatBitPatterns.md) for details.
 * **Unsigned 32-bit integer**. This is what all CPU architectures call `uint32_t`.
 * **Signed 32-bit integer in two's complement form**. This is what most CPU architectures call `int32_t`.
 * **Signed 32-bit integer consisting of 1 sign bit and 31 magnitude bits**. This is the same format as [`Dst32b`](Dst.md)'s Integer "32".

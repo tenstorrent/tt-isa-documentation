@@ -113,7 +113,7 @@ Each datum in `SrcA` or `SrcB` is up to 19 bits wide, holding one of:
 * **Integer "8" (1 sign bit, 10 bit magnitude)**. The range of this type is -1023 through +1023, albeit the majority of hardware conversions to/from this type involve a range of -127 through +127 or 0 through 255. Internally, this type is overlaid onto FP16, using a fixed raw exponent of 16 (or sometimes a raw exponent of 0 when the magnitude is zero).
 * **Integer "16" (1 sign bit, 15 bit magnitude)**. This type is intended only for opaque data transfer of 16 bits; there are no computation instructions involving this type. If used for opaque data transfer, this type can be used to contain _any_ 16 bits, including unsigned 16-bit data.
 
-Note that the coprocessor does not entirely conform to IEEE 754 for TF32 / BF16 / FP16. See [floating-point bit patterns](../../WormholeB0/TensixTile/TensixCoprocessor/FloatBitPatterns.md) for details.
+Note that the coprocessor does not entirely conform to IEEE 754 for TF32 / BF16 / FP16. See [floating-point bit patterns](FloatBitPatterns.md) for details.
 
 For matrix multiplication operations (`Dst += SrcB @ SrcA`), the supported data type _combinations_ are:
 
@@ -143,7 +143,7 @@ Most of the time, software does not need to care about the exact bit layout of t
 
 ![](../../Diagrams/Out/Bits32_Src_FP16.svg)
 
-The representation of infinity differs from IEEE 754, and NaN is not supported; see [FP16 bit patterns](../../WormholeB0/TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16) for details.
+The representation of infinity differs from IEEE 754, and NaN is not supported; see [FP16 bit patterns](FloatBitPatterns.md#fp16) for details.
 
 **Integer "8":**
 

@@ -23,7 +23,7 @@ One of the following data type conversions is specified using the `Mod0` field:
 |`SFPLOADI` Mode|Interpretation of `Imm16`|→|Resultant [`LReg` data type](LReg.md#data-types)|
 |---|---|---|---|
 |`SFPLOADI_MOD0_FLOATB`|BF16|→|FP32|
-|`SFPLOADI_MOD0_FLOATA`|FP16 ([ish](../../WormholeB0/TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16))|→|FP32|
+|`SFPLOADI_MOD0_FLOATA`|FP16 ([ish](FloatBitPatterns.md#fp16))|→|FP32|
 |`SFPLOADI_MOD0_USHORT`|Unsigned 16-bit integer|→|Unsigned 32-bit integer|
 |`SFPLOADI_MOD0_SHORT`|Two's complement 16-bit integer|→|Two's complement 32-bit integer|
 |`SFPLOADI_MOD0_FLOATB`|Opaque 16 bits|→|Written to high 16 bits of `LReg`, low 16 bits set to zero|
