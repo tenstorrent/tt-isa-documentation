@@ -1,14 +1,14 @@
 # Configuration Unit
 
-The Configuration Unit can read or write [backend configuration](BackendConfiguration.md). Its `WRCFG` and `RDCFG` instructions access the same GPRs as the [Scalar Unit (ThCon)](ScalarUnit.md). The instructions executed by the Configuration Unit are:
+The Configuration Unit can read or write [backend configuration](BackendConfiguration.md). Its `WRCFG` and `RDCFG` instructions access the same GPRs as the [Scalar Unit (ThCon)](../../../TensixTile/TensixCoprocessor/ScalarUnit.md). The instructions executed by the Configuration Unit are:
 
 <table><thead><tr><th>Instruction</th><th>Latency</th><th>IPC</th><th>IPC group</th><th>Purpose</th></tr></thead>
 <tr><td><code><a href="SETC16.md">SETC16</a></code></td><td align="right">1 cycle</td><td>3</td><td><code>ThreadConfig</code></td><td>Write to <code>ThreadConfig</code> using value from immediate</td></tr>
 <tr><td><code><a href="STREAMWRCFG.md">STREAMWRCFG</a></code></td><td align="right">≥&nbsp;5 cycles</td><td>1</td><td rowspan="8"><code>Config</code></td><td>Write to <code>Config</code> using value from NoC Overlay</td></tr>
-<tr><td><code><a href="WRCFG.md">WRCFG</a></code></td><td align="right">2 cycles</td><td>1</td><td>Write to <code>Config</code> using value from Tensix GPR</td></tr>
+<tr><td><code><a href="../../../TensixTile/TensixCoprocessor/WRCFG.md">WRCFG</a></code></td><td align="right">2 cycles</td><td>1</td><td>Write to <code>Config</code> using value from Tensix GPR</td></tr>
 <tr><td><code><a href="CFGSHIFTMASK.md">CFGSHIFTMASK</a></code></td><td align="right">2 cycles</td><td>½</td><td>Mutate <code>Config</code> using value from <code>Config</code></td></tr>
-<tr><td><code><a href="RMWCIB.md">RMWCIB</a></code></td><td align="right">1 cycle</td><td>1</td><td>Mutate <code>Config</code> using immediate</td></tr>
-<tr><td><code><a href="RDCFG.md">RDCFG</a></code></td><td align="right">≥&nbsp;2&nbsp;cycles</td><td>1</td><td>Read from <code>Config</code> to Tensix GPR</td></tr>
+<tr><td><code><a href="../../../TensixTile/TensixCoprocessor/RMWCIB.md">RMWCIB</a></code></td><td align="right">1 cycle</td><td>1</td><td>Mutate <code>Config</code> using immediate</td></tr>
+<tr><td><code><a href="../../../TensixTile/TensixCoprocessor/RDCFG.md">RDCFG</a></code></td><td align="right">≥&nbsp;2&nbsp;cycles</td><td>1</td><td>Read from <code>Config</code> to Tensix GPR</td></tr>
 <tr><td>RISCV&nbsp;read&nbsp;request</td><td align="right">1 cycle</td><td>1</td><td>Read from <code>Config</code> or <code>ThreadConfig</code> to RISCV GPR/FPR</td></tr>
 <tr><td>RISCV&nbsp;write&nbsp;request</td><td align="right">1 cycle</td><td>1</td><td>Write to <code>Config</code> using value from RISCV GPR/FPR</td></tr>
 <tr><td>Mover&nbsp;write&nbsp;request</td><td align="right">1 cycle</td><td>1</td><td>Write to <code>Config</code> using value from L1 (or zero)</td></tr>

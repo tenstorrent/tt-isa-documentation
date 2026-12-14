@@ -49,7 +49,7 @@ atomic {
 }
 ```
 
-Note that this is similar to the Tensix coprocessor [`ATINCGET` instruction](../TensixTile/TensixCoprocessor/ATINCGET.md).
+Note that this is similar to the Tensix coprocessor [`ATINCGET` instruction](../../TensixTile/TensixCoprocessor/ATINCGET.md).
 
 ## Atomic compare and swap
 
@@ -82,7 +82,7 @@ atomic {
 }
 ```
 
-Note that this is similar to the Tensix coprocessor [`ATCAS` instruction](../TensixTile/TensixCoprocessor/ATCAS.md).
+Note that this is similar to the Tensix coprocessor [`ATCAS` instruction](../../TensixTile/TensixCoprocessor/ATCAS.md).
 
 ## Atomic swap, mask variant
 
@@ -115,7 +115,7 @@ atomic {
 }
 ```
 
-Note that this is similar to the Tensix coprocessor [`ATSWAP` instruction](../TensixTile/TensixCoprocessor/ATSWAP.md).
+Note that this is similar to the Tensix coprocessor [`ATSWAP` instruction](../../TensixTile/TensixCoprocessor/ATSWAP.md).
 
 ## Atomic swap, index variant
 

@@ -31,7 +31,7 @@ All three diagrams should be considered in unison to see the full scope of how t
 There are three copies of the frontend - one per thread. Each copy of the frontend has three major stages:
 1. [The MOP Expander](MOPExpander.md)
 2. [The Replay Expander](REPLAY.md)
-3. [The Wait Gate](WaitGate.md)
+3. [The Wait Gate](../../../TensixTile/TensixCoprocessor/WaitGate.md)
 
 The frontend is strictly in-order; instructions leave the frontend in the same order as RISCV cores push them into the frontend, and no re-ordering happens as instructions flow through the frontend. Once an instruction passes through the Wait Gate and enters a backend execution unit, re-ordering can start to occur, as all the backend units are processing in parallel, and each one can take a different number of cycles to process a given instruction. Software should use the Wait Gate to ensure that undesirable re-ordering does not happen.
 
@@ -44,19 +44,19 @@ At the end of each frontend is the Wait Gate, which controls flow of instruction
 ## Backend
 
 Once instructions pass through the Wait Gate in the frontend, they'll be dispatched to one of nine different backend execution units:
-1. [Sync Unit](SyncUnit.md)
+1. [Sync Unit](../../../TensixTile/TensixCoprocessor/SyncUnit.md)
 2. [Unpackers](Unpackers/README.md)
 3. [Matrix Unit (FPU)](../../../TensixTile/TensixCoprocessor/MatrixUnit.md)
 4. [Packers](Packers/README.md)
 5. [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md)
-6. [Scalar Unit (ThCon)](ScalarUnit.md)
+6. [Scalar Unit (ThCon)](../../../TensixTile/TensixCoprocessor/ScalarUnit.md)
 7. [Configuration Unit](ConfigurationUnit.md)
 8. [Mover](XMOV.md)
 9. [Miscellaneous Unit](MiscellaneousUnit.md)
 
 Instructions entering the backend remember which thread they originally came from, which serves a few different purposes:
 * Where [backend configuration](BackendConfiguration.md) exists per thread, it allows the instruction to use the configuration from the correct thread.
-* Where backend (or frontend) state exists per thread, it allows the instruction to manipulate the state of the correct thread. Notably, this applies to [GPRs](ScalarUnit.md#gprs), [ADCs](ADCs.md), [RWCs](../../../TensixTile/TensixCoprocessor/RWCs.md), and mutex ownership.
-* It allows synchronization mechanisms (such as [`STALLWAIT`](STALLWAIT.md) and [RISCV TTSync](../BabyRISCV/TTSync.md)) to query whether a given backend unit is busy executing instructions from a given thread.
+* Where backend (or frontend) state exists per thread, it allows the instruction to manipulate the state of the correct thread. Notably, this applies to [GPRs](../../../TensixTile/TensixCoprocessor/ScalarUnit.md#gprs), [ADCs](ADCs.md), [RWCs](../../../TensixTile/TensixCoprocessor/RWCs.md), and mutex ownership.
+* It allows synchronization mechanisms (such as [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) and [RISCV TTSync](../BabyRISCV/TTSync.md)) to query whether a given backend unit is busy executing instructions from a given thread.
 
 The majority of backend state exists just once, rather than existing per thread. Most notably, this is the case for [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md) and for [`LReg`](../../../TensixTile/TensixCoprocessor/LReg.md); software needs to carefully manage concurrent access to these memories, as otherwise threads can overwrite each other's data (conversely, with careful use, threads can deliberately share data). The setup is slightly different for [`SrcA` and `SrcB`](../../../TensixTile/TensixCoprocessor/SrcASrcB.md): there are two copies of each of these, and at any given time, unpackers will be accessing one copy, and the Matrix Unit (FPU) will be accessing the other copy. Software merely has to manage flipping between the two copies, along with ensuring that each relevant backend execution unit is only in use by one thread at a time.

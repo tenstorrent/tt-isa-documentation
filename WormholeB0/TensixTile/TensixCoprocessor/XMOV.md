@@ -33,4 +33,4 @@ For the definition of the `Mover` function, see [the mover](../Mover.md). Note t
 
 ## Instruction scheduling
 
-The thread issuing an `XMOV` instruction will be automatically stalled until the mover is able to _start_ work, at which point `XMOV` will execute in a single cycle - the mover proceeds with the task in the background. [`STALLWAIT`](STALLWAIT.md) can be used with condition C12 to ensure that subsequent instructions do not start until the mover has finished the task.
+The thread issuing an `XMOV` instruction will be automatically stalled until the mover is able to _start_ work, at which point `XMOV` will execute in a single cycle - the mover proceeds with the task in the background. [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) can be used with condition C12 to ensure that subsequent instructions do not start until the mover has finished the task.

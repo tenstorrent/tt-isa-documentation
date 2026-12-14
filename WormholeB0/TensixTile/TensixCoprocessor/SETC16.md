@@ -52,7 +52,7 @@ if (TTArchitecture == Blackhole && CfgIndex == CFG_STATE_ID_StateID_ADDR32
 ThreadConfig[CurrentThread][CfgIndex].Value = NewValue;
 ```
 
-Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, but only for the `// Registers for THREAD` section of `cfg_defines.h` (use [`WRCFG`](WRCFG.md) for all other sections of `cfg_defines.h`).
+Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in `cfg_defines.h`, but only for the `// Registers for THREAD` section of `cfg_defines.h` (use [`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md) for all other sections of `cfg_defines.h`).
 
 ## Instruction scheduling
 

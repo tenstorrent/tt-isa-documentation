@@ -119,6 +119,6 @@ The two unpackers share the hardware signal that selects both banks, so a `BothB
 * While unpacker 1 clears both banks of `SrcB`, an `UNPACR` on unpacker 0 at the same time can lose some of its writes to `SrcA` (or `Dst`). This depends on `ClearValue` from unpacker 0's most recent clear, which nothing resets: it happens if that was 2 or 3, or if unpacker 0 hasn't done a clear since reset.
 * An `UNPACR` on unpacker 1 is unaffected by a `BothBanks` clear on unpacker 0.
 
-Software that uses `BothBanks` anyway should order it against the other unpacker with [`STALLWAIT`](STALLWAIT.md): wait for both unpackers to be idle before the clear, and for the clearing unpacker to be idle before the other unpacker's next instruction.
+Software that uses `BothBanks` anyway should order it against the other unpacker with [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md): wait for both unpackers to be idle before the clear, and for the clearing unpacker to be idle before the other unpacker's next instruction.
 
 (The datum layout is that of [`SrcA`](../../../TensixTile/TensixCoprocessor/SrcASrcB.md): sign in bit 18, mantissa in bits 17 through 8, exponent in bits 7 through 0.)
