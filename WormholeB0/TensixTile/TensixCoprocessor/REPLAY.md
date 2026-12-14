@@ -1,6 +1,6 @@
 # `REPLAY` (Record or replay sequence of instructions)
 
-**Summary:** Causes the next several Tensix instructions to be stored to the replay buffer instead of (or as well as) being executed, or expands to several Tensix instructions previously stored in the replay buffer.
+**Summary:** Causes the next several Tensix instructions to be stored to the replay buffer instead of (or as well as) being executed, or expands to several Tensix instructions previously stored in the replay buffer. On Quasar, the replay buffer can be split into two banks, each with a mutex for handing the bank over to RISCV, and RISCV can also access the replay buffer directly.
 
 **Frontend execution unit:** Replay Expander
 
@@ -10,24 +10,39 @@
 TT_REPLAY(/* u5 */ Index, /* u6 */ Count, /* u1 */ Exec, /* u1 */ Load)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_REPLAY(/* u10 */ Index, /* u10 */ Count, /* u1 */ Last, /* u1 */ SetMutex, /* u1 */ Exec, /* u1 */ Load)
+```
+
 ## Encoding
 
 ![](../../../Diagrams/Out/Bits32_REPLAY.svg)
+
+On Quasar, `Index` and `Count` are wider, and `Last` and `SetMutex` are added, giving this encoding:
+
+![](../../../Diagrams/Out/Bits32_REPLAY_Quasar.svg)
 
 ## Functional model
 
 The Replay Expander sits in the frontend of the Tensix coprocessor, after the MOP Expander and before the Wait Gate. It is the sole place where `REPLAY` instructions are handled, and the only thing it handles is `REPLAY` instructions. The behavior of the Replay Expander can be described as a loop that takes each incoming instruction with `GetNextIncomingInstruction()` and passes instructions on to the Wait Gate with `Emit()`:
 
 ```c
+// [Tensix thread][entry]: there's an expander per thread. Blackhole sets every entry of ReplayBuffer to zero at reset;
+// Wormhole and Quasar do not reset them. Wormhole and Blackhole have 32 entries per thread; Quasar has ReplayDepth(Thread).
+Instruction ReplayBuffer[TTArchitecture == Quasar ? 4 : 3][64];
+bool Recorded[TTArchitecture == Quasar ? 4 : 3][64]; // Whether each entry has been written since reset; false at reset
+
 void ReplayExpander() {
-  // This is per-thread state, as there's an expander per thread. Blackhole sets every entry of ReplayBuffer to zero
-  // at reset; Wormhole does not reset them.
-  Instruction ReplayBuffer[32];
-  bool Recorded[32] = {}; // Whether each entry has been loaded since reset
   for (;;) {
     Instruction Insn = GetNextIncomingInstruction();
     if (Insn.Opcode != REPLAY) {
       Emit(Insn); // Just pass through everything other than REPLAY
+      continue;
+    }
+    if (TTArchitecture == Quasar) {
+      QuasarReplay(Insn.Index, Insn.Count, Insn.Last, Insn.SetMutex, Insn.Exec, Insn.Load);
       continue;
     }
     if ((Insn.Bits & 0x00F83C0C) || (Insn.Exec && !Insn.Load)) {
@@ -57,27 +72,178 @@ void ReplayExpander() {
         if (Loaded.Opcode == REPLAY) {
           UndefinedBehavior(); // A REPLAY cannot be one of the instructions loaded
         }
-        ReplayBuffer[(Index + i) % 32] = Loaded;
-        Recorded[(Index + i) % 32] = true;
+        ReplayBuffer[CurrentThread][(Index + i) % 32] = Loaded;
+        Recorded[CurrentThread][(Index + i) % 32] = true;
         if (Insn.Exec) {
           Emit(Loaded);
         }
       }
     } else {
       for (unsigned i = 0; i < Count; ++i) {
-        if (!Recorded[(Index + i) % 32]) {
+        if (!Recorded[CurrentThread][(Index + i) % 32]) {
           UndefinedBehavior(); // The entry holds zero (Blackhole), which is not an instruction, or an arbitrary value (Wormhole)
         }
-        Emit(ReplayBuffer[(Index + i) % 32]);
+        Emit(ReplayBuffer[CurrentThread][(Index + i) % 32]);
       }
     }
   }
 }
 ```
 
+On Quasar, each `REPLAY` is handled by `QuasarReplay`, which uses the thread's banks, mutexes and safety stall:
+
+```c
+struct ReplayBankState {
+  bool    Banked;     // Whether the buffer is split into two banks; true at reset, except false for thread T0
+  uint1_t WriteBank;  // The bank that a REPLAY with Load set records into; 0 at reset
+  uint1_t ReadBank;   // The bank that a REPLAY with Load clear replays from; 0 at reset
+  uint1_t MmioBank;   // The bank that RISCV's accesses to entries reach; 0 at reset
+  bool    Mutex[2];   // Whether each bank has been handed over to RISCV; false at reset
+  bool    NoLoadYet;  // Whether no REPLAY with Load set has completed since reset; true at reset
+};
+ReplayBankState ReplayBanks[4]; // [Tensix thread]; Quasar only. WriteBank, ReadBank, MmioBank and Mutex[1] stay 0 while unbanked
+// RISCV T<i>'s soft reset leaves ReplayBuffer[i], Recorded[i] and ReplayBanks[i] as they were
+
+unsigned ReplayDepth(unsigned Thread) {
+  return (Thread & 1) ? 64 : 32; // T0 and T2 have 32 entries, T1 and T3 have 64
+}
+
+void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool Exec, bool Load) {
+  auto& State = ReplayBanks[CurrentThread];
+  unsigned Depth = ReplayDepth(CurrentThread);
+  unsigned Start = Index & (Depth - 1);
+  unsigned Length = Count & (2 * Depth - 1);
+  if ((Index & ~(Depth - 1)) || (Count & ~(2 * Depth - 1)) || (Exec && !Load) || (Last && !State.Banked)) {
+    NonContractualBehavior(); // Current silicon ignores these bits
+  }
+  unsigned BankSize = State.Banked ? Depth / 2 : Depth;
+  if (State.Banked && Start >= BankSize) {
+    NonContractualBehavior(); // Current silicon ignores the top bit of Start, as the bank replaces it
+  }
+  unsigned Offset = Start % BankSize;
+  if (Length == 0 || Offset + Length > BankSize) {
+    UndefinedBehavior(); // Current silicon continues into the next bank, or wraps around the buffer
+  }
+  unsigned Bank = !State.Banked ? 0 : Load ? State.WriteBank : State.ReadBank;
+  unsigned First = Bank * BankSize + Offset;
+  if (!Load && State.NoLoadYet) {
+    UndefinedBehavior(); // A REPLAY with Load clear before any REPLAY with Load set
+  }
+  // Unbanked, Mutex[0] guards only REPLAYs that start in the lower half of the buffer
+  while (State.Mutex[Bank] && (State.Banked || Offset < Depth / 2)) {
+    wait;
+  }
+  if (Load) {
+    for (unsigned i = 0; i < Length; ++i) {
+      Instruction Loaded = GetNextIncomingInstruction();
+      if (Loaded.Opcode == REPLAY) {
+        UndefinedBehavior(); // A REPLAY cannot be one of the instructions loaded
+      }
+      ReplayBuffer[CurrentThread][First + i] = Loaded;
+      Recorded[CurrentThread][First + i] = true;
+      if (Exec) {
+        Emit(Loaded);
+      }
+    }
+    State.NoLoadYet = false;
+  } else {
+    for (unsigned i = 0; i < Length; ++i) {
+      if (!Recorded[CurrentThread][First + i]) {
+        UndefinedBehavior(); // The entry holds an arbitrary value
+      }
+      Emit(ReplayBuffer[CurrentThread][First + i]);
+    }
+  }
+  if (SetMutex) {
+    State.Mutex[Bank] = true; // Hand the bank over to RISCV
+  }
+  if (Last && State.Banked) {
+    if (Load) {
+      State.WriteBank ^= 1;
+    } else {
+      State.ReadBank ^= 1;
+    }
+  }
+}
+```
+
+A bank whose `Mutex` is set belongs to RISCV until RISCV clears the mutex (see [RISCV access on Quasar](#riscv-access-on-quasar)); nothing else clears it. While it is set, a `REPLAY` that starts in that bank waits, and every later instruction of the thread waits behind it, so a thread that never gets its mutex cleared never moves again.
+
 On Blackhole, a `REPLAY` with `Load` set and `Exec` clear is further restricted by the tracking of in-flight instructions pushed by RISCV T0 / T1 / T2; see [Push Tensix Instruction](../BabyRISCV/PushTensixInstruction.md).
 
+## Instruction scheduling
+
+This section describes Quasar.
+
+The functional model's order is what software sees, except in the cases below, each `UndefinedBehavior` because the hardware's timing decides the outcome. In each, "while a `REPLAY` with `Load` clear may still be running" means from that `REPLAY` through any `REPLAY`s with `Load` set and `Exec` clear that follow it and the instructions they load, with no other instruction between them reaching the Replay Expander:
+* A `REPLAY` with `Load` set and `Exec` clear, starting in the bank that a `REPLAY` with `Load` clear and `SetMutex` set hands over, while that `REPLAY` may still be running: it records into the bank at once if it arrives before that `REPLAY` has finished, and waits for the mutex if after.
+* A `REPLAY` with `Load` set and `Exec` set while a `REPLAY` with `Load` clear may still be running: if it arrives before that `REPLAY` has finished, that `REPLAY` does not emit the rest of its instructions (a hardware bug).
+
+RISCV keeps track of the Tensix instructions it pushes, so that its own accesses to Tensix state can wait for older instructions that use the same state. A `MOP`, or a `REPLAY` with `Load` clear, is tracked until the last instruction it expands to leaves the frontend; a `REPLAY` with `Load` set and `Exec` clear, and the `Count` instructions pushed after it, are not tracked. The following are therefore also `UndefinedBehavior`:
+* A `REPLAY` with `Load` set and `Exec` set pushed by RISCV: the RISCV keeps track of it forever (a hardware bug), and enough of them stop it from pushing instructions at all.
+* A `MOP` or `MOP_CFG` pushed by RISCV among the `Count` instructions after a `REPLAY` with `Load` set and `Exec` clear: RISCV counts the instructions it pushes, whereas the Replay Expander counts the instructions that the MOP Expander emits.
+* On T0 and T2, a `REPLAY` with `Load` set and `Exec` clear whose `Count` has bit 6 set: the Replay Expander ignores that bit, but RISCV counts it.
+* A `MOP` whose last emitted instruction is a `REPLAY` with `Load` set, or is loaded by a `REPLAY` with `Load` set and `Exec` clear: the `MOP` is never seen to finish.
+
+## RISCV access on Quasar
+
+On Quasar, RISCV T<sub>i</sub> can access the replay buffer and mutexes of Tensix thread T<sub>i</sub> with 32-bit loads and stores at `INSTRN_BUF_BASE + 0x400 + Offset`. Offsets `0x000` through `0x0FC` address entries and `0x100` through `0x1FF` the mutexes; other offsets and accesses of other sizes are `UnsupportedFunctionality`:
+
+```c
+unsigned ReplayMmioEntry(uint32_t Offset) {
+  auto& State = ReplayBanks[CurrentThread];
+  unsigned BankSize = State.Banked ? ReplayDepth(CurrentThread) / 2 : ReplayDepth(CurrentThread);
+  return (State.Banked ? State.MmioBank * BankSize : 0) + (Offset >> 2) % BankSize;
+}
+
+void ReplayMmioStore(uint32_t Offset, uint32_t Value) {
+  auto& State = ReplayBanks[CurrentThread];
+  if (Offset < 0x100) {
+    ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)] = Value;
+    Recorded[CurrentThread][ReplayMmioEntry(Offset)] = true;
+  } else {
+    unsigned Which = (!State.Banked || (Offset & 8)) ? (Offset >> 2) & 1 : State.MmioBank;
+    if (Which == 0 || State.Banked) {
+      State.Mutex[Which] = Value & 1;
+    }
+    if ((Value & 1) == 0) {
+      if (State.Banked) {
+        State.MmioBank ^= 1;
+      }
+      State.NoLoadYet = false;
+    }
+  }
+}
+
+uint32_t ReplayMmioLoad(uint32_t Offset) {
+  auto& State = ReplayBanks[CurrentThread];
+  if (Offset < 0x100) {
+    if (!Recorded[CurrentThread][ReplayMmioEntry(Offset)]) {
+      return UnpredictableValue();
+    }
+    return ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)];
+  }
+  unsigned Which = (!State.Banked || (Offset & 8)) ? (Offset >> 2) & 1 : State.MmioBank;
+  switch ((Offset >> 2) & 7) {
+  case 0: return State.Mutex[Which];
+  case 1: return State.Mutex[1 - Which];
+  case 2: return State.Mutex[0];
+  case 3: return State.Mutex[1];
+  case 4: return State.WriteBank;
+  case 5: return State.ReadBank;
+  case 6: return State.MmioBank;
+  default: return 0;
+  }
+}
+```
+
+Every store of an even value to the mutexes also ends the safety stall (sets `NoLoadYet` to `false`), as a completed `REPLAY` with `Load` set does, and in banked mode moves `MmioBank` to the other bank. A load from offset `0x104` in banked mode reads the mutex of the bank other than `MmioBank`, while a store there reaches the mutex of `MmioBank`.
+
+An access to the replay buffer or mutexes, or a change to `Banked`, while an instruction pushed before it may still reach the Replay Expander, or while a `REPLAY` is running, races the instruction stream; the one safe exception is while the thread waits behind a `REPLAY` on a mutex that is still set. Such a store, or a load from an entry, is `UndefinedBehavior` (an entry load can take the buffer's read port from a running `REPLAY`, which then emits the loaded entry in place of its own), and such a load from the mutexes returns an `UnpredictableValue`. Software waits for the thread's `REPLAY`s to drain, or holds the bank's mutex, first. Once a store clears the mutex that a `REPLAY` waits on, that `REPLAY` starts as soon as the Replay Expander sees the clear, so a later access races it.
+
 ## Performance
+
+This section describes Wormhole and Blackhole.
 
 While not processing `REPLAY` instructions, or processing a `REPLAY` instruction with both `Load` and `Exec` set, each Replay Expander can ingest one instruction per cycle and emit one instruction per cycle.
 

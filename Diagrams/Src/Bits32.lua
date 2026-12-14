@@ -179,6 +179,17 @@ local diagrams = {
       {24, 8, "0x04"},
     }
   end,
+  REPLAY_Quasar = function()
+    return Bits32{
+      {0, 1, "Load", y = 1, edge = "right"},
+      {1, 1, "Exec", y = 2, edge = "right"},
+      {2, 1, "SetMutex", y = 3, edge = "right"},
+      {3, 1, "Last", y = 1},
+      {4, 10, "Count"},
+      {14, 10, "Index"},
+      {24, 8, "0x04"},
+    }
+  end,
   PACR = function()
     return Bits32{
       {0, 1, "Last", y = 2, edge = "right"},
