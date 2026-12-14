@@ -65,7 +65,7 @@ struct {
 
 `Src` is the side an engine reads and `Dst` the side it writes: for an unpacker, `Src` is L1 and `Dst` is its register file (`SrcA` for unpacker 0, or `Dst` when it unpacks there; `SrcB` for unpacker 1; `SrcS` for unpacker 2); for a packer, `Src` is `Dst` (packer 0) or `SrcS` (packer 1) and `Dst` is L1. An unpack or pack forms its addresses from its engine's counters, adding the instruction's own tile, face and row indices, and the instruction forms with an increment step the counters afterwards.
 
-Four instructions set and step the counters: `SET_SRC_TILE_FACE_ROW_IDX` and `SET_DST_TILE_FACE_ROW_IDX` set them, and `INC_SRC_TILE_FACE_ROW_IDX` and `INC_DST_TILE_FACE_ROW_IDX` add to them. Each names a set of engines with its `EngineSel` field:
+Four instructions set and step the counters: [`SET_SRC_TILE_FACE_ROW_IDX`](SET_SRC_TILE_FACE_ROW_IDX.md) and [`SET_DST_TILE_FACE_ROW_IDX`](SET_DST_TILE_FACE_ROW_IDX.md) set them, and [`INC_SRC_TILE_FACE_ROW_IDX`](INC_SRC_TILE_FACE_ROW_IDX.md) and [`INC_DST_TILE_FACE_ROW_IDX`](INC_DST_TILE_FACE_ROW_IDX.md) add to them. Each names a set of engines with its `EngineSel` field:
 
 |`EngineSel`|Engines|
 |---|---|

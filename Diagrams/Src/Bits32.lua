@@ -400,6 +400,38 @@ local diagrams = {
       {24, 8, "0x54"},
     }
   end,
+  SET_SRC_TILE_FACE_ROW_IDX = function()
+    return Bits32{
+      {0, 18, "Value"},
+      {18, 3, "EngineSel", y = 1},
+      {21, 2, "TileFaceRowSel", y = 2},
+      {24, 8, "0x06"},
+    }
+  end,
+  INC_SRC_TILE_FACE_ROW_IDX = function()
+    return Bits32{
+      {0, 18, "Value"},
+      {18, 3, "EngineSel", y = 1},
+      {21, 2, "TileFaceRowSel", y = 2},
+      {24, 8, "0x07"},
+    }
+  end,
+  SET_DST_TILE_FACE_ROW_IDX = function()
+    return Bits32{
+      {0, 18, "Value"},
+      {18, 3, "EngineSel", y = 1},
+      {21, 2, "TileFaceRowSel", y = 2},
+      {24, 8, "0x0D"},
+    }
+  end,
+  INC_DST_TILE_FACE_ROW_IDX = function()
+    return Bits32{
+      {0, 18, "Value"},
+      {18, 3, "EngineSel", y = 1},
+      {21, 2, "TileFaceRowSel", y = 2},
+      {24, 8, "0x0E"},
+    }
+  end,
   INCADCZW = function()
     return Bits32{
       {6, 3, "Z0Inc"},
