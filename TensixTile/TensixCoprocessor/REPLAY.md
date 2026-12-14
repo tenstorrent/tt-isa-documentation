@@ -43,48 +43,51 @@ void ReplayExpander() {
     }
     if (TTArchitecture == Quasar) {
       QuasarReplay(Insn.Index, Insn.Count, Insn.Last, Insn.SetMutex, Insn.Exec, Insn.Load);
-      continue;
-    }
-    if ((Insn.Bits & 0x00F83C0C) || (Insn.Exec && !Insn.Load)) {
-      // Current silicon ignores bits 2-3, 10-13 and 19-23, and Exec without Load (not architecturally guaranteed)
-      NonContractualBehavior();
-    }
-    unsigned Index = Insn.Index;
-    unsigned Count = Insn.Count;
-    if (Count == 0) {
-      // Current silicon treats a Count of 0 as 32 on Wormhole and as 64 on Blackhole (not architecturally guaranteed)
-      NonContractualBehavior();
-      Count = TTArchitecture == Wormhole ? 32 : 64;
-    }
-    if (TTArchitecture == Wormhole && Count > 32) {
-      if (Count == 33 && !Insn.Load) {
-        UndefinedBehavior(); // Current silicon emits either 33 instructions or 1, depending on timing
-      }
-      NonContractualBehavior(); // Current silicon uses only the low 5 bits of Count (not architecturally guaranteed)
-      Count -= 32;
-    }
-    if (Index + Count > 32) {
-      NonContractualBehavior(); // Current silicon wraps Index + i around modulo 32 (not architecturally guaranteed)
-    }
-    if (Insn.Load) {
-      for (unsigned i = 0; i < Count; ++i) {
-        Instruction Loaded = GetNextIncomingInstruction();
-        if (Loaded.Opcode == REPLAY) {
-          UndefinedBehavior(); // A REPLAY cannot be one of the instructions loaded
-        }
-        ReplayBuffer[CurrentThread][(Index + i) % 32] = Loaded;
-        Recorded[CurrentThread][(Index + i) % 32] = true;
-        if (Insn.Exec) {
-          Emit(Loaded);
-        }
-      }
     } else {
-      for (unsigned i = 0; i < Count; ++i) {
-        if (!Recorded[CurrentThread][(Index + i) % 32]) {
-          UndefinedBehavior(); // The entry holds zero (Blackhole), which is not an instruction, or an arbitrary value (Wormhole)
-        }
-        Emit(ReplayBuffer[CurrentThread][(Index + i) % 32]);
+      WormholeBlackholeReplay(Insn.Bits, Insn.Index, Insn.Count, Insn.Exec, Insn.Load);
+    }
+  }
+}
+
+void WormholeBlackholeReplay(uint32_t Bits, uint5_t Index, uint6_t CountField, bool Exec, bool Load) {
+  if ((Bits & 0x00F83C0C) || (Exec && !Load)) {
+    // Current silicon ignores bits 2-3, 10-13 and 19-23, and Exec without Load (not architecturally guaranteed)
+    NonContractualBehavior();
+  }
+  unsigned Count = CountField;
+  if (Count == 0) {
+    // Current silicon treats a Count of 0 as 32 on Wormhole and as 64 on Blackhole (not architecturally guaranteed)
+    NonContractualBehavior();
+    Count = TTArchitecture == Wormhole ? 32 : 64;
+  }
+  if (TTArchitecture == Wormhole && Count > 32) {
+    if (Count == 33 && !Load) {
+      UndefinedBehavior(); // Current silicon emits either 33 instructions or 1, depending on timing
+    }
+    NonContractualBehavior(); // Current silicon uses only the low 5 bits of Count (not architecturally guaranteed)
+    Count -= 32;
+  }
+  if (Index + Count > 32) {
+    NonContractualBehavior(); // Current silicon wraps Index + i around modulo 32 (not architecturally guaranteed)
+  }
+  if (Load) {
+    for (unsigned i = 0; i < Count; ++i) {
+      Instruction Loaded = GetNextIncomingInstruction();
+      if (Loaded.Opcode == REPLAY) {
+        UndefinedBehavior(); // A REPLAY cannot be one of the instructions loaded
       }
+      ReplayBuffer[CurrentThread][(Index + i) % 32] = Loaded;
+      Recorded[CurrentThread][(Index + i) % 32] = true;
+      if (Exec) {
+        Emit(Loaded);
+      }
+    }
+  } else {
+    for (unsigned i = 0; i < Count; ++i) {
+      if (!Recorded[CurrentThread][(Index + i) % 32]) {
+        UndefinedBehavior(); // The entry holds zero (Blackhole), which is not an instruction, or an arbitrary value (Wormhole)
+      }
+      Emit(ReplayBuffer[CurrentThread][(Index + i) % 32]);
     }
   }
 }
