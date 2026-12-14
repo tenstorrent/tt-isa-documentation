@@ -18,11 +18,11 @@ TT_MOP(/* u1 */ Template, /* u1 */ Done, /* u7 */ Count1, /* u15 */ MaskLo)
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_MOP.svg)
+![](../../Diagrams/Out/Bits32_MOP.svg)
 
 On Quasar, `Done` takes bit 22 and the other fields move down, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_MOP_Quasar.svg)
+![](../../Diagrams/Out/Bits32_MOP_Quasar.svg)
 
 ## Functional model
 

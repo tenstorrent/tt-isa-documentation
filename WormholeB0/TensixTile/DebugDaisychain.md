@@ -148,8 +148,8 @@ Set `DaisySel == 7` and set `SignalSel` according to the desired RISCV and desir
 |32|19|Reserved|
 |51|32|If an instruction is leaving the T<sub>i</sub> MOP Expander, the 32 bits of that instruction. Guaranteed to be valid when bit 83 is set.|
 |83|1|`true` if an instruction is leaving the T<sub>i</sub> MOP Expander, `false` otherwise|
-|84|1|`true` if the T<sub>i</sub> MOP Expander is currently expanding a [template 0 `MOP` instruction](TensixCoprocessor/MOPExpander.md#functional-model)|
-|85|1|`true` if the T<sub>i</sub> MOP Expander is currently expanding a [template 1 `MOP` instruction](TensixCoprocessor/MOPExpander.md#functional-model)|
+|84|1|`true` if the T<sub>i</sub> MOP Expander is currently expanding a [template 0 `MOP` instruction](../../TensixTile/TensixCoprocessor/MOPExpander.md#functional-model)|
+|85|1|`true` if the T<sub>i</sub> MOP Expander is currently expanding a [template 1 `MOP` instruction](../../TensixTile/TensixCoprocessor/MOPExpander.md#functional-model)|
 |86|32|If the T<sub>i</sub> MOP Expander is currently processing a `MOP` or `MOP_CFG` instruction, the 32 bits of that instruction. Otherwise, the instruction at the front of the FIFO before the T<sub>i</sub> MOP Expander. Guaranteed to be valid when bit 118 is set or bit 125 is set or bit 126 is unset.|
 |118|1|`true` if the T<sub>i</sub> MOP Expander is currently processing a `MOP` or `MOP_CFG` instruction or if the FIFO before the T<sub>i</sub> MOP Expander has at least one instruction in it, `false` otherwise|
 |119|6|Reserved|

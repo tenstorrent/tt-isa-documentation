@@ -214,7 +214,7 @@ uint32_t MopCfg[TTArchitecture == Quasar ? 4 : 3][TTArchitecture == Quasar ? 2 :
 uint_t<TTArchitecture == Quasar ? 24 : 16> MaskHi[TTArchitecture == Quasar ? 4 : 3]; // Set by MOP_CFG; zero at reset
 ```
 
-On Wormhole and Blackhole, RISCV T<sub>i</sub>'s [soft reset](../SoftReset.md#riscv-soft-reset) also sets every entry of `MopCfg[i]` back to zero, and `MaskHi[i]`. Software resets RISCV T0, T1 and T2 together; a soft reset of only some of them, leaving the others' `MopCfg` and `MaskHi` as they were, is `NonContractualBehavior`; it has no known usage.
+On Wormhole and Blackhole, RISCV T<sub>i</sub>'s [soft reset](../../WormholeB0/TensixTile/SoftReset.md#riscv-soft-reset) also sets every entry of `MopCfg[i]` back to zero, and `MaskHi[i]`. Software resets RISCV T0, T1 and T2 together; a soft reset of only some of them, leaving the others' `MopCfg` and `MaskHi` as they were, is `NonContractualBehavior`; it has no known usage.
 
 On Wormhole and Blackhole, each instance of `MopCfg` is mapped into the address space of one RISCV core as if it were `uint32_t[9]`, starting at address `TENSIX_MOP_CFG_BASE`, though the address range is **write-only**: attempting to read it from RISCV triggers `UndefinedBehavior`. RISCV T0 gets `MopCfg` for Tensix thread T0, RISCV T1 gets `MopCfg` for Tensix thread T1, and RISCV T2 gets `MopCfg` for Tensix thread T2. Quasar maps both banks; see [Configuration banks on Quasar](#configuration-banks-on-quasar). As per the above functional model, the meaning of each entry in `MopCfg` varies based on which template a `MOP` instruction requests:
 ||Template 0 usage|Template 1 usage|
@@ -229,7 +229,7 @@ On Wormhole and Blackhole, each instance of `MopCfg` is mapped into the address 
 |**`MopCfg[7]`**|`SkipA0`|`Loop0Last`|
 |**`MopCfg[8]`**|`SkipB` (only used if `HasB`)|`Loop1Last`|
 
-Though the functional model shows `MopCfg` being sampled at the start of `ExpandTemplate0` / `ExpandTemplate1`, actual hardware (mostly) samples the values as required during the expansion process. On Wormhole and Blackhole, a write to `MopCfg[i]` while thread i's MOP Expander is expanding a `MOP` instruction, or has one queued before it, is therefore `UndefinedBehavior`: in practice the rest of that expansion, and the expansions of the queued `MOP` instructions, use the new instructions from wherever the write lands. [RISCV TTSync](../BabyRISCV/TTSync.md) can be used to wait for expansions to finish, and software is strongly encouraged to use it prior to writing new MOP Expander configuration.
+Though the functional model shows `MopCfg` being sampled at the start of `ExpandTemplate0` / `ExpandTemplate1`, actual hardware (mostly) samples the values as required during the expansion process. On Wormhole and Blackhole, a write to `MopCfg[i]` while thread i's MOP Expander is expanding a `MOP` instruction, or has one queued before it, is therefore `UndefinedBehavior`: in practice the rest of that expansion, and the expansions of the queued `MOP` instructions, use the new instructions from wherever the write lands. [RISCV TTSync](../../WormholeB0/TensixTile/BabyRISCV/TTSync.md) can be used to wait for expansions to finish, and software is strongly encouraged to use it prior to writing new MOP Expander configuration.
 
 A `MOP` or `MOP_CFG` instruction as one of the instructions in `MopCfg` (so that the MOP Expander emits it) is `UnsupportedFunctionality` on Quasar.
 

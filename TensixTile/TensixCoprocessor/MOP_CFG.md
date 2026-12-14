@@ -18,7 +18,7 @@ TT_MOP_CFG(/* u24 */ MaskHi)
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_MOP_CFG.svg)
+![](../../Diagrams/Out/Bits32_MOP_CFG.svg)
 
 On Quasar, `MaskHi` is bits 23 through 0.
 
