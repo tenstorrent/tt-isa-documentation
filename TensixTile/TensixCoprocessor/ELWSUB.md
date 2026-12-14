@@ -14,6 +14,8 @@ When `Dst += SrcA - SrcB` is performed for integers, the computation is really `
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
+Quasar also has [`ELWSUBDI`](#elwsubdi), which is `ELWSUB` with the `SrcA`, `SrcB` and `Dst` row offsets in the instruction.
+
 ## Syntax
 
 ```c
@@ -54,7 +56,7 @@ On Quasar, `ELWSUB` waits as [`ELWADD`](ELWADD.md#functional-model) does, and on
 ```c
 if (TTArchitecture == Quasar) {
   QuasarElementwise(/* Mul */ false, /* Sub */ true, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow,
-                    BroadcastSrcBCol0, AddrMod, DstRow);
+                    BroadcastSrcBCol0, AddrMod, DstRow, 0, 0, false);
   return;
 }
 ```
@@ -64,3 +66,41 @@ On Wormhole and Blackhole, `ELWSUB`'s functional model is identical to [`ELWADD`
 * `float Result = SrcAValFP + SrcBValFP;` changes to `float Result = SrcAValFP - SrcBValFP;`
 
 The note on bit 2 of `DstRow` that follows `ELWADD`'s functional model applies to `ELWSUB` too.
+
+## ELWSUBDI
+
+`ELWSUBDI` is `ELWSUB` with the instruction's own row offsets: `SrcAAddr`, `SrcBAddr` and `DstRow` are each in units of four rows, and are added to the `SrcA`, `SrcB` and `Dst` rows that `ELWSUB` would use (where `ELWSUB` adds only its `DstRow`). Wormhole and Blackhole do not have this instruction.
+
+### Syntax
+
+```c
+TT_ELWSUBDI(((/* bool */ FlipSrcB) << 1) +
+           /* bool */ FlipSrcA,
+         ((/* bool */ AddDst) << 2) +
+         ((/* bool */ BroadcastSrcBRow) << 1) +
+           /* bool */ BroadcastSrcBCol0,
+           /* u4 */ SrcBAddr,
+           /* u4 */ SrcAAddr,
+           /* u3 */ AddrMod,
+           /* u8 */ DstRow)
+```
+
+### Encoding
+
+![](../../Diagrams/Out/Bits32_ELWSUBDI.svg)
+
+### Functional model
+
+`ELWSUBDI` waits at the Wait Gate as `ELWSUB` does, and once dispatched to the Matrix Unit (FPU) runs [`QuasarElementwise`](ELWADD.md#quasar) with its offsets:
+
+```c
+void ExecuteELWSUBDI(bool FlipSrcA, bool FlipSrcB, bool AddDst, bool BroadcastSrcBRow, bool BroadcastSrcBCol0,
+                     uint4_t SrcBAddr, uint4_t SrcAAddr, uint3_t AddrMod, uint8_t DstRow) {
+  QuasarElementwise(/* Mul */ false, /* Sub */ true, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow, BroadcastSrcBCol0,
+                    AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4, ((SrcAAddr >> 1) & 3) == 1);
+}
+```
+
+Each offset is added before the row is aligned, as `ELWSUB`'s `DstRow` is: `ELWSUBDI` uses aligned 8-row blocks of `SrcA`, `SrcB` and `Dst`, so an odd `SrcAAddr`, `SrcBAddr` or `DstRow` names rows the alignment drops, except that with `BroadcastSrcBRow` the `SrcB` row is used as it is.
+
+When `SrcAAddr` is 2, 3, 10 or 11, `ELWSUBDI` without `BroadcastSrcBRow` reads `SrcB` with the two 4-row halves of its aligned 8-row block swapped whenever the `Dst` row is even and bit 2 of it differs from bit 2 of the `SrcB` row: output row `i` of the block takes row `i ^ 4` of `SrcB`'s block (`SwapSrcBHalves` in `QuasarElementwise`). This is a hardware erratum: software that wants the plain result keeps the `SrcB` and `Dst` rows in the same 4-row half, or avoids those `SrcAAddr` values.

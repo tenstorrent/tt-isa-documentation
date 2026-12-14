@@ -827,6 +827,60 @@ local diagrams = {
       {24, 8, "0x21"},
     }
   end,
+  MVMULDI = function()
+    return Bits32{
+      {0, 8, "DstRow"},
+      {8, 3, "AddrMod", y = 1},
+      {11, 4, "SrcAAddr"},
+      {15, 4, "SrcBAddr"},
+      {19, 3, "Mode", y = 2},
+      {22, 1, "FlipSrcA", y = 2, edge = "right"},
+      {23, 1, "FlipSrcB", y = 1, edge = "right"},
+      {24, 8, "0x25"},
+    }
+  end,
+  ELWADDDI = function()
+    return Bits32{
+      {0, 8, "DstRow"},
+      {8, 3, "AddrMod", y = 1},
+      {11, 4, "SrcAAddr"},
+      {15, 4, "SrcBAddr"},
+      {19, 1, "BroadcastSrcBCol0", y = 2, edge = "left"},
+      {20, 1, "BroadcastSrcBRow", y = 3, edge = "left"},
+      {21, 1, "AddDst", y = 4},
+      {22, 1, "FlipSrcA", y = 2, edge = "right"},
+      {23, 1, "FlipSrcB", y = 1, edge = "right"},
+      {24, 8, "0x31"},
+    }
+  end,
+  ELWSUBDI = function()
+    return Bits32{
+      {0, 8, "DstRow"},
+      {8, 3, "AddrMod", y = 1},
+      {11, 4, "SrcAAddr"},
+      {15, 4, "SrcBAddr"},
+      {19, 1, "BroadcastSrcBCol0", y = 2, edge = "left"},
+      {20, 1, "BroadcastSrcBRow", y = 3, edge = "left"},
+      {21, 1, "AddDst", y = 4},
+      {22, 1, "FlipSrcA", y = 2, edge = "right"},
+      {23, 1, "FlipSrcB", y = 1, edge = "right"},
+      {24, 8, "0x32"},
+    }
+  end,
+  ELWMULDI = function()
+    return Bits32{
+      {0, 8, "DstRow"},
+      {8, 3, "AddrMod", y = 1},
+      {11, 4, "SrcAAddr"},
+      {15, 4, "SrcBAddr"},
+      {19, 1, "BroadcastSrcBCol0", y = 2, edge = "left"},
+      {20, 1, "BroadcastSrcBRow", y = 3, edge = "left"},
+      {21, 1, "AddDst", y = 4},
+      {22, 1, "FlipSrcA", y = 2, edge = "right"},
+      {23, 1, "FlipSrcB", y = 1, edge = "right"},
+      {24, 8, "0x3A"},
+    }
+  end,
   MVMUL = function()
     return Bits32{
       {0, 10, "DstRow"},

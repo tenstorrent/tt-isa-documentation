@@ -18,6 +18,8 @@ When `Dst += SrcA * SrcB` is performed for integers, the computation is really `
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
+Quasar also has [`ELWMULDI`](#elwmuldi), which is `ELWMUL` with the `SrcA`, `SrcB` and `Dst` row offsets in the instruction.
+
 ## Syntax
 
 ```c
@@ -71,7 +73,7 @@ Once dispatched to the Matrix Unit (FPU):
 ```c
 if (TTArchitecture == Quasar) {
   QuasarElementwise(/* Mul */ true, /* Sub */ false, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow,
-                    BroadcastSrcBCol0, AddrMod, DstRow);
+                    BroadcastSrcBCol0, AddrMod, DstRow, 0, 0, false);
   return;
 }
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
@@ -197,3 +199,41 @@ For floating-point computation, the functional model should be taken as a rough 
 On Blackhole, `DstRowValid` is indexed as described in [`Dst`](Dst.md): the valid bit of `Row` is `DstRowValid[UseDst32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`. This differs from the indices in the functional model only when `DEST_ACCESS_CFG_remap_addrs` or `DEST_ACCESS_CFG_swizzle_32b` is set, and it holds for every Matrix Unit instruction that reads or writes `Dst`.
 
 If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8, rows 0 through 3 of the aligned 8x16 block of `Dst` are read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero). This, and the model's leaving their `DstRowValid` bits as they were, is `NonContractualBehavior`: software should keep bit 2 of `DstRow` clear.
+
+## ELWMULDI
+
+`ELWMULDI` is `ELWMUL` with the instruction's own row offsets: `SrcAAddr`, `SrcBAddr` and `DstRow` are each in units of four rows, and are added to the `SrcA`, `SrcB` and `Dst` rows that `ELWMUL` would use (where `ELWMUL` adds only its `DstRow`). Wormhole and Blackhole do not have this instruction.
+
+### Syntax
+
+```c
+TT_ELWMULDI(((/* bool */ FlipSrcB) << 1) +
+           /* bool */ FlipSrcA,
+         ((/* bool */ AddDst) << 2) +
+         ((/* bool */ BroadcastSrcBRow) << 1) +
+           /* bool */ BroadcastSrcBCol0,
+           /* u4 */ SrcBAddr,
+           /* u4 */ SrcAAddr,
+           /* u3 */ AddrMod,
+           /* u8 */ DstRow)
+```
+
+### Encoding
+
+![](../../Diagrams/Out/Bits32_ELWMULDI.svg)
+
+### Functional model
+
+`ELWMULDI` waits at the Wait Gate as `ELWMUL` does, and once dispatched to the Matrix Unit (FPU) runs [`QuasarElementwise`](ELWADD.md#quasar) with its offsets:
+
+```c
+void ExecuteELWMULDI(bool FlipSrcA, bool FlipSrcB, bool AddDst, bool BroadcastSrcBRow, bool BroadcastSrcBCol0,
+                     uint4_t SrcBAddr, uint4_t SrcAAddr, uint3_t AddrMod, uint8_t DstRow) {
+  QuasarElementwise(/* Mul */ true, /* Sub */ false, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow, BroadcastSrcBCol0,
+                    AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4, ((SrcAAddr >> 1) & 3) == 1);
+}
+```
+
+Each offset is added before the row is aligned, as `ELWMUL`'s `DstRow` is: `ELWMULDI` uses aligned 8-row blocks of `SrcA`, `SrcB` and `Dst`, so an odd `SrcAAddr`, `SrcBAddr` or `DstRow` names rows the alignment drops, except that with `BroadcastSrcBRow` the `SrcB` row is used as it is.
+
+When `SrcAAddr` is 2, 3, 10 or 11, `ELWMULDI` without `BroadcastSrcBRow` reads `SrcB` with the two 4-row halves of its aligned 8-row block swapped whenever the `Dst` row is even and bit 2 of it differs from bit 2 of the `SrcB` row: output row `i` of the block takes row `i ^ 4` of `SrcB`'s block (`SwapSrcBHalves` in `QuasarElementwise`). This is a hardware erratum: software that wants the plain result keeps the `SrcB` and `Dst` rows in the same 4-row half, or avoids those `SrcAAddr` values.

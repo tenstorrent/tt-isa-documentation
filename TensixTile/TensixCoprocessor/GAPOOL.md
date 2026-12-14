@@ -48,5 +48,5 @@ On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 17 through 15, `FlipSrc
 On Quasar, `GAPOOL` waits as `MVMUL` does, and then runs `MVMUL`'s Quasar model with `Mode` 0:
 
 ```c
-QuasarMatrixMultiply(FlipSrcA, FlipSrcB, false, false, AddrMod, DstRow);
+QuasarMatrixMultiply(FlipSrcA, FlipSrcB, false, false, AddrMod, DstRow, 0, 0, false);
 ```

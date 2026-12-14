@@ -26,7 +26,7 @@ Software which wants a single well-defined result row should therefore read it f
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-On Quasar, `MVMUL` has no `BroadcastSrcBRow` but can compute one row, or take `SrcA` rows from sparsity metadata; see [Quasar](#quasar).
+On Quasar, `MVMUL` has no `BroadcastSrcBRow` but can compute one row, or take `SrcA` rows from sparsity metadata; see [Quasar](#quasar). Quasar also has [`MVMULDI`](#mvmuldi), which is `MVMUL` with the `SrcA`, `SrcB` and `Dst` row offsets in the instruction.
 
 ## Syntax
 
@@ -74,7 +74,7 @@ On Quasar, it also waits for the data-valid condition of the `Dst` bank it write
 Once dispatched to the Matrix Unit (FPU):
 ```c
 if (TTArchitecture == Quasar) {
-  QuasarMatrixMultiply(FlipSrcA, FlipSrcB, Mode & 1, (Mode & 3) == 2, AddrMod, DstRow);
+  QuasarMatrixMultiply(FlipSrcA, FlipSrcB, Mode & 1, (Mode & 3) == 2, AddrMod, DstRow, 0, 0, false);
   return;
 }
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
@@ -253,6 +253,47 @@ On Blackhole, `DstRowValid` is indexed as described in [`Dst`](Dst.md): the vali
 
 If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8 (and `BroadcastSrcBRow` is not used), rows 0 through 3 of the aligned 8x16 block of `Dst` are read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero). This, and the model's leaving their `DstRowValid` bits as they were, is `NonContractualBehavior`: software should keep bit 2 of `DstRow` clear.
 
+## MVMULDI
+
+`MVMULDI` is `MVMUL` with the instruction's own row offsets: `SrcAAddr`, `SrcBAddr` and `DstRow` are each in units of four rows, and are added to the `SrcA`, `SrcB` and `Dst` rows that `MVMUL` would use (where `MVMUL` adds only its `DstRow`). `Mode` is `MVMUL`'s Quasar `Mode`: 0 computes eight rows, 1 and 3 one row, and 2 is sparse. Wormhole and Blackhole do not have this instruction.
+
+### Syntax
+
+```c
+TT_MVMULDI(((/* bool */ FlipSrcB) << 1) +
+             /* bool */ FlipSrcA,
+             /* u3 */ Mode,
+             /* u4 */ SrcBAddr,
+             /* u4 */ SrcAAddr,
+             /* u3 */ AddrMod,
+             /* u8 */ DstRow)
+```
+
+### Encoding
+
+![](../../Diagrams/Out/Bits32_MVMULDI.svg)
+
+Setting bit 2 of `Mode` is `UnsupportedFunctionality`.
+
+### Functional model
+
+`MVMULDI` waits at the Wait Gate as `MVMUL` does, and once dispatched to the Matrix Unit (FPU) runs `MVMUL`'s Quasar model with its offsets:
+
+```c
+void ExecuteMVMULDI(bool FlipSrcA, bool FlipSrcB, uint3_t Mode, uint4_t SrcBAddr, uint4_t SrcAAddr, uint3_t AddrMod,
+                    uint8_t DstRow) {
+  if (Mode & 4) {
+    UnsupportedFunctionality();
+  }
+  QuasarMatrixMultiply(FlipSrcA, FlipSrcB, Mode & 1, (Mode & 3) == 2, AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4,
+                       ((SrcAAddr >> 1) & 3) == 1);
+}
+```
+
+Each offset is added before the row is aligned, as `MVMUL`'s `DstRow` is: the eight-row forms use aligned 8-row blocks of `SrcB` and `Dst`, and every form reads `SrcA` in aligned 16-row blocks, so the low bits of the sums are dropped there; `Mode` 1 or 3 uses the `SrcB` row and the `Dst` row as they are.
+
+When `SrcAAddr` is 2, 3, 10 or 11, the eight-row forms read `SrcB` with the two 4-row halves of its aligned 8-row block swapped whenever the `Dst` row is even and bit 2 of it differs from bit 2 of the `SrcB` row: output row `i` of the block takes row `i ^ 4` of `SrcB`'s block (`SwapSrcBHalves` in `QuasarMatrixMultiply`). This is a hardware erratum: software that wants the plain product keeps the `SrcB` and `Dst` rows in the same 4-row half, or avoids those `SrcAAddr` values.
+
 ## Quasar
 
 On Quasar, `MVMUL` and [`GAPOOL`](GAPOOL.md) share one model, `QuasarMatrixMultiply`, which each instruction's functional model calls. Output `(i, j)` of an aligned 8x16 block of `Dst` is its old value plus the sum over `k` of datum `k` of row `i` of an aligned 8x16 block of `SrcB` times datum `j` of row `k` of an aligned 16x16 block of `SrcA`, computed with the Matrix Unit's exact arithmetic ([`QuasarMatrixDatum`](MatrixUnitArithmetic.md#quasar)): lane r0 takes products 0 through 7 and lane r1 products 8 through 15. `Mode` 1 or 3 (`OneRow`) computes the row `DstRow` addresses and its pair row (`DstRow ^ 1`), both from the one `SrcB` row the instruction addresses, unaligned; the pair row keeps its valid bit. `Mode` 2 (`Sparse`) takes each product's 16-row block of `SrcA` from `SrcB`'s sparsity metadata instead. With MXFP4_2x formats, each `Src` cell holds two halves: lane r0 multiplies the lower halves of all 16 pairs and lane r1 the upper halves, each lane also summing eight more pairs of halves.
@@ -297,7 +338,8 @@ QuasarFp4Half QuasarSrcBHalf(uint20_t x, bool Zero, bool UpperZero, bool Upper, 
   return h;
 }
 
-void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse, uint3_t AddrMod, uint11_t DstRow) {
+void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse, uint3_t AddrMod, uint11_t DstRow,
+                          uint7_t SrcAOffset, uint7_t SrcBOffset, bool SwapSrcBHalves) {
   if (TTArchitecture != Quasar) {
     return; // Wormhole and Blackhole: the functional model above
   }
@@ -370,15 +412,17 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
     UndefinedBehavior(); // Not a Dst32b row
   }
   uint1_t Bank = UseDst32b ? (Row >> 8) & 1 : Row >> 9;
-  uint6_t SrcARow = RWCs[CurrentThread].SrcA & 0x30;
-  uint6_t SrcBRow = RWCs[CurrentThread].SrcB & 0x3f;
+  uint6_t SrcARow = (SrcAOffset + RWCs[CurrentThread].SrcA) & 0x30;
+  uint6_t SrcBRow = (SrcBOffset + RWCs[CurrentThread].SrcB) & 0x3f;
+  // With SwapSrcBHalves, an even Dst row whose bit 2 differs from SrcBRow's reads SrcB's 4-row halves swapped.
+  bool SwapHalves = SwapSrcBHalves && !(Row & 1) && ((SrcBRow ^ Row) & 4);
 
   // Compute each datum from its old value: a Dst row that DstRowValid marks undefined reads as zero
   // unless Zero_Flag_disabled_dst is set. Each row is read whole before any of it is written.
   for (unsigned i = 0; i < 8; ++i) {
     uint10_t R = (Row & 0x3f8) + i;
     if (!OneRow || (R >> 1) == (Row >> 1)) {
-      uint6_t BRow = OneRow ? SrcBRow : (SrcBRow & 0x38) + i;
+      uint6_t BRow = OneRow ? SrcBRow : (SrcBRow & 0x38) + (SwapHalves ? i ^ 4 : i);
       for (unsigned j = 0; j < 16; ++j) {
         QuasarPair p[16];
         QuasarFp4Pair q[16];
