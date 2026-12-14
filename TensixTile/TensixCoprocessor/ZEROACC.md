@@ -112,15 +112,14 @@ if (TTArchitecture == Quasar) {
 if (TTArchitecture == Blackhole && Mode >= 4) {
   UndefinedBehavior();
 }
+// Revert marks the rows as defined instead of undefined, so they again read as what they hold
+// (UnpredictableValue if never written since reset). Revert has no other effect.
+bool Valid = Revert;
 if (Revert) {
   if (TTArchitecture == Blackhole && Mode == ZEROACC_MODE_16_ROWS && UseDst32b && !Config.DEST_ACCESS_CFG_zeroacc_absolute_tile_mode) {
-    // In the below, the assignments of DstRowValid set it to true instead of to false, so those rows
-    // again read as what they hold (UnpredictableValue if never written since reset). Revert has no
-    // other effect.
+    // Software's use of Revert (see above).
   } else if (TTArchitecture == Blackhole) {
-    NonContractualBehavior();
-    // Current silicon behavior (not architecturally guaranteed): as above, the assignments of
-    // DstRowValid set it to true instead of to false, and Revert has no other effect.
+    NonContractualBehavior(); // Current silicon behavior as modeled (not architecturally guaranteed)
   } else {
     UndefinedBehavior();
   }
@@ -134,15 +133,15 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
   if (TTArchitecture == Blackhole) {
     // Blackhole consults UseDst32b rather than the accumulation data format
     if (UseDst32b) {
-      DstRowValid[Adj32NoSwizzle(Row)] = false;
+      DstRowValid[Adj32NoSwizzle(Row)] = Valid;
     } else {
-      DstRowValid[Adj16(Row)] = false;
+      DstRowValid[Adj16(Row)] = Valid;
     }
   } else {
     // Wormhole: the accumulation data format picks the row, as for a write
     bool Is32b = ConfigState.ALU_ACC_CTRL_Fp32_enabled || ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
     uint10_t WriteRow = Is32b ? Adj32(Row) : Row;
-    DstRowValid[WriteRow] = false;
+    DstRowValid[WriteRow] = Valid;
     uint10_t OtherRow = UseDst32b ? Adj32(Row) : Row;
     if ((WriteRow ^ OtherRow) & 0x300) {
       // Wormhole erratum: when the row as UseDst32b places it is in a different quarter of Dst (256
@@ -150,7 +149,7 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
       // clear, Row == 132 also clears the valid bit of row 132, i.e. of Dst32b[68] (as
       // Adj32(68) == 132); with UseDst32b set and both enables clear, Row == 132 also clears the
       // valid bit of row Adj32(132) == 260. Rows below 128 are unaffected.
-      DstRowValid[OtherRow] = false;
+      DstRowValid[OtherRow] = Valid;
     }
   }
 } else {
@@ -166,9 +165,9 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
     }
     for (unsigned i = 0; i < 16; i++) {
       if (UseDst32b) {
-        DstRowValid[Adj32NoSwizzle(Face*16 + i)] = false;
+        DstRowValid[Adj32NoSwizzle(Face*16 + i)] = Valid;
       } else {
-        DstRowValid[Adj16(Face*16 + i)] = false;
+        DstRowValid[Adj16(Face*16 + i)] = Valid;
       }
     }
   } else if (Mode == ZEROACC_MODE_16_ROWS) {
@@ -178,14 +177,14 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
     }
     if (UseDst32b) {
       if (Imm10 < 32) {
-        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10*32 + (i & 8)*2 + (i & 7)] = false;
+        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10*32 + (i & 8)*2 + (i & 7)] = Valid;
       } else {
         NonContractualBehavior();
         // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
       }
     } else {
       if (Imm10 < 64) {
-        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10*16 + i] = false;
+        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10*16 + i] = Valid;
       } else {
         NonContractualBehavior();
         // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
@@ -194,13 +193,13 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
   } else if (Mode == ZEROACC_MODE_HALF_OF_DST) {
     if (Imm10 & 1) {
       // High half
-      for (unsigned i = 512; i < 1024; i++) DstRowValid[i] = false;
+      for (unsigned i = 512; i < 1024; i++) DstRowValid[i] = Valid;
     } else {
       // Low half
-      for (unsigned i = 0; i < 512; i++) DstRowValid[i] = false;
+      for (unsigned i = 0; i < 512; i++) DstRowValid[i] = Valid;
     }
   } else /* Mode == ZEROACC_MODE_ALL_OF_DST */ {
-    for (unsigned i = 0; i < 1024; i++) DstRowValid[i] = false;
+    for (unsigned i = 0; i < 1024; i++) DstRowValid[i] = Valid;
   }
 }
 
