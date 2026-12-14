@@ -58,7 +58,7 @@ Each NIU has four request initiators, starting at addresses `NIU_BASE + i * NOC_
 |[`NOC_AT_LEN_BE`](#noc_at_len_be)|`0xFFB2_0020`|Depending on the request type, either contains [the atomic opcode and operands](Atomics.md), or the length (in bytes) of a read or write, or a byte-enable mask for short writes|
 |`NOC_AT_LEN_BE_1`|`0xFFB2_0024`|High 32 bits of `NOC_AT_LEN_BE`, to form either a 64-bit length or a 64-bit byte-enable mask|
 |`NOC_AT_DATA`|`0xFFB2_0028`|For inline writes, and most types of atomics, contains the 32 bits of immediate data|
-|`NOC_BRCST_EXCLUDE`|`0xFFB2_002C`|For broadcast requests, additional configuration allowing for non-rectangular broadcasts (24 bits: the high 8 bits are not stored and always read as zero)|
+|[`NOC_BRCST_EXCLUDE`](#noc_brcst_exclude)|`0xFFB2_002C`|For broadcast requests, additional configuration allowing for non-rectangular broadcasts (24 bits: the high 8 bits are not stored and always read as zero)|
 |`NOC_SEC_CTRL`|`0xFFB2_0034`|Security field sent with each request (32 bits, zero after reset): bits 31:4 are sent as written, but bits 3:0 are not; in their place, every request from the NIU carries the NIU's own level, `SEC_FENCE_MASTER_LEVEL` (see [NIU security fence](#niu-security-fence))|
 |[`NOC_CMD_CTRL`](#noc_cmd_ctrl)|`0xFFB2_0040`|Writing `1` to the low bit indicates that software wishes to initiate a request using the fields of this initiator; hardware will transition the bit back to `0` once the request has been initiated|
 
@@ -145,6 +145,28 @@ The meaning of `NOC_AT_LEN_BE` differs depending on the request type:
 |Write request with `NOC_CMD_WR_INLINE=true`|When `NOC_TARG_ADDR` is an L1 address: due to a hardware bug in Blackhole, write requests with `NOC_CMD_WR_INLINE=true` to L1 addresses are not safe and should be avoided (they can stop the receiving NIU; see `NOC_CMD_WR_INLINE` above)<br/>When `NOC_TARG_ADDR` is an MMIO address (†): `NOC_AT_LEN_BE` is ignored; a 32-bit store of `NOC_AT_DATA` to `NOC_TARG_ADDR` will be performed|
 
 > (†) A handful of MMIO addresses within the NoC Overlay address range are special: they sit within the address range normally used for MMIO, and are wired to MMIO logic rather than to plain SRAM, but up to 64 bytes can be written to them at once, and rules similar to those of L1 writes are used to determine the length of the write.
+
+### `NOC_BRCST_EXCLUDE`
+
+For broadcast requests, this field removes tiles from the broadcast rectangle: a strided pattern along either axis, a quadrant of the rectangle, or any combination. A tile that any of them excludes doesn't receive the broadcast (it neither writes the data nor acknowledges), and the broadcast completes without it. The field applies to the initiating tile's own copy (`NOC_CMD_BRCST_SRC_INCLUDE`) too. Coordinates are the NoC's own, as for the rectangle.
+
+|First&nbsp;bit|#&nbsp;Bits|Contents|
+|--:|--:|---|
+|0|2|X keep (strided exclusion along X)|
+|2|2|X skip|
+|4|2|Y keep (strided exclusion along Y)|
+|6|2|Y skip|
+|8|6|Quadrant exclusion's X coordinate|
+|14|6|Quadrant exclusion's Y coordinate|
+|20|1|Quadrant exclusion's X direction|
+|21|1|Quadrant exclusion's Y direction|
+|22|1|Quadrant exclusion enable|
+|23|1|Lets routers skip forwarding the broadcast along a row or column whose tiles the quadrant exclusion all excludes; it changes no recipient|
+|24|8|Reserved (not stored: these bits always read as zero)|
+
+**Strided exclusion:** when an axis's keep and skip are both non-zero, coordinates along that axis are counted from the rectangle's start coordinate on that axis (`StartX` or `StartY`, count 0) upwards, and the first keep of them receive, the next skip don't, then the next keep receive, and so on; a tile is excluded if its X or its Y is skipped. The count is the distance from the start coordinate modulo 64, not modulo the NoC's size, so in a span that wraps past the NoC's last coordinate (`StartX > EndX` or `StartY > EndY`) the pattern does not restart at coordinate 0 as it would around a ring: e.g. with `StartY = 10` on Blackhole's 12 rows, row 0 is counted as 54, not 2. For example, a broadcast to the rectangle from (1, 2) to (7, 2) with X keep 1 and X skip 1 reaches x = 1, 3, 5 and 7, and with X keep 2 and X skip 1, x = 1, 2, 4, 5 and 7.
+
+**Quadrant exclusion:** when bit 22 is set, a tile is excluded if both its X and its Y are in the exclusion's ranges. With the X direction set, the X range runs from the exclusion's X coordinate up to `EndX`, and with it clear, from `StartX` up to the exclusion's X coordinate, each wrapping past the NoC's last coordinate where the end is below the start; the same for Y. For example, a broadcast to the rectangle from (1, 2) to (6, 7) with the exclusion's coordinates (4, 5) and both directions set leaves out the corner from (4, 5) to (6, 7), nine tiles, and reaches the other 27.
 
 ### `NOC_PACKET_TAG`
 
