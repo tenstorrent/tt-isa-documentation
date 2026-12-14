@@ -1,6 +1,8 @@
 # ADCs
 
-Packer and unpacker instructions assume the presence of the following global variable:
+Quasar has no ADCs; its packers and unpackers use the [address counters](#quasars-address-counters) at the end of this page instead.
+
+On Wormhole and Blackhole, packer and unpacker instructions assume the presence of the following global variable:
 
 ```c
 struct {
@@ -46,3 +48,31 @@ On both Wormhole and Blackhole, an ADC instruction with a non-zero `ThreadOverri
 An instruction, an override included, is offered on every cycle from when it passes its thread's [Wait Gate](../../../TensixTile/TensixCoprocessor/WaitGate.md) until its backend execution unit accepts it, not just on the cycle it's issued. A thread offers its instructions one at a time, in order, so an override meets whichever of the named thread's instructions is waiting to be accepted in that cycle; which one that is, and for how many cycles it waits, depends on how busy the execution units are, and differs between Wormhole and Blackhole.
 
 So software which overrides thread X's ADCs must make sure that, whenever an override naming X might be offered (on any cycle from when it passes its own thread's Wait Gate until it is accepted), thread X has no instruction from 0x40 to 0x68 between its Wait Gate and its execution unit (X's own ADC instructions and `SETDMAREG` included), and that no two threads can override X's ADCs in the same cycle. Thread X's Matrix Unit (FPU), Vector Unit (SFPU), sync and configuration instructions (opcodes outside that range) don't interfere.
+
+## Quasar's address counters
+
+On Quasar, each of the five packer and unpacker engines has one set of tile, face and row counters, shared by all threads:
+
+```c
+struct {
+  struct {
+    uint18_t Tile = 0;
+    uint18_t Face = 0;
+    uint11_t Row = 0;
+  } Src, Dst;
+} AddressCounters[TTArchitecture == Quasar ? 5 : 0]; // 0, 1, 2: unpackers 0, 1, 2; 3, 4: packers 0, 1
+```
+
+`Src` is the side an engine reads and `Dst` the side it writes: for an unpacker, `Src` is L1 and `Dst` is its register file (`SrcA` for unpacker 0, or `Dst` when it unpacks there; `SrcB` for unpacker 1; `SrcS` for unpacker 2); for a packer, `Src` is `Dst` (packer 0) or `SrcS` (packer 1) and `Dst` is L1. An unpack or pack forms its addresses from its engine's counters, adding the instruction's own tile, face and row indices, and the instruction forms with an increment step the counters afterwards.
+
+Four instructions set and step the counters: `SET_SRC_TILE_FACE_ROW_IDX` and `SET_DST_TILE_FACE_ROW_IDX` set them, and `INC_SRC_TILE_FACE_ROW_IDX` and `INC_DST_TILE_FACE_ROW_IDX` add to them. Each names a set of engines with its `EngineSel` field:
+
+|`EngineSel`|Engines|
+|---|---|
+|0, 1, 2|Unpacker 0, 1 or 2|
+|3, 4|Packer 0 or 1|
+|5|All three unpackers|
+|6|Both packers|
+|7|All five engines|
+
+Within one thread, these instructions take effect in program order with the thread's unpacks and packs: an instruction for an engine waits until the engine has taken its counters for every earlier unpack or pack of that thread. There is no such ordering between threads, so software must not let two threads use one engine at the same time.
