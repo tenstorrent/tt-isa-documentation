@@ -6,8 +6,6 @@ On Quasar, one, four or eight rows can be moved, and the data is converted by th
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

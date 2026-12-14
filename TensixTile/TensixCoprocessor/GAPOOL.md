@@ -4,7 +4,7 @@
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar, where `GAPOOL` is `MVMUL` with `Mode` 0: eight rows of `Dst` and `SrcB`, not four.
+On Quasar, `GAPOOL` is `MVMUL` with `Mode` 0: eight rows of `Dst` and `SrcB`, not four.
 
 ## Syntax
 

@@ -10,8 +10,6 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), round sub-unit
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

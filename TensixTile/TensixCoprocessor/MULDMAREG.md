@@ -6,7 +6,7 @@ The `RightImm6` variant is `NonContractualBehavior` on Wormhole and Blackhole; i
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
-This document also describes Quasar. On Quasar, this instruction is called `MULGPR`.
+On Quasar, this instruction is called `MULGPR`.
 
 ## Syntax
 

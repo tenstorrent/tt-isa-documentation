@@ -6,8 +6,6 @@ On Wormhole and Blackhole, a `BlockMask` or `ConditionMask` of zero is `NonContr
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
-This document also describes Quasar.
-
 > [!TIP]
 > Blackhole renumbers the condition mask bits slightly as compared to Wormhole, and Quasar selects up to three conditions by index instead of by mask. Software is encouraged to use architecture-specific defines to abstract away the differences.
 

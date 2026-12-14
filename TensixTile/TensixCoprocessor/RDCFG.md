@@ -4,7 +4,7 @@
 
 **Backend execution unit:** [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md)
 
-This document also describes Quasar. On Quasar, there is a single configuration state, so `RDCFG` always reads `Config[0]`.
+On Quasar, there is a single configuration state, so `RDCFG` always reads `Config[0]`.
 
 ## Syntax
 

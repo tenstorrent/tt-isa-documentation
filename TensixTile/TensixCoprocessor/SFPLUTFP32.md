@@ -50,8 +50,6 @@ On Wormhole and Blackhole, only `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, with or wi
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

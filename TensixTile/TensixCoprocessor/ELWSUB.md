@@ -14,8 +14,6 @@ When `Dst += SrcA - SrcB` is performed for integers, the computation is really `
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

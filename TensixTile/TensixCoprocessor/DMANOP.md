@@ -4,7 +4,7 @@
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
-This document also describes Quasar. Its cycle counts describe Wormhole and Blackhole.
+The cycle counts below describe Wormhole and Blackhole.
 
 ## Syntax
 

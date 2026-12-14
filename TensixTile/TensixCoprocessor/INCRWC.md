@@ -4,8 +4,6 @@
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md). On Quasar, `INCRWC` executes as the thread issues it, in program order with the thread's Matrix Unit (FPU) and Vector Unit (SFPU) instructions.
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

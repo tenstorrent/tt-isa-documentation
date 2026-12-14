@@ -6,8 +6,6 @@ A 32-bit immediate can be written to all lanes of an `LReg` by using two `SFPLOA
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), load sub-unit
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

@@ -4,7 +4,7 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
-This document also describes Quasar. On Quasar, `Mod1` can also take `VD`'s value from `LReg[LReg[7] & 15]`, and negating `VD` is a reserved modifier.
+On Quasar, `Mod1` can also take `VD`'s value from `LReg[LReg[7] & 15]`, and negating `VD` is a reserved modifier.
 
 ## Syntax
 

@@ -14,8 +14,6 @@ This flavour of `SFPSTOCHRND` is intended to be used prior to an [`SFPSTORE`](..
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), round sub-unit
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

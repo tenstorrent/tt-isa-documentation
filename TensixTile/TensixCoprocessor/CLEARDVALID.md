@@ -8,7 +8,7 @@ See also [`SETDVALID`](../../WormholeB0/TensixTile/TensixCoprocessor/SETDVALID.m
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar. On Quasar, `CLEARDVALID` can also act on `Dst`'s data-valid bits and bank pointers (see [`Dst`](Dst.md)), and on `SrcS`, which is not described here.
+On Quasar, `CLEARDVALID` can also act on `Dst`'s data-valid bits and bank pointers (see [`Dst`](Dst.md)), and on `SrcS`, which is not described here.
 
 ## Syntax
 

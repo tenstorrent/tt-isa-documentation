@@ -6,7 +6,7 @@ On Wormhole and Blackhole, this instruction is `NonContractualBehavior`; it has 
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
-This document also describes Quasar. On Quasar, this instruction is called `CMPGPR`.
+On Quasar, this instruction is called `CMPGPR`.
 
 ## Syntax
 

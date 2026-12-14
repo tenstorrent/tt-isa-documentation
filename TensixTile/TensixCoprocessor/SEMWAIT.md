@@ -4,8 +4,6 @@
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

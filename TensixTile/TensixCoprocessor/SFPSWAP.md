@@ -7,8 +7,6 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

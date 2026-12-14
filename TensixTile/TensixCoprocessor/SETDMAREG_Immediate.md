@@ -4,7 +4,7 @@
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
-This document also describes Quasar. On Quasar, this instruction is called `SETGPR`.
+On Quasar, this instruction is called `SETGPR`.
 
 ## Syntax
 

@@ -4,8 +4,6 @@
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

@@ -25,8 +25,6 @@ The result is a 32-bit sign-magnitude integer, though if the absolute value was 
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), round sub-unit
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

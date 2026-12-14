@@ -2,7 +2,7 @@
 
 The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-point values or 32-bit integers in [`LReg`](LReg.md). It can be considered as a general-purpose SIMD engine, consisting of 32 lanes of 32 bits.
 
-This document also describes Quasar, except for the instruction table, which does not yet cover Quasar's instruction set; the instruction pages that describe Quasar say so.
+The instruction table does not yet cover Quasar's instruction set.
 
 > [!TIP]
 > Compared to Wormhole, the Vector Unit (SFPU) in Blackhole gains new `SFPARECIP`, `SFPGT`, `SFPLE`, `SFPMUL24` instructions, new modes of the existing `SFPCAST`, `SFPPUSHC`, and `SFPSTOCHRND` instructions, small enhancements to the existing `SFPAND`, `SFPMAD`, `SFPOR`, and `SFPSHFT` instructions, small changes to the existing `SFPLOAD` and `SFPSTORE` instructions, and bugfixes to the existing `SFPPOPC` and `SFPSHFT2` instructions. It also clocks at 1.35 GHz rather than 1 GHz.
@@ -177,7 +177,7 @@ The `FlagStack` is used by the [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md
 
 ## LUT coefficients
 
-This section describes Quasar.
+Only Quasar has these coefficients.
 
 ```c
 uint32_t LutCoefficients[32][2] = {0}; // Quasar only

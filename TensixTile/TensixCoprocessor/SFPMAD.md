@@ -4,7 +4,7 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
-This document also describes Quasar. Quasar computes as Blackhole does, except that a product whose exponent overflows, added to an infinity of the opposite sign, gives NaN.
+Quasar computes as Blackhole does, except that a product whose exponent overflows, added to an infinity of the opposite sign, gives NaN.
 
 > [!TIP]
 > Compared to Wormhole, some of the major upgrades to `SFPMAD` in Blackhole are: `SFPMAD_MOD1_NEGATE_VA` and `SFPMAD_MOD1_NEGATE_VC` modifiers, improved edge-case handling of NaNs and of negative zero, and automatic instruction scheduling.

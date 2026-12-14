@@ -4,8 +4,6 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
-This document also describes Quasar.
-
 > [!TIP]
 > Compared to Wormhole, the major upgrade to `SFPOR` in Blackhole is the `SFPOR_MOD1_USE_VB` modifier.
 

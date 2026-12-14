@@ -31,8 +31,6 @@ On Wormhole, there is also _partial_ support for `argmax` (Blackhole ignores `Ar
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

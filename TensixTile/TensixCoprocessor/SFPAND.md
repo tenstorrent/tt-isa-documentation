@@ -4,8 +4,6 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
-This document also describes Quasar.
-
 > [!TIP]
 > Compared to Wormhole, the major upgrade to `SFPAND` in Blackhole is the `SFPAND_MOD1_USE_VB` modifier.
 

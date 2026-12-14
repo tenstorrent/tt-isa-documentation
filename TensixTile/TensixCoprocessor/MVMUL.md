@@ -26,7 +26,7 @@ Software which wants a single well-defined result row should therefore read it f
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar, whose `MVMUL` has no `BroadcastSrcBRow` but can compute one row, or take `SrcA` rows from sparsity metadata; see [Quasar](#quasar).
+On Quasar, `MVMUL` has no `BroadcastSrcBRow` but can compute one row, or take `SrcA` rows from sparsity metadata; see [Quasar](#quasar).
 
 ## Syntax
 

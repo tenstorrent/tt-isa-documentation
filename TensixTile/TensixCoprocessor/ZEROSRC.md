@@ -8,8 +8,6 @@ On Quasar, every form is supported, both `SrcA` and `SrcB` can be set to negativ
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

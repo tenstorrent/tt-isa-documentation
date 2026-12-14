@@ -6,8 +6,6 @@ On Quasar, one, four or eight rows can be moved, one row can be broadcast to fou
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

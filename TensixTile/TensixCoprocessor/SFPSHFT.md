@@ -4,8 +4,6 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
-This document also describes Quasar.
-
 > [!TIP]
 > Compared to Wormhole, the major upgrades to `SFPSHFT` in Blackhole are the `SFPSHFT_MOD1_ARITHMETIC` and `SFPSHFT_MOD1_ARG_IMM_USE_VC` modifiers.
 

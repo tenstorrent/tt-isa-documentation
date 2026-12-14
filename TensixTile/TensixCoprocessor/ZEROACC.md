@@ -11,7 +11,7 @@
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-This document also describes Quasar's syntax, encoding and functional model; the notes above on how each unit reads undefined rows describe Wormhole and Blackhole (for Quasar's Matrix Unit, see [`Dst`](Dst.md)). On Quasar, `ZEROACC` can also mark rows as defined (`Revert`), and its rows are in the Matrix Unit's `Dst` bank.
+The notes above on how each unit reads undefined rows describe Wormhole and Blackhole (for Quasar's Matrix Unit, see [`Dst`](Dst.md)). On Quasar, `ZEROACC` can also mark rows as defined (`Revert`), and its rows are in the Matrix Unit's `Dst` bank.
 
 ## Syntax
 

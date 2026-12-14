@@ -1,7 +1,5 @@
 # `LReg`
 
-This document also describes Quasar.
-
 Vector Unit (SFPU) instructions assume the presence of the following global variable:
 
 ```c

@@ -16,8 +16,6 @@ On Wormhole and Blackhole, only `Mod0` equal to `SFPLUT_MOD0_SGN_RETAIN`, with `
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
-This document also describes Quasar.
-
 ## Syntax
 
 ```c

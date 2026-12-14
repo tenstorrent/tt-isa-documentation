@@ -1,7 +1,5 @@
 # RWCs
 
-This document also describes Quasar.
-
 Matrix Unit (FPU) and Vector Unit (SFPU) instructions assume the presence of the following global variable:
 
 ```c
