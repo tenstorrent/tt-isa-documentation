@@ -45,11 +45,8 @@ if (Index == 1 || Index > (TTArchitecture == Blackhole ? 4 : 7)) {
 // are also trying to either acquire or release the mutex in question.
 if (maybe) wait;
 if (maybe) wait;
-```
 
-On Wormhole and Blackhole, once the wait is complete, if the current thread already holds the mutex, it proceeds to release it:
-
-```c
+// Once the wait is complete, if the current thread holds the mutex, it releases it.
 if (Mutex[Index].HeldBy == CurrentThread) {
   // Hand the mutex straight to a thread whose ATGETM is waiting for it,
   // trying the other threads in round-robin order.

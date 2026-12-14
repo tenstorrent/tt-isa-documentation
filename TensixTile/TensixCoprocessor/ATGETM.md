@@ -58,11 +58,8 @@ if (Mutex[Index].HeldBy == CurrentThread) {
     wait;
   }
 }
-```
-
-On Wormhole and Blackhole, once the wait is complete, if the current thread already holds the mutex, or is the only thread trying to acquire the mutex, it proceeds to acquire it:
-
-```c
+// Once the wait is complete, the current thread already holds the mutex, or is the only thread
+// trying to acquire it, and proceeds to acquire it.
 Mutex[Index].HeldBy = CurrentThread;
 ```
 
