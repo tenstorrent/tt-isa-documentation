@@ -21,7 +21,7 @@ The "baby" RISCV cores implement 32-bit RISCV with some extensions:
   * Floating-point instructions never set any of the exception flags in `fcsr`: the flags read back as whatever software last wrote to `fcsr` (zero after reset), whether or not an instruction was inexact, overflowed, or was invalid
   * `fdiv.s` and `fsqrt.s` are not implemented: executing either never completes, and the core hangs
   * `fadd.s` / `fsub.s` / `fmul.s` _are_ implemented, but treat denormal inputs as zero, and flush denormals to zero on output
-  * `fmadd.s` / `fmsub.s` / `fnmsub.s` / `fnmadd.s` _will execute_, but treat denormal inputs as zero, and flush denormals to zero on output, [and have semantics somewhere between separate multiply/add and fused multiply/add](../../../Miscellaneous/FMA/README.md) (i.e. even aside from denormals, they do _not_ conform to the IEEE754 definition of fused multiply/add)
+  * `fmadd.s` / `fmsub.s` / `fnmsub.s` / `fnmadd.s` _will execute_, but treat denormal inputs as zero, and flush denormals to zero on output, [and have semantics somewhere between separate multiply/add and fused multiply/add](../../../TensixTile/TensixCoprocessor/VectorUnitMAD.md) (i.e. even aside from denormals, they do _not_ conform to the IEEE754 definition of fused multiply/add)
 * Some, but not all, of "Zfh" Extension for Half-Precision Floating-Point, Version 1.0:
   * Same caveats as for `F` Extension above (for `.h` instructions as for `.s` instructions)
   * Also a custom CSR bit for switching these instructions to operate on BF16 values rather than FP16 values
@@ -34,7 +34,7 @@ The "baby" RISCV cores implement 32-bit RISCV with some extensions:
   * `vsetvli`, `vsetivli` and `vsetvl` with an SEW and LMUL for which the standard would set `vill` (SEW 64, an LMUL of `0b100`, or SEW 32 with an LMUL of 1/8) leave `vl` and `rd` holding `UnpredictableValue`; otherwise they set `vl` and `rd` to the smaller of AVL and VLMAX, with VLMAX computed for 16-byte vector registers
   * `vdiv` / `vdivu` / `vrem` / `vremu` are not implemented (i.e. no integer division / remainder)
   * `vfdiv` / `vfrdiv` / `vfsqrt` / `vfrsqrt7` / `vfrec7` are not implemented (i.e. no floating-point division / square root / reciprocal)
-  * Floating-point vector instructions have the same caveats as their scalar equivalents regarding rounding, denormals, and [FMA semantics](../../../Miscellaneous/FMA/README.md).
+  * Floating-point vector instructions have the same caveats as their scalar equivalents regarding rounding, denormals, and [FMA semantics](../../../TensixTile/TensixCoprocessor/VectorUnitMAD.md).
 
 ## Base Instruction Set
 

@@ -35,10 +35,7 @@ lanewise {
       uint32_t c = LReg[VC].u32;
       if (Mod1 & SFPMAD_MOD1_NEGATE_VA) a ^= 0x80000000; // Never set on Wormhole
       if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c ^= 0x80000000; // Never set on Wormhole
-      uint32_t d = TTArchitecture == Wormhole ? fma_model_wh(a, b, c) : fma_model_bh(a, b, c); // compute a * b + c
-      if (TTArchitecture == Quasar && ProductOverflowMeetsOppositeInfinity(a, b, c)) {
-        d = 0x7fc00000;
-      }
+      uint32_t d = MAD(a, b, c, false); // compute a * b + c
       unsigned vd;
       if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) && VD != 16) {
         vd = LReg[7].u32 & 15;
@@ -60,15 +57,9 @@ Supporting definitions:
 #define SFPMAD_MOD1_NEGATE_VC 2 // Blackhole only
 #define SFPMAD_MOD1_INDIRECT_VA 4
 #define SFPMAD_MOD1_INDIRECT_VD 8
-
-// Whether a and b are finite with ExpA + ExpB - 127 >= 255, and c is an infinity of the sign opposite to a * b's
-bool ProductOverflowMeetsOppositeInfinity(uint32_t a, uint32_t b, uint32_t c) {
-  uint32_t ExpA = (a >> 23) & 0xff;
-  uint32_t ExpB = (b >> 23) & 0xff;
-  bool Finite = ExpA != 0xff && ExpB != 0xff;
-  return Finite && ExpA + ExpB >= 382 && (c & 0x7fffffff) == 0x7f800000 && ((a ^ b ^ c) >> 31);
-}
 ```
+
+`MAD` is defined in [Vector Unit MAD arithmetic](VectorUnitMAD.md#functional-model).
 
 ## IEEE754 conformance / divergence
 
@@ -82,7 +73,7 @@ On Wormhole, if the output (before rounding) is denormal or negative zero, it'll
 
 On Quasar, a finite product whose exponent overflows counts as an infinity when added to an infinity of the opposite sign, so the result is NaN (on Blackhole, it is that infinity).
 
-A [bit-perfect software model](../../Miscellaneous/FMA/README.md) is provided for anyone either trying to exactly reproduce the hardware behavior or trying to understand exactly where and how it diverges from IEEE754.
+[Vector Unit MAD arithmetic](VectorUnitMAD.md) gives the exact arithmetic, bit for bit.
 
 ## Instruction scheduling
 

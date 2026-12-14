@@ -32,7 +32,7 @@ lanewise {
       uint32_t c = LReg[vc].u32;
       if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c ^= 0x80000000; // Never set on Wormhole
       uint32_t a = BF16ToFP32(Imm16);
-      uint32_t d = TTArchitecture == Wormhole ? fma_model_wh(a, 0x3f800000, c) : fma_model_bh(a, 0x3f800000, c); // compute a * 1.0 + c
+      uint32_t d = MAD(a, 0x3f800000, c, false); // compute a * 1.0 + c
       unsigned vd;
       if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) && VD != 16) {
         vd = LReg[7].u32 & 15;
@@ -58,6 +58,8 @@ uint32_t BF16ToFP32(uint16_t x) {
   return uint32_t(x) << 16;
 }
 ```
+
+`MAD` is defined in [Vector Unit MAD arithmetic](VectorUnitMAD.md#functional-model).
 
 ## IEEE754 conformance / divergence
 

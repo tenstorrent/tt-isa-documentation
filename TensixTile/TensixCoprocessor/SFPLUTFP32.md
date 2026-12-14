@@ -125,10 +125,7 @@ lanewise {
         a = ka;
         c = kc;
       }
-      uint32_t d = TTArchitecture == Wormhole ? fma_model_wh(a, b, c) : fma_model_bh(a, b, c); // compute a * b + c
-      if (TTArchitecture == Quasar && ProductOverflowMeetsOppositeInfinity(a, b, c)) { // See SFPMAD
-        d = 0x7fc00000;
-      }
+      uint32_t d = MAD(a, b, c, false); // compute a * b + c
       if (Mod1 & SFPLUTFP32_MOD1_SGN_RETAIN) {
         d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }
@@ -164,6 +161,8 @@ uint32_t Lut16ToFp32(uint16_t x) {
   return (Sign << 31) | ((Exp == 0x1f ? 0 : 112 + Exp) << 23) | (Man << 13);
 }
 ```
+
+`MAD` is defined in [Vector Unit MAD arithmetic](VectorUnitMAD.md#functional-model).
 
 Note that `Lut16ToFp32` interprets some bit patterns in a way which matches IEEE754 FP16, but others are interpreted differently:
 
