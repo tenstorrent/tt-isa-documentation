@@ -211,7 +211,7 @@ RISCV T0 / T1 / T2 have `Dst` mapped into their address space, starting at addre
 |5|`int8_t   Dst16b[1024][16]` or<br/>`uint8_t  Dst16b[1024][16]`|Between two's complement and sign-magnitude,<br/>between conventional integer bit layout and Dst Integer "8" bit layout|
 |≥&nbsp;6|Reserved|N/A|
 
-RISCV T0 and T1 can only access a single array element at a time, e.g. when viewing a 16-bit type, 16-bit `sh` / `lhu` instructions need to be used. On RISCV T0 and T1, a load or store wider than one array element (such as a 32-bit `sw` / `lw` when viewing a 16-bit type) is `UndefinedBehavior`; in practice, such a load reads the elements at its address with address bits 3:2 cleared, and such a store writes zeros instead of its data unless those address bits are already clear. RISCV T2 can access multiple array elements at once, using either scalar load/store instructions or vector load/store instructions, though the load or store still needs to be aligned to the overall size of the load or store. On any of the three, a load or store narrower than one array element is `UndefinedBehavior`.
+RISCV T0 and T1 can only access a single array element at a time, e.g. when viewing a 16-bit type, 16-bit `sh` / `lhu` instructions need to be used. On RISCV T0 and T1, a load or store wider than one array element (such as a 32-bit `sw` / `lw` when viewing a 16-bit type) is `NonContractualBehavior`: such a load reads the elements at its address with address bits 3:2 cleared, and such a store writes the elements at its address, with zeros instead of its data unless those address bits are already clear. RISCV T2 can access multiple array elements at once, using either scalar load/store instructions or vector load/store instructions, though the load or store still needs to be aligned to the overall size of the load or store. On any of the three, a load or store narrower than one array element is also `NonContractualBehavior`: such a load returns the bytes its address selects of what a load of the whole element would return, and such a store writes the whole element, as a store of the element's width would with the store's data repeated to fill it. None of these accesses changes anything else, and a load gives the same value each time.
 
 For RISCV T0 and T1, the following functions describe the behavior of accessing a single element via a scalar load/store instruction. For RISCV T2, the behavior is similar, just splitting the load/store into an appropriate number of separate scalars based on `fmt`.
 
@@ -239,7 +239,10 @@ uint32_t Load32(uint32_t Addr) {
       Value = -(Value & 0x7fffffff);
     }
     break;
-  default:
+  case 2: case 3: case 4: case 5: // Not the element's width, see above
+    NonContractualBehavior();
+    break;
+  default: // Reserved
     UndefinedBehavior();
     break;
   }
@@ -274,7 +277,10 @@ uint16_t Load16(uint32_t Addr) {
       Value = -(Value & 0x7fff);
     }
     break;
-  default:
+  case 0: case 1: case 5: // Not the element's width, see above
+    NonContractualBehavior();
+    break;
+  default: // Reserved
     UndefinedBehavior();
     break;
   }
@@ -303,7 +309,10 @@ uint8_t Load8(uint32_t Addr) {
       Value = Value16 & 0x8000 ? -Mag : Mag;
     }
     break;
-  default:
+  case 0: case 1: case 2: case 3: case 4: // Not the element's width, see above
+    NonContractualBehavior();
+    break;
+  default: // Reserved
     UndefinedBehavior();
     break;
   }
@@ -327,7 +336,10 @@ void Store32(uint32_t Addr, uint32_t Value) {
       Value = 0x80000000 | -(Value + (Value == 0x80000000));
     }
     break;
-  default:
+  case 2: case 3: case 4: case 5: // Not the element's width, see above
+    NonContractualBehavior();
+    break;
+  default: // Reserved
     UndefinedBehavior();
     break;
   }
@@ -364,7 +376,10 @@ void Store16(uint32_t Addr, uint16_t Value) {
       Value = 0x8000 | -(Value + (Value == 0x8000));
     }
     break;
-  default:
+  case 0: case 1: case 5: // Not the element's width, see above
+    NonContractualBehavior();
+    break;
+  default: // Reserved
     UndefinedBehavior();
     break;
   }
@@ -392,7 +407,10 @@ void Store8(uint32_t Addr, uint8_t Value) {
       Value16 = 0x8000 | (Mag << 5) | 16;
     }
     break;
-  default:
+  case 0: case 1: case 2: case 3: case 4: // Not the element's width, see above
+    NonContractualBehavior();
+    break;
+  default: // Reserved
     UndefinedBehavior();
     break;
   }
