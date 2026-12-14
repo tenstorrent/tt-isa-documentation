@@ -12,15 +12,15 @@ The typical software stack for these architectures, from highest level to lowest
 
 The material in this repository is intended for software developers writing code at, or below, the level of TT-LLK.
 
-At the moment, two architectures are covered in this repository:
+At the moment, three architectures are covered in this repository:
 * [Wormhole B0](WormholeB0/README.md) - The version of Wormhole shipped to customers (n150s / n150d / n300s / n300d / Wormhole Galaxy).
 * [Blackhole A0](BlackholeA0/README.md) - The version of Blackhole shipped to customers (p100 / p150).
+* Quasar - In progress, described so far in the shared [Tensix tile pages](TensixTile/README.md).
+
+Tensix tile pages that describe more than one architecture are shared, in [TensixTile](TensixTile/README.md); each architecture's pages link to them.
 
 > [!NOTE]
 > Wormhole B0 and Blackhole A0 share substantial implementation but are not identical. Behavioral assumptions from one architecture's documentation do not transfer automatically to the other.
-
-> [!NOTE]
-> Documentation of a third architecture, Quasar, is in progress. A page that describes Quasar says so near its top; more pages will follow.
 
 See also [ttsim](https://github.com/tenstorrent/ttsim), the official simulator and golden reference implementation of the Tenstorrent ISA.
 
