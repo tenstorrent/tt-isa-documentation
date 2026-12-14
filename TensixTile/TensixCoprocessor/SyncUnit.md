@@ -10,6 +10,8 @@ The Sync Unit contains mutexes and semaphores to help coordinate the three Tensi
 <tr><td>RISCV semaphore read-request</td><td>1 cycle</td><td>Issue one per RISCV per cycle</td></tr>
 </table>
 
+On Quasar, the Sync Unit also has 32 [tile counters](#tile-counters): it executes [`WAIT_TILES`](WAIT_TILES.md) and [`WAIT_FREE`](WAIT_FREE.md), which wait on them as `STALLWAIT` waits, and the counters take the updates of [`PUSH_TILES`](PUSH_TILES.md) and [`POP_TILES`](POP_TILES.md).
+
 Multiple instructions can be accepted per cycle, subject to the limitations in the "Throughput" column above. RISCV read-requests and write-requests against Tensix semaphores end up at the Sync Unit: reads are effectively free, whereas writes contest for throughput with Tensix semaphore instructions.
 
 The `STALLWAIT` and `SEMWAIT` instructions (and on Blackhole, `STREAMWAIT`) technically execute in the Sync Unit, though their execution consists purely of passing them over to the Wait Gate (of whichever thread issued the instruction), where they sit as the Wait Gate's latched wait instruction. The Wait Gate will then re-evaluate the instruction's wait condition every cycle until it is met.
@@ -121,3 +123,96 @@ If a RISCV core is incrementing or decrementing semaphores through this memory-m
 In particular, a write to `SemaphoreAccess[i]` is not ordered against Tensix instructions which the same RISCV pushes after it. RISCV T<sub>j</sub>'s write-request waits in the PC buffer until the Sync Unit takes it, and the Sync Unit takes it only in a cycle where its round robin over the three threads picks Tensix T<sub>j</sub> and Tensix T<sub>j</sub> has no `SEMINIT`, `SEMPOST`, `SEMGET`, or not yet latched `STALLWAIT` / `SEMWAIT` (or on Blackhole `STREAMWAIT`) ready to issue: the thread's own instruction wins. If Tensix T<sub>j</sub> has a run of those instructions queued and another thread is issuing them too, the write-request can wait until the run is over, and an instruction pushed after the write can join the run and execute first. For example, writing 0 to `SemaphoreAccess[i]` while `Semaphores[i].Value` is 0, then pushing `SEMGET` of semaphore `i`, can leave `Value` at 1: the `SEMGET` finds 0 and leaves it, then the write increments it. A `STALLWAIT` in between is one of those instructions, so it doesn't prevent this by itself. Either of the following does:
 * Read `SemaphoreAccess[i]` back after the write, and consume the value before pushing (a read-request from that RISCV isn't accepted while its write-request is waiting).
 * Push at least three instructions other than `SEMINIT`, `SEMPOST`, `SEMGET`, `STALLWAIT` and `SEMWAIT` (and on Blackhole `STREAMWAIT`) between the write and the instruction which depends on it, or one instruction which is held at the head of the thread for at least three cycles (for example an [`UNPACR`](UNPACR_Regular.md) held by a `STALLWAIT` which has to wait).
+
+## Tile counters
+
+Quasar has 32 tile counters, which let a producer and a consumer share a buffer of tiles in L1 by counting tiles rather than handing over a register bank. The four threads share them. Each counts the tiles produced (`Posted`) and consumed (`Acked`), modulo 2<sup>16</sup>, against the buffer's `Capacity`:
+
+```c
+struct {
+  uint16_t Posted = 0;   // Tiles produced, a running count
+  uint16_t Acked = 0;    // Tiles consumed, a running count
+  uint16_t Capacity = 0; // The buffer's size in tiles, set by software
+} TileCounters[TTArchitecture == Quasar ? 32 : 0];
+
+uint16_t TilesAvailable(uint5_t i) {
+  return TileCounters[i].Posted - TileCounters[i].Acked;
+}
+
+uint16_t SpaceAvailable(uint5_t i) {
+  return TileCounters[i].Capacity - TilesAvailable(i);
+}
+```
+
+Every change to a counter is one update, which `Update` selects:
+```c
+void UpdateTileCounter(uint5_t i, uint3_t Update, uint16_t Data) {
+  switch (Update) {
+  case 1: TileCounters[i].Posted = 0; TileCounters[i].Acked = 0; break; // Reset; Capacity is kept
+  case 2: TileCounters[i].Posted += Data; break;
+  case 3: TileCounters[i].Acked += Data; break;
+  case 4: TileCounters[i].Capacity = Data; break;
+  default: break;
+  }
+  uint16_t Available = TileCounters[i].Posted - TileCounters[i].Acked; // TilesAvailable(i)
+  if (Available > TileCounters[i].Capacity) {
+    // An acknowledgement of tiles not yet posted, a post past the free space, or a capacity below what is available
+    UndefinedBehavior(); // Current hardware sets the counter's sticky error bit and reports an error
+  }
+}
+```
+
+[`PUSH_TILES`](PUSH_TILES.md) posts tiles and [`POP_TILES`](POP_TILES.md) acknowledges them, but neither updates its counter as it issues. Each enters a queue, one for `PUSH_TILES` and one for `POP_TILES`, each two entries deep and shared by the four threads, and the issuing thread goes on:
+```c
+struct TileCounterQueueEntry {
+  bool InUse = false;
+  uint5_t TileCounter;
+  uint10_t NumTiles;
+  uint3_t WaitMask; // PUSH_TILES: bit p is packer p; POP_TILES: bit u is unpacker u
+};
+TileCounterQueueEntry PushQueue[TTArchitecture == Quasar ? 2 : 0]; // Entry 0 is the head
+TileCounterQueueEntry PopQueue[TTArchitecture == Quasar ? 2 : 0];  // Entry 0 is the head
+```
+
+An entry also notes, for each unit in its `WaitMask`, how many L1 accesses had been issued to that unit (by any thread) when it entered the queue: L1 writes for a packer, L1 reads for an unpacker, each run of an auto-loop instruction being one access. Entries leave a queue in order, and only the head waits: it leaves once every one of those accesses has finished, and an entry behind it waits for it even when its own `WaitMask` is clear. When the head of `PushQueue` leaves, it calls `UpdateTileCounter(Head.TileCounter, 2, Head.NumTiles)`, adding `NumTiles` to `Posted`; when the head of `PopQueue` leaves, `UpdateTileCounter(Head.TileCounter, 3, Head.NumTiles)`, adding to `Acked`. So once a post is seen, what the packers in its `WaitMask` wrote before it is in L1 for the tile's readers (the unpackers and the NoC), and once an acknowledgement is seen, the unpackers in its `WaitMask` have finished reading what they read before it. With a clear `WaitMask` the update can land before the packs or unpacks that came before it have touched L1.
+
+[`WAIT_TILES`](WAIT_TILES.md) and [`WAIT_FREE`](WAIT_FREE.md) compare a counter against `NumTiles` with what the queued updates of that counter will take already taken off, whichever thread queued them, so a wait never passes on tiles or space that an earlier `POP_TILES` or `PUSH_TILES` is about to remove:
+```c
+uint16_t TileCountForWait(uint5_t i, bool Tiles) {
+  // Tiles: WAIT_TILES, which compares tiles available; otherwise WAIT_FREE, which compares space available
+  unsigned Queued = 0;
+  for (unsigned k = 0; k < 2; ++k) {
+    if (Tiles && PopQueue[k].InUse && PopQueue[k].TileCounter == i) Queued += PopQueue[k].NumTiles;
+    if (!Tiles && PushQueue[k].InUse && PushQueue[k].TileCounter == i) Queued += PushQueue[k].NumTiles;
+  }
+  uint16_t Count = Tiles ? TilesAvailable(i) : SpaceAvailable(i);
+  if (Queued >= 1024 || Queued > Count) {
+    UndefinedBehavior(); // Current hardware sums Queued in 10 bits and subtracts it modulo 2^16, so the wait can pass
+  }
+  return Count - Queued;
+}
+```
+
+The following are `UndefinedBehavior`, as the outcome depends on timing:
+* A queue entry that, when it enters, has 256 or more of a waited unit's L1 accesses still outstanding (an auto-loop instruction of 256 runs is enough), or that becomes the head after more than 256 later accesses of that unit have finished. Current hardware keeps these counts in 9 bits: the first leaves at once, and the second waits for further, unrelated accesses.
+* Using a counter from both a queue and a RISCV store without ordering them: the queues are not ordered against RISCV stores to the counters (nor against each other), so a `POP_TILES` of tiles whose post is still queued, or still on its way from a RISCV core, can land first and acknowledge tiles not yet posted.
+* A cycle through a queue: since the threads share each queue in order, if a queued `POP_TILES` waits on an unpack that cannot finish until another thread does something it only does after a `POP_TILES` of its own that is behind it in the queue (or waiting to enter it), the threads stop for good. Likewise for `PUSH_TILES`. Keeping a Tensix's `POP_TILES` on one thread (and its `PUSH_TILES` on one thread) makes each queue's order that thread's program order, so no such cycle can form.
+
+If a queue entry waits on packer 1 or unpacker 2 while that unit holds instructions waiting for a `SrcS` bank, the behavior is `UnsupportedFunctionality`.
+
+The tile's data-movement cores also see these counters, through the overlay; that path is not described here.
+
+### RISCV access to tile counters
+
+Each RISCV T<sub>i</sub> (i from 0 to 3) has the tile counters mapped into its address space, starting at address `0x0080C000`: register `r` of counter `i` is at `0x0080C000 + 32 * i + 4 * r`, and bits 1 and 0 of the address are ignored. A store to register `r` is `UpdateTileCounter(i, r, Data & 0xFFFF)`: bits 31 through 16 of the data are ignored, as is the data of a reset (register 1), and a store to register 0, 5, 6 or 7 changes nothing. A load returns a 16-bit value, zero-extended:
+
+|Register `r`|Store|Load|
+|---|---|---|
+|0|Nothing|0|
+|1|Reset `Posted` and `Acked`|0|
+|2|`Posted += Data`|`TilesAvailable(i)`|
+|3|`Acked += Data`|`SpaceAvailable(i)`|
+|4|`Capacity = Data`|`Capacity`|
+|5|Nothing|`Posted`|
+|6|Nothing|`Acked`|
+|7|Nothing|The counter's error bit: 0 unless an update was `UndefinedBehavior`|

@@ -6,19 +6,21 @@ The Tensix frontend contains one so-called Wait Gate per Tensix thread. It is th
 * The previous instruction issued by the thread was a [Scalar Unit (ThCon)](ScalarUnit.md) instruction, and that instruction is still executing in the Scalar Unit (ThCon).
 * [`ATGETM`](ATGETM.md): The instruction is wanting to acquire a mutex held by some other thread.
 * Many [Matrix Unit (FPU)](MatrixUnit.md) instructions: The instruction consumes data from [`SrcA` or `SrcB`](SrcASrcB.md), but the `AllowedClient` setting of the relevant bank isn't `SrcClient::MatrixUnit` (†).
-* The thread recently executed a [`STALLWAIT`](STALLWAIT.md) or [`SEMWAIT`](SEMWAIT.md) instruction, the condition specified by that instruction hasn't yet been met, and the block mask specified by that instruction catches the instruction at the Wait Gate.
+* The thread recently executed a [`STALLWAIT`](STALLWAIT.md) or [`SEMWAIT`](SEMWAIT.md) instruction (or on Quasar, [`WAIT_TILES`](WAIT_TILES.md) or [`WAIT_FREE`](WAIT_FREE.md)), the condition specified by that instruction hasn't yet been met, and the block mask specified by that instruction catches the instruction at the Wait Gate.
 
 > (†) The other side of [`SrcA` and `SrcB`](SrcASrcB.md) `AllowedClient` is [Unpackers](../../WormholeB0/TensixTile/TensixCoprocessor/Unpackers/README.md): unlike Matrix Unit (FPU) instructions, [`UNPACR`](UNPACR.md) can _start_ executing regardless of `AllowedClient`, but then waits mid way through execution for `AllowedClient` to be appropriate.
 
 Most of these reasons are fairly self-explanatory, with the exception being [`STALLWAIT`](STALLWAIT.md) and [`SEMWAIT`](SEMWAIT.md). The functional model for these instructions assigns to `WaitGate[CurrentThread].LatchedWaitInstruction`, which holds the fields of the wait instruction:
 ```c
 struct LatchedWaitInstruction {
-  uint8_t Opcode = NOP;   // STALLWAIT, SEMWAIT or (Blackhole) STREAMWAIT, or NOP when no wait is latched
+  uint8_t Opcode = NOP;   // STALLWAIT, SEMWAIT, (Blackhole) STREAMWAIT or (Quasar) WAIT_TILES or WAIT_FREE, or NOP when no wait is latched
   uint9_t BlockMask;
   uint_t<TTArchitecture == Quasar ? 21 : 15> ConditionMask; // On Blackhole, STALLWAIT's condition mask is 13 bits
   uint_t<TTArchitecture == Quasar ? 32 : 8> SemaphoreMask;  // SEMWAIT
   uint32_t TargetValue;   // Blackhole STREAMWAIT
   uint2_t StreamSelect;   // Blackhole STREAMWAIT
+  uint5_t TileCounter;    // Quasar WAIT_TILES and WAIT_FREE
+  uint10_t NumTiles;      // Quasar WAIT_TILES and WAIT_FREE
 };
 
 struct {
@@ -26,7 +28,7 @@ struct {
 } WaitGate[TTArchitecture == Quasar ? 4 : 3]; // Indexed by thread
 ```
 
-On Quasar, `ConditionMask` holds every wait instruction's conditions in one set of 21 ([`STALLWAIT`](STALLWAIT.md)'s Quasar condition table): C0 the Scalar Unit, C1 to C3 unpackers 0 to 2, C4 and C5 packers 0 and 1 (C0 to C5 are the default set), and C7 and C8 `SEMWAIT`'s two semaphore conditions (`Value == 0` and `Value >= Max` of a semaphore `SemaphoreMask` selects), so a `SEMWAIT` latches its condition mask shifted left by 7.
+On Quasar, `ConditionMask` holds every wait instruction's conditions in one set of 21 ([`STALLWAIT`](STALLWAIT.md)'s Quasar condition table): C0 the Scalar Unit, C1 to C3 unpackers 0 to 2, C4 and C5 packers 0 and 1 (C0 to C5 are the default set), and C7 and C8 `SEMWAIT`'s two semaphore conditions (`Value == 0` and `Value >= Max` of a semaphore `SemaphoreMask` selects), so a `SEMWAIT` latches its condition mask shifted left by 7, and C20 the tile counter condition of [`WAIT_TILES`](WAIT_TILES.md) and [`WAIT_FREE`](WAIT_FREE.md).
 
 Logic within the Wait Gate then inspects this state every cycle, where `Instruction` is the instruction wanting to pass through `WaitGate[CurrentThread]`:
 ```c

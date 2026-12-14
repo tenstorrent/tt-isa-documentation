@@ -443,6 +443,38 @@ local diagrams = {
       {24, 8, "0x0E"},
     }
   end,
+  WAIT_TILES = function()
+    return Bits32{
+      {0, 5, "TileCounter", y = 1},
+      {5, 10, "NumTiles"},
+      {15, 9, "BlockMask"},
+      {24, 8, "0xA9"},
+    }
+  end,
+  WAIT_FREE = function()
+    return Bits32{
+      {0, 5, "TileCounter", y = 1},
+      {5, 10, "NumTiles"},
+      {15, 9, "BlockMask"},
+      {24, 8, "0xAB"},
+    }
+  end,
+  PUSH_TILES = function()
+    return Bits32{
+      {0, 5, "TileCounter", y = 1},
+      {5, 10, "NumTiles"},
+      {15, 2, "PackerMask", y = 1},
+      {24, 8, "0x3D"},
+    }
+  end,
+  POP_TILES = function()
+    return Bits32{
+      {0, 5, "TileCounter", y = 1},
+      {5, 10, "NumTiles"},
+      {15, 3, "UnpackerMask", y = 1},
+      {24, 8, "0x3E"},
+    }
+  end,
   INCADCZW = function()
     return Bits32{
       {6, 3, "Z0Inc"},

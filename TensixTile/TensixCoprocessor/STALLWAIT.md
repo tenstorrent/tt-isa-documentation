@@ -337,7 +337,7 @@ Condition C6 is `NonContractualBehavior` and condition C9 is `UnsupportedFunctio
 
 ### Quasar
 
-On Quasar, the latched condition mask has 21 bits, C0 through C20, shared by every wait instruction ([`SEMWAIT`](SEMWAIT.md) latches C7 and C8, `WAIT_TILES` and `WAIT_FREE` C20). `STALLWAIT` sets the bits its three condition indices select (index 0 selects nothing; if none selects anything, C0 through C5):
+On Quasar, the latched condition mask has 21 bits, C0 through C20, shared by every wait instruction ([`SEMWAIT`](SEMWAIT.md) latches C7 and C8, [`WAIT_TILES`](WAIT_TILES.md) and [`WAIT_FREE`](WAIT_FREE.md) C20). `STALLWAIT` sets the bits its three condition indices select (index 0 selects nothing; if none selects anything, C0 through C5):
 
 |Condition|Index|Keep on waiting and blocking if...|
 |---|---|---|
@@ -361,7 +361,7 @@ On Quasar, the latched condition mask has 21 bits, C0 through C20, shared by eve
 |**C17**|21|The RISCV T core associated with the current Tensix thread has a write-request against Tensix configuration that has been emitted from the RISCV core but not yet processed.|
 |**C18**|22|The current thread has issued a Vector Unit (SFPU) instruction since the Vector Unit was last idle. So an `SFPLOADMACRO` schedule still running counts for every thread that issued a Vector Unit instruction since then.|
 |**C19**|23|Any thread has an instruction in any stage of the Configuration Unit pipeline.|
-|**C20**|-|The tile counter's condition (`WAIT_TILES` and `WAIT_FREE` only).|
+|**C20**|-|`TileCountForWait(TileCounter, Opcode == WAIT_TILES) < NumTiles`, for the latched wait's `TileCounter` and `NumTiles` ([`WAIT_TILES`](WAIT_TILES.md) and [`WAIT_FREE`](WAIT_FREE.md) only; see [tile counters](SyncUnit.md#tile-counters)).|
 
 Indices 3, 5, 7, 9, 11 and 24 through 31 are reserved: each selects nothing, as 0 does, and is `NonContractualBehavior`. C0 through C6, C17 and C18 are per thread; C9 through C15 and C19 are shared by all threads.
 
