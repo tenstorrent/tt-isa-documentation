@@ -172,6 +172,9 @@ case SFPSHFT2_MOD1_SHFT_IMM:
   if ((TTArchitecture == Wormhole) && ((Imm12 < -31) || (Imm12 > 31))) {
     NonContractualBehavior(); // Use canonical encodings in the [-31,31] range instead
   }
+  if ((TTArchitecture == Blackhole) && !ScheduledBySFPLOADMACRO) {
+    NonContractualBehavior(); // Issued directly: use SFPSHFT with SFPSHFT_MOD1_ARG_IMM_USE_VC instead
+  }
   if (VD < 8 || VD == 16) {
     lanewise {
       if (LaneEnabled) {
@@ -210,7 +213,7 @@ Supporting definitions:
 #define SFPSHFT2_MOD1_SHFT_IMM 6
 ```
 
-On Blackhole, `SFPSHFT2_MOD1_SHFT_IMM` is supported in instructions that [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) schedules, where it gives the round sub-unit a shift by an immediate amount (and `SFPLOADMACRO` can substitute its own `VD` for `VB`). Issuing it directly is `NonContractualBehavior`: current silicon does what the functional model says, but software should use [`SFPSHFT`](SFPSHFT.md) with `SFPSHFT_MOD1_ARG_IMM_USE_VC` instead. Writing it to `LoadMacroConfig.InstructionTemplate[VD - 12]` (`VD` of 12 to 15 while `LaneConfig.DISABLE_BACKDOOR_LOAD` is clear) executes nothing, as for every other instruction. On Quasar, `SFPSHFT2_MOD1_SHFT_IMM` is an ordinary mode whether issued directly or not.
+On Blackhole, `SFPSHFT2_MOD1_SHFT_IMM` is supported in instructions that [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) schedules (`ScheduledBySFPLOADMACRO` is `true` for those, and `false` for an instruction a thread issues), where it gives the round sub-unit a shift by an immediate amount (and `SFPLOADMACRO` can substitute its own `VD` for `VB`). Issuing it directly is `NonContractualBehavior`: current silicon does what the functional model says, but software should use [`SFPSHFT`](SFPSHFT.md) with `SFPSHFT_MOD1_ARG_IMM_USE_VC` instead. Writing it to `LoadMacroConfig.InstructionTemplate[VD - 12]` (`VD` of 12 to 15 while `LaneConfig.DISABLE_BACKDOOR_LOAD` is clear) executes nothing, as for every other instruction. On Quasar, `SFPSHFT2_MOD1_SHFT_IMM` is an ordinary mode whether issued directly or not.
 
 ## Instruction scheduling
 
