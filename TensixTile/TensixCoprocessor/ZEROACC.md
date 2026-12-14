@@ -140,6 +140,11 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
   } else {
     // Wormhole: the accumulation data format picks the row, as for a write
     bool Is32b = ConfigState.ALU_ACC_CTRL_Fp32_enabled || ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
+    if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
+      NonContractualBehavior(); // No known usage
+      // The row is picked as if neither Fp32_enabled nor INT8_math_enabled were set.
+      Is32b = false;
+    }
     uint10_t WriteRow = Is32b ? Adj32(Row) : Row;
     DstRowValid[WriteRow] = Valid;
     uint10_t OtherRow = UseDst32b ? Adj32(Row) : Row;
