@@ -1159,6 +1159,15 @@ local diagrams = {
       {24, 8, "0x01"},
     }
   end,
+  MOP_Quasar = function()
+    return Bits32{
+      {0, 15, "MaskLo"},
+      {15, 7, "Count1"},
+      {22, 1, "Done", y=1},
+      {23, 1, "Template", y=2},
+      {24, 8, "0x01"},
+    }
+  end,
   MOP_CFG = function()
     return Bits32{
       {0, 16, "MaskHi"},
