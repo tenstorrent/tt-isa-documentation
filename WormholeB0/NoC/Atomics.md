@@ -197,27 +197,22 @@ To perform a parallel addition, software should populate `NOC_AT_LEN_BE` with:
 
 ![](../../Diagrams/Out/Bits32_NOC_AT_LEN_BE_Acc.svg)
 
-The possible values for `Fmt` are:
+On Blackhole, `Fmt` selects the lanes and the addition:
 
-|`Fmt`|Interpretation of 16 bytes in L1|Interpretation of 4 bytes in `NOC_AT_DATA`|Notes|
+|`Fmt`|Interpretation of 16 bytes in L1|Interpretation of 4 bytes in `NOC_AT_DATA`|Each lane becomes|
 |--:|---|---|---|
-|`0`|4x fp32|1x fp32, broadcast up to 4x fp32|(1)|
-|`1`|8x fp16|2x fp16, broadcast up to 8x fp16|(1)|
-|`2`|8x bf16|2x bf16, broadcast up to 8x bf16|(1)|
-|`4`|4x u32|1x u32, broadcast up to 4x u32|(2)|
-|`7`|16x u8|4x u8, broadcast up to 16x u8|(3)|
-|`8`|4x fp32|1x fp32, broadcast up to 4x fp32|(1)|
-|`9`|8x fp16|2x fp16, broadcast up to 8x fp16|(1)|
-|`10`|8x bf16|2x bf16, broadcast up to 8x bf16|(1)|
-|`12`|4x u32|1x u32, broadcast up to 4x u32|(2)|
-|`13`|4x u32|1x u32, broadcast up to 4x u32|(2)|
-|`15`|16x u8|4x u8, broadcast up to 16x u8|(2)|
+|`0` or `8`|4x fp32|1x fp32, broadcast up to 4x fp32|`L1AccumulateFP32(L1, Datum)`|
+|`1` or `9`|8x fp16|2x fp16, broadcast up to 8x fp16|`L1AccumulateFP16(L1, Datum)`|
+|`2` or `10`|8x bf16|2x bf16, broadcast up to 8x bf16|`L1AccumulateBF16(L1, Datum)`|
+|`3`|4x sign-magnitude int32|1x sign-magnitude int32, broadcast up to 4x|`L1AccumulateINT32(L1, Datum)`|
+|`4`, `12` or `13`|4x u32|1x u32, broadcast up to 4x u32|`L1 + Datum` (wrapping)|
+|`6`|16x sign-magnitude int8|4x sign-magnitude int8, broadcast up to 16x|`L1AccumulateINT8(L1, Datum)`|
+|`7`|16x u8|4x u8, broadcast up to 16x u8|`L1AccumulateUINT8(L1, Datum)` (saturating)|
+|`15`|16x u8|4x u8, broadcast up to 16x u8|`L1 + Datum` (wrapping)|
 
-> (1) Denormals flushed to zero on input and output.
->
-> (2) Wrapping two's complement arithmetic.
->
-> (3) Saturating arithmetic; any value which cannot be represented in the result type is saturated to the minimum or maximum representable value.
+The `L1Accumulate` functions are those of the packers' [L1 accumulation](../TensixTile/TensixCoprocessor/Packers/Accumulation.md#functional-model), with Blackhole's integer rules. Other values of `Fmt` are `UnsupportedFunctionality`.
+
+On Wormhole, only the low two bits of `Fmt` are used: `Fmt & 3` is `0` for 4x fp32, `1` for 8x fp16, `2` for 8x bf16 and `3` for 4x sign-magnitude int32, each lane added as by the packers' L1 accumulation with Wormhole's integer rules, so for example `Fmt` `4` is an fp32 addition there.
 
 The operation will be performed in the address space of the tile(s) identified by `NOC_TARG_ADDR_HI`, at address `NOC_TARG_ADDR_LO & ~0xf`. The operation is always performed on 16 bytes of L1; it is not possible to selectively enable a subset of lanes.
 
