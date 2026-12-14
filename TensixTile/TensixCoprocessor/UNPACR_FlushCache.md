@@ -2,7 +2,9 @@
 
 **Summary:** Flush the cache which unpacker input address generators use for determining the byte-level start/end points within compressed data. Software might need to use this between [`UNPACR` (Move datums from L1 to `SrcA` or `SrcB` or `Dst`)](UNPACR_Regular.md) instructions if performing decompression as part of unpacking, and it is rapidly reusing the memory containing compressed data.
 
-**Backend execution unit:** [Unpackers](Unpackers/README.md)
+Quasar does not have `UNPACR`.
+
+**Backend execution unit:** [Unpackers](../../WormholeB0/TensixTile/TensixCoprocessor/Unpackers/README.md)
 
 ## Syntax
 
@@ -24,7 +26,7 @@ TT_OP_UNPACR(/* u1 */ WhichUnpacker,
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_UNPACR_FlushCache.svg)
+![](../../Diagrams/Out/Bits32_UNPACR_FlushCache.svg)
 
 ## Functional model
 

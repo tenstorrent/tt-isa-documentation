@@ -4,7 +4,9 @@
 
 This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
-**Backend execution unit:** [Packers](Packers/README.md)
+Quasar does not have this instruction.
+
+**Backend execution unit:** [Packers](../../WormholeB0/TensixTile/TensixCoprocessor/Packers/README.md)
 
 ## Syntax
 
@@ -14,7 +16,7 @@ TT_PACR_SETREG(1, /* u1 */ AddrSel, /* u10 */ Value10, 0xf, /* u6 */ AddrMid, 1,
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_PACR_SETREG.svg)
+![](../../Diagrams/Out/Bits32_PACR_SETREG.svg)
 
 ## Functional model
 
@@ -36,4 +38,4 @@ if (Addr < 0xFFB11000) {
 
 The `SetRegBase` and `SetRegHiScaler` fields are set via TDMA-RISC, rather than being traditional backend configuration. The value of `Packer0Config.Out_data_format` is sampled as the `PACR_SETREG` instruction starts, whereas the values of `SetRegBase` and `SetRegHiScaler` are sampled at some unspecified point in the evaluation of the instruction.
 
-The bits of `Addr` will consist of 12 fixed bits (`0xFFB`), two bits from `SetRegBase`, six bits from `AddrMid`, ten more bits from `SetRegBase`, then two fixed bits (`0b00`). See the [memory map](../BabyRISCV/README.md#memory-map) for details of what exists within this range.
+The bits of `Addr` will consist of 12 fixed bits (`0xFFB`), two bits from `SetRegBase`, six bits from `AddrMid`, ten more bits from `SetRegBase`, then two fixed bits (`0b00`). See the [memory map](../../WormholeB0/TensixTile/BabyRISCV/README.md#memory-map) for details of what exists within this range.

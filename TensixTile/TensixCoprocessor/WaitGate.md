@@ -8,7 +8,7 @@ The Tensix frontend contains one so-called Wait Gate per Tensix thread. It is th
 * Many [Matrix Unit (FPU)](MatrixUnit.md) instructions: The instruction consumes data from [`SrcA` or `SrcB`](SrcASrcB.md), but the `AllowedClient` setting of the relevant bank isn't `SrcClient::MatrixUnit` (†).
 * The thread recently executed a [`STALLWAIT`](STALLWAIT.md) or [`SEMWAIT`](SEMWAIT.md) instruction, the condition specified by that instruction hasn't yet been met, and the block mask specified by that instruction catches the instruction at the Wait Gate.
 
-> (†) The other side of [`SrcA` and `SrcB`](SrcASrcB.md) `AllowedClient` is [Unpackers](../../WormholeB0/TensixTile/TensixCoprocessor/Unpackers/README.md): unlike Matrix Unit (FPU) instructions, [`UNPACR`](../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR.md) can _start_ executing regardless of `AllowedClient`, but then waits mid way through execution for `AllowedClient` to be appropriate.
+> (†) The other side of [`SrcA` and `SrcB`](SrcASrcB.md) `AllowedClient` is [Unpackers](../../WormholeB0/TensixTile/TensixCoprocessor/Unpackers/README.md): unlike Matrix Unit (FPU) instructions, [`UNPACR`](UNPACR.md) can _start_ executing regardless of `AllowedClient`, but then waits mid way through execution for `AllowedClient` to be appropriate.
 
 Most of these reasons are fairly self-explanatory, with the exception being [`STALLWAIT`](STALLWAIT.md) and [`SEMWAIT`](SEMWAIT.md). The functional model for these instructions assigns to `WaitGate[CurrentThread].LatchedWaitInstruction`, which holds the fields of the wait instruction:
 ```c

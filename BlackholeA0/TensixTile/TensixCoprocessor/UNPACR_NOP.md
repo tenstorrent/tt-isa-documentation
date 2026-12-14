@@ -106,7 +106,7 @@ uint19_t WriteSrcInt8(uint8_t x, bool Unsigned) {
 }
 ```
 
-`WriteSrcTF32`, `WriteSrcFP16` and `WriteSrcBF16` are as in [`UNPACR`](../../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_Regular.md). `Reg` and `Unsigned` are read when the clear happens, after its wait; the formats when the unpacker accepts the instruction.
+`WriteSrcTF32`, `WriteSrcFP16` and `WriteSrcBF16` are as in [`UNPACR`](../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md). `Reg` and `Unsigned` are read when the clear happens, after its wait; the formats when the unpacker accepts the instruction.
 
 `ClrTo1FmtCtrl` has no effect on the value; the value 3 together with `ClearValue` 2 turns the instruction into something other than a clear, not described here, which is `UnsupportedFunctionality`. `ClearValue` 2 and 3 on unpacker 0 also leave the hazard described under "Clearing both banks" armed.
 

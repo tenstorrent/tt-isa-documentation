@@ -13,11 +13,11 @@ In its most basic configuration, with all optional features disabled, an unpacke
 ## Instructions
 
 The primary instruction for using an unpacker is:
-* [`UNPACR` (Move datums from L1 to `SrcA` or `SrcB` or `Dst`)](../UNPACR_Regular.md)
+* [`UNPACR` (Move datums from L1 to `SrcA` or `SrcB` or `Dst`)](../../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md)
 
 Several secondary instructions also exist:
-* [`UNPACR` (Increment context counter)](../UNPACR_IncrementContextCounter.md)
-* [`UNPACR` (Flush unpacker decompression row start cache)](../UNPACR_FlushCache.md)
+* [`UNPACR` (Increment context counter)](../../../../TensixTile/TensixCoprocessor/UNPACR_IncrementContextCounter.md)
+* [`UNPACR` (Flush unpacker decompression row start cache)](../../../../TensixTile/TensixCoprocessor/UNPACR_FlushCache.md)
 * [`UNPACR_NOP` (Set `SrcA` or `SrcB` to zero, sequenced with UNPACR)](../UNPACR_NOP_ZEROSRC.md)
 * [`UNPACR_NOP` (Give `SrcA` or `SrcB` banks to Matrix Unit, sequenced with UNPACR)](../UNPACR_NOP_SETDVALID.md)
 * [`UNPACR_NOP` (MMIO register write sequenced with UNPACR)](../UNPACR_NOP_SETREG.md)
@@ -30,7 +30,7 @@ If decompression is enabled, every datum is augmented with a four-bit counter sp
 
 See [packer compression](../Packers/Compression.md#in-memory--on-disk-format) for a description of the in-memory / on-disk format. Unpackers can consume this compressed format, perform decompression, and emit decompressed data to `Dst` / `SrcA` / `SrcB`.
 
-To perform decompression during unpacking, one of `ConfigState.THCON_SEC[WhichUnpacker].Disable_zero_compress_cntx[WhichContext]` or `ConfigDescriptor.IsUncompressed` needs to be set to `false` (which one depends on the value of `MultiContextMode`; see the [`UNPACR` functional model](../UNPACR_Regular.md#functional-model) for details).
+To perform decompression during unpacking, one of `ConfigState.THCON_SEC[WhichUnpacker].Disable_zero_compress_cntx[WhichContext]` or `ConfigDescriptor.IsUncompressed` needs to be set to `false` (which one depends on the value of `MultiContextMode`; see the [`UNPACR` functional model](../../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md#functional-model) for details).
 
 If decompressing, then an unpacker will consume both a datum stream and an RLE stream: the RLE stream specifies how many zeros to insert before every datum (which can be between 0 and 15). It expects these two streams to be interleaved in L1: 32 datums, then 32 RLE values, then 32 datums, then 32 RLE values, and so forth.
 
@@ -38,7 +38,7 @@ If decompressing, then the input address generator is also modified: it will con
 
 ## Upsampling
 
-Upsampling functionality can be used to either insert a fixed number of zeroes after each datum, or skip a fixed number of output positions after each datum. As per the [`UNPACR` functional model](../UNPACR_Regular.md#functional-model), it is configured via `Upsample_rate` and `Upsample_and_interleave`, with the possible behaviors being:
+Upsampling functionality can be used to either insert a fixed number of zeroes after each datum, or skip a fixed number of output positions after each datum. As per the [`UNPACR` functional model](../../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md#functional-model), it is configured via `Upsample_rate` and `Upsample_and_interleave`, with the possible behaviors being:
 
 |`Upsample_rate`|`Upsample_and_interleave`|Behavior|
 |---|---|---|

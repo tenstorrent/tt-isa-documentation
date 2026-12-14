@@ -116,4 +116,4 @@ The coprocessor's packers and unpackers support a variety of block float formats
 
 ### Conversion routines
 
-The unpackers convert BFP8 / BFP4 / BFP2 to BF16 with `BFP8ToBF16`, and BFP8a / BFP4a / BFP2a to FP16 with `BFP8aToFP16`, both in [`UNPACR`'s functional model](UNPACR_Regular.md#functional-model), which also gives the datums that Blackhole converts differently and what happens when the exponent leaves FP16's range.
+The unpackers convert BFP8 / BFP4 / BFP2 to BF16 with `BFP8ToBF16`, and BFP8a / BFP4a / BFP2a to FP16 with `BFP8aToFP16`, both in [`UNPACR`'s functional model](../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md#functional-model), which also gives the datums that Blackhole converts differently and what happens when the exponent leaves FP16's range.
