@@ -4,7 +4,7 @@
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), load sub-unit (or, if scheduled via `SFPLOADMACRO`, simple sub-unit or MAD sub-unit or round sub-unit)
 
-On Quasar, `SFPNOP` can also hand on a `Dst` bank (see [`Dst`](Dst.md)), and `SrcS` banks, which are not described here.
+On Quasar, `SFPNOP` can also hand on a `Dst` bank (see [`Dst`](Dst.md)) and [`SrcS`](SrcS.md) banks.
 
 ## Syntax
 
@@ -30,7 +30,13 @@ On Quasar, `DestDone` is bit 0, `SrcSReadDone` bit 1 and `SrcSWriteDone` bit 2; 
 if (TTArchitecture == Quasar) {
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
-  // SrcSReadDone and SrcSWriteDone act on SrcS, which is not described here.
+  // The Vector Unit's SrcS hand-offs (SrcS.md), without waiting for their banks.
+  if (SrcSReadDone) {
+    SrcSVectorReadDone();
+  }
+  if (SrcSWriteDone) {
+    SrcSVectorWriteDone();
+  }
 
   // A "last" of the Vector Unit's Dst client on the bank its pointer names, without waiting for that bank.
   if (DestDone) {

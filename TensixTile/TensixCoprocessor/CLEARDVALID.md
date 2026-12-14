@@ -8,7 +8,7 @@ See also [`SETDVALID`](../../WormholeB0/TensixTile/TensixCoprocessor/SETDVALID.m
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
-On Quasar, `CLEARDVALID` can also act on `Dst`'s data-valid bits and bank pointers (see [`Dst`](Dst.md)), and on `SrcS`, which is not described here.
+On Quasar, `CLEARDVALID` can also act on `Dst`'s data-valid bits and bank pointers (see [`Dst`](Dst.md)), and on [`SrcS`](SrcS.md).
 
 ## Syntax
 
@@ -47,7 +47,20 @@ if (TTArchitecture == Quasar) {
   if (Reset) {
     UnsupportedFunctionality();
   }
-  // ClearSrcS acts on SrcS, which is not described here.
+  // ClearSrcS bit 0 drops the SrcS bank Unpacker 2 handed over last, which the Vector Unit has not read, and
+  // puts every SrcS client on that bank, so the next hand-over fills it again (SrcS.md).
+  if (ClearSrcS & 1) {
+    uint1_t r = SrcSClients[1].Bank;
+    if (SrcSClients[0].Bank == r || SrcSClients[2].Bank != r || SrcSClients[3].Bank != r
+     || !SrcSBanks[r].DataValid || SrcSBanks[r ^ 1].DataValid
+     || SrcSBanks[0].PackReady || SrcSBanks[1].PackReady
+     || !SrcSBanks[0].VectorWriteReady || !SrcSBanks[1].VectorWriteReady) {
+      UndefinedBehavior(); // Defined only one hand-over ahead of the Vector Unit, with Packer 1 holding no bank
+    }
+    SrcSBanks[r].DataValid = false;
+    SrcSClients[0].Bank = r;
+  }
+
 
   // A "last" of each client DestPulseLast names, on the bank its pointer names (Dst.md), then the
   // data-valid bits DestDvalidReset names cleared in both banks, then the bank pointers
@@ -72,6 +85,11 @@ if (TTArchitecture == Quasar) {
     if ((DestClientBankReset >> Client) & 1) {
       DstClients[Client].Bank = 0;
     }
+  }
+
+  // ClearSrcS bit 1 gives Packer 1's SrcS bank back to the Vector Unit, as Packer 1's own hand-off does.
+  if (ClearSrcS & 2) {
+    SrcSPackerDone();
   }
 
   // Give SrcA and/or SrcB banks back to the Unpackers, as on Wormhole and Blackhole, a SrcB bank with
