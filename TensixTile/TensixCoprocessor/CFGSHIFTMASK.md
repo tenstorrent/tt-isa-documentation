@@ -2,11 +2,9 @@
 
 **Summary:** Mutate 32 bits of thread-agnostic backend configuration using one of the `SCRATCH_SEC[].val` configuration registers. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is written to. This instruction cannot be used to write to `ThreadConfig` (see [`SETC16`](SETC16.md) for that).
 
-Only one form is supported: `MaskMode` 1, `AluMode` 3, `MaskWidth` 31 and `RotateAmt` 0, which adds a whole `SCRATCH_SEC[].val` to the configuration word. Any other value of these fields is `NonContractualBehavior`; it has no known usage.
+On Blackhole, only one form is supported: `MaskMode` 1, `AluMode` 3, `MaskWidth` 31 and `RotateAmt` 0, which adds a whole `SCRATCH_SEC[].val` to the configuration word. Any other value of these fields is `NonContractualBehavior`; it has no known usage. On Quasar, every form is supported, and there is a single configuration state, so `CFGSHIFTMASK` always writes `Config[0]`.
 
 Wormhole does not have this instruction.
-
-This document describes Blackhole.
 
 **Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
 
@@ -21,9 +19,18 @@ TT_CFGSHIFTMASK(/* u1 */ MaskMode,
                 /* u8 */ CfgIndex)
 ```
 
+On Quasar, the syntax is instead the following, with `CfgIndex` either `CfgIndexLow` (first form) or `256 + CfgIndexLow` (second form):
+
+```c
+TT_CFGSHIFTMASK(/* u8 */ CfgIndexLow, /* u1 */ MaskMode, /* u3 */ AluMode, /* u5 */ MaskWidth, /* u5 */ RotateAmt, /* u2 */ ScratchIndex)
+TT_CFGSHIFTMASK_BUT_ALIAS_BIT_8_OF_CFG_REG_ADDR_WITH_LSB_OF_OPCODE(/* u8 */ CfgIndexLow, /* u1 */ MaskMode, /* u3 */ AluMode, /* u5 */ MaskWidth, /* u5 */ RotateAmt, /* u2 */ ScratchIndex)
+```
+
 ## Encoding
 
 ![](../../Diagrams/Out/Bits32_CFGSHIFTMASK.svg)
+
+On Quasar, the encoding differs: `ScratchIndex` is bits 1 and 0, `RotateAmt` bits 6 through 2, `MaskWidth` bits 11 through 7, `AluMode` bits 14 through 12, `MaskMode` bit 15 and `CfgIndexLow` bits 23 through 16, and the opcode in bits 31 through 24 is `0xBA`, or `0xBB` for the second form (whose opcode's lowest bit is bit 8 of `CfgIndex`).
 
 ## Functional model
 
@@ -33,7 +40,7 @@ if (CfgIndex >= (CFG_STATE_SIZE*4)) {
   return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }
 
-if (MaskMode != 1 || AluMode != 3 || MaskWidth != 31 || RotateAmt != 0) {
+if (TTArchitecture == Blackhole && (MaskMode != 1 || AluMode != 3 || MaskWidth != 31 || RotateAmt != 0)) {
   NonContractualBehavior(); // No known usage
 }
 
@@ -41,7 +48,10 @@ uint32_t ScratchValue = Config.SCRATCH_SEC[ScratchIndex < 3 ? ScratchIndex : Cur
 uint32_t MaskValue = (2u << MaskWidth) - 1u;
 ScratchValue = std::rotr(ScratchValue & MaskValue, RotateAmt);
 
-uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
+uint1_t StateID = 0; // Quasar has a single configuration state
+if (TTArchitecture <= Blackhole) {
+  StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
+}
 uint32_t CfgValue = Config[StateID][CfgIndex];
 if (MaskMode == 0) CfgValue &= ~std::rotr(MaskValue, RotateAmt);
 switch (AluMode) {
@@ -61,8 +71,12 @@ Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in 
 
 ## Performance
 
+This section describes Blackhole.
+
 This instruction requires two cycles to execute, and is not pipelined, so a `CFGSHIFTMASK` instruction can only be started every other cycle. The issuing thread is not blocked, so it can potentially start its next instruction (of any kind) during `CFGSHIFTMASK`'s 2nd cycle.
 
 ## Instruction scheduling
+
+This section describes Blackhole.
 
 Software must ensure that the instruction immediately after `CFGSHIFTMASK` is not trying to consume the configuration written by the `CFGSHIFTMASK` instruction. A NOP instruction can be inserted to ensure this (any kind of Tensix NOP suffices, though plain `NOP` is conventional). A NOP instruction does not need to be inserted if the consuming instruction is another Configuration Unit instruction, as the pipeline insertion rules of the Configuration Unit will already ensure that an idle cycle is inserted if necessary.
