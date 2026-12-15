@@ -1,8 +1,8 @@
 # Debug Daisychain
 
-This document describes Wormhole.
+This document describes Wormhole and Blackhole.
 
-The debug daisychain can be used to present various internal signals from the Tensix tile, in groups of 128 bits. Most of these signals relate to internal implementation details of the Wormhole chip and are only meaningful to Tenstorrent engineers, but some of the signals are potentially useful to customers building a low level debugger, and those are described here.
+The debug daisychain can be used to present various internal signals from the Tensix tile, in groups of 128 bits. Most of these signals relate to internal implementation details of the chip and are only meaningful to Tenstorrent engineers, but some of the signals are potentially useful to customers building a low level debugger, and those are described here.
 
 Signals labeled "Reserved" return `UnpredictableValue()`. Software should not depend on the values returned in these bits.
 
@@ -56,7 +56,7 @@ To prepare the daisychain for writing 128 bits out to L1, software should:
 3. Write to `RISCV_DEBUG_REG_DBG_L1_MEM_REG2` with `WriteMode == 0` or `WriteMode == 1`, and other fields zero.
 
 Once prepared, to instruct the daisychain to write 128 bits to L1, software should:
-1. Write to `RISCV_DEBUG_REG_DBG_L1_MEM_REG2`, changing `WriteTrigger` from `false` to `true`, leaving all other fields constant. This transition will trigger a write event. The write event will normally happen instantly, but in the case of extreme contention on L1, it could take up to 200 cycles.
+1. Write to `RISCV_DEBUG_REG_DBG_L1_MEM_REG2`, changing `WriteTrigger` from `false` to `true`, leaving all other fields constant. This transition will trigger a write event. The write event will normally happen instantly, but on Wormhole, in the case of extreme contention on L1, it could take up to 200 cycles.
 2. Write to `RISCV_DEBUG_REG_DBG_L1_MEM_REG2`, changing `WriteTrigger` from `true` to `false`, leaving all other fields constant. This is in preparation for next write. If `WriteMode == 0`, then the next write will be to same address `x`, whereas if `WriteMode == 1`, then the next write will be to 16 bytes after the previous write.
 
 To get a series of regular samples of 128 bits written out to L1, software should:
@@ -79,6 +79,8 @@ Set `DaisySel == 7` and set `SignalSel` according to the desired RISCV and desir
 |**RISCV T2**|`16`|`17`|`22`|`23`|
 |**RISCV NC**|`24`|`25`|N/A|N/A|
 |**RISCV E**|`18`|`19`|N/A|N/A|
+
+On Blackhole, the RISCV B, T0, T1, T2 and NC rows hold as above (the RISCV E row describes Wormhole's Ethernet tiles).
 
 ### Group A:
 
@@ -119,6 +121,16 @@ Set `DaisySel == 7` and set `SignalSel` according to the desired RISCV and desir
 |118|1|`false` if RISCV T2 is trying to read from the mailbox from RISCV B to RISCV T2 and said mailbox is empty, `true` otherwise|
 |119|9|Reserved|
 
+On Blackhole, only the low 7 bits of the most recent mailbox response are present:
+
+|First&nbsp;bit|#&nbsp;Bits|Contents|
+|--:|--:|---|
+|0|104|Reserved|
+|104|7|The low 7 bits of the most recent response of a read-request against the mailbox from RISCV B to RISCV B|
+|111|4|Reserved|
+|115|4|As on Wormhole (bits 115 through 118 above)|
+|119|9|Reserved|
+
 ### Group C, RISCV T<sub>i</sub> bit positions:
 
 |First&nbsp;bit|#&nbsp;Bits|Contents|
@@ -132,6 +144,17 @@ Set `DaisySel == 7` and set `SignalSel` according to the desired RISCV and desir
 |109|1|`false` if RISCV T2 is trying to read from the mailbox from RISCV T<sub>i</sub> to RISCV T2 and said mailbox is empty, `true` otherwise|
 |110|9|Reserved|
 |119|9|If `!PCBuf[i].FIFO.IsEmpty()`, the low 9 bits of `PCBuf[i].FIFO.Peek()`. If the FIFO is empty, these bits instead come from _some_ recent FIFO contents. See group D for the remainder of this.|
+
+On Blackhole, only the low 22 bits of the most recent mailbox response are present:
+
+|First&nbsp;bit|#&nbsp;Bits|Contents|
+|--:|--:|---|
+|0|80|Reserved|
+|80|22|The low 22 bits of the most recent response of a read-request against the mailbox from RISCV T<sub>i</sub> to RISCV B|
+|102|4|Reserved|
+|106|4|As on Wormhole (bits 106 through 109 above)|
+|110|9|Reserved|
+|119|9|As on Wormhole (bits 119 through 127 above)|
 
 ### Group D (RISCV T<sub>i</sub> only):
 
@@ -168,7 +191,7 @@ Set `DaisySel == 1` and set `SignalSel` according to the desired Tensix thread:
 |**`8`**|Tensix thread T1|
 |**`4`**|Tensix thread T2|
 
-The layout of the 128 bits is then:
+The layout of the 128 bits is then (on Wormhole):
 
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
@@ -179,6 +202,19 @@ The layout of the 128 bits is then:
 |89|1|`true` if the FIFO before the T<sub>i</sub> Replay Expander is full, `false` otherwise|
 |90|1|`true` if the FIFO before the T<sub>i</sub> Replay Expander is empty, `false` otherwise|
 |91|37|Reserved|
+
+On Blackhole, the layout is instead:
+
+|First&nbsp;bit|#&nbsp;Bits|Contents|
+|--:|--:|---|
+|0|40|Reserved|
+|40|32|If bit 73 is unset, the instruction that is waiting to proceed through the T<sub>i</sub> Wait Gate. If bit 73 is set, these bits always contain zero.|
+|72|1|`true` if the FIFO between the T<sub>i</sub> Replay Expander and the T<sub>i</sub> Wait Gate is empty, `false` otherwise|
+|73|1|`true` if bit 72 is set, or if [Auto TTSync](BabyRISCV/AutoTTSync.md) is holding back the instruction that is waiting to proceed through the Wait Gate, `false` otherwise|
+|74|1|Reserved|
+|75|1|`true` if the FIFO before the T<sub>i</sub> Replay Expander is full, `false` otherwise|
+|76|1|`true` if the FIFO before the T<sub>i</sub> Replay Expander is empty, `false` otherwise|
+|77|51|Reserved|
 
 ## ADCs
 
@@ -213,7 +249,7 @@ The layout of the 128 bits is then:
 
 Some [RWC values](TensixCoprocessor/RWCs.md) can be presented on the debug daisychain.
 
-When `DaisySel == 3` and `SignalSel == 2`:
+When `DaisySel == 3` and `SignalSel == 2` (on Wormhole):
 
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
@@ -246,7 +282,7 @@ When `DaisySel == 3` and `SignalSel == 2`:
 |112|10|`RWCs[0].Dst_Cr`|
 |122|6|Reserved|
 
-When `DaisySel == 3` and `SignalSel == 3`:
+When `DaisySel == 3` and `SignalSel == 3` (on Wormhole):
 
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
@@ -258,6 +294,50 @@ When `DaisySel == 3` and `SignalSel == 3`:
 |42|6|Reserved|
 |48|10|`RWCs[2].Dst_Cr`|
 |58|70|Reserved|
+
+On Blackhole, `DaisySel == 3` with `SignalSel == 2` presents bits 0 through 127 of the following, and with `SignalSel == 3` bits 128 through 255:
+
+|First&nbsp;bit|#&nbsp;Bits|Contents|
+|--:|--:|---|
+|0|6|`RWCs[0].SrcA`|
+|6|2|Reserved|
+|8|6|`RWCs[0].SrcA_Cr`|
+|14|2|Reserved|
+|16|6|`RWCs[1].SrcA`|
+|22|2|Reserved|
+|24|6|`RWCs[1].SrcA_Cr`|
+|30|2|Reserved|
+|32|6|`RWCs[2].SrcA`|
+|38|2|Reserved|
+|40|6|`RWCs[2].SrcA_Cr`|
+|46|2|Reserved|
+|48|12|Reserved|
+|60|6|`RWCs[0].SrcB`|
+|66|2|Reserved|
+|68|6|`RWCs[0].SrcB_Cr`|
+|74|2|Reserved|
+|76|6|`RWCs[1].SrcB`|
+|82|2|Reserved|
+|84|6|`RWCs[1].SrcB_Cr`|
+|90|2|Reserved|
+|92|6|`RWCs[2].SrcB`|
+|98|2|Reserved|
+|100|6|`RWCs[2].SrcB_Cr`|
+|106|2|Reserved|
+|108|12|Reserved|
+|120|10|`RWCs[0].Dst`|
+|130|10|`RWCs[0].Dst_Cr`|
+|140|10|`RWCs[1].Dst`|
+|150|10|`RWCs[1].Dst_Cr`|
+|160|10|`RWCs[2].Dst`|
+|170|10|`RWCs[2].Dst_Cr`|
+|180|10|`RWCs[0].Sp`|
+|190|10|Reserved|
+|200|10|`RWCs[1].Sp`|
+|210|10|Reserved|
+|220|10|`RWCs[2].Sp`|
+|230|10|Reserved|
+|240|16|Reserved|
 
 When `DaisySel == 3` and `SignalSel == 4` (on Wormhole):
 
@@ -305,6 +385,19 @@ State relating to [`SrcA` and `SrcB` access control](TensixCoprocessor/SrcASrcB.
 |110|1|`Unpackers[1].SrcBank`|
 |111|17|Reserved|
 
+On Blackhole, bits 84 through 95 are as above, and the `SrcB` state is instead at:
+
+|First&nbsp;bit|#&nbsp;Bits|Contents|
+|--:|--:|---|
+|96|4|Reserved|
+|100|1|`MatrixUnit.SrcBBank`|
+|101|1|Reserved|
+|102|1|`Unpackers[1].SrcBank`|
+|103|2|Reserved|
+|105|1|`SrcB[0].AllowedClient == SrcClient::MatrixUnit`|
+|106|1|`SrcB[1].AllowedClient == SrcClient::MatrixUnit`|
+|107|21|Reserved|
+
 ## Vector Unit (SFPU) `LaneEnabled`
 
 The `LaneEnabled` state of the Vector Unit (SFPU) can be presented on the debug daisychain when `DaisySel == 7` and `SignalSel == 28`, although a 4x8 transpose is applied between the bit number and the lane number:
@@ -349,6 +442,8 @@ The `LaneEnabled` state of the Vector Unit (SFPU) can be presented on the debug 
 > The `RISCV_DEBUG_REG_DBG_BUS_CNTL_REG.Enabled` control signal only flows into the Vector Unit (SFPU) when the Matrix Unit (FPU) clock is active. If software wishes to use the debug daisychain to observe `LaneEnabled`, then **after** setting `RISCV_DEBUG_REG_DBG_BUS_CNTL_REG.Enabled` to `true`, it needs to activate the Matrix Unit (FPU) clock for at least one cycle. This can be done by disabling the clock gater, or by executing any Vector Unit (SFPU) instruction (for example `SFPNOP`).
 
 ## L1 access ports
+
+This section describes Wormhole.
 
 Some information from the [L1 access ports](L1.md#port-assignments) can be presented on the debug daisychain.
 
