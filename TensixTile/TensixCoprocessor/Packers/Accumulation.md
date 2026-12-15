@@ -1,6 +1,6 @@
 # Accumulation
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 If a packer's `Pack_L1_Acc` configuration field is set, then rather than overwriting L1, the packer performs `L1 += Datum` for each datum it writes, using the [near-memory accumulate](../../L1.md) functionality of L1. The addition happens in L1's access port, after all of the packer's [format conversions](FormatConversion.md), and so it operates on datums in the final L1 output format.
 
@@ -131,3 +131,114 @@ uint8_t L1AccumulateUINT8(uint8_t L1, uint8_t Datum) {
 ```
 
 On Blackhole, a value at the largest magnitude therefore acts like an infinity: once an INT32 or INT8 datum in L1 has saturated, later accumulations into it leave it saturated, whatever they add.
+
+## Quasar
+
+On Quasar, if a packer's `THCON_PACKER<p>_REG0_L1_ACC` is set, each 16-byte word the pack writes is added into the word L1 holds, lane by lane, in the format the buffer descriptor's `Format` selects:
+
+|L1 format|Addition|Lanes per 16 bytes|
+|---|---|---|
+|`FP32`, `TF32`|`L1AccumulateFP32` (as on Wormhole and Blackhole)|4|
+|`FP16`|`QuasarL1Accumulate16(true, ...)`|8|
+|`BF16`|`QuasarL1Accumulate16(false, ...)`|8|
+|`INT32`|`QuasarL1AccumulateINT32`|4|
+|`INT8`|`QuasarL1AccumulateINT8`|16|
+|`UINT8`|`L1AccumulateUINT8` (as on Blackhole)|16|
+|`FP8_E5M2`, `FP8_E4M3`, `INT16`|`L1AccumulateFP32`, which does not sum the datums|4|
+
+`L1_ACC` with an MX format is `UnsupportedFunctionality`, as is `L1_ACC` with `PACR_UNTILIZE`.
+
+Unlike Wormhole's and Blackhole's, Quasar's FP16 has infinities and NaNs, and its FP16 and BF16 additions are IEEE 754 additions rounding to nearest with ties to even, but for denormals: a denormal term is zero of its sign, and a sum below the format's smallest normal number (before rounding) is zero of its sign. A NaN term, or infinities of opposite signs, give the positive quiet NaN, and a sum of zero is -0 only when both terms are -0. The integer additions saturate at the largest magnitude of the sum's sign and never give -0.
+
+```c
+uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
+  unsigned ManBits = IsFP16 ? 10 : 7;
+  unsigned ExpOnes = IsFP16 ? 0x1f : 0xff;
+  uint16_t Inf = ExpOnes << ManBits;
+  bool L1IsNaN = (L1 & 0x7fff) > Inf;
+  bool DatumIsNaN = (Datum & 0x7fff) > Inf;
+  bool L1IsInf = (L1 & 0x7fff) == Inf;
+  bool DatumIsInf = (Datum & 0x7fff) == Inf;
+  if (L1IsNaN || DatumIsNaN || (L1IsInf && DatumIsInf && (L1 >> 15) != (Datum >> 15))) {
+    return IsFP16 ? 0x7e00 : 0x7fc0;
+  }
+  if (L1IsInf) return L1;
+  if (DatumIsInf) return Datum;
+
+  // Each term as a sign, an exponent field and a significand with its implicit bit; a denormal is zero
+  uint1_t SignA = L1 >> 15;
+  uint1_t SignB = Datum >> 15;
+  unsigned ExpA = (L1 >> ManBits) & ExpOnes;
+  unsigned ExpB = (Datum >> ManBits) & ExpOnes;
+  uint32_t SigA = ExpA == 0 ? 0 : (1u << ManBits) | (L1 & ((1u << ManBits) - 1));
+  uint32_t SigB = ExpB == 0 ? 0 : (1u << ManBits) | (Datum & ((1u << ManBits) - 1));
+  if (ExpB > ExpA) {
+    // Make A the term with the larger exponent field
+    uint1_t s = SignA; SignA = SignB; SignB = s;
+    unsigned e = ExpA; ExpA = ExpB; ExpB = e;
+    uint32_t g = SigA; SigA = SigB; SigB = g;
+  }
+  if (ExpA - ExpB > ManBits + 3) {
+    // B is below a quarter of A's last place: the sum rounds to A
+    return ((uint16_t)SignA << 15) | (ExpA << ManBits) | (SigA & ((1u << ManBits) - 1));
+  }
+
+  // The exact sum, in units of B's last place
+  uint32_t MagA = SigA << (ExpA - ExpB);
+  uint1_t Sign;
+  uint32_t Mag;
+  if (SignA == SignB) {
+    Sign = SignA;
+    Mag = MagA + SigB;
+  } else if (MagA > SigB) {
+    Sign = SignA;
+    Mag = MagA - SigB;
+  } else if (SigB > MagA) {
+    Sign = SignB;
+    Mag = SigB - MagA;
+  } else {
+    Sign = 0;
+    Mag = 0;
+  }
+  unsigned Top = 0;
+  for (unsigned i = 0; i < 32; ++i) {
+    if ((Mag >> i) & 1) Top = i;
+  }
+  if (Mag == 0 || ExpB + Top < ManBits + 1) return (uint16_t)Sign << 15; // Below the smallest normal number
+
+  // Rounded to ManBits + 1 significant bits
+  unsigned Exp = ExpB + Top - ManBits;
+  uint32_t Sig;
+  if (Top <= ManBits) {
+    Sig = Mag << (ManBits - Top);
+  } else {
+    unsigned Shift = Top - ManBits;
+    uint32_t Rest = Mag & ((1u << Shift) - 1);
+    uint32_t Half = 1u << (Shift - 1);
+    Sig = Mag >> Shift;
+    if (Rest > Half || (Rest == Half && (Sig & 1))) Sig += 1;
+    if (Sig >> (ManBits + 1)) {
+      Sig >>= 1;
+      Exp += 1;
+    }
+  }
+  if (Exp >= ExpOnes) return ((uint16_t)Sign << 15) | Inf;
+  return ((uint16_t)Sign << 15) | (Exp << ManBits) | (Sig & ((1u << ManBits) - 1));
+}
+
+uint32_t QuasarL1AccumulateINT32(uint32_t L1, uint32_t Datum) {
+  int64_t Sum = SignMagnitudeToInt(L1, 31) + SignMagnitudeToInt(Datum, 31);
+  if (Sum > 0x7fffffff) return 0x7fffffff;
+  if (Sum < -0x7fffffff) return 0xffffffff;
+  return Sum < 0 ? 0x80000000 | (uint32_t)-Sum : (uint32_t)Sum;
+}
+
+uint8_t QuasarL1AccumulateINT8(uint8_t L1, uint8_t Datum) {
+  int64_t Sum = SignMagnitudeToInt(L1, 7) + SignMagnitudeToInt(Datum, 7);
+  if (Sum > 0x7f) return 0x7f;
+  if (Sum < -0x7f) return 0xff;
+  return Sum < 0 ? 0x80 | (uint8_t)-Sum : (uint8_t)Sum;
+}
+```
+
+Each accumulate into an L1 word is a read, an addition and a write of the sum a few cycles later, and L1 holds back another accumulate into the same word until the sum is written, so accumulates into the same words can follow each other freely.
