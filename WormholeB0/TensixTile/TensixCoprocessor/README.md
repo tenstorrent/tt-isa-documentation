@@ -47,7 +47,7 @@ Once instructions pass through the Wait Gate in the frontend, they'll be dispatc
 1. [Sync Unit](../../../TensixTile/TensixCoprocessor/SyncUnit.md)
 2. [Unpackers](../../../TensixTile/TensixCoprocessor/Unpackers/README.md)
 3. [Matrix Unit (FPU)](../../../TensixTile/TensixCoprocessor/MatrixUnit.md)
-4. [Packers](Packers/README.md)
+4. [Packers](../../../TensixTile/TensixCoprocessor/Packers/README.md)
 5. [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md)
 6. [Scalar Unit (ThCon)](../../../TensixTile/TensixCoprocessor/ScalarUnit.md)
 7. [Configuration Unit](../../../TensixTile/TensixCoprocessor/ConfigurationUnit.md)

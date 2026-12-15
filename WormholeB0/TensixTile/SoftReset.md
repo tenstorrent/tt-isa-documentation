@@ -233,17 +233,17 @@ Each packer has a single reset bit associated with it. Note that bit 17 also aff
 
 **Whilst held in soft reset:** New [`PACR`](../../TensixTile/TensixCoprocessor/PACR.md) instructions are discarded on the relevant packer(s): nothing they would write reaches L1, they don't wait for the packer to leave soft reset, and neither does the thread that issued them. A `PACR` using several packers still runs on the packers not held in soft reset. A [`PACR_SETREG`](../../TensixTile/TensixCoprocessor/PACR_SETREG.md) on a packer held in soft reset is `UnsupportedFunctionality`.
 
-**Upon leaving soft reset:** `l1_dest_addr_offset` will be set to zero on the relevant packer(s) (this can be set again via [TDMA-RISC](TDMA-RISC.md), and can be used as part of the [output address generator](TensixCoprocessor/Packers/OutputAddressGenerator.md)).
+**Upon leaving soft reset:** `l1_dest_addr_offset` will be set to zero on the relevant packer(s) (this can be set again via [TDMA-RISC](TDMA-RISC.md), and can be used as part of the [output address generator](../../TensixTile/TensixCoprocessor/Packers/OutputAddressGenerator.md)).
 
 ## Packer `Dst` connection soft reset
 
 Part of bit 17 affects the connection between all packers and `Dst`.
 
-**Upon entering soft reset:** Invokes [the `Reset` function](TensixCoprocessor/Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers (software is encouraged to use [`CLREXPHIST`](../../TensixTile/TensixCoprocessor/CLREXPHIST.md) for this, rather than relying heavily on soft reset).
+**Upon entering soft reset:** Invokes [the `Reset` function](../../TensixTile/TensixCoprocessor/Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers (software is encouraged to use [`CLREXPHIST`](../../TensixTile/TensixCoprocessor/CLREXPHIST.md) for this, rather than relying heavily on soft reset).
 
 **Whilst held in soft reset:** A [`PACR`](../../TensixTile/TensixCoprocessor/PACR.md) instruction reading from `Dst` is `UndefinedBehavior`. In practice, the thread that issued it doesn't wait for it, but it writes nothing to L1 and never finishes, even after bit 17 leaves soft reset, so anything that later waits for the packers waits forever.
 
-**Upon leaving soft reset:** The PRNGs optionally used for stochastic rounding in the [early format conversion](TensixCoprocessor/Packers/FormatConversion.md) will be reset.
+**Upon leaving soft reset:** The PRNGs optionally used for stochastic rounding in the [early format conversion](../../TensixTile/TensixCoprocessor/Packers/FormatConversion.md) will be reset.
 
 ## `ZEROACC` soft reset
 

@@ -1,5 +1,7 @@
 # ReLU
 
+This document describes Wormhole and Blackhole.
+
 A ReLU operation can optionally be performed on datums coming from `Dst`, shortly after the early format conversion has been performed. Note that the Vector Unit (SFPU) can also be used to perform ReLU operations on datums in `Dst`.
 
 ## Functional model

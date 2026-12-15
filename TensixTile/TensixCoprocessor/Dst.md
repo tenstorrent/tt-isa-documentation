@@ -149,7 +149,7 @@ The low five bits usually contain the value `16`, but unpackers will instead set
 
 ## Moving data around
 
-Unpacker 0 can be used to move from L1 to Dst (`UNPACR`), and [packers](../../WormholeB0/TensixTile/TensixCoprocessor/Packers/README.md) can be used to move from Dst back to L1 ([`PACR`](PACR.md)).
+Unpacker 0 can be used to move from L1 to Dst (`UNPACR`), and [packers](Packers/README.md) can be used to move from Dst back to L1 ([`PACR`](PACR.md)).
 
 The Vector Unit (SFPU) can move from Dst to LReg (`SFPLOAD`) and from LReg to Dst (`SFPSTORE`).
 

@@ -1,6 +1,6 @@
 # `CLREXPHIST` (Reset packer exponent histograms)
 
-**Summary:** Resets the [exponent histogram](../../WormholeB0/TensixTile/TensixCoprocessor/Packers/ExponentHistogram.md) of all four packers.
+**Summary:** Resets the [exponent histogram](Packers/ExponentHistogram.md) of all four packers.
 
 This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
@@ -22,4 +22,4 @@ TTI_CLREXPHIST
 
 Use of this instruction is `UnsupportedFunctionality`.
 
-Invokes [the `Reset` function](../../WormholeB0/TensixTile/TensixCoprocessor/Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers.
+Invokes [the `Reset` function](Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers.

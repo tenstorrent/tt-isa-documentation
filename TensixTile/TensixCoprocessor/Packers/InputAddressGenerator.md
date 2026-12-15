@@ -1,5 +1,7 @@
 # Input Address Generator
 
+This document describes Wormhole and Blackhole.
+
 ## Functional model
 
 When a pack instruction starts, logic like the following executes to determine the starting input address and datum count:
@@ -93,7 +95,7 @@ for (unsigned i = 0; i < 3; ++i) {
 }
 ```
 
-Each packer then reads its input datums and passes them on through the rest of the packer pipeline (unless [downsampling](../../../../TensixTile/TensixCoprocessor/Packers/Downsampling.md) discards some of them):
+Each packer then reads its input datums and passes them on through the rest of the packer pipeline (unless [downsampling](Downsampling.md) discards some of them):
 
 ```c
 for (unsigned i = 0; i < InputNumDatums; ++i) {
@@ -121,6 +123,6 @@ Though `PCK0_ADDR_CTRL_XY_REG_0_Xstride` can in theory take any value, the only 
 
 The X, Y, Z, and W counters of _some_ ADC are used to compute `Addr`.
 
-After the address has been computed, the Y and Z counters are updated based on `CurrentInstruction.AddrMod`. The X, Y, Z, and W counters can also be updated using `SETADC`, `SETADCXX`, `SETADCXY`, `INCADCXY`, `ADDRCRXY`, `SETADCZW`, `INCADCZW`, `ADDRCRZW`, and [`REG2FLOP`](../../../../TensixTile/TensixCoprocessor/REG2FLOP_ADC.md).
+After the address has been computed, the Y and Z counters are updated based on `CurrentInstruction.AddrMod`. The X, Y, Z, and W counters can also be updated using `SETADC`, `SETADCXX`, `SETADCXY`, `INCADCXY`, `ADDRCRXY`, `SETADCZW`, `INCADCZW`, `ADDRCRZW`, and [`REG2FLOP`](../REG2FLOP_ADC.md).
 
 Note that `Channel[1].X` is used as part of the `InputNumDatums` computation (along with `Channel[0].X`), whereas all other places within the input address generator exclusively use `Channel[0]`. Meanwhile, the output address generator uses all of `Channel[1]` _except_ `Channel[1].X`.

@@ -24,7 +24,7 @@ for (unsigned i = 0; i < CurrentPacker.InputNumDatums; ++i) {
 }
 ```
 
-The datums are counted from the first datum of the `PACR`'s input (channel 0's X), whatever its position within its 16-byte word, and the count starts over at each `PACR`. Discarded datums are still read from `Dst`, so the tile position generator and the [edge masks](EdgeMasking.md) go on as without downsampling. Only the processed datums are the packer's input when the tile ends: its last 16-byte word is completed with zero datums as usual (see [`OutputAddressGenerator`](../../../WormholeB0/TensixTile/TensixCoprocessor/Packers/OutputAddressGenerator.md)).
+The datums are counted from the first datum of the `PACR`'s input (channel 0's X), whatever its position within its 16-byte word, and the count starts over at each `PACR`. Discarded datums are still read from `Dst`, so the tile position generator and the [edge masks](EdgeMasking.md) go on as without downsampling. Only the processed datums are the packer's input when the tile ends: its last 16-byte word is completed with zero datums as usual (see [`OutputAddressGenerator`](OutputAddressGenerator.md)).
 
 A `PACR` with `Last` whose final 16-byte word of input from `Dst` contributes no processed datum, when the packer's input for the tile so far is a whole number of 16-byte words (or none), adds one more 16-byte word of input, every datum zero (4, 8 or 16 zero datums by the size of an `In_data_format` datum, each converted to `Out_data_format`). This is `NonContractualBehavior`: software should end a downsampled tile with a `PACR` whose last word keeps a datum.
 

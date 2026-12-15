@@ -334,7 +334,7 @@ uint32_t UnpackerPackerAcc(uint32_t which_packer, uint32_t which_thread) {
 }
 ```
 
-The `AllZeroFlags` metadata is computed by packers if [compression](TensixCoprocessor/Packers/Compression.md) is enabled, consisting of one bit per "compression row".
+The `AllZeroFlags` metadata is computed by packers if [compression](../../TensixTile/TensixCoprocessor/Packers/Compression.md) is enabled, consisting of one bit per "compression row".
 
 The `AccTileSize` state is updated like so when a packer finishes a tile (i.e. at the end of `PACR` instruction which has `Last` set to `true`):
 ```c

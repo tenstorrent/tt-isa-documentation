@@ -210,7 +210,7 @@ On Blackhole, `Fmt` selects the lanes and the addition:
 |`7`|16x u8|4x u8, broadcast up to 16x u8|`L1AccumulateUINT8(L1, Datum)` (saturating)|
 |`15`|16x u8|4x u8, broadcast up to 16x u8|`L1 + Datum` (wrapping)|
 
-The `L1Accumulate` functions are those of the packers' [L1 accumulation](../TensixTile/TensixCoprocessor/Packers/Accumulation.md#functional-model), with Blackhole's integer rules. Other values of `Fmt` are `UnsupportedFunctionality`.
+The `L1Accumulate` functions are those of the packers' [L1 accumulation](../../TensixTile/TensixCoprocessor/Packers/Accumulation.md#functional-model), with Blackhole's integer rules. Other values of `Fmt` are `UnsupportedFunctionality`.
 
 On Wormhole, only the low two bits of `Fmt` are used: `Fmt & 3` is `0` for 4x fp32, `1` for 8x fp16, `2` for 8x bf16 and `3` for 4x sign-magnitude int32, each lane added as by the packers' L1 accumulation with Wormhole's integer rules, so for example `Fmt` `4` is an fp32 addition there.
 

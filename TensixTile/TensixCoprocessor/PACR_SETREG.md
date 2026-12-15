@@ -6,7 +6,7 @@ This instruction is `UnsupportedFunctionality` and its use is strongly discourag
 
 Quasar does not have this instruction.
 
-**Backend execution unit:** [Packers](../../WormholeB0/TensixTile/TensixCoprocessor/Packers/README.md)
+**Backend execution unit:** [Packers](Packers/README.md)
 
 ## Syntax
 

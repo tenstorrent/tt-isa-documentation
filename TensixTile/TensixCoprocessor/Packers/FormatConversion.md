@@ -1,5 +1,7 @@
 # Format Conversion
 
+This document describes Wormhole and Blackhole.
+
 Two data format conversions happen during the pipeline of each packer: an early conversion just after reading datums from `Dst`, and a late conversion just before writing datums to `L1`. To avoid double rounding, software should ensure that at least one conversion is an identity conversion, or ensure that both conversions are truncating. In general, the early format conversion should be used to make types narrower using rounding, and the late format conversion should be used to make types wider. To make types narrower using truncation, it is sometimes the case that either conversion could be used, in which case the early conversion should be preferred.
 
 ## Early format conversion
@@ -145,7 +147,7 @@ uint2_t BFP8ToBFP2(uint8_t BFP8) {
 }
 ```
 
-The shared exponent is the largest exponent in the group, with infinity and NaN treated as normal values with exponent 255, so +∞ and -∞ become `0x40` and `0xC0` with a shared exponent of 255 (which [convert back](../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#conversion-routines) to +∞ and -∞). A negative datum whose magnitude rounds or truncates to zero becomes +0. The above assumes that the only datum with an exponent of zero is +0, as is the case after any rounding early format conversion; other datums with an exponent of zero are not yet documented here.
+The shared exponent is the largest exponent in the group, with infinity and NaN treated as normal values with exponent 255, so +∞ and -∞ become `0x40` and `0xC0` with a shared exponent of 255 (which [convert back](../FloatBitPatterns.md#conversion-routines) to +∞ and -∞). A negative datum whose magnitude rounds or truncates to zero becomes +0. The above assumes that the only datum with an exponent of zero is +0, as is the case after any rounding early format conversion; other datums with an exponent of zero are not yet documented here.
 
 The late format conversion sometimes preserves denormals, and sometimes flushes them, depending on the nature of the late format conversion:
 
@@ -175,9 +177,9 @@ In some cases, the early format conversion will already have flushed the problem
 The late format conversion sometimes preserves NaNs, and sometimes replaces them with infinity, depending on the nature of the late format conversion:
 
 <table><thead><tr><th/><th>Mantissa widens</th><th>Mantissa stays same width</th><th>Mantissa narrows</th></tr></thead>
-<tr><th align="left">Input exponent is 5 bits</th><td colspan="3">Input is never NaN, as types with a 5-bit exponent are treated as not having NaN; see <a href="../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16">FP16 bit patterns</a> for details</td></tr>
+<tr><th align="left">Input exponent is 5 bits</th><td colspan="3">Input is never NaN, as types with a 5-bit exponent are treated as not having NaN; see <a href="../FloatBitPatterns.md#fp16">FP16 bit patterns</a> for details</td></tr>
 <tr><th align="left">Input&nbsp;and&nbsp;output&nbsp;exponent&nbsp;both&nbsp;8&nbsp;bits</th><td colspan="2">NaN preserved</td><td>NaN can become infinity, if that is the outcome of truncating mantissa bits</td></tr>
-<tr><th align="left">Exponent&nbsp;narrows&nbsp;from&nbsp;8&nbsp;bits&nbsp;to&nbsp;5&nbsp;bits</th><td colspan="3">NaN becomes infinity, as types with a 5-bit exponent are treated as not having NaN; see <a href="../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16">FP16 bit patterns</a> for details</td></tr>
+<tr><th align="left">Exponent&nbsp;narrows&nbsp;from&nbsp;8&nbsp;bits&nbsp;to&nbsp;5&nbsp;bits</th><td colspan="3">NaN becomes infinity, as types with a 5-bit exponent are treated as not having NaN; see <a href="../FloatBitPatterns.md#fp16">FP16 bit patterns</a> for details</td></tr>
 </table>
 
 ## Final L1 output format
@@ -186,8 +188,8 @@ The final L1 output format will be one of:
 * **FP32:** Regular IEEE754 FP32. 32 bits per datum.
 * **TF32:** Like regular IEEE754 FP32, but with mantissa reduced to just 10 bits. 32 bits per datum, of which the top 19 bits are meaningful, and the low 13 bits are always zero.
 * **BF16:** Like regular IEEE754 FP32, but with mantissa reduced to just 7 bits. 16 bits per datum.
-* **FP16:** Like IEEE754 FP16 for normal values, but different bit pattern for infinity, and no bit patterns meaning NaN. See [FP16 bit patterns](../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16) for details. 16 bits per datum.
-* **FP8:** For normal values, like IEEE754 FP16, but with mantissa reduced to just 2 bits (i.e. e5m2). Different bit pattern for infinity, and no bit patterns meaning NaN. Encoding follows the [FP16 bit patterns](../../../../TensixTile/TensixCoprocessor/FloatBitPatterns.md#fp16), but with mantissa reduced to just 2 bits. 8 bits per datum. On Blackhole with `Pac_LF8_4b_exp = true`, e4m3 instead, as described above.
+* **FP16:** Like IEEE754 FP16 for normal values, but different bit pattern for infinity, and no bit patterns meaning NaN. See [FP16 bit patterns](../FloatBitPatterns.md#fp16) for details. 16 bits per datum.
+* **FP8:** For normal values, like IEEE754 FP16, but with mantissa reduced to just 2 bits (i.e. e5m2). Different bit pattern for infinity, and no bit patterns meaning NaN. Encoding follows the [FP16 bit patterns](../FloatBitPatterns.md#fp16), but with mantissa reduced to just 2 bits. 8 bits per datum. On Blackhole with `Pac_LF8_4b_exp = true`, e4m3 instead, as described above.
 * **BFP8 / BFP4 / BFP2:** Either 8 or 4 or 2 bits per datum, of which the high bit is a sign bit and the remaining bits are magnitude (not mantissa, because there's no implicit `1` bit). Each group of 16 datums then shares a single 8-bit exponent, which is interpreted similar to FP32.
 * **BFP8a / BFP4a / BFP2a:** Either 8 or 4 or 2 bits per datum, of which the high bit is a sign bit and the remaining bits are magnitude (not mantissa, because there's no implicit `1` bit). Each group of 16 datums then shares a single 5-bit exponent, which is interpreted similar to FP16, and is zero-extended to 8 bits for storage in memory.
 * **INT32:** This is a sign-magnitude format (not a two's complement format) with one sign bit and 31 magnitude bits.
@@ -250,7 +252,7 @@ uint8_t BFPCount() {
 }
 ```
 
-In `INT_DESCALE_Mode`, `z` is the Z position of the packer's tile position generator (see [edge masking](../../../../TensixTile/TensixCoprocessor/Packers/EdgeMasking.md)) plus the packer's `DEST_TARGET_REG_CFG_PACK_SEC[i].ZOffset`, so each XY plane of `pack_reads_per_xy_plane` rows can have its own shift amount. Only the low five bits of the selected byte are used, in either mode. It does not affect conversions to INT32.
+In `INT_DESCALE_Mode`, `z` is the Z position of the packer's tile position generator (see [edge masking](EdgeMasking.md)) plus the packer's `DEST_TARGET_REG_CFG_PACK_SEC[i].ZOffset`, so each XY plane of `pack_reads_per_xy_plane` rows can have its own shift amount. Only the low five bits of the selected byte are used, in either mode. It does not affect conversions to INT32.
 
 The conversion these variables select is a cell of the tables above: a row (the format converted to) and how. `Read_32b_data` decides whether `Dst` is read as 32-bit or 16-bit datums, but no variable says which format the datums in `Dst` are, so each 16-bit case below names the `Dst` format it is described for. Combinations for which `SelectEarlyConversion` gives `NotDescribed` are not described here:
 
