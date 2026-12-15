@@ -348,7 +348,7 @@ The `LaneEnabled` state of the Vector Unit (SFPU) can be presented on the debug 
 
 ## L1 access ports
 
-Some information from the [L1 access ports](L1.md#port-assignments) can be presented on the debug daisychain.
+Some information from the [L1 access ports](../../TensixTile/L1.md#port-assignments) can be presented on the debug daisychain.
 
 When `DaisySel == 8` and `SignalSel == 2`:
 

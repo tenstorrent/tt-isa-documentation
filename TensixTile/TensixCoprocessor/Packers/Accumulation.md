@@ -2,7 +2,7 @@
 
 This document describes Wormhole and Blackhole.
 
-If a packer's `Pack_L1_Acc` configuration field is set, then rather than overwriting L1, the packer performs `L1 += Datum` for each datum it writes, using the [near-memory accumulate](../../../WormholeB0/TensixTile/L1.md) functionality of L1. The addition happens in L1's access port, after all of the packer's [format conversions](FormatConversion.md), and so it operates on datums in the final L1 output format.
+If a packer's `Pack_L1_Acc` configuration field is set, then rather than overwriting L1, the packer performs `L1 += Datum` for each datum it writes, using the [near-memory accumulate](../../L1.md) functionality of L1. The addition happens in L1's access port, after all of the packer's [format conversions](FormatConversion.md), and so it operates on datums in the final L1 output format.
 
 When a packer [pads](OutputAddressGenerator.md#output-alignment) its final 16 bytes with zeroes, the padding is accumulated as well: every L1 datum covered by the padding has +0 added to it. This leaves most values as they were, but the rules below still apply to them (for example, -0 becomes +0, and denormals become zero). The zeros a `PACR` with `ZeroWrite` packs are accumulated the same way.
 

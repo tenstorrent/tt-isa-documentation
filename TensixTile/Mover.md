@@ -1,7 +1,7 @@
 # The Mover
 
 There is a hardware block within each Wormhole or Blackhole Tensix tile for accelerating `memcpy` and `memset` operations, which is called the mover. It can do two things:
-* `memcpy`, from [L1](../WormholeB0/TensixTile/L1.md), to any of L1 or [Tensix Backend Configuration](TensixCoprocessor/BackendConfiguration.md) or [RISCV NC Instruction RAM](BabyRISCV/InstructionRAM.md), in aligned 16 byte units.
+* `memcpy`, from [L1](L1.md), to any of L1 or [Tensix Backend Configuration](TensixCoprocessor/BackendConfiguration.md) or [RISCV NC Instruction RAM](BabyRISCV/InstructionRAM.md), in aligned 16 byte units.
 * `memset`, with a value of `0`, to any of L1 or Tensix Backend Configuration or RISCV NC Instruction RAM, in aligned 16 byte units.
 
 The mover is made available to RISCV cores via [TDMA-RISC](TDMA-RISC.md), and is made available to the Tensix coprocessor via the Tensix [`XMOV`](TensixCoprocessor/XMOV.md) instruction.
@@ -57,7 +57,7 @@ Note that the "L0" in the various mode names is a complete misnomer; the functio
 
 ## Performance
 
-The mover has two connections to [L1](../WormholeB0/TensixTile/L1.md); one that it uses for reads, and one that it uses for writes. The [L1 access ports](../WormholeB0/TensixTile/L1.md#port-assignments) that it uses are however shared with many other clients, so performance can suffer heavily if there is access port contention:
+The mover has two connections to [L1](L1.md); one that it uses for reads, and one that it uses for writes. The [L1 access ports](L1.md#port-assignments) that it uses are however shared with many other clients, so performance can suffer heavily if there is access port contention:
 
 |Mode|Measured performance<br/>(ideal conditions)|Measured performance<br/>(with some L1 access port contention)|
 |---|---|---|

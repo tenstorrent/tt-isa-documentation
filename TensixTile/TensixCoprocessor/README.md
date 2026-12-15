@@ -20,7 +20,7 @@ Meanwhile, a backend-focused diagram, highlighting the major paths for data flow
 
 ![](../../Diagrams/Out/TensixBackend.svg)
 
-Note that some L1 access ports are shared, and the full extent of sharing is not shown in the above diagram. Bank conflicts can also reduce the usable bandwidth in/out of L1. See the [L1](../../WormholeB0/TensixTile/L1.md) page for full details. Also note that the NoC data paths are not part of the backend; they are merely shown on the diagram for context.
+Note that some L1 access ports are shared, and the full extent of sharing is not shown in the above diagram. Bank conflicts can also reduce the usable bandwidth in/out of L1. See the [L1](../L1.md) page for full details. Also note that the NoC data paths are not part of the backend; they are merely shown on the diagram for context.
 
 Finally, the minor paths between the various backend units:
 

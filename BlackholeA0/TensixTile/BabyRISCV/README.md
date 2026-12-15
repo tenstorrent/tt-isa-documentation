@@ -21,7 +21,7 @@ All instructions execute by flowing down the pipeline. Every instruction spends 
 
 The frontend is in-order, as is EX1, but reordering can occur after that. Any such reordering is resolved by the Retire Unit, which buffers the results of instructions and then commits their results to the register file in program order. A strong forwarding network allows EX1 to pull results out of the Retire Unit before they've been written back to registers.
 
-All interesting interactions with the outside world happen through the Load/Store Unit: this unit _can_ access [L1](../L1.md) and local data RAM, but every other entry on its large outgoing mux represents an interesting device which has been mapped into its address space.
+All interesting interactions with the outside world happen through the Load/Store Unit: this unit _can_ access [L1](../../../TensixTile/L1.md) and local data RAM, but every other entry on its large outgoing mux represents an interesting device which has been mapped into its address space.
 
 RISCV T2 has a few modifications to its pipeline diagram to support vector instructions:
 * Register file gains 32x 128b vector registers.
@@ -73,13 +73,13 @@ Memory load / store / atomic / fence instructions spend one cycle in EX1 (to com
 The latency of a load instruction depends upon the memory region being accessed. A latency of `N` cycles means that `N - 1` independent instructions need to follow the load if the latency is to be entirely hidden. The minimum possible load latency is two cycles, due to all load instructions spending at least one cycle in EX1 and one cycle in the Load/Store Unit.
 
 <table><thead><tr><th>Load address range</th><th>Load latency (cycles)</th></tr></thead>
-<tr><td><a href="README.md#local-data-ram">Core-local data RAM</a> via <code>MEM_LOCAL_BASE</code><br/><a href="../L1.md">L1 scratchpad RAM (1536 KiB)</a> with L0 data cache hit</td><td>2</td></tr>
+<tr><td><a href="README.md#local-data-ram">Core-local data RAM</a> via <code>MEM_LOCAL_BASE</code><br/><a href="../../../TensixTile/L1.md">L1 scratchpad RAM (1536 KiB)</a> with L0 data cache hit</td><td>2</td></tr>
 <tr><td><a href="../../../TensixTile/BabyRISCV/Mailboxes.md">Mailboxes</a><br/><a href="../../../TensixTile/BabyRISCV/PCBufs.md">PCBufs</a><br/><a href="ManualTTSync.md">Manual TTSync</a><br/><a href="../../../TensixTile/TensixCoprocessor/SyncUnit.md#semaphores">Tensix semaphores</a></td><td>≥ 3 (more if waiting on an empty FIFO or waiting on Manual TTSync)</td></tr>
 <tr><td><a href="../../../TensixTile/TensixCoprocessor/ScalarUnit.md#gprs">Tensix GPRs</a><br/><a href="../../../TensixTile/TensixCoprocessor/BackendConfiguration.md">Tensix backend configuration</a><br/><a href="../../../TensixTile/TDMA-RISC.md">TDMA-RISC&nbsp;configuration&nbsp;and&nbsp;command</a></td><td>≥ 4 (more in the case of access conflicts, or if waiting due to Auto TTSync)</td></tr>
 <tr><td><a href="../../../TensixTile/TileControlDebugStatus.md">Tile control / debug / status</a><br/><a href="../PIC.md">PIC configuration and status</a><br/><a href="../../NoC/MemoryMap.md">NoC 0 configuration and command</a><br/><a href="../../NoC/MemoryMap.md">NoC 1 configuration and command</a><br/><a href="../../NoC/Overlay/README.md">NoC&nbsp;overlay&nbsp;configuration&nbsp;and&nbsp;command</a></td><td>≥ 7 (more in the case of access conflicts)</td></tr>
 <tr><td><a href="README.md#local-data-ram">Core-local data RAM</a> via slow access path</td><td>≥ 8 (more in the case of access conflicts)</td></tr>
-<tr><td><a href="../L1.md">L1 scratchpad RAM (1536 KiB)</a> with L0 data cache miss</td><td>≥ 8 (more in the case of access port conflicts or bank conflicts)</td></tr>
-<tr><td><a href="../L1.md">L1 scratchpad RAM (1536 KiB)</a> with atomic instruction</td><td>≥ 12 (more in the case of access port conflicts or bank conflicts)</td></tr>
+<tr><td><a href="../../../TensixTile/L1.md">L1 scratchpad RAM (1536 KiB)</a> with L0 data cache miss</td><td>≥ 8 (more in the case of access port conflicts or bank conflicts)</td></tr>
+<tr><td><a href="../../../TensixTile/L1.md">L1 scratchpad RAM (1536 KiB)</a> with atomic instruction</td><td>≥ 12 (more in the case of access port conflicts or bank conflicts)</td></tr>
 </table>
 
 Throughput of sustained stores to L1 depends on whether the store queue can coalesce a sequence of small stores to form entire aligned 128-bit blocks; if it can, the constituent stores have a throughput of one store every cycle, otherwise the throughput is one coalesced store every five cycles (which can mean one store every five cycles if the stores are not amenable to coalescing). Other memory regions can achieve a throughput of one store every cycle (notwithstanding access conflicts or attempting to write to a full FIFO).
@@ -109,7 +109,7 @@ A strong forwarding network allows EX1 to peek at any populated queue entry and 
 The "NoC" column indicates which parts of the address space are made available to the NoC (and to the Tensix coprocessor) in addition to being available to RISCV cores.
 
 <table><thead><tr><th>Name and address range</th><th>RISCV&nbsp;B</th><th>RISCV&nbsp;T0</th><th>RISCV&nbsp;T1</th><th>RISCV&nbsp;T2</th><th>RISCV&nbsp;NC</th><th>NoC</th></tr></thead>
-<tr><td><code>MEM_L1_BASE</code><br/><code>0x0000_0000</code> to <code>0x0017_FFFF</code></td><td colspan="6"><a href="../L1.md">L1 scratchpad RAM (1536 KiB)</a></td></tr>
+<tr><td><code>MEM_L1_BASE</code><br/><code>0x0000_0000</code> to <code>0x0017_FFFF</code></td><td colspan="6"><a href="../../../TensixTile/L1.md">L1 scratchpad RAM (1536 KiB)</a></td></tr>
 <tr><td><code>MEM_LOCAL_BASE</code><br/><code>0xFFB0_0000</code> to <code>0xFFB0_0FFF</code></td><td rowspan="2"><a href="README.md#local-data-ram">RISCV B local data RAM</a></td><td><a href="README.md#local-data-ram">RISCV T0 local data RAM</a></td><td><a href="README.md#local-data-ram">RISCV T1 local data RAM</a></td><td><a href="README.md#local-data-ram">RISCV T2 local data RAM</a></td><td rowspan="2"><a href="README.md#local-data-ram">RISCV NC local data RAM</a></td><td rowspan="2">Unmapped</td></tr>
 <tr><td><code>0xFFB0_1000</code> to <code>0xFFB0_1FFF</code></td><td colspan="3">Unmapped</td></tr>
 <tr><td><code>RISCV_TDMA_REGS_START_ADDR</code><br/><code>0xFFB1_1000</code> to <code>0xFFB1_1FFF</code></td><td colspan="4"><a href="../../../TensixTile/TDMA-RISC.md">TDMA-RISC configuration registers and command interface</a></td><td colspan="2">Unmapped</td></tr>
