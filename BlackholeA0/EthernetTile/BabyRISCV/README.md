@@ -51,7 +51,7 @@ Each of RISCV E0 and RISCV E1 have 8 KiB of local data RAM, starting at address 
 
 ## Soft reset and interrupts
 
-RISCV E0 and E1 are held in soft reset by bits 11 and 12 of `RISCV_DEBUG_REG_SOFT_RESET_0` (`0xFFB1_21B0`, as in [Tensix tiles](../../TensixTile/SoftReset.md)). Bit 11 resets to `0` and bit 12 to `1` (BH-83), so RISCV E0 starts running as soon as the Ethernet tile leaves reset, while RISCV E1 is held until software clears bit 12. Firmware loaded for RISCV E0 has to expect it to be running already.
+RISCV E0 and E1 are held in soft reset by bits 11 and 12 of `RISCV_DEBUG_REG_SOFT_RESET_0` (`0xFFB1_21B0`, as in [Tensix tiles](../../../TensixTile/SoftReset.md)). Bit 11 resets to `0` and bit 12 to `1` (BH-83), so RISCV E0 starts running as soon as the Ethernet tile leaves reset, while RISCV E1 is held until software clears bit 12. Firmware loaded for RISCV E0 has to expect it to be running already.
 
 Due to a hardware bug (BH-82), RISCV E1 cannot take interrupts: its interrupt logic is not built, so an interrupt routed to RISCV E1 is never taken. Software should route Ethernet interrupts to RISCV E0, or have RISCV E1 poll.
 

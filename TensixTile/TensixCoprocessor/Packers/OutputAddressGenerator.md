@@ -121,7 +121,7 @@ for (unsigned i = 0; i < 3; ++i) {
 
 ## Tile headers
 
-`L1_Dest_addr` is in units of 16 bytes. With `Sub_l1_tile_header_size` false, a tile's output starts one unit (16 bytes) after it, leaving room for a 16-byte tile header in front of the data; with it true, the output starts at `L1_Dest_addr` itself. `Add_tile_header_size` does not move the output: it only makes the packer count the header in `AccTileSize` (see [TDMA-RISC](../../../WormholeB0/TensixTile/TDMA-RISC.md)).
+`L1_Dest_addr` is in units of 16 bytes. With `Sub_l1_tile_header_size` false, a tile's output starts one unit (16 bytes) after it, leaving room for a 16-byte tile header in front of the data; with it true, the output starts at `L1_Dest_addr` itself. `Add_tile_header_size` does not move the output: it only makes the packer count the header in `AccTileSize` (see [TDMA-RISC](../../TDMA-RISC.md)).
 
 ## Output alignment
 

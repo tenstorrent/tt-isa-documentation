@@ -1,6 +1,6 @@
 # `RISCV_DEBUG_REG_SOFT_RESET_0`
 
-Whereas Tensix tiles have a [plethora of soft reset bits](../TensixTile/SoftReset.md), Ethernet tiles have just one meaningful bit:
+Whereas Tensix tiles have a [plethora of soft reset bits](../../TensixTile/SoftReset.md), Ethernet tiles have just one meaningful bit:
 
 |Bit index|Purpose|
 |--:|---|

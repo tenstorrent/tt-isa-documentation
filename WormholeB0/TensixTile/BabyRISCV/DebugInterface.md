@@ -8,7 +8,7 @@ Each of RISCV (B, T0, T1, T2) has a GDB/Debug interface, which allows an externa
 
 This interface is intended for use by debuggers such as GDB or [TT-ExaLens](https://github.com/tenstorrent/tt-exalens), but it is not specific to GDB in any way.
 
-Unfortunately, RISCV NC does not have a GDB/Debug interface (`ebreak` and `ecall` instructions executed by RISCV NC will still pause the core _as if_ it had a GDB/Debug interface, but the only way out from this is a [soft reset](../SoftReset.md#riscv-soft-reset)). The [debug daisychain](../DebugDaisychain.md#riscv-execution-state) can still be used to obtain an approximate `pc` from RISCV NC.
+Unfortunately, RISCV NC does not have a GDB/Debug interface (`ebreak` and `ecall` instructions executed by RISCV NC will still pause the core _as if_ it had a GDB/Debug interface, but the only way out from this is a [soft reset](../../../TensixTile/SoftReset.md#riscv-soft-reset)). The [debug daisychain](../DebugDaisychain.md#riscv-execution-state) can still be used to obtain an approximate `pc` from RISCV NC.
 
 ## Debug registers
 
@@ -115,7 +115,7 @@ Triggering a pause has no effect if the core is _already_ paused waiting for a d
 Most RISCV instructions will always complete in a finite number of cycles. However, some instructions do not have a static bound on how long they will take to complete:
 * Loads from a [PCBuf](../../../TensixTile/BabyRISCV/PCBufs.md) can wait for an indeterminate amount of time (unless `OverrideEn` and `OverrideBusy` are set).
 * Loads from a [mailbox](../../../TensixTile/BabyRISCV/Mailboxes.md) can wait for an indeterminate amount of time (unless software has already confirmed the mailbox is non-empty by polling its emptiness).
-* Loads from [TDMA-RISC](../TDMA-RISC.md) can wait for an indeterminate amount of time when `MetadataFIFO.Peek()` is part of the read behavior.
+* Loads from [TDMA-RISC](../../../TensixTile/TDMA-RISC.md) can wait for an indeterminate amount of time when `MetadataFIFO.Peek()` is part of the read behavior.
 * Loads from unmapped memory might wait forever.
 * Stores to a [PCBuf](../../../TensixTile/BabyRISCV/PCBufs.md) or to a [mailbox](../../../TensixTile/BabyRISCV/Mailboxes.md) can remain in the store queue for as long as the FIFO is full, which can cause subsequent instructions to be stalled for an indeterminate amount of time.
 * Stores to [push a Tensix instruction](../../../TensixTile/BabyRISCV/PushTensixInstruction.md) can remain in the store queue for as long as the FIFOs in the Tensix frontend are full, and the FIFOs can remain full for an indeterminate amount of time if there's an in-flight [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md), [`SEMWAIT`](../../../TensixTile/TensixCoprocessor/SEMWAIT.md), [`ATGETM`](../../../TensixTile/TensixCoprocessor/ATGETM.md), [`ATCAS`](../../../TensixTile/TensixCoprocessor/ATCAS.md), or [`ATINCGETPTR`](../../../TensixTile/TensixCoprocessor/ATINCGETPTR.md) Tensix instruction. If so, this can cause subsequent RISCV instructions to be stalled for an indeterminate amount of time.
@@ -128,7 +128,7 @@ The above instructions present two problems for the GDB/Debug interface:
 If software wishes to use the GDB/Debug interface, the following mitigations are suggested:
 1. Do not use [PCBufs](../../../TensixTile/BabyRISCV/PCBufs.md) at all; [mailboxes](../../../TensixTile/BabyRISCV/Mailboxes.md) can be used instead.
 2. To read from a [mailbox](../../../TensixTile/BabyRISCV/Mailboxes.md), perform a software polling loop to query whether the mailbox is non-empty, and only perform a read to pop from the mailbox once this loop has confirmed that the mailbox is non-empty.
-3. If using the `MetadataFIFO` functionality of [TDMA-RISC](../TDMA-RISC.md), perform a software polling loop of `MetadataFIFOStatus` to query whether the FIFO is non-empty, and only perform a read from `MetadataFIFO` once this loop has confirmed that the FIFO is non-empty.
+3. If using the `MetadataFIFO` functionality of [TDMA-RISC](../../../TensixTile/TDMA-RISC.md), perform a software polling loop of `MetadataFIFOStatus` to query whether the FIFO is non-empty, and only perform a read from `MetadataFIFO` once this loop has confirmed that the FIFO is non-empty.
 4. To avoid writing to a full mailbox, use a communication channel in the opposite direction (such as another mailbox) to keep track of write credits.
 
 ## Resuming execution
@@ -165,7 +165,7 @@ Note that instructions already in the RISCV pipeline might have already performe
 If a core is paused waiting for a debugger to inspect it or resume it, and [`DR(1)`](#command-and-control-bitmask) is written to, and the value being written has bit 8 set, then several things happen:
 * All in-flight instructions in the RISCV pipeline are aborted. Any in-flight stores might or might not have already sent their write-request into the memory subsystem. Any in-flight loads might or might not have already sent their read-request into the memory subsystem.
 * Branch predictor history is forgotten.
-* A new value is written to `pc`. If in [slow execution mode](#slow-execution-mode), the value in `DR(3)` is written to `pc`. Otherwise, `pc` is set as per a [soft reset](../SoftReset.md#riscv-soft-reset) of the core.
+* A new value is written to `pc`. If in [slow execution mode](#slow-execution-mode), the value in `DR(3)` is written to `pc`. Otherwise, `pc` is set as per a [soft reset](../../../TensixTile/SoftReset.md#riscv-soft-reset) of the core.
 * Execution resumes at the new `pc` (though if [bit 2 of `DR(1)`](#resuming-execution) is not simultaneously set, instructions will still be unable to _leave_ the Load/Store Unit, so only a limited amount of execution can happen).
 
 To work around a hardware bug, bit 8 of `DR(1)` should always be set in combination with bit 1. If bit 8 is set, then bit 1 does not have its [usual meaning of causing single-step execution](#resuming-execution); its sole effect in this context is to work around a bug elsewhere.

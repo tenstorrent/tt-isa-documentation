@@ -31,7 +31,7 @@ Mover(ConfigState.THCON_SEC0_REG6_Destination_address << 4,
       ConfigState.THCON_SEC0_REG6_Transfer_direction);
 ```
 
-For the definition of the `Mover` function, see [the mover](../Mover.md). Note that RISCV cores can also use [TDMA-RISC](../../WormholeB0/TensixTile/TDMA-RISC.md) to instruct the mover.
+For the definition of the `Mover` function, see [the mover](../Mover.md). Note that RISCV cores can also use [TDMA-RISC](../TDMA-RISC.md) to instruct the mover.
 
 ## Instruction scheduling
 

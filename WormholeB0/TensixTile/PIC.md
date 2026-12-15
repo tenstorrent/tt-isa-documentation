@@ -7,7 +7,7 @@ The PIC (programmable interrupt controller) can:
 > [!NOTE]
 > There is no support in Wormhole for actually interrupting any RISCV core in response to an IRQ. Instead, RISCV cores need to poll for pending IRQs. In the case of RISCV NC or RISCV E, this polling can optionally be combined with stopping of the RISCV clock when there are no IRQs pending.
 
-The PIC is held in reset whenever RISCV NC is in [soft reset](SoftReset.md#riscv-soft-reset) (bit 18 of `RISCV_DEBUG_REG_SOFT_RESET_0`, which is set from power-on): while it is, writes to the PIC's registers have no effect and reads of them return their reset values, and each time RISCV NC enters soft reset, every PIC register returns to its reset value.
+The PIC is held in reset whenever RISCV NC is in [soft reset](../../TensixTile/SoftReset.md#riscv-soft-reset) (bit 18 of `RISCV_DEBUG_REG_SOFT_RESET_0`, which is set from power-on): while it is, writes to the PIC's registers have no effect and reads of them return their reset values, and each time RISCV NC enters soft reset, every PIC register returns to its reset value.
 
 ## IRQs
 
@@ -19,8 +19,8 @@ The 11 recognized IRQs are:
 |4 - 7|NoC Overlay [stream 8 - 11, upon phase start or phase end or both](../NoC/Overlay/README.md#stream-state-machine)|`PIC_ENABLE.Bit[i]` and<br/>`PIC_STREAM_IRQ_TYPE[i] != 0`|
 |8 - 15|Not used|`PIC_ENABLE.Bit[i]`|
 |16|NoC Overlay when [`STREAM_BLOB_AUTO_CFG_DONE_REG_INDEX`](../NoC/Overlay/LoadConfigurationFromL1.md) non-zero|`PIC_ENABLE.Bit[16]`|
-|17|[Debug timestamper](DebugTimestamper.md) when `bufs0_full` (not available in Ethernet tiles)|`PIC_ENABLE.Bit[17]`|
-|18|[Debug timestamper](DebugTimestamper.md) when `bufs1_full` (not available in Ethernet tiles)|`PIC_ENABLE.Bit[18]`|
+|17|[Debug timestamper](../../TensixTile/DebugTimestamper.md) when `bufs0_full` (not available in Ethernet tiles)|`PIC_ENABLE.Bit[17]`|
+|18|[Debug timestamper](../../TensixTile/DebugTimestamper.md) when `bufs1_full` (not available in Ethernet tiles)|`PIC_ENABLE.Bit[18]`|
 |19 - 31|Not used|Never|
 
 All IRQs are edge triggered: when the relevant condition transitions from `false` to `true`, the IRQ will be added to the pending set if it is enabled. Once software subsequently clears it from the pending set, it'll only be added again when it next transitions from `false` to `true`. Software accesses the pending set via `PIC_STATUS`.

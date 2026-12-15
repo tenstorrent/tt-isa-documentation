@@ -1,6 +1,6 @@
 # Calling into customer code
 
-Customer software has complete control over Tensix tiles, so it can assume control by putting the relevant RISCV cores into [soft reset](../../TensixTile/SoftReset.md#riscv-soft-reset) and then taking them out of reset at a known `pc`. Doing the same thing on Ethernet tiles is disruptive to the Tenstorrent code running on the RISCV core, so a different mechanism is preferred.
+Customer software has complete control over Tensix tiles, so it can assume control by putting the relevant RISCV cores into [soft reset](../../../TensixTile/SoftReset.md#riscv-soft-reset) and then taking them out of reset at a known `pc`. Doing the same thing on Ethernet tiles is disruptive to the Tenstorrent code running on the RISCV core, so a different mechanism is preferred.
 
 To request that the on-device Tenstorrent code call some on-device customer code, customer host software should:
 1. Read the four bytes in L1 at `0x9004`. If this value is non-zero, then some customer code is likely still running on the device, and host software should not proceed.

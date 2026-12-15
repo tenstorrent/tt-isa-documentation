@@ -13,7 +13,7 @@ The Baby RISCV cores have no privilege levels, no memory protection and no addre
 ### Every tile on the ASIC
 
 Any NoC request initiator can read and write the L1, the memory-mapped registers and (through the DRAM tiles) the DRAM of every tile on the ASIC. That includes registers which control other tiles:
-* [`RISCV_DEBUG_REG_SOFT_RESET_0`](WormholeB0/TensixTile/SoftReset.md) of any tile, so device code can halt or restart any other tile's cores.
+* [`RISCV_DEBUG_REG_SOFT_RESET_0`](TensixTile/SoftReset.md) of any tile, so device code can halt or restart any other tile's cores.
 * [`NIU_CFG_0`](WormholeB0/NoC/MemoryMap.md#niu_cfg_0) of any NIU, including the tile clock disable (bit 12) and coordinate translation enable (bit 14), along with the coordinate translation tables and the router configuration (including the row and column masks that multicasts use to skip tiles).
 * The [NIU request initiators](WormholeB0/NoC/MemoryMap.md#niu-request-initiators) of any other tile, so device code can make another tile issue NoC requests on its behalf.
 * On Wormhole, the ARC tile's CSM and its APB peripherals, including the [Reset Unit](WormholeB0/ARCTile/ResetUnit.md), through the [NoC to ARC tile](WormholeB0/ARCTile/README.md#noc-to-arc-tile-64-gib) address range.
@@ -50,7 +50,7 @@ In raw mode an Ethernet tile sends arbitrary frames. The TX and RX queue configu
 
 ### State that survives
 
-Soft reset doesn't clear L1, DRAM, or most Tensix state. On Blackhole, thread configuration, configuration registers, address counters, the replay buffers, semaphores, mutexes, pending waits and the instruction buffers all survive every bit of [`RISCV_DEBUG_REG_SOFT_RESET_0`](BlackholeA0/TensixTile/SoftReset.md). NIU configuration (including `NIU_CFG_0`) lasts until the ASIC is reset. A job that is killed can leave all of this behind for the next one, along with whatever it wrote into host memory that is still mapped for the device.
+Soft reset doesn't clear L1, DRAM, or most Tensix state. On Blackhole, thread configuration, configuration registers, address counters, the replay buffers, semaphores, mutexes, pending waits and the instruction buffers all survive every bit of [`RISCV_DEBUG_REG_SOFT_RESET_0`](TensixTile/SoftReset.md). NIU configuration (including `NIU_CFG_0`) lasts until the ASIC is reset. A job that is killed can leave all of this behind for the next one, along with whatever it wrote into host memory that is still mapped for the device.
 
 ## Recommendations
 
