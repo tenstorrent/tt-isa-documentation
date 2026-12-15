@@ -6,4 +6,4 @@ the instruction or feature it describes. A page that describes only some of them
 near its top. The
 [Wormhole](../WormholeB0/TensixTile/README.md) and [Blackhole](../BlackholeA0/TensixTile/README.md)
 Tensix tile pages link here, and the instruction list is in
-[the Tensix Coprocessor page](../WormholeB0/TensixTile/TensixCoprocessor/README.md).
+[the Tensix Coprocessor page](TensixCoprocessor/README.md).
