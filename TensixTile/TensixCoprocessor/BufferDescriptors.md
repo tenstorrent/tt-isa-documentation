@@ -15,6 +15,8 @@ struct BufferDescriptor {
   uint8_t TileY;
   uint8_t TileZ;
 };
+
+BufferDescriptor BufferDescriptorTable[TTArchitecture == Quasar ? 32 : 0];
 ```
 
 Descriptor `i` (from 0 to 31) is held in configuration words `108 + 4 * i` through `110 + 4 * i`, written as any other configuration is (for example by [`WRCFG`](WRCFG.md)):

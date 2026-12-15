@@ -64,14 +64,154 @@ On Quasar, there are three unpackers, and they work differently from Wormhole's 
 
 |Form|`SrcA` (unpacker 0)|`SrcB` (unpacker 1)|`SrcS` (unpacker 2)|`Dst` (unpacker 0)|
 |---|---|---|---|---|
-|Tile|`UNPACR0_TILE` (0x3C)|`UNPACR1_TILE` (0x5F)|`UNPACR2_TILE` (0x9B)|`UNPACR_DEST_TILE` (0xAC)|
-|Tile, incrementing|`UNPACR0_TILE_INC` (0x44)|`UNPACR1_TILE_INC` (0x69)|`UNPACR2_TILE_INC` (0x9C)|`UNPACR_DEST_TILE_INC` (0xAD)|
-|Face|`UNPACR0_FACE` (0x47)|`UNPACR1_FACE` (0x6A)|`UNPACR2_FACE` (0x9D)|`UNPACR_DEST_FACE` (0xAE)|
-|Face, incrementing|`UNPACR0_FACE_INC` (0x3F)|`UNPACR1_FACE_INC` (0x6B)|`UNPACR2_FACE_INC` (0x9E)|`UNPACR_DEST_FACE_INC` (0xAF)|
-|Row|`UNPACR0_ROW` (0x4B)|`UNPACR1_ROW` (0x6C)|`UNPACR2_ROW` (0x9F)|`UNPACR_DEST_ROW` (0xA7)|
-|Row, incrementing|`UNPACR0_ROW_INC` (0x4C)|`UNPACR1_ROW_INC` (0x6D)|`UNPACR2_ROW_INC` (0xA8)|`UNPACR_DEST_ROW_INC` (0x65)|
+|Tile|[`UNPACR0_TILE`](../UNPACR_TILE.md) (0x3C)|[`UNPACR1_TILE`](../UNPACR_TILE.md) (0x5F)|[`UNPACR2_TILE`](../UNPACR_TILE.md) (0x9B)|[`UNPACR_DEST_TILE`](../UNPACR_TILE.md) (0xAC)|
+|Tile, incrementing|[`UNPACR0_TILE_INC`](../UNPACR_TILE.md) (0x44)|[`UNPACR1_TILE_INC`](../UNPACR_TILE.md) (0x69)|[`UNPACR2_TILE_INC`](../UNPACR_TILE.md) (0x9C)|[`UNPACR_DEST_TILE_INC`](../UNPACR_TILE.md) (0xAD)|
+|Face|[`UNPACR0_FACE`](../UNPACR_FACE.md) (0x47)|[`UNPACR1_FACE`](../UNPACR_FACE.md) (0x6A)|[`UNPACR2_FACE`](../UNPACR_FACE.md) (0x9D)|[`UNPACR_DEST_FACE`](../UNPACR_FACE.md) (0xAE)|
+|Face, incrementing|[`UNPACR0_FACE_INC`](../UNPACR_FACE.md) (0x3F)|[`UNPACR1_FACE_INC`](../UNPACR_FACE.md) (0x6B)|[`UNPACR2_FACE_INC`](../UNPACR_FACE.md) (0x9E)|[`UNPACR_DEST_FACE_INC`](../UNPACR_FACE.md) (0xAF)|
+|Row|[`UNPACR0_ROW`](../UNPACR_ROW.md) (0x4B)|[`UNPACR1_ROW`](../UNPACR_ROW.md) (0x6C)|[`UNPACR2_ROW`](../UNPACR_ROW.md) (0x9F)|[`UNPACR_DEST_ROW`](../UNPACR_ROW.md) (0xA7)|
+|Row, incrementing|[`UNPACR0_ROW_INC`](../UNPACR_ROW.md) (0x4C)|[`UNPACR1_ROW_INC`](../UNPACR_ROW.md) (0x6D)|[`UNPACR2_ROW_INC`](../UNPACR_ROW.md) (0xA8)|[`UNPACR_DEST_ROW_INC`](../UNPACR_ROW.md) (0x65)|
 |Eight rows, strided in L1|`UNPACR0_STRIDE` (0x6F)|`UNPACR1_STRIDE` (0xAA)|`UNPACR2_STRIDE` (0x4E)|`UNPACR_DEST_STRIDE` (0xBD)|
 
 Four more instructions name their unpacker in a field: `UNPACR_TILIZE` (0xBE) reads a row-major tensor and writes one tile, `UNPACR_TILE_MISC` (0xBF) broadcasts rows or writes a tile with set stride, `UNPACR_NOP` (0x43) clears a bank or hands it on in sequence with the unpacker's other work, and `RV_UNPACR` (0x39) takes its buffer and addresses from GPRs. The instructions themselves are not described here yet.
 
 An unpack reads its buffer descriptor and its unpacker's configuration when it enters the unpacker, so a configuration write that lands while an earlier unpack waits does not affect that unpack. It forms its addresses and steps its unpacker's address counters, waits for the bank it writes to be its unpacker's ([`SrcA` and `SrcB`](../SrcASrcB.md), [`Dst`](../Dst.md), [`SrcS`](../SrcS.md)), converts each datum from the descriptor's format to the unpacker's register format, and writes it. With `SetDatValid` set, it then hands the bank to the unit that reads it, and sets its unpacker's three `Dst` address counters to zero, so that the next bank starts at its first row. The configuration fields of unpacker `u` (from 0 to 2) are named `THCON_UNPACKER<u>_REG0_...` and `THCON_UNPACKER<u>_REG1_...`; among them, `THCON_UNPACKER<u>_REG0_OUT_DATA_FORMAT` is the register format, as an 8-bit [format code](../BufferDescriptors.md#format-codes).
+
+### Functional model of an unpack on Quasar
+
+The tile, face and row forms of every target run `QuasarUnpack`, given their fields. `Target` is 0 for `SrcA`, 1 for `SrcB`, 2 for `Dst` and 3 for `SrcS`; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments.
+
+```c
+void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTileIdx, uint9_t DstTileIdx,
+                  uint3_t SrcTileStep, uint2_t DstTileStep, uint2_t SrcFaceIdx, uint2_t DstFaceIdx,
+                  uint4_t SrcRowIdx, uint4_t DstRowIdx, uint5_t BufferDescriptorTableSel, bool SetDatValid) {
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  unsigned u = Target == 1 ? 1 : Target == 3 ? 2 : 0; // The unpacker
+  uint8_t OutFormat = u == 0 ? ConfigState.THCON_UNPACKER0_REG0_OUT_DATA_FORMAT
+                    : u == 1 ? ConfigState.THCON_UNPACKER1_REG0_OUT_DATA_FORMAT
+                    : ConfigState.THCON_UNPACKER2_REG0_OUT_DATA_FORMAT;
+  uint18_t WrapTileDim = u == 0 ? ConfigState.THCON_UNPACKER0_REG0_WRAP_TILE_DIM
+                       : u == 1 ? ConfigState.THCON_UNPACKER1_REG0_WRAP_TILE_DIM
+                       : ConfigState.THCON_UNPACKER2_REG0_WRAP_TILE_DIM;
+  bool ArgMailbox = u == 0 ? ConfigState.THCON_UNPACKER0_REG0_ENABLE_ARG_FIFO
+                  : u == 1 ? ConfigState.THCON_UNPACKER1_REG0_ENABLE_ARG_FIFO
+                  : ConfigState.THCON_UNPACKER2_REG0_ENABLE_ARG_FIFO;
+  bool Transpose = u == 0 ? ConfigState.THCON_UNPACKER0_REG0_TRANSPOSE
+                 : u == 1 ? ConfigState.THCON_UNPACKER1_REG0_TRANSPOSE : false;
+  if (u == 0 && ConfigState.THCON_UNPACKER0_REG0_SELF_CHECK_EN) {
+    UndefinedBehavior(); // A hardware self-test
+  }
+  if (ArgMailbox || Transpose) {
+    UnsupportedFunctionality(); // The argument mailbox and transposes are not described here
+  }
+
+  // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md).
+  BufferDescriptor Desc;
+  Desc.L1Base = BufferDescriptorTable[BufferDescriptorTableSel].L1Base;
+  Desc.Format = BufferDescriptorTable[BufferDescriptorTableSel].Format;
+  Desc.L1Limit = BufferDescriptorTable[BufferDescriptorTableSel].L1Limit;
+  Desc.TileX = BufferDescriptorTable[BufferDescriptorTableSel].TileX;
+  Desc.TileY = BufferDescriptorTable[BufferDescriptorTableSel].TileY;
+  Desc.TileZ = BufferDescriptorTable[BufferDescriptorTableSel].TileZ;
+  if (!QuasarUnpackPairIsLegal(Desc.Format, OutFormat, Target >= 2)
+   || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
+   || !TileShapeIsLegal(Desc) || (IsMXFormat(Desc.Format) && Desc.TileY == 1)) {
+    UndefinedBehavior();
+  }
+
+  // The first datum read (K0, a datum of the buffer) and written (R0, a datum of the register, 16 a row),
+  // from the unpacker's address counters (ADCs.md) and the instruction's indices.
+  uint18_t SrcTileNum = AddressCounters[u].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
+  uint11_t SrcFaceNum = AddressCounters[u].Src.Face + (!Tile && !Inc ? SrcFaceIdx : 0);
+  uint11_t SrcRowNum = AddressCounters[u].Src.Row + (Row && !Inc ? SrcRowIdx : 0);
+  uint18_t DstTileNum = AddressCounters[u].Dst.Tile + (Tile && !Inc ? DstTileIdx : 0);
+  uint11_t DstFaceNum = AddressCounters[u].Dst.Face + (!Tile && !Inc ? DstFaceIdx : 0);
+  uint11_t DstRowNum = AddressCounters[u].Dst.Row + (Row && !Inc ? DstRowIdx : 0);
+  unsigned n = DatumsPerTile(Desc);
+  unsigned f = DatumsPerFace(Desc);
+  unsigned Count = Tile ? n : Row ? 16 : f;
+  uint32_t K0 = SrcTileNum * n + SrcFaceNum * f + SrcRowNum * 16;
+  unsigned DstFaceRow = DstFaceNum * f + DstRowNum * 16;
+  if (DstFaceRow >= 2048) {
+    UnsupportedFunctionality(); // The hardware wraps it in 11 bits
+  }
+  uint32_t R0 = DstTileNum * n + DstFaceRow;
+
+  // A tile or face form reads from the start of the 16-byte word its first datum is in (K1), and takes an MX
+  // format's scales one per 32 datums from K0's 32-datum block on (Ks), out of one 16-byte scale word.
+  unsigned Bits = L1DatumBits(Desc.Format);
+  uint32_t K1 = Row ? K0 : Bits == 4 ? K0 - K0 % n % 32 : Bits == 2 ? K0 - K0 % n % 64 : K0;
+  bool MXTileOrFace = IsMXFormat(Desc.Format) && !Row;
+  uint32_t Ks = (K1 == K0 && !MXTileOrFace) ? K0 : K0 - K0 % n % 32;
+  bool Padded = IsMXFormat(Desc.Format) || (n * Bits) % 128 != 0;
+  if (Padded && (K1 % n > Ks % n ? K1 % n : Ks % n) + Count > n) {
+    UnsupportedFunctionality(); // An unpack past the end of the tile it starts in
+  }
+  unsigned ScaleWord = Ks % n / 512;
+  bool ScaleWordPart = MXTileOrFace && Ks % n % 512 != 0;
+  if (MXTileOrFace && K1 == K0 && Ks != K0) {
+    NonContractualBehavior(); // Starting partway into a 32-datum block
+  }
+  if (ScaleWordPart && Ks % n + Count > 512 * (ScaleWord + 1)) {
+    NonContractualBehavior(); // Blocks past the first block's 16-byte scale word: their scales read as 0
+  }
+  if (K1 != K0) {
+    NonContractualBehavior(); // A 4-bit or 2-bit format starting inside a 16-byte word
+  }
+  if (QuasarUnpackWriteUnitCrossed(Target, Bits, R0, Count)) {
+    UnsupportedFunctionality();
+  }
+
+  // The unpack then waits for its bank (SrcASrcB.md, Dst.md, SrcS.md), and moves its datums.
+  for (unsigned i = 0; i < Count; ++i) {
+    bool ZeroScale = ScaleWordPart && (Ks % n + i) / 512 != ScaleWord;
+    QuasarUnpackWrite(Target, R0 + i, K1 + i, Ks + i, ZeroScale);
+  }
+
+  // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
+  // by the _TILE_INC forms' indices; the face and row counters by the _FACE_INC and _ROW_INC forms' indices, each
+  // wrapped at the tile's faces or rows; the Src tile counter at WRAP_TILE_DIM tiles, unless that is 0.
+  uint9_t SrcTileInc = !Tile ? (1 << SrcTileStep) >> 1 : Inc ? SrcTileIdx : 0;
+  uint9_t DstTileInc = !Tile ? (1 << DstTileStep) >> 1 : Inc ? DstTileIdx : 0;
+  uint18_t NewSrcTile = AddressCounters[u].Src.Tile + SrcTileInc;
+  if (WrapTileDim != 0 && NewSrcTile >= WrapTileDim) {
+    NewSrcTile -= WrapTileDim;
+  }
+  AddressCounters[u].Src.Tile = NewSrcTile;
+  uint19_t NewSrcFace = AddressCounters[u].Src.Face + (!Tile && Inc ? SrcFaceIdx : 0);
+  AddressCounters[u].Src.Face = NewSrcFace >= Desc.TileZ ? NewSrcFace - Desc.TileZ : NewSrcFace;
+  uint12_t NewSrcRow = AddressCounters[u].Src.Row + (Row && Inc ? SrcRowIdx : 0);
+  AddressCounters[u].Src.Row = NewSrcRow >= Desc.TileY ? NewSrcRow - Desc.TileY : NewSrcRow;
+  if (SetDatValid) {
+    // The next bank starts at its first row.
+    AddressCounters[u].Dst.Tile = 0;
+    AddressCounters[u].Dst.Face = 0;
+    AddressCounters[u].Dst.Row = 0;
+    QuasarUnpackHandOff(Target);
+  } else {
+    AddressCounters[u].Dst.Tile += DstTileInc;
+    uint19_t NewDstFace = AddressCounters[u].Dst.Face + (!Tile && Inc ? DstFaceIdx : 0);
+    AddressCounters[u].Dst.Face = NewDstFace >= Desc.TileZ ? NewDstFace - Desc.TileZ : NewDstFace;
+    uint12_t NewDstRow = AddressCounters[u].Dst.Row + (Row && Inc ? DstRowIdx : 0);
+    AddressCounters[u].Dst.Row = NewDstRow >= Desc.TileY ? NewDstRow - Desc.TileY : NewDstRow;
+  }
+}
+
+// Whether the unpack starts partway into one of the units its register is written in (two, four or eight
+// 16-datum rows by the L1 format's width, half as many for SrcS) and goes on past the span such units come in.
+bool QuasarUnpackWriteUnitCrossed(unsigned Target, unsigned Bits, uint32_t R0, unsigned Count) {
+  unsigned Unit = (Bits == 32 ? 2 : Bits == 16 ? 4 : 8) / (Target == 3 ? 2 : 1);
+  unsigned Span = Target == 0 ? 16 : Target == 3 ? 4 : 8;
+  return (R0 / 16) % Unit != 0 && (R0 / 16) / Span != ((R0 + Count - 1) / 16) / Span;
+}
+
+void QuasarUnpackWrite(unsigned Target, uint32_t RegDatum, uint32_t L1Datum, uint32_t ScaleDatum, bool ZeroScale) {
+  // Not described here.
+}
+
+void QuasarUnpackHandOff(unsigned Target) {
+  // Not described here.
+}
+```
+
+`QuasarUnpackWrite` reads datum `L1Datum` of the buffer, with the scale of datum `ScaleDatum` for an MX format (0 with `ZeroScale`), at the L1 address [`L1DatumAddress` and `L1ScaleAddress`](../BufferDescriptors.md#layout-in-l1) give, wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers); converts it (`QuasarUnpackDatum`, [format conversion](FormatConversion.md#quasar)); and writes it to datum `RegDatum` of the target's bank, row `RegDatum / 16` and column `RegDatum % 16`. How the datum lands in the register's cells, its zero flags, and the format records the write leaves are not described here. `QuasarUnpackHandOff` hands the bank on: `SrcA` and `SrcB` to the Matrix Unit ([`SrcA` and `SrcB`](../SrcASrcB.md)), `Dst` by a "last" of its unpack client on the bank of the last row written ([`Dst`](../Dst.md)), and `SrcS` by `SrcSUnpackerDone` ([`SrcS`](../SrcS.md)); its details are not described here.

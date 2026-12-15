@@ -467,6 +467,46 @@ local diagrams = {
       {24, 8, "0x3D"},
     }
   end,
+  UNPACR_TILE = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "SetDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 8, "SrcTileIdx"},
+      {15, 9, "DstTileIdx"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
+  UNPACR_FACE = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "SetDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 3, "SrcTileStep", y = 2, edge = "left"},
+      {10, 2, "DstTileStep", y = 3, edge = "left"},
+      {12, 2, "SrcFace", y = 4, edge = "left"},
+      {14, 2, "DstFace", y = 5, edge = "left"},
+      {16, 8, "0"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
+  UNPACR_ROW = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "SetDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 3, "SrcTileStep", y = 2, edge = "left"},
+      {10, 2, "DstTileStep", y = 3, edge = "left"},
+      {12, 2, "SrcFace", y = 4, edge = "left"},
+      {14, 2, "DstFace", y = 5, edge = "left"},
+      {16, 4, "SrcRow"},
+      {20, 4, "DstRow"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
   POP_TILES = function()
     return Bits32{
       {0, 5, "TileCounter", y = 1},
