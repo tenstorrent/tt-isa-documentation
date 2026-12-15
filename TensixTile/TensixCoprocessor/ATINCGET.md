@@ -50,7 +50,7 @@ The values from the above are captured, and then at some even later point in tim
 
 ## Instruction scheduling
 
-Various mechanisms exist to wait for the original value to be written to the GPR, including [`STALLWAIT`](STALLWAIT.md) (with condition bit C0), [`FLUSHDMA`](FLUSHDMA.md) (with condition bit C0), and [RISCV TTSync](../../WormholeB0/TensixTile/BabyRISCV/TTSync.md). In _most_ cases it also suffices to just let some cycles elapse, for example by issuing 24 [`DMANOP`](DMANOP.md) instructions after `ATINCGET`, though such an approach is inherently racy.
+Various mechanisms exist to wait for the original value to be written to the GPR, including [`STALLWAIT`](STALLWAIT.md) (with condition bit C0), [`FLUSHDMA`](FLUSHDMA.md) (with condition bit C0), and [RISCV TTSync](../BabyRISCV/TTSync.md). In _most_ cases it also suffices to just let some cycles elapse, for example by issuing 24 [`DMANOP`](DMANOP.md) instructions after `ATINCGET`, though such an approach is inherently racy.
 
 ## Performance
 
