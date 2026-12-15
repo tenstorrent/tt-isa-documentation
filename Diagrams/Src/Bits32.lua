@@ -506,6 +506,15 @@ local diagrams = {
       extra_w = 75,
     }
   end,
+  RV_UNPACR = function()
+    return Bits32{
+      {0, 5, "RegIdx0"},
+      {5, 5, "RegIdx1"},
+      {10, 5, "RegIdx2"},
+      {15, 9, "0"},
+      {24, 8, "Opcode"},
+    }
+  end,
   UNPACR_TILE_MISC = function()
     return Bits32{
       {0, 1, "0"},

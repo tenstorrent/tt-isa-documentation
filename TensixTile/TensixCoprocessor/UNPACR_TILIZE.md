@@ -22,75 +22,104 @@ The opcode is 0xBE. `UnpackSel` chooses the unpacker and the register: 0 is unpa
 ## Functional model
 
 ```c
-if (Reserved != 0 || UnpackSel == 2) {
+if (Reserved != 0) {
   UnsupportedFunctionality();
 }
-unsigned Target = UnpackSel == 3 ? 2 : UnpackSel; // 0 for SrcA, 1 for SrcB, 2 for Dst
-unsigned u = Target == 1 ? 1 : 0; // The unpacker
+QuasarUnpackTilize(UnpackSel, CntrResetMask, DstFaceInc, SrcFaceInc, DescSel, SetDatValid);
+```
 
-// Quasar has a single configuration state.
-auto& ConfigState = Config[0];
-auto& UnpackerConfig = ConfigState.THCON_UNPACKER[u];
-uint8_t OutFormat = UnpackerConfig.OUT_DATA_FORMAT;
-if (UnpackerConfig.SELF_CHECK_EN) {
-  UndefinedBehavior(); // A hardware self-test
-}
+[`RV_UNPACR`](RV_UNPACR.md) runs `QuasarUnpackTilize` too, with `RV` set and its three operands, which then replace the descriptor, the register format, `TILIZE_SRC_ADDR_OFFSET` with the `Src` face term, `UNPACK_STRIDE_OFFSET[0]` and the register position, and can make either tile counter's step 1:
 
-BufferDescriptor Desc;
-Desc.L1Base = BufferDescriptorTable[DescSel].L1Base;
-Desc.Format = BufferDescriptorTable[DescSel].Format;
-Desc.L1Limit = BufferDescriptorTable[DescSel].L1Limit;
-Desc.TileX = BufferDescriptorTable[DescSel].TileX;
-Desc.TileY = BufferDescriptorTable[DescSel].TileY;
-Desc.TileZ = BufferDescriptorTable[DescSel].TileZ;
-if (!QuasarUnpackPairIsLegal(Desc.Format, OutFormat, Target == 2)
- || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
- || Desc.TileX != 16 || Desc.TileY != 16 || Desc.TileZ != 4) {
-  UndefinedBehavior();
-}
-if (UnpackerConfig.ENABLE_ARG_FIFO || UnpackerConfig.TRANSPOSE
- || (Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE && L1DatumBits(Desc.Format) != 16)
- || OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B) {
-  UnsupportedFunctionality(); // The argument mailbox, transposes, set stride and MXFP4_2x are not described here
-}
+```c
+void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFaceInc, uint2_t SrcFaceInc,
+                        uint5_t DescSel, bool SetDatValid,
+                        bool RV = false, uint32_t Operand0 = 0, uint32_t Operand1 = 0, uint32_t Operand2 = 0) {
+  if (UnpackSel == 2) {
+    UnsupportedFunctionality();
+  }
+  unsigned Target = UnpackSel == 3 ? 2 : UnpackSel; // 0 for SrcA, 1 for SrcB, 2 for Dst
+  unsigned u = Target == 1 ? 1 : 0; // The unpacker
 
-// The tile's first tensor row is 16-datum group G0 of the buffer, and its tensor rows are Stride groups apart; the
-// tile is written from datum R0 of the register.
-uint16_t SrcZStride = UnpackerConfig.UNPACK_TILIZE_SRC_Z_STRIDE;
-uint8_t DstZStride = UnpackerConfig.UNPACK_TILIZE_DST_Z_STRIDE;
-uint32_t G0 = UnpackerConfig.TILIZE_SRC_ADDR_OFFSET + AddressCounters[u].Src.Face * (SrcZStride == 0 ? 2 : SrcZStride);
-unsigned Stride = UnpackerConfig.UNPACK_STRIDE_OFFSET[0];
-uint32_t R0 = AddressCounters[u].Dst.Face * (DstZStride == 0 ? 1024 : 16 * DstZStride);
-if (QuasarUnpackWriteUnitCrossed(Target, L1DatumBits(Desc.Format), R0, 1024)) {
-  UnsupportedFunctionality();
-}
-for (unsigned i = 0; i < 1024; ++i) {
-  unsigned Face = i / 256, Row = (i / 16) % 16, Col = i % 16;
-  uint32_t L1Datum = 16 * (G0 + (16 * (Face / 2) + Row) * Stride + Face % 2) + Col;
-  QuasarUnpackWrite(Target, R0 + i, L1Datum, L1Datum, false);
-}
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  auto& UnpackerConfig = ConfigState.THCON_UNPACKER[u];
+  uint8_t OutFormat = RV ? (Operand1 >> 8) & 0xFF : UnpackerConfig.OUT_DATA_FORMAT;
+  if (UnpackerConfig.SELF_CHECK_EN) {
+    UndefinedBehavior(); // A hardware self-test
+  }
 
-// The address counters (ADCs.md): the tile counters step by Pow2Inc of the bits where the face forms keep their tile
-// steps, Src.Tile wrapped at WRAP_TILE_DIM tiles unless that is 0; the face counters step by the face fields, or go to
-// 0 with CntrResetMask, without wrapping; Dst.Row goes to 0.
-uint3_t SrcTileStep = ((SrcFaceInc & 1) << 2) | UnpackSel;
-uint2_t DstTileStep = ((DstFaceInc & 1) << 1) | (SrcFaceInc >> 1);
-uint18_t NewSrcTile = AddressCounters[u].Src.Tile + ((1 << SrcTileStep) >> 1);
-if (UnpackerConfig.WRAP_TILE_DIM != 0 && NewSrcTile >= UnpackerConfig.WRAP_TILE_DIM) {
-  NewSrcTile -= UnpackerConfig.WRAP_TILE_DIM;
-}
-AddressCounters[u].Src.Tile = NewSrcTile;
-AddressCounters[u].Src.Face = (CntrResetMask & 1) ? 0 : AddressCounters[u].Src.Face + SrcFaceInc;
-if (SetDatValid) {
-  // The next bank starts at its first row.
-  AddressCounters[u].Dst.Tile = 0;
-  AddressCounters[u].Dst.Face = 0;
-  AddressCounters[u].Dst.Row = 0;
-  QuasarUnpackHandOff(Target);
-} else {
-  AddressCounters[u].Dst.Tile += (1 << DstTileStep) >> 1;
-  AddressCounters[u].Dst.Face = (CntrResetMask & 2) ? 0 : AddressCounters[u].Dst.Face + DstFaceInc;
-  AddressCounters[u].Dst.Row = 0;
+  BufferDescriptor Desc;
+  if (RV) {
+    // The buffer starts at Operand0 bits 19:2 and has no FIFO; Operand0 bits 22:20 give its tile shape.
+    if (((Operand0 >> 20) & 7) != 0) {
+      UndefinedBehavior(); // Not 16x16x4
+    }
+    Desc.L1Base = (Operand0 >> 2) & 0x3FFFF;
+    Desc.Format = Operand1 & 0xFF;
+    Desc.L1Limit = 0;
+    Desc.TileX = 16;
+    Desc.TileY = 16;
+    Desc.TileZ = 4;
+  } else {
+    Desc.L1Base = BufferDescriptorTable[DescSel].L1Base;
+    Desc.Format = BufferDescriptorTable[DescSel].Format;
+    Desc.L1Limit = BufferDescriptorTable[DescSel].L1Limit;
+    Desc.TileX = BufferDescriptorTable[DescSel].TileX;
+    Desc.TileY = BufferDescriptorTable[DescSel].TileY;
+    Desc.TileZ = BufferDescriptorTable[DescSel].TileZ;
+  }
+  if (!QuasarUnpackPairIsLegal(Desc.Format, OutFormat, Target == 2)
+   || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
+   || Desc.TileX != 16 || Desc.TileY != 16 || Desc.TileZ != 4) {
+    UndefinedBehavior();
+  }
+  if (UnpackerConfig.ENABLE_ARG_FIFO || UnpackerConfig.TRANSPOSE
+   || (Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE && L1DatumBits(Desc.Format) != 16)
+   || OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B) {
+    UnsupportedFunctionality(); // The argument mailbox, transposes, set stride and MXFP4_2x are not described here
+  }
+
+  // The tile's first tensor row is 16-datum group G0 of the buffer, and its tensor rows are Stride groups apart; the
+  // tile is written from datum R0 of the register (for RV_UNPACR, from register row Operand2 bits 10:1, or with
+  // Operand0 bit 24 from the first).
+  uint16_t SrcZStride = UnpackerConfig.UNPACK_TILIZE_SRC_Z_STRIDE;
+  uint8_t DstZStride = UnpackerConfig.UNPACK_TILIZE_DST_Z_STRIDE;
+  uint32_t G0 = RV ? (Operand2 >> 11) & 0x3FFFF
+              : UnpackerConfig.TILIZE_SRC_ADDR_OFFSET + AddressCounters[u].Src.Face * (SrcZStride == 0 ? 2 : SrcZStride);
+  unsigned Stride = RV ? Operand1 >> 16 : UnpackerConfig.UNPACK_STRIDE_OFFSET[0];
+  uint32_t R0 = RV ? (((Operand0 >> 24) & 1) ? 0 : 16 * ((Operand2 >> 1) & 0x3FF))
+              : AddressCounters[u].Dst.Face * (DstZStride == 0 ? 1024 : 16 * DstZStride);
+  if (QuasarUnpackWriteUnitCrossed(Target, L1DatumBits(Desc.Format), R0, 1024)) {
+    UnsupportedFunctionality();
+  }
+  for (unsigned i = 0; i < 1024; ++i) {
+    unsigned Face = i / 256, Row = (i / 16) % 16, Col = i % 16;
+    uint32_t L1Datum = 16 * (G0 + (16 * (Face / 2) + Row) * Stride + Face % 2) + Col;
+    QuasarUnpackWrite(Target, R0 + i, L1Datum, L1Datum, false);
+  }
+
+  // The address counters (ADCs.md): the tile counters step by Pow2Inc of the bits where the face forms keep their tile
+  // steps, or by 1 with Operand0 bits 26 and 25, Src.Tile wrapped at WRAP_TILE_DIM tiles unless that is 0; the face
+  // counters step by the face fields, or go to 0 with CntrResetMask, without wrapping; Dst.Row goes to 0.
+  uint3_t SrcTileStep = ((SrcFaceInc & 1) << 2) | UnpackSel;
+  uint2_t DstTileStep = ((DstFaceInc & 1) << 1) | (SrcFaceInc >> 1);
+  uint18_t NewSrcTile = AddressCounters[u].Src.Tile + (RV && ((Operand0 >> 26) & 1) ? 1 : (1 << SrcTileStep) >> 1);
+  if (UnpackerConfig.WRAP_TILE_DIM != 0 && NewSrcTile >= UnpackerConfig.WRAP_TILE_DIM) {
+    NewSrcTile -= UnpackerConfig.WRAP_TILE_DIM;
+  }
+  AddressCounters[u].Src.Tile = NewSrcTile;
+  AddressCounters[u].Src.Face = (CntrResetMask & 1) ? 0 : AddressCounters[u].Src.Face + SrcFaceInc;
+  if (SetDatValid) {
+    // The next bank starts at its first row.
+    AddressCounters[u].Dst.Tile = 0;
+    AddressCounters[u].Dst.Face = 0;
+    AddressCounters[u].Dst.Row = 0;
+    QuasarUnpackHandOff(Target);
+  } else {
+    AddressCounters[u].Dst.Tile += RV && ((Operand0 >> 25) & 1) ? 1 : (1 << DstTileStep) >> 1;
+    AddressCounters[u].Dst.Face = (CntrResetMask & 2) ? 0 : AddressCounters[u].Dst.Face + DstFaceInc;
+    AddressCounters[u].Dst.Row = 0;
+  }
 }
 ```
 

@@ -72,24 +72,25 @@ On Quasar, there are three unpackers, and they work differently from Wormhole's 
 |Row, incrementing|[`UNPACR0_ROW_INC`](../UNPACR_ROW.md) (0x4C)|[`UNPACR1_ROW_INC`](../UNPACR_ROW.md) (0x6D)|[`UNPACR2_ROW_INC`](../UNPACR_ROW.md) (0xA8)|[`UNPACR_DEST_ROW_INC`](../UNPACR_ROW.md) (0x65)|
 |Eight rows, strided in L1|[`UNPACR0_STRIDE`](../UNPACR_STRIDE.md) (0x6F)|[`UNPACR1_STRIDE`](../UNPACR_STRIDE.md) (0xAA)|[`UNPACR2_STRIDE`](../UNPACR_STRIDE.md) (0x4E)|[`UNPACR_DEST_STRIDE`](../UNPACR_STRIDE.md) (0xBD)|
 
-Four more instructions name their unpacker in a field: [`UNPACR_TILIZE`](../UNPACR_TILIZE.md) (0xBE) reads a row-major tensor and writes one tile, [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md) (0xBF) broadcasts rows, writes a tile with set stride or writes the sparsity metadata of `SrcB`, `UNPACR_NOP` (0x43) clears a bank or hands it on in sequence with the unpacker's other work, and `RV_UNPACR` (0x39) takes its buffer and addresses from GPRs. The last two are not described here yet.
+Four more instructions name their unpacker in a field: [`UNPACR_TILIZE`](../UNPACR_TILIZE.md) (0xBE) reads a row-major tensor and writes one tile, [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md) (0xBF) broadcasts rows, writes a tile with set stride or writes the sparsity metadata of `SrcB`, `UNPACR_NOP` (0x43) clears a bank or hands it on in sequence with the unpacker's other work, and [`RV_UNPACR`](../RV_UNPACR.md) (0x39) takes its buffer and addresses from GPRs. `UNPACR_NOP` is not described here yet.
 
 An unpack reads its buffer descriptor and its unpacker's configuration when it enters the unpacker, so a configuration write that lands while an earlier unpack waits does not affect that unpack. It forms its addresses and steps its unpacker's address counters, waits for the bank it writes to be its unpacker's ([`SrcA` and `SrcB`](../SrcASrcB.md), [`Dst`](../Dst.md), [`SrcS`](../SrcS.md)), converts each datum from the descriptor's format to the unpacker's register format, and writes it. With `SetDatValid` set, it then hands the bank to the unit that reads it, and sets its unpacker's three `Dst` address counters to zero, so that the next bank starts at its first row. The configuration fields of unpacker `u` (from 0 to 2), `THCON_UNPACKER<u>_REG<r>_<Field>`, are written `ConfigState.THCON_UNPACKER[u].<Field>` below, and its eight fields `UNPACK_STRIDE_ROW_MASK<j>` and `UNPACK_STRIDE_OFFSET_<j>` as the arrays `UNPACK_STRIDE_ROW_MASK[j]` and `UNPACK_STRIDE_OFFSET[j]`. Only unpacker 0 has `SELF_CHECK_EN`, and unpacker 2 has no `TRANSPOSE`, `UNPACR_STRIDE_SET_STRIDE` or `SET_STRIDE_MODE`; a field an unpacker lacks reads as 0. Among the fields, `OUT_DATA_FORMAT` is the register format, as an 8-bit [format code](../BufferDescriptors.md#format-codes).
 
 ### Functional model of an unpack on Quasar
 
-The tile, face and row forms of every target run `QuasarUnpack`, given their fields, and so does [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md). `Target` is 0 for `SrcA`, 1 for `SrcB`, 2 for `Dst`, 3 for `SrcS` and 4 for the sparsity metadata of `SrcB`; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments. `Broadcast`, `BroadcastRowIdx` and `SetStride` are `UNPACR_TILE_MISC`'s row broadcasts and set stride.
+The tile, face and row forms of every target run `QuasarUnpack`, given their fields, and so do [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md) and [`RV_UNPACR`](../RV_UNPACR.md). `Target` is 0 for `SrcA`, 1 for `SrcB`, 2 for `Dst`, 3 for `SrcS` and 4 for the sparsity metadata of `SrcB`; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments. `Broadcast`, `BroadcastRowIdx` and `SetStride` are `UNPACR_TILE_MISC`'s row broadcasts and set stride, and `RV`, with `Operand0`, `Operand1` and `Operand2`, is `RV_UNPACR`, which takes its buffer, its register format and, unless `Operand0` bit 24 is set, its addresses from those operands.
 
 ```c
 void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTileIdx, uint9_t DstTileIdx,
                   uint3_t SrcTileStep, uint2_t DstTileStep, uint2_t SrcFaceIdx, uint2_t DstFaceIdx,
                   uint4_t SrcRowIdx, uint4_t DstRowIdx, uint5_t BufferDescriptorTableSel, bool SetDatValid,
-                  bool Broadcast = false, uint6_t BroadcastRowIdx = 0, bool SetStride = false) {
+                  bool Broadcast = false, uint6_t BroadcastRowIdx = 0, bool SetStride = false,
+                  bool RV = false, uint32_t Operand0 = 0, uint32_t Operand1 = 0, uint32_t Operand2 = 0) {
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
   unsigned u = Target == 1 ? 1 : Target == 3 ? 2 : 0; // The unpacker
   auto& UnpackerConfig = ConfigState.THCON_UNPACKER[u];
-  uint8_t OutFormat = UnpackerConfig.OUT_DATA_FORMAT;
+  uint8_t OutFormat = RV ? (Operand1 >> 8) & 0xFF : UnpackerConfig.OUT_DATA_FORMAT;
   uint18_t WrapTileDim = UnpackerConfig.WRAP_TILE_DIM;
   if (Target == 4 && (BufferDescriptorTable[BufferDescriptorTableSel].Format != UINT8 || OutFormat != UINT8)) {
     UndefinedBehavior(); // The sparsity metadata is unpacked from UINT8 to UINT8 only
@@ -105,14 +106,29 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
     UnsupportedFunctionality(); // The argument mailbox, transposes and set stride into MXFP4_2x are not described here
   }
 
-  // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md).
+  // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md). RV_UNPACR's has no FIFO, and starts
+  // at Operand0 bits 19:2, or with raw addresses (Operand0 bit 24 clear) at the tile's own address, Operand2 bits 28:11.
+  bool Raw = RV && !((Operand0 >> 24) & 1);
   BufferDescriptor Desc;
-  Desc.L1Base = BufferDescriptorTable[BufferDescriptorTableSel].L1Base;
-  Desc.Format = BufferDescriptorTable[BufferDescriptorTableSel].Format;
-  Desc.L1Limit = BufferDescriptorTable[BufferDescriptorTableSel].L1Limit;
-  Desc.TileX = BufferDescriptorTable[BufferDescriptorTableSel].TileX;
-  Desc.TileY = BufferDescriptorTable[BufferDescriptorTableSel].TileY;
-  Desc.TileZ = BufferDescriptorTable[BufferDescriptorTableSel].TileZ;
+  if (RV) {
+    uint3_t Shape = (Operand0 >> 20) & 7;
+    if (Shape >= 6) {
+      NonContractualBehavior(); // Reserved: unpacked as 16x1x1
+    }
+    Desc.L1Base = Raw ? (Operand2 >> 11) & 0x3FFFF : (Operand0 >> 2) & 0x3FFFF;
+    Desc.Format = Operand1 & 0xFF;
+    Desc.L1Limit = 0;
+    Desc.TileX = 16;
+    Desc.TileY = Shape <= 1 ? 16 : Shape == 2 ? 8 : Shape == 3 ? 4 : Shape == 4 ? 2 : 1;
+    Desc.TileZ = Shape == 0 ? 4 : 1;
+  } else {
+    Desc.L1Base = BufferDescriptorTable[BufferDescriptorTableSel].L1Base;
+    Desc.Format = BufferDescriptorTable[BufferDescriptorTableSel].Format;
+    Desc.L1Limit = BufferDescriptorTable[BufferDescriptorTableSel].L1Limit;
+    Desc.TileX = BufferDescriptorTable[BufferDescriptorTableSel].TileX;
+    Desc.TileY = BufferDescriptorTable[BufferDescriptorTableSel].TileY;
+    Desc.TileZ = BufferDescriptorTable[BufferDescriptorTableSel].TileZ;
+  }
   if (!QuasarUnpackPairIsLegal(Desc.Format, OutFormat, Target == 2 || Target == 3)
    || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
    || !TileShapeIsLegal(Desc) || (IsMXFormat(Desc.Format) && Desc.TileY == 1)) {
@@ -121,30 +137,32 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
 
   // The first datum read (K0, a datum of the buffer) and written (R0, a datum of the register, 16 a row),
   // from the unpacker's address counters (ADCs.md) and the instruction's indices; a row broadcast reads face
-  // BroadcastRowIdx % 4, row BroadcastRowIdx / 4 on from the counters.
+  // BroadcastRowIdx % 4, row BroadcastRowIdx / 4 on from the counters. RV_UNPACR's addresses see the face and row
+  // counters as 0, and with raw addresses read from the buffer's first datum into register row Operand2 bits 10:1.
   uint18_t SrcTileNum = AddressCounters[u].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
-  uint11_t SrcFaceNum = AddressCounters[u].Src.Face + (!Tile && !Inc ? SrcFaceIdx : 0)
+  uint11_t SrcFaceNum = (RV ? 0 : AddressCounters[u].Src.Face) + (!Tile && !Inc ? SrcFaceIdx : 0)
                       + (Broadcast ? BroadcastRowIdx % 4 : 0);
-  uint11_t SrcRowNum = AddressCounters[u].Src.Row + (Row && !Inc ? SrcRowIdx : 0) + (Broadcast ? BroadcastRowIdx / 4 : 0);
+  uint11_t SrcRowNum = (RV ? 0 : AddressCounters[u].Src.Row) + (Row && !Inc ? SrcRowIdx : 0)
+                     + (Broadcast ? BroadcastRowIdx / 4 : 0);
   uint18_t DstTileNum = AddressCounters[u].Dst.Tile + (Tile && !Inc ? DstTileIdx : 0);
-  uint11_t DstFaceNum = AddressCounters[u].Dst.Face + (!Tile && !Inc ? DstFaceIdx : 0);
-  uint11_t DstRowNum = AddressCounters[u].Dst.Row + (Row && !Inc ? DstRowIdx : 0);
+  uint11_t DstFaceNum = (RV ? 0 : AddressCounters[u].Dst.Face) + (!Tile && !Inc ? DstFaceIdx : 0);
+  uint11_t DstRowNum = (RV ? 0 : AddressCounters[u].Dst.Row) + (Row && !Inc ? DstRowIdx : 0);
   unsigned n = DatumsPerTile(Desc);
   unsigned f = DatumsPerFace(Desc);
   unsigned Count = Tile ? n : Row ? 16 : f;
-  uint32_t K0 = SrcTileNum * n + SrcFaceNum * f + SrcRowNum * 16;
+  uint32_t K0 = Raw ? 0 : SrcTileNum * n + SrcFaceNum * f + SrcRowNum * 16;
   unsigned DstFaceRow = DstFaceNum * f + DstRowNum * 16;
-  if (DstFaceRow >= 2048) {
+  if (!Raw && DstFaceRow >= 2048) {
     UnsupportedFunctionality(); // The hardware wraps it in 11 bits
   }
-  uint32_t R0 = DstTileNum * n + DstFaceRow;
+  uint32_t R0 = Raw ? 16 * ((Operand2 >> 1) & 0x3FF) : DstTileNum * n + DstFaceRow;
 
   // A tile or face form reads from the start of the 16-byte word its first datum is in (K1), and takes an MX
   // format's scales one per 32 datums from K0's 32-datum block on (Ks), out of one 16-byte scale word. A row
-  // broadcast reads its one row of 16 datums from K0, each with its own scale.
+  // broadcast reads its one row of 16 datums from K0, each with its own scale, as an unpack from raw addresses does.
   unsigned Bits = L1DatumBits(Desc.Format);
-  uint32_t K1 = Row || Broadcast ? K0 : Bits == 4 ? K0 - K0 % n % 32 : Bits == 2 ? K0 - K0 % n % 64 : K0;
-  bool MXTileOrFace = IsMXFormat(Desc.Format) && !Row && !Broadcast;
+  uint32_t K1 = Row || Broadcast || Raw ? K0 : Bits == 4 ? K0 - K0 % n % 32 : Bits == 2 ? K0 - K0 % n % 64 : K0;
+  bool MXTileOrFace = IsMXFormat(Desc.Format) && !Row && !Broadcast && !Raw;
   uint32_t Ks = (K1 == K0 && !MXTileOrFace) ? K0 : K0 - K0 % n % 32;
   bool Padded = IsMXFormat(Desc.Format) || (n * Bits) % 128 != 0;
   if (Padded && (K1 % n > Ks % n ? K1 % n : Ks % n) + (Broadcast ? 16 : Count) > n) {
