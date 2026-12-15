@@ -60,7 +60,7 @@ void SrcSPackerDone() {
 
 The waits: an unpack by Unpacker 2 waits until its bank's `DataValid` is `false`, a Vector Unit read of `SrcS` until its bank's `DataValid` is `true`, a Vector Unit write of `SrcS` until its bank's `VectorWriteReady` is `true`, and a pack by Packer 1 until its bank's `PackReady` is `true`. A wait of Unpacker 2 or Packer 1 does not hold the issuing thread: the instruction waits in its unpacker or packer, which takes a few such instructions in order, and the thread goes on. [`SFPNOP`](SFPNOP.md)'s hand-offs never wait. The conditions C11, C12 and C15 of [`STALLWAIT`](STALLWAIT.md) wait for these banks. `SrcS` accesses take no part in `Dst`'s data-valid scheme. Turning these waits off (a chicken bit in the debug registers) is `UnsupportedFunctionality`.
 
-Two instructions act on the scheme directly: [`CLEARDVALID`](CLEARDVALID.md) can drop the bank Unpacker 2 handed over last and give Packer 1's bank back to the Vector Unit, and [`SETDVALID`](../../WormholeB0/TensixTile/TensixCoprocessor/SETDVALID.md) can hand over Unpacker 2's bank or give Packer 1 its bank. Either of them acting on `SrcS` while Unpacker 2 or Packer 1 holds instructions waiting for a bank is `UnsupportedFunctionality`.
+Two instructions act on the scheme directly: [`CLEARDVALID`](CLEARDVALID.md) can drop the bank Unpacker 2 handed over last and give Packer 1's bank back to the Vector Unit, and [`SETDVALID`](SETDVALID.md) can hand over Unpacker 2's bank or give Packer 1 its bank. Either of them acting on `SrcS` while Unpacker 2 or Packer 1 holds instructions waiting for a bank is `UnsupportedFunctionality`.
 
 ## Ordering
 

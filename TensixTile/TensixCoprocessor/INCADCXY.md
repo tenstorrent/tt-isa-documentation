@@ -4,7 +4,7 @@
 
 Quasar does not have this instruction.
 
-**Backend execution unit:** [Miscellaneous Unit](../../WormholeB0/TensixTile/TensixCoprocessor/MiscellaneousUnit.md)
+**Backend execution unit:** [Miscellaneous Unit](MiscellaneousUnit.md)
 
 ## Syntax
 

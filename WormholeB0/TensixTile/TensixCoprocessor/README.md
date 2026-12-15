@@ -52,7 +52,7 @@ Once instructions pass through the Wait Gate in the frontend, they'll be dispatc
 6. [Scalar Unit (ThCon)](../../../TensixTile/TensixCoprocessor/ScalarUnit.md)
 7. [Configuration Unit](../../../TensixTile/TensixCoprocessor/ConfigurationUnit.md)
 8. [Mover](../../../TensixTile/TensixCoprocessor/XMOV.md)
-9. [Miscellaneous Unit](MiscellaneousUnit.md)
+9. [Miscellaneous Unit](../../../TensixTile/TensixCoprocessor/MiscellaneousUnit.md)
 
 Instructions entering the backend remember which thread they originally came from, which serves a few different purposes:
 * Where [backend configuration](../../../TensixTile/TensixCoprocessor/BackendConfiguration.md) exists per thread, it allows the instruction to use the configuration from the correct thread.

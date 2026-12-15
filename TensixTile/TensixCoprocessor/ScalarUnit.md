@@ -20,7 +20,7 @@ The instructions executed by the Scalar Unit are:
 |[`FLUSHDMA`](FLUSHDMA.md)|≥ 2|
 |[`ADDDMAREG`](ADDDMAREG.md), [`CMPDMAREG`](CMPDMAREG.md), [`MULDMAREG`](MULDMAREG.md), [`SUBDMAREG`](SUBDMAREG.md)|3 or 4|
 |[`BITWOPDMAREG`](BITWOPDMAREG.md), [`SHIFTDMAREG`](SHIFTDMAREG.md)|3 or 4|
-|[`STOREIND`](../../WormholeB0/TensixTile/TensixCoprocessor/STOREIND.md), [`STOREREG`](STOREREG.md), [`ATSWAP`](ATSWAP.md)|≥ 3|
+|[`STOREIND`](STOREIND.md), [`STOREREG`](STOREREG.md), [`ATSWAP`](ATSWAP.md)|≥ 3|
 |[`LOADIND`](LOADIND.md), [`LOADREG`](LOADREG.md), [`ATINCGET`](ATINCGET.md)|≥ 3 (†)|
 |[`ATCAS`](ATCAS.md), [`ATINCGETPTR`](ATINCGETPTR.md)|≥ 15|
 

@@ -2,6 +2,8 @@
 
 **Summary:** Does nothing other than delaying the issuing thread's next Tensix instruction by one cycle. Note that this Tensix `NOP` instruction is not the same as a RISCV `nop` instruction.
 
+This document describes Wormhole and Blackhole.
+
 **Backend execution unit:** [Miscellaneous Unit](MiscellaneousUnit.md)
 
 ## Syntax
@@ -12,7 +14,7 @@ TTI_NOP
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_NOP.svg)
+![](../../Diagrams/Out/Bits32_NOP.svg)
 
 ## Functional model
 

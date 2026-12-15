@@ -5,7 +5,7 @@ The Sync Unit contains mutexes and semaphores to help coordinate the three Tensi
 <table><thead><tr><th>Instruction(s)</th><th>Latency</th><th>Throughput</th></tr></thead>
 <tr><td><code><a href="ATGETM.md">ATGETM</a></code>, <code><a href="ATRELM.md">ATRELM</a></code></td><td>1 cycle</td><td>Issue up to three per cycle, provided they refer to different mutexes</td></tr>
 <tr><td><code><a href="SEMINIT.md">SEMINIT</a></code>, <code><a href="SEMPOST.md">SEMPOST</a></code>, <code><a href="SEMGET.md">SEMGET</a></code></td><td>1 cycle</td><td rowspan="3">Issue at most one of these per cycle</td></tr>
-<tr><td><code><a href="STALLWAIT.md">STALLWAIT</a></code>, <code><a href="SEMWAIT.md">SEMWAIT</a></code>, <code><a href="../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWAIT.md">STREAMWAIT</a></code> (Blackhole only)</td><td>1 cycle</td></tr>
+<tr><td><code><a href="STALLWAIT.md">STALLWAIT</a></code>, <code><a href="SEMWAIT.md">SEMWAIT</a></code>, <code><a href="STREAMWAIT.md">STREAMWAIT</a></code> (Blackhole only)</td><td>1 cycle</td></tr>
 <tr><td>RISCV semaphore write-request</td><td>1 cycle</td></tr>
 <tr><td>RISCV semaphore read-request</td><td>1 cycle</td><td>Issue one per RISCV per cycle</td></tr>
 </table>

@@ -1,6 +1,6 @@
 # `UNPACR_NOP` (Give `SrcA` or `SrcB` banks to Matrix Unit, sequenced with UNPACR)
 
-**Summary:** Similar to a [`SETDVALID`](SETDVALID.md) instruction, but sequenced after previous instructions to the same unpacker.
+**Summary:** Similar to a [`SETDVALID`](../../../TensixTile/TensixCoprocessor/SETDVALID.md) instruction, but sequenced after previous instructions to the same unpacker.
 
 This form of `UNPACR_NOP` is Wormhole's: Blackhole's [`UNPACR_NOP`](../../../BlackholeA0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) has an encoding of its own.
 
