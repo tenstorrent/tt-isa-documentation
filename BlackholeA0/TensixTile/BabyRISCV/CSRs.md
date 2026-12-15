@@ -218,7 +218,7 @@ Event indices not listed never count.
 |--:|--:|---|---|
 |0|1|`DisLdBufByp`|If set, load instructions will wait (in EX1) for the store queue to be empty before entering the Load/Store Unit (if the tail of the store queue is a store to L1, the duration of this wait can depend on `StMergeTimer`)|
 |1|1|`DisBp`|If set, the branch predictor is disabled|
-|2|1|`DisIcPrefetch`|If set, this core's instruction cache prefetcher is disabled even if `RISC_PREFETCH_CTRL` enables it. If clear, the prefetcher is on only if [`RISC_PREFETCH_CTRL`](../../../WormholeB0/TensixTile/BabyRISCV/InstructionCache.md#prefetcher) enables it, which it does not at reset|
+|2|1|`DisIcPrefetch`|If set, this core's instruction cache prefetcher is disabled even if `RISC_PREFETCH_CTRL` enables it. If clear, the prefetcher is on only if [`RISC_PREFETCH_CTRL`](../../../TensixTile/BabyRISCV/InstructionCache.md#prefetcher) enables it, which it does not at reset|
 |3|1|`DisLowCash`|If set, the L0 data cache is disabled|
 |4|1|`DisableDataEcc`||
 |5|2|Reserved|Mutable, but no effect on execution|
@@ -229,7 +229,7 @@ Event indices not listed never count.
 |11|1|`DisVec128b`||
 |12|1|`DisStMerge`|If clear, the store queue can coalesce temporally adjacent stores, provided that they target the same 16-byte aligned region of L1, and the starting byte addresses of the two stores are within ±4 of each other|
 |13|5|`StMergeTimer`|Provided that `DisStMerge` is clear, the number of cycles to wait after an L1 store instruction to see whether it can coalesce with the next store instruction|
-|18|1|`DisTriscCache`|If clear, adjacent `.ttinsn` instructions can be macro-fused to form an instruction which pushes up to four Tensix instructions in a single RISCV clock cycle. Setting it while fusion is in use can hang the RISCV unless software follows the rule in [`.ttinsn` instruction set extension](../../../WormholeB0/TensixTile/BabyRISCV/PushTensixInstruction.md#ttinsn-instruction-set-extension)|
+|18|1|`DisTriscCache`|If clear, adjacent `.ttinsn` instructions can be macro-fused to form an instruction which pushes up to four Tensix instructions in a single RISCV clock cycle. Setting it while fusion is in use can hang the RISCV unless software follows the rule in [`.ttinsn` instruction set extension](../../../TensixTile/BabyRISCV/PushTensixInstruction.md#ttinsn-instruction-set-extension)|
 |19|1|`DisMultiMemLdOps`||
 |20|1|`DisRegForwarding`|If set, the operand forwarding network is disabled, meaning that instructions can only leave the frontend once their dependencies have retired|
 |21|3|Reserved|Mutable, but no effect on execution|

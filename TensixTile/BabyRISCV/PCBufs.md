@@ -1,5 +1,7 @@
 # PCBufs
 
+This document describes Wormhole and Blackhole.
+
 There are three PCBufs within each Tensix tile: all PCBufs start from RISCV B, and then one PCBuf goes to each of RISCV T0 / T1 / T2. PCBufs cannot be accessed by RISCV NC nor by the NoC nor by the Tensix coprocessor. Each PCBuf is a FIFO queue of 32-bit values, along with 10 bits of configuration. Each FIFO queue can hold up to 16 32-bit values; attempting to push more values than this will cause the writes to sit in shared buffers within the RISCV B memory subsystem. If those shared buffers become full, RISCV B will be stalled until space becomes available.
 
 See also [Mailboxes](Mailboxes.md) for separate FIFO queues between RISCV cores.
@@ -60,9 +62,9 @@ Note that the `wait`s in the above happen within the memory subsystem; they prev
 The RISCV B read behavior is particularly interesting, as it waits for all three of:
 1. `PCBuf[i].FIFO.IsEmpty()`, i.e. for RISCV T<sub>i</sub> to have popped all the values pushed by RISCV B.
 2. RISCV T<sub>i</sub> to be performing a read against <code>PC_BUF_BASE</code> and be blocked waiting due to `PCBuf[i].FIFO` being empty.
-3. Tensix T<sub>i</sub> to be idle, i.e. for the Tensix coprocessor to not have any in-flight instructions from Tensix thread T<sub>i</sub>. This is the same thing that RISCV T<sub>i</sub> can wait for via the [`CoprocessorDoneCheck` of TTSync](TTSync.md#coprocessordonecheck) (on Blackhole, the [`CoprocessorDoneCheck` of Manual TTSync](../../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md#coprocessordonecheck)).
+3. Tensix T<sub>i</sub> to be idle, i.e. for the Tensix coprocessor to not have any in-flight instructions from Tensix thread T<sub>i</sub>. This is the same thing that RISCV T<sub>i</sub> can wait for via the [`CoprocessorDoneCheck` of TTSync](../../WormholeB0/TensixTile/BabyRISCV/TTSync.md#coprocessordonecheck) (on Blackhole, the [`CoprocessorDoneCheck` of Manual TTSync](../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md#coprocessordonecheck)).
 
-On Blackhole, while RISCV T<sub>i</sub> is blocked on a read of an empty PCBuf, its clock can be stopped; see [idle RISCV cores](../../../BlackholeA0/TensixTile/ClockGating.md#idle-riscv-cores).
+On Blackhole, while RISCV T<sub>i</sub> is blocked on a read of an empty PCBuf, its clock can be stopped; see [idle RISCV cores](../../BlackholeA0/TensixTile/ClockGating.md#idle-riscv-cores).
 
 ## Memory ordering
 
@@ -86,4 +88,4 @@ Any access to `RISCV_DEBUG_REG_TRISC_PC_BUF_OVERRIDE` is `UnsupportedFunctionali
 |30|`bool`|Reserved|
 |31|`bool`|Reserved|
 
-Note that the `OverrideEn` and `OverrideBusy` configuration can also affect [TTSync](TTSync.md) (on Blackhole, [Manual TTSync](../../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md)).
+Note that the `OverrideEn` and `OverrideBusy` configuration can also affect [TTSync](../../WormholeB0/TensixTile/BabyRISCV/TTSync.md) (on Blackhole, [Manual TTSync](../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md)).

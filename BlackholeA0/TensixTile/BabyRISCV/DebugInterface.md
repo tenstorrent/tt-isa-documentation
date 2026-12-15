@@ -34,7 +34,7 @@ Bit 8 of `DR(1)` (writing `pc` on Wormhole) aborts all in-flight instructions an
 
 A flush also resets every CSR to its reset value, as it resets the part of the core that holds them; GPRs, FP registers and memory keep their values, and `pc` reads still report the last retired instruction until the next one retires. A debugger that resumes after a flush should write back, after the flush, any CSR it needs to keep (for example `cfg0`).
 
-A flush doesn't clear the [instruction cache](InstructionCache.md). To execute instruction words written to memory (for example an `ebreak` written as a software breakpoint), invalidate the instruction cache first (write the core's bit to [`RISCV_IC_INVALIDATE_InvalidateAll`](../../../TensixTile/TensixCoprocessor/BackendConfiguration.md)), then flush.
+A flush doesn't clear the [instruction cache](../../../TensixTile/BabyRISCV/InstructionCache.md). To execute instruction words written to memory (for example an `ebreak` written as a software breakpoint), invalidate the instruction cache first (write the core's bit to [`RISCV_IC_INVALIDATE_InvalidateAll`](../../../TensixTile/TensixCoprocessor/BackendConfiguration.md)), then flush.
 
 ## Changing state before resuming
 

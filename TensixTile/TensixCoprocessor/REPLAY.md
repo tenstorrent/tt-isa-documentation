@@ -172,7 +172,7 @@ void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool
 
 A bank whose `Mutex` is set belongs to RISCV until RISCV clears the mutex (see [RISCV access on Quasar](#riscv-access-on-quasar)); nothing else clears it. While it is set, a `REPLAY` that starts in that bank waits, and every later instruction of the thread waits behind it, so a thread that never gets its mutex cleared never moves again.
 
-On Blackhole, a `REPLAY` with `Load` set and `Exec` clear is further restricted by the tracking of in-flight instructions pushed by RISCV T0 / T1 / T2; see [Push Tensix Instruction](../../WormholeB0/TensixTile/BabyRISCV/PushTensixInstruction.md).
+On Blackhole, a `REPLAY` with `Load` set and `Exec` clear is further restricted by the tracking of in-flight instructions pushed by RISCV T0 / T1 / T2; see [Push Tensix Instruction](../BabyRISCV/PushTensixInstruction.md).
 
 ## Instruction scheduling
 

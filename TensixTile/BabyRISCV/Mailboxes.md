@@ -1,5 +1,7 @@
 # Mailboxes
 
+This document describes Wormhole and Blackhole.
+
 There are 16 mailboxes within each Tensix tile, one _from_ each of RISCV (B, T0, T1, T2) _to_ each of RISCV (B, T0, T1, T2). Note that there are no mailboxes to or from RISCV NC. Notwithstanding RISCV NC, each RISCV can read from the four mailboxes which go to it, and write to the four mailboxes which go from it. Mailboxes cannot be accessed by the NoC or by the Tensix coprocessor; they are exclusively for the RISCV cores.
 
 Each mailbox is a FIFO queue of 32-bit values. Writes will push a value onto the queue, whereas reads will either pop a value or query whether any values are present. It is not possible to pop from an empty FIFO; a read attempting to do so will not generate a read-response until the FIFO is subsequently written to. For the purposes of memory ordering, the read and write sides of each mailbox count as separate memory regions, even though their memory addresses are identical.
@@ -56,7 +58,7 @@ Note that the `wait`s in the above happen within the memory subsystem; they prev
 
 ## Soft reset
 
-When a RISCV enters [soft reset](../SoftReset.md#riscv-soft-reset), the values in the four mailboxes it writes are discarded. A blocking pop of an empty mailbox waits within the writer's side of the mailbox, not the reader's, which has these consequences:
+When a RISCV enters [soft reset](../../WormholeB0/TensixTile/SoftReset.md#riscv-soft-reset), the values in the four mailboxes it writes are discarded. A blocking pop of an empty mailbox waits within the writer's side of the mailbox, not the reader's, which has these consequences:
 * If the writer enters soft reset while a pop of one of its mailboxes is waiting, the pop is forgotten, and the reader waits forever: a value the writer pushes after leaving reset stays in the mailbox for the reader's next read, but never completes the forgotten pop. A pop that is issued while the writer is held in soft reset is forgotten the same way, and so is a query: it is never answered. Only soft reset of the reader ends the wait.
 * If the reader enters soft reset while its pop is waiting and the writer does not, the pop remains waiting within the writer's side: the next value pushed to that mailbox completes it and is lost, and until that push, a read of that mailbox by the reader (a query included) waits.
 

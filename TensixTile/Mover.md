@@ -1,12 +1,12 @@
 # The Mover
 
 There is a hardware block within each Wormhole or Blackhole Tensix tile for accelerating `memcpy` and `memset` operations, which is called the mover. It can do two things:
-* `memcpy`, from [L1](../WormholeB0/TensixTile/L1.md), to any of L1 or [Tensix Backend Configuration](TensixCoprocessor/BackendConfiguration.md) or [RISCV NC Instruction RAM](../WormholeB0/TensixTile/BabyRISCV/InstructionRAM.md), in aligned 16 byte units.
+* `memcpy`, from [L1](../WormholeB0/TensixTile/L1.md), to any of L1 or [Tensix Backend Configuration](TensixCoprocessor/BackendConfiguration.md) or [RISCV NC Instruction RAM](BabyRISCV/InstructionRAM.md), in aligned 16 byte units.
 * `memset`, with a value of `0`, to any of L1 or Tensix Backend Configuration or RISCV NC Instruction RAM, in aligned 16 byte units.
 
 The mover is made available to RISCV cores via [TDMA-RISC](../WormholeB0/TensixTile/TDMA-RISC.md), and is made available to the Tensix coprocessor via the Tensix [`XMOV`](TensixCoprocessor/XMOV.md) instruction.
 
-The mover is the only entity capable of writing to RISCV NC Instruction RAM, though if the mover writes to it in the same cycle as the RISCV NC Frontend reads from it, its contents become `UnpredictableValue` (see [RISCV NC Instruction RAM](../WormholeB0/TensixTile/BabyRISCV/InstructionRAM.md)).
+The mover is the only entity capable of writing to RISCV NC Instruction RAM, though if the mover writes to it in the same cycle as the RISCV NC Frontend reads from it, its contents become `UnpredictableValue` (see [RISCV NC Instruction RAM](BabyRISCV/InstructionRAM.md)).
 
 Other options also exist for accelerated `memcpy` from L1 to L1: the NoC can be instructed to perform a large read or write where both the source tile and the destination tile are set to the local tile, or unpackers and packers can be instructed.
 

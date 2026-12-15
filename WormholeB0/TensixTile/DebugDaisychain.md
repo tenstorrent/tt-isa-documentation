@@ -27,7 +27,7 @@ After changing the values in `Enabled` or `DaisySel` or `SignalSel`, software sh
 
 Once the `Enabled`, `DaisySel`, and `SignalSel` fields of `RISCV_DEBUG_REG_DBG_BUS_CNTL_REG` have been set to select a group of 128 bits to present on the debug daisychain, and software has waited at least five cycles, that data is continuously available on `RISCV_DEBUG_REG_DBG_RD_DATA` for software to read. As `RISCV_DEBUG_REG_DBG_RD_DATA` is only 32 bits wide, the `Read32Sel` field of `RISCV_DEBUG_REG_DBG_BUS_CNTL_REG` controls which 32 bits of the 128 bits are presented on `RISCV_DEBUG_REG_DBG_RD_DATA`. Software does not need to wait five cycles after changing `Read32Sel`. As the data on the daisychain can be continuously changing, software should not expect to be able to perform a consistent read of 128 bits by cycling through `Read32Sel` - software needs to instruct the daisychain to write out to L1 if it wants all 128 bits to come from the same point in time.
 
-If a RISCV core is writing to `RISCV_DEBUG_REG_DBG_BUS_CNTL_REG` and then reading from `RISCV_DEBUG_REG_DBG_RD_DATA`, then the programmer should be aware of [RISCV memory ordering](BabyRISCV/MemoryOrdering.md), and the programmer needs to ensure that the write-request to `RISCV_DEBUG_REG_DBG_BUS_CNTL_REG` is emitted before the read-request from `RISCV_DEBUG_REG_DBG_RD_DATA`. One possible safe instruction sequence is:
+If a RISCV core is writing to `RISCV_DEBUG_REG_DBG_BUS_CNTL_REG` and then reading from `RISCV_DEBUG_REG_DBG_RD_DATA`, then the programmer should be aware of [RISCV memory ordering](../../TensixTile/BabyRISCV/MemoryOrdering.md), and the programmer needs to ensure that the write-request to `RISCV_DEBUG_REG_DBG_BUS_CNTL_REG` is emitted before the read-request from `RISCV_DEBUG_REG_DBG_RD_DATA`. One possible safe instruction sequence is:
 ```
 sw t1, 0(t0) # Store to RISCV_DEBUG_REG_DBG_BUS_CNTL_REG
 sw x0, 0(t2) # Store to RISCV_DEBUG_REG_DBG_RD_DATA (just for ordering, the value will be discarded)
@@ -83,7 +83,7 @@ Set `DaisySel == 7` and set `SignalSel` according to the desired RISCV and desir
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
 |0|31|If the Load/Store Unit's retire-order queue contains at least one instruction, the low 31 bits of the `pc` of the instruction that will retire next. Guaranteed to be valid when bit 31 is set, and might be valid at other times too. If the queue is empty, these bits instead come from _some_ recent `pc`.|
-|31|1|`true` if the Load/Store Unit's retire-order queue contains at least one instruction, and the instruction that will retire next [meets the requirements for leaving the Load/Store Unit](BabyRISCV/MemoryOrdering.md#mechanical-description), `false` otherwise.|
+|31|1|`true` if the Load/Store Unit's retire-order queue contains at least one instruction, and the instruction that will retire next [meets the requirements for leaving the Load/Store Unit](../../TensixTile/BabyRISCV/MemoryOrdering.md#mechanical-description), `false` otherwise.|
 |32|30|If the Load/Store Unit is currently trying to emit a memory read-request or write-request, the low 30 bits of the address in the request about to be emitted. Guaranteed to be valid when bit 62 or 63 is set. Note that this tells you nothing about any requests already in-flight within the memory subsystem.|
 |62|1|`true` if the Load/Store Unit is currently trying to emit a memory read-request, `false` otherwise|
 |63|1|`true` if the Load/Store Unit is currently trying to emit a memory write-request, `false` otherwise|
@@ -99,7 +99,7 @@ Set `DaisySel == 7` and set `SignalSel` according to the desired RISCV and desir
 |0|32|Reserved|
 |32|30|If an instruction is entering instruction decode (the final stage of the frontend), the low 30 bits of the `pc` of that instruction. Guaranteed to be valid when bit 63 or 103 is set. If bit 103 is not set, these bits instead come from _some_ recent `pc`.|
 |62|1|Reserved|
-|63|1|`true` if an instruction is entering instruction decode (the final stage of the frontend) and that instruction [meets the requirements for entering the Integer Unit](BabyRISCV/MemoryOrdering.md#mechanical-description), `false` otherwise.|
+|63|1|`true` if an instruction is entering instruction decode (the final stage of the frontend) and that instruction [meets the requirements for entering the Integer Unit](../../TensixTile/BabyRISCV/MemoryOrdering.md#mechanical-description), `false` otherwise.|
 |64|39|Reserved|
 |103|1|`true` if an instruction is entering instruction decode (the final stage of the frontend), `false` otherwise|
 |104|24|Reserved|
@@ -136,15 +136,15 @@ Set `DaisySel == 7` and set `SignalSel` according to the desired RISCV and desir
 |First&nbsp;bit|#&nbsp;Bits|Contents|
 |--:|--:|---|
 |0|23|If `!PCBuf[i].FIFO.IsEmpty()`, the high 23 bits of `PCBuf[i].FIFO.Peek()`. If the FIFO is empty, these bits instead come from _some_ recent FIFO contents. Guaranteed to be valid when bit 23 is unset or bit 24 is set.|
-|23|1|`PCBuf[i].FIFO.IsEmpty()` (see [PCBufs](BabyRISCV/PCBufs.md))|
-|24|1|`PCBuf[i].FIFO.IsFull()` (see [PCBufs](BabyRISCV/PCBufs.md))|
+|23|1|`PCBuf[i].FIFO.IsEmpty()` (see [PCBufs](../../TensixTile/BabyRISCV/PCBufs.md))|
+|24|1|`PCBuf[i].FIFO.IsFull()` (see [PCBufs](../../TensixTile/BabyRISCV/PCBufs.md))|
 |25|1|`true` if any MOP instruction is queued up in the FIFO before the T<sub>i</sub> MOP Expander, or the T<sub>i</sub> MOP Expander is actively expanding a MOP instruction (this is the same control signal as used by [TTSync `MOPExpanderDoneCheck`](BabyRISCV/TTSync.md#mopexpanderdonecheck))|
 |26|1|`true` if the Tensix coprocessor has any in-flight instructions from thread i (this is the same control signal as used by [TTSync `CoprocessorDoneCheck`](BabyRISCV/TTSync.md#coprocessordonecheck))|
 |27|1|Reserved|
-|28|1|`true` if RISCV B is waiting on a read from [`PCBuf[i]`](BabyRISCV/PCBufs.md)|
+|28|1|`true` if RISCV B is waiting on a read from [`PCBuf[i]`](../../TensixTile/BabyRISCV/PCBufs.md)|
 |29|1|Reserved|
 |30|1|`true` if RISCV T<sub>i</sub> is waiting on a [TTSync](BabyRISCV/TTSync.md) read|
-|31|1|`true` if RISCV T<sub>i</sub> is waiting on a read from [`PCBuf[i]`](BabyRISCV/PCBufs.md)|
+|31|1|`true` if RISCV T<sub>i</sub> is waiting on a read from [`PCBuf[i]`](../../TensixTile/BabyRISCV/PCBufs.md)|
 |32|19|Reserved|
 |51|32|If an instruction is leaving the T<sub>i</sub> MOP Expander, the 32 bits of that instruction. Guaranteed to be valid when bit 83 is set.|
 |83|1|`true` if an instruction is leaving the T<sub>i</sub> MOP Expander, `false` otherwise|
