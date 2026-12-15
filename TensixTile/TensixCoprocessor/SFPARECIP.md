@@ -2,7 +2,9 @@
 
 **Summary:** Performs lanewise FP32 reciprocal (`1/x`) or lanewise FP32 exponential (<code>e<sup>x</sup></code>). In both cases, the computation is [approximate](#approximation-accuracy). Software may wish to follow this instruction with other instructions to improve the accuracy (for example performing a few Newton-Raphson iterations), or precede it with other instructions to reduce the input range down to where the approximation works best.
 
-**Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md), simple sub-unit
+Wormhole and Quasar do not have this instruction.
+
+**Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
 > [!TIP]
 > This instruction is new in Blackhole.
@@ -15,7 +17,7 @@ TT_SFPARECIP(/* u4 */ VB, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SFPARECIP.svg)
+![](../../Diagrams/Out/Bits32_SFPARECIP.svg)
 
 ## Functional model
 

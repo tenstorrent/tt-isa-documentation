@@ -2,9 +2,11 @@
 
 **Summary:** Operating lanewise on 32-bit sign-magnitude integers, performs a comparison `VD > VC`, and writes the result of the comparison to `VD` and/or `LaneFlags` and/or the top of the vector conditional execution stack. Can instead be operating on FP32 values, in which case it uses the total order where -NaN < -Inf < ... < -0 < +0 < ... < +Inf < +NaN.
 
-**Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md), simple sub-unit
+Wormhole does not have this instruction.
 
-This document also describes Quasar. On Quasar, the comparison is of two's complement integers, or with `Fp32` set of FP32 values in which -0 equals +0 and a NaN is unordered, so that every comparison with a NaN is false.
+**Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
+
+On Quasar, the comparison is of two's complement integers, or with `Fp32` set of FP32 values in which -0 equals +0 and a NaN is unordered, so that every comparison with a NaN is false.
 
 > [!TIP]
 > This instruction is new in Blackhole, as is its inverse, [`SFPLE`](SFPLE.md).
@@ -23,7 +25,7 @@ TT_SFPGT(/* u1 */ Fp32, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SFPGT.svg)
+![](../../Diagrams/Out/Bits32_SFPGT.svg)
 
 On Quasar, bit 12 is `Fp32`, and bits 23 through 13 are reserved.
 
