@@ -1,6 +1,6 @@
 # Instruction Set
 
-This document describes Blackhole.
+This document describes Blackhole, but for its [Quasar](#quasar) section.
 
 The "baby" RISCV cores implement 32-bit RISCV with some extensions:
 * RV32I Base Integer Instruction Set, Version 2.1, with two minor caveats:
@@ -94,3 +94,44 @@ RISCV T2 has some, but not all, of `V` Standard Extension for Vector Operations,
 * Fractional LMUL suffers from a false dependency bug (as if LMUL was greater than one), meaning that careful register assignment is required to avoid poor performance when using fractional LMUL.
 * LMUL greater than one is handled by splitting an instruction into multiple micro-ops.
 * Some instructions are then split _again_ into one micro-op per element.
+
+## Quasar
+
+On Quasar, each Tensix coprocessor has four baby RISCV cores, RISCV T0 through T3, and RISCV T<sub>i</sub> pushes instructions to Tensix thread T<sub>i</sub>. They implement 32-bit RISCV with these extensions:
+* RV32I Base Integer Instruction Set, Version 2.1, with these caveats:
+  * `ebreak` triggers a debug pause, as on Blackhole
+  * `ecall` does nothing
+  * `fence` ignores its mode bits: it waits until the store queue has been drained and all in-flight loads have completed, and invalidates the L0 data cache. As on Blackhole, this does not wait for write requests to reach their final destination and be processed, so reordering can still occur between two requests that target two different memory regions.
+* `M` Extension for Integer Multiplication and Division, Version 2.0
+* "Zicsr" Extension for Control and Status Register (CSR) Instructions, Version 2.0; see [CSRs](CSRs.md#quasar)
+* "Zaamo" Extension for Atomic Memory Operations, for L1 only: an atomic instruction against any other address is `UndefinedBehavior` (against the local data RAM, it is never answered and the core hangs). As on Blackhole, "Zalrsc" is not implemented: `lr.w` and `sc.w` are `UndefinedBehavior`.
+* "Zba" and "Zbb", and the miscellaneous bit manipulation instructions `pack`, `brev8` and `grevi`, all as on Blackhole (see [bit manipulation](#bit-manipulation))
+* [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension), which pushes to the core's own Tensix thread
+* Some, but not all, of "Zicntr": `cycle` and `instret` are available, but `time` is not
+* `F` Extension for Single-Precision Floating-Point, Version 2.2: IEEE 754 arithmetic, with all five rounding modes (static and dynamic), denormals, canonical NaNs and fused multiply-add as the standard specifies, except:
+  * `fdiv.s` and `fsqrt.s` are not implemented. Each writes `0x00000000` to its destination register and sets no flags, whatever its operands and rounding mode, which is `NonContractualBehavior`: divide and take square roots in software instead.
+  * `fflags` and `frm` CSRs are not implemented (reads return zero, and writes have no effect), though `fcsr` _is_, and contains all the relevant bits
+  * `fcvt.w.s` and `fcvt.wu.s` never set the invalid flag (NV): a conversion of a NaN, an infinity or an out-of-range value returns the value the standard specifies and sets no flag at all. Valid conversions set the inexact flag (NX) as the standard specifies.
+  * Underflow is detected before rounding, rather than after rounding as the standard requires: a result whose exact value is smaller in magnitude than the smallest normal number, but which rounds to the smallest normal number, sets the underflow flag (UF) here. Results are not affected, nor are any other flags.
+  * A `csrr` of `fcsr` immediately after `fadd.s`, `fsub.s`, `fmul.s` or one of the multiply-add instructions does not see the flags that instruction sets; with at least one other instruction between them, it does. Other floating-point instructions set their flags in time for the very next instruction.
+  * The rounding mode encodings `0b101` and `0b110`, which the standard reserves, and dynamic rounding with `frm` set to `0b101`, `0b110` or `0b111`, do not raise an exception. Their use is `NonContractualBehavior`: `0b110` rounds to odd, and `0b101` and `0b111` round toward zero.
+* "Zfh" Extension for Half-Precision Floating-Point, Version 1.0, with the same caveats as for `F` (for `.h` instructions as for `.s` instructions). As `fdiv.h` and `fsqrt.h` write `0x00000000`, which is not a NaN-boxed half-precision value, a subsequent `.h` instruction reading that register sees the canonical NaN.
+* "Zfbfmin" Extension for Scalar BF16 Converts, Version 1.0, with the same caveats as for `F` regarding flags
+* Vector instructions are `UnsupportedFunctionality`, on all four cores
+
+The cores do not implement `D`, `Q`, `C`, "Zbs" (though [`misa`](CSRs.md#quasar) has its `B` bit set), "Zbc" or "Zifencei" (`fence.i` executes as `fence` does, which is `NonContractualBehavior`). The compressed instruction encoding space is used by `.ttinsn` instead.
+
+The cores cannot fault: there are no exceptions or traps. An instruction which the cores do not implement is `UndefinedBehavior`.
+
+Misaligned memory accesses do not fault either, and are handled as on Blackhole, which is `NonContractualBehavior`:
+* A misaligned load (`lh`, `lhu`, `lw`, `flw`) reads from its address rounded down to a multiple of its size.
+* A misaligned atomic reads and writes the 4 bytes at its address rounded down to a multiple of 4.
+* A misaligned store (`sh`, `sw`, `fsw`) of `N` bytes to address `A` writes those of the bytes `A` to `A + N - 1` that lie within the aligned 16-byte block of L1 containing `A` (within the aligned 4-byte word containing `A` for the local data RAM), and the byte at address `X` receives byte `X % N` of the value, as an aligned store would place it. Bytes past the end of the block or word are not written.
+
+Misaligned accesses to any other address are `UndefinedBehavior`.
+
+Every load and store (but not atomic instructions) also passes through two checks within the core, each of which can be turned off in [`cfg1`](CSRs.md#quasar):
+* The stack limit check: a load or store whose base register is `x2` (`sp`) fails if its address is below the stack limit, the register `DBG_TRISC_STACK_LIMIT` at address `0x0080_0254`, which all four cores share and which is `0xFFFF` at reset. The stack should therefore be placed at addresses of `0x1_0000` and above (the local data RAM is), or the limit lowered, or the check turned off.
+* The address check: a load or store fails if its address lies outside the core's two configurable windows of L1 and outside the tile's ranges of memory-mapped registers. At reset, the windows cover all of L1.
+
+The address checked is the address the instruction computes, before a misaligned access is rounded down. A load or store that fails either check never leaves the core: a store writes nothing, and a load writes zero to its destination register (`0xFFFF_0000` for `flh`, the NaN-boxed zero), and execution continues. The instruction's `pc` is recorded in a [CSR](CSRs.md#quasar).
