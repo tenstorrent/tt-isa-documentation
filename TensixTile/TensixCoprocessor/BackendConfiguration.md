@@ -12,7 +12,7 @@ The `ThreadConfig` variable contains assorted thread-specific configuration fiel
 
 The `Config` variable contains assorted thread-agnostic configuration fields, with two banks (any Tensix thread can access any bank). In instruction descriptions, `Config[i].Field` is shorthand for `(Config[i][Field_ADDR32] & Field_MASK) >> Field_SHAMT`.
 
-Instructions access the bank selected by the issuing thread's `ThreadConfig[CurrentThread].CFG_STATE_ID_StateID`. On Blackhole, setting that field to 1 (using [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md)) is `UnsupportedFunctionality`, so in supported use every thread stays at state 0 and instructions only ever access `Config[0]`.
+Instructions access the bank selected by the issuing thread's `ThreadConfig[CurrentThread].CFG_STATE_ID_StateID`. On Blackhole, setting that field to 1 (using [`SETC16`](SETC16.md)) is `UnsupportedFunctionality`, so in supported use every thread stays at state 0 and instructions only ever access `Config[0]`.
 
 On Quasar, there is a single configuration state: instructions only ever access `Config[0]`, and there is no `CFG_STATE_ID_StateID`. `CFG_STATE_SIZE * 4` is 376 there. `Config[0][j]` keeps only the bits that the fields of word `j` define; a read returns 0 in every other bit.
 
@@ -33,8 +33,8 @@ Different instructions are used to access these variables:
 ||Thread-agnostic configuration (`Config`)|Thread-specific configuration (`ThreadConfig`)|
 |---|---|---|
 |**Tensix implicit read**|Various instructions|Various instructions|
-|**Tensix explicit read**|`RDCFG`; on Blackhole also [`CFGSHIFTMASK`](../../../BlackholeA0/TensixTile/TensixCoprocessor/CFGSHIFTMASK.md)|No explicit reads|
-|**Tensix write**|[`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md), [`RMWCIB`](../../../TensixTile/TensixCoprocessor/RMWCIB.md), [`REG2FLOP`](../../../TensixTile/TensixCoprocessor/REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](../../../BlackholeA0/TensixTile/TensixCoprocessor/STREAMWRCFG.md) and [`CFGSHIFTMASK`](../../../BlackholeA0/TensixTile/TensixCoprocessor/CFGSHIFTMASK.md)|[`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md)|
+|**Tensix explicit read**|`RDCFG`; on Blackhole also [`CFGSHIFTMASK`](CFGSHIFTMASK.md)|No explicit reads|
+|**Tensix write**|[`WRCFG`](WRCFG.md), [`RMWCIB`](RMWCIB.md), [`REG2FLOP`](REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](STREAMWRCFG.md) and [`CFGSHIFTMASK`](CFGSHIFTMASK.md)|[`SETC16`](SETC16.md)|
 |**RISCV read**|`lw`, `lh`, `lhu`, `lb`, `lbu`|`lw`, `lh`, `lhu`, `lb`, `lbu`|
 |**RISCV write**|`sw` only|No RISCV writes|
 
@@ -45,9 +45,9 @@ Different instructions are used to access these variables:
 Although RISCV cores can use `sw` instructions to write to `Config`, the programmer needs to be aware that RISCV execution and Tensix execution proceed asynchronously from each other: once a Tensix instruction has been pushed, it will _eventually_ execute, but a variable number of RISCV instructions might execute before the Tensix instruction executes. The programmer also needs to be aware that the RISCV cores can reorder memory writes if the writes are against different memory regions. On Wormhole, race conditions can arise if the programmer does not consider the dangers in the below paragraphs.
 
 **Danger one (Wormhole):** `sw` to write to `Config`, followed by `sw` to push a Tensix instruction intending to consume this configuration. By default, these two writes can be reordered, causing the Tensix instruction to execute without the new configuration. To guarantee race-free operation, one of the following approaches is recommended:
-* Push a Tensix [`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md) or [`RMWCIB`](../../../TensixTile/TensixCoprocessor/RMWCIB.md) or [`REG2FLOP`](../../../TensixTile/TensixCoprocessor/REG2FLOP_Configuration.md) instruction to perform the configuration write, instead of using a RISCV `sw` instruction.
-* Push a [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) instruction after writing to `Config` and before pushing the instruction of interest, where the `STALLWAIT` specifies condition C13 and specifies a block mask which will cause the instruction of interest to wait for that condition.
-* Use RISCV [memory ordering](../BabyRISCV/MemoryOrdering.md) techniques to ensure that the write to `Config` has _finished_ before the write to push a Tensix instruction _starts_. One possible sequence of instructions for this is:
+* Push a Tensix [`WRCFG`](WRCFG.md) or [`RMWCIB`](RMWCIB.md) or [`REG2FLOP`](REG2FLOP_Configuration.md) instruction to perform the configuration write, instead of using a RISCV `sw` instruction.
+* Push a [`STALLWAIT`](STALLWAIT.md) instruction after writing to `Config` and before pushing the instruction of interest, where the `STALLWAIT` specifies condition C13 and specifies a block mask which will cause the instruction of interest to wait for that condition.
+* Use RISCV [memory ordering](../../WormholeB0/TensixTile/BabyRISCV/MemoryOrdering.md) techniques to ensure that the write to `Config` has _finished_ before the write to push a Tensix instruction _starts_. One possible sequence of instructions for this is:
 ```
 sw t0, 0(t1)   # Write to Tensix Backend Configuration
 lw t2, 0(t1)   # Read back from same address; guaranteed to finish after the store finishes
@@ -57,17 +57,17 @@ sw t3, 0(t4)   # Push Tensix instruction
 
 **Danger two (Wormhole):** `sw` to push a Tensix instruction, followed by `sw` to write to `Config`, where that configuration is intended to be consumed only by future instructions. By default, the instruction pushed _before_ the configuration write might execute _after_ the configuration write, and thus consume the new configuration when it wasn't meant to. To guard against this, RISCV code needs to ensure that the pushed Tensix instruction has started (or ideally finished) execution before performing the `sw` to write to `Config`.
 
-On Blackhole, [Auto TTSync](../../../BlackholeA0/TensixTile/BabyRISCV/AutoTTSync.md), once enabled, causes any such mixing by RISCV T0 / T1 / T2 to be fine: the hardware will automatically stall any problematic writes whilst it waits for earlier conflicting writes to complete. Auto TTSync does not cover RISCV B or RISCV NC, and no `STALLWAIT` condition tracks their stores either, so their writes to `Config` need the same care as on Wormhole: either push a Tensix instruction (such as [`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md) or [`RMWCIB`](../../../TensixTile/TensixCoprocessor/RMWCIB.md)) to perform the write, or read the written value back and consume it before pushing the instruction that needs it (see [memory ordering](../BabyRISCV/MemoryOrdering.md#enforcing-stronger-ordering)).
+On Blackhole, [Auto TTSync](../../BlackholeA0/TensixTile/BabyRISCV/AutoTTSync.md), once enabled, causes any such mixing by RISCV T0 / T1 / T2 to be fine: the hardware will automatically stall any problematic writes whilst it waits for earlier conflicting writes to complete. Auto TTSync does not cover RISCV B or RISCV NC, and no `STALLWAIT` condition tracks their stores either, so their writes to `Config` need the same care as on Wormhole: either push a Tensix instruction (such as [`WRCFG`](WRCFG.md) or [`RMWCIB`](RMWCIB.md)) to perform the write, or read the written value back and consume it before pushing the instruction that needs it (see [memory ordering](../../WormholeB0/TensixTile/BabyRISCV/MemoryOrdering.md#enforcing-stronger-ordering)).
 
 ## Special cases
 
-RISCV cores cannot directly write to `ThreadConfig` using store instructions. Instead they need to push a [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md) instruction.
+RISCV cores cannot directly write to `ThreadConfig` using store instructions. Instead they need to push a [`SETC16`](SETC16.md) instruction.
 
-The [`REG2FLOP`](../../../TensixTile/TensixCoprocessor/REG2FLOP_Configuration.md) instruction can only write to `Config[i][j]` when `THCON_CFGREG_BASE_ADDR32 ≤ j < GLOBAL_CFGREG_BASE_ADDR32`.
+The [`REG2FLOP`](REG2FLOP_Configuration.md) instruction can only write to `Config[i][j]` when `THCON_CFGREG_BASE_ADDR32 ≤ j < GLOBAL_CFGREG_BASE_ADDR32`.
 
 Writes to `Config[i][j]` with `j >= GLOBAL_CFGREG_BASE_ADDR32` will write to _both_ `Config[0][j]` and `Config[1][j]`. Instruction descriptions therefore often use the shorthand `Config.Field` when `Field_ADDR32 >= GLOBAL_CFGREG_BASE_ADDR32`, as there is only ever one value of the field.
 
-In most cases, writes to `Config` or `ThreadConfig` will be picked up by a subsequent Tensix instruction which (either implicitly or explicitly) reads from `Config` or `ThreadConfig`. However, in a few cases writes cause an immediate effect. A write of `Value` to `Config[i][j]` by a RISCV store instruction or by [`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md), `Value` holding only the bits which have storage, does this:
+In most cases, writes to `Config` or `ThreadConfig` will be picked up by a subsequent Tensix instruction which (either implicitly or explicitly) reads from `Config` or `ThreadConfig`. However, in a few cases writes cause an immediate effect. A write of `Value` to `Config[i][j]` by a RISCV store instruction or by [`WRCFG`](WRCFG.md), `Value` holding only the bits which have storage, does this:
 
 ```c
 void ConfigWrite(uint1_t i, unsigned j, uint32_t Value) {
@@ -90,9 +90,9 @@ void ConfigWrite(uint1_t i, unsigned j, uint32_t Value) {
 }
 ```
 
-`SeedPRNGs` (re-)seeds all the PRNGs (see [the Vector Unit's PRNG](../../../TensixTile/TensixCoprocessor/VectorUnit.md#prng)), and `InvalidateInstructionCaches` invalidates the instruction caches of the baby RISCV cores whose bits are set. Beyond that:
-  * A 128-bit [`WRCFG`](../../../TensixTile/TensixCoprocessor/WRCFG.md) that writes `STATE_RESET_EN_ADDR32` as one of its four words stores all four before clearing, so its other three words are cleared too, not left with the values it wrote.
-  * On Wormhole and Blackhole, [`RMWCIB`](../../../TensixTile/TensixCoprocessor/RMWCIB.md) only changes the stored value. Its write to `STATE_RESET_EN_ADDR32` clears nothing. Its write to `PRNG_SEED_Seed_Val_ADDR32` or `RISCV_IC_INVALIDATE_InvalidateAll_ADDR32` seeds or invalidates nothing, which software should not rely on (`NonContractualBehavior`).
+`SeedPRNGs` (re-)seeds all the PRNGs (see [the Vector Unit's PRNG](VectorUnit.md#prng)), and `InvalidateInstructionCaches` invalidates the instruction caches of the baby RISCV cores whose bits are set. Beyond that:
+  * A 128-bit [`WRCFG`](WRCFG.md) that writes `STATE_RESET_EN_ADDR32` as one of its four words stores all four before clearing, so its other three words are cleared too, not left with the values it wrote.
+  * On Wormhole and Blackhole, [`RMWCIB`](RMWCIB.md) only changes the stored value. Its write to `STATE_RESET_EN_ADDR32` clears nothing. Its write to `PRNG_SEED_Seed_Val_ADDR32` or `RISCV_IC_INVALIDATE_InvalidateAll_ADDR32` seeds or invalidates nothing, which software should not rely on (`NonContractualBehavior`).
 
 Writes to `ThreadConfig` have these immediate effects:
   * On Wormhole, writing to any of `ThreadConfig[i][CG_CTRL_EN_Regblocks_ADDR32]` or `ThreadConfig[i][CG_CTRL_EN_Hyst_ADDR32]` or `ThreadConfig[i][CG_CTRL_KICK_Regblocks_ADDR32]` (using `SETC16`) will have an immediate effect on the clock gaters.
@@ -106,18 +106,18 @@ A few configuration fields affect RISCV cores rather than affecting backend exec
   * `Config.BRISC_END_PC_PC`, `Config.TRISC_END_PC_SEC0_PC`, `Config.TRISC_END_PC_SEC1_PC`, `Config.TRISC_END_PC_SEC2_PC`, and `Config.NOC_RISC_END_PC_PC` configure an address upper bound for the RISCV instruction cache prefetchers.
   * `Config.RISC_PREFETCH_CTRL_Enable_Brisc`, `Config.RISC_PREFETCH_CTRL_Enable_Trisc`, and `Config.RISC_PREFETCH_CTRL_Enable_NocRisc` are used to enable/disable the RISCV instruction cache prefetchers.
   * `Config.RISC_PREFETCH_CTRL_Max_Req_Count` is used to limit the number of in-flight requests each RISCV instruction cache prefetcher can have.
-  * On Blackhole, `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].no_swizzle`, `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].unsigned_int`, and `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].fmt` are used to configure [how `Dst` is exposed to RISCV T0 / T1 / T2](../../../TensixTile/TensixCoprocessor/Dst.md#riscv-access-to-dst).
+  * On Blackhole, `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].no_swizzle`, `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].unsigned_int`, and `Config[i].RISC_DEST_ACCESS_CTRL_SEC[j].fmt` are used to configure [how `Dst` is exposed to RISCV T0 / T1 / T2](Dst.md#riscv-access-to-dst).
   * On Blackhole, `ThreadConfig[i].TENSIX_TRISC_SYNC_TrackGlobalCfg`, `ThreadConfig[i].TENSIX_TRISC_SYNC_EnSubdividedCfgForUnpacr`, `ThreadConfig[i].TENSIX_TRISC_SYNC_TrackGPR`, `ThreadConfig[i].TENSIX_TRISC_SYNC_TrackTDMARegs`, and `ThreadConfig[i].TENSIX_TRISC_SYNC_TrackTensixInstructions` are used to configure Auto TTSync (along with the `RESOURCEDECL` instruction).
 
 ## Other configuration spaces
 
 Though most configuration lives in either `Config` or `ThreadConfig`, some configuration lives elsewhere:
-* The [Replay Expanders](../../../TensixTile/TensixCoprocessor/REPLAY.md) are configured in-band using (a mode of) the [`REPLAY`](../../../TensixTile/TensixCoprocessor/REPLAY.md) instruction.
-* The [MOP Expanders](../../../TensixTile/TensixCoprocessor/MOPExpander.md) have separate write-only configuration mapped into the RISCV address space.
-* The majority of the configuration for the Vector Unit (SFPU) lives in its `LaneConfig` and `LoadMacroConfig`, which is set in-band using [`SFPCONFIG`](../../../TensixTile/TensixCoprocessor/SFPCONFIG.md).
-* A few pieces of packer and unpacker configuration are set exclusively via [TDMA-RISC](../TDMA-RISC.md).
-* Packers and unpackers make use of [ADCs](../../../TensixTile/TensixCoprocessor/ADCs.md), which are technically auto-incrementable addressing counters rather than configuration, but similarly act as implicit state used by an instruction.
-* Matrix Unit (FPU) and Vector Unit (SFPU) instructions make use of [RWCs](../../../TensixTile/TensixCoprocessor/RWCs.md), which are technically auto-incrementable addressing counters rather than configuration, but similarly act as implicit state used by an instruction.
+* The [Replay Expanders](REPLAY.md) are configured in-band using (a mode of) the [`REPLAY`](REPLAY.md) instruction.
+* The [MOP Expanders](MOPExpander.md) have separate write-only configuration mapped into the RISCV address space.
+* The majority of the configuration for the Vector Unit (SFPU) lives in its `LaneConfig` and `LoadMacroConfig`, which is set in-band using [`SFPCONFIG`](SFPCONFIG.md).
+* A few pieces of packer and unpacker configuration are set exclusively via [TDMA-RISC](../../WormholeB0/TensixTile/TDMA-RISC.md).
+* Packers and unpackers make use of [ADCs](ADCs.md), which are technically auto-incrementable addressing counters rather than configuration, but similarly act as implicit state used by an instruction.
+* Matrix Unit (FPU) and Vector Unit (SFPU) instructions make use of [RWCs](RWCs.md), which are technically auto-incrementable addressing counters rather than configuration, but similarly act as implicit state used by an instruction.
 
 ## Debug registers
 

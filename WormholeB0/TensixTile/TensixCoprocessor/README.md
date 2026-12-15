@@ -50,12 +50,12 @@ Once instructions pass through the Wait Gate in the frontend, they'll be dispatc
 4. [Packers](Packers/README.md)
 5. [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md)
 6. [Scalar Unit (ThCon)](../../../TensixTile/TensixCoprocessor/ScalarUnit.md)
-7. [Configuration Unit](ConfigurationUnit.md)
+7. [Configuration Unit](../../../TensixTile/TensixCoprocessor/ConfigurationUnit.md)
 8. [Mover](../../../TensixTile/TensixCoprocessor/XMOV.md)
 9. [Miscellaneous Unit](MiscellaneousUnit.md)
 
 Instructions entering the backend remember which thread they originally came from, which serves a few different purposes:
-* Where [backend configuration](BackendConfiguration.md) exists per thread, it allows the instruction to use the configuration from the correct thread.
+* Where [backend configuration](../../../TensixTile/TensixCoprocessor/BackendConfiguration.md) exists per thread, it allows the instruction to use the configuration from the correct thread.
 * Where backend (or frontend) state exists per thread, it allows the instruction to manipulate the state of the correct thread. Notably, this applies to [GPRs](../../../TensixTile/TensixCoprocessor/ScalarUnit.md#gprs), [ADCs](../../../TensixTile/TensixCoprocessor/ADCs.md), [RWCs](../../../TensixTile/TensixCoprocessor/RWCs.md), and mutex ownership.
 * It allows synchronization mechanisms (such as [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) and [RISCV TTSync](../BabyRISCV/TTSync.md)) to query whether a given backend unit is busy executing instructions from a given thread.
 

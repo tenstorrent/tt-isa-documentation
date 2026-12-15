@@ -215,7 +215,7 @@ bool IsPRNGOverridden(unsigned Lane) { // Quasar only
 
 On Quasar, the seed override holds one lane's PRNG: while `Config.PRNG_SEED_OVERRIDE_CTRL_override_en` is set and the low nine bits of `Config.PRNG_SEED_OVERRIDE_CTRL_prng_id` are `128 + 2 * Lane`, that lane's state is `Config.PRNG_SEED_OVERRIDE_DATA_seed_override`, as `AdvancePRNG` shows, and a write of either override word sets it so at once. When `override_en` is cleared, the lane continues from that value. Any other value of `prng_id` holds no Vector Unit lane. Writing `PRNG_SEED_Seed_Val` while `override_en` is set is `UnsupportedFunctionality`.
 
-Writing to `Config.PRNG_SEED_Seed_Val_ADDR32` (see [backend configuration](../../WormholeB0/TensixTile/TensixCoprocessor/BackendConfiguration.md#special-cases)) seeds every lane's PRNG, though each lane ends up with a different state:
+Writing to `Config.PRNG_SEED_Seed_Val_ADDR32` (see [backend configuration](BackendConfiguration.md#special-cases)) seeds every lane's PRNG, though each lane ends up with a different state:
 
 ```c
 uint32_t StepSeederPRNG(uint32_t State) { // Quasar's seeder has its own LFSR

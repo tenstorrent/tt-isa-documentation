@@ -6,7 +6,7 @@ On Blackhole, setting `CFG_STATE_ID_StateID` to 1 (so that the thread's instruct
 
 Quasar does not have this instruction.
 
-**Backend execution unit:** [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md)
+**Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
 
 ## Syntax
 

@@ -1,6 +1,6 @@
 # `REG2FLOP` (Move from GPRs to THCON configuration)
 
-**Summary:** Use the Scalar Unit (ThCon) to write to thread-agnostic backend configuration, but only for fields whose name starts with `THCON_`. In most cases, the [`WRCFG`](WRCFG.md) instruction should be used instead, unless explicitly trying to avoid contention around the [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md).
+**Summary:** Use the Scalar Unit (ThCon) to write to thread-agnostic backend configuration, but only for fields whose name starts with `THCON_`. In most cases, the [`WRCFG`](WRCFG.md) instruction should be used instead, unless explicitly trying to avoid contention around the [Configuration Unit](ConfigurationUnit.md).
 
 Quasar does not have `REG2FLOP`.
 
@@ -46,7 +46,7 @@ if (SizeSel == 0) {
 
 ## Performance
 
-This instruction usually takes two cycles, though on Wormhole it will take longer if [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md) instructions (from any Tensix thread or any baby RISCV) are contending for write bandwidth to THCON configuration. The instruction occupies the [Scalar Unit (ThCon)](ScalarUnit.md) for the entire duration, and on Wormhole the issuing thread will be blocked from issuing subsequent instructions for the entire duration.
+This instruction usually takes two cycles, though on Wormhole it will take longer if [Configuration Unit](ConfigurationUnit.md) instructions (from any Tensix thread or any baby RISCV) are contending for write bandwidth to THCON configuration. The instruction occupies the [Scalar Unit (ThCon)](ScalarUnit.md) for the entire duration, and on Wormhole the issuing thread will be blocked from issuing subsequent instructions for the entire duration.
 
 ## Instruction scheduling
 

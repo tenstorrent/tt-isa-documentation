@@ -2,7 +2,7 @@
 
 **Summary:** Move 32 bits from thread-agnostic backend configuration to a Tensix GPR. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is read from. This instruction cannot be used to read from `ThreadConfig`.
 
-**Backend execution unit:** [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md)
+**Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
 
 On Quasar, there is a single configuration state, so `RDCFG` always reads `Config[0]`.
 

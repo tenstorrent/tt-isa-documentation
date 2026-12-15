@@ -11,7 +11,7 @@ Each RISCV has a little instruction cache between it and L1. Instructions are au
 
 ## Prefetcher
 
-Some configuration fields are available to constrain the instruction cache prefetcher, all of which live within [Tensix backend configuration](../TensixCoprocessor/BackendConfiguration.md). The prefetcher can be outright disabled, or the maximum number of in-flight prefetches can be set, or a limit address can be set: if the limit address is set to a non-zero value, then the prefetcher will only fetch instructions at addresses less than or equal to the limit address.
+Some configuration fields are available to constrain the instruction cache prefetcher, all of which live within [Tensix backend configuration](../../../TensixTile/TensixCoprocessor/BackendConfiguration.md). The prefetcher can be outright disabled, or the maximum number of in-flight prefetches can be set, or a limit address can be set: if the limit address is set to a non-zero value, then the prefetcher will only fetch instructions at addresses less than or equal to the limit address.
 <table><thead><tr><th/><th>RISCV B</th><th>RISCV T0</th><th>RISCV T1</th><th>RISCV T2</th><th>RISCV NC</th></tr></thead>
 <tr><th>Enable register</th><td><code>RISC_PREFETCH_CTRL_Enable_Brisc</code></td><td colspan="3"><code>RISC_PREFETCH_CTRL_Enable_Trisc</code> (three bits; one per core)</td><td><code>RISC_PREFETCH_CTRL_Enable_NocRisc</code></td></tr>
 <tr><th>Maximum in-flight prefetches</th><td colspan="5"><code>RISC_PREFETCH_CTRL_Max_Req_Count</code> (single value shared by all five cores)</td></tr>
@@ -24,7 +24,7 @@ All of these fields reset to zero, so the prefetchers are off until software ena
 
 The baby RISCV cores do *not* implement the `Zifencei` extension, and thus the `fence.i` instruction is *not* available and cannot be used to flush the instruction cache. If executed, it'll be treated as if it were a `nop` instruction; this is a `NonContractualBehavior` and should not be relied upon.
 
-Instead, the instruction cache is cleared during [reset](../SoftReset.md#riscv-soft-reset), and can also be cleared by writing to the `RISCV_IC_INVALIDATE_InvalidateAll` field within [Tensix backend configuration](../TensixCoprocessor/BackendConfiguration.md). Note that this is _not_ accessible over the NoC, nor is it accessible to RISCV NC, so RISCV NC cannot clear its own instruction cache (nor anyone else's) by itself.
+Instead, the instruction cache is cleared during [reset](../SoftReset.md#riscv-soft-reset), and can also be cleared by writing to the `RISCV_IC_INVALIDATE_InvalidateAll` field within [Tensix backend configuration](../../../TensixTile/TensixCoprocessor/BackendConfiguration.md). Note that this is _not_ accessible over the NoC, nor is it accessible to RISCV NC, so RISCV NC cannot clear its own instruction cache (nor anyone else's) by itself.
 
 If writing new instructions to L1 and then writing to `RISCV_IC_INVALIDATE_InvalidateAll` to flush the instruction cache, [memory ordering](MemoryOrdering.md) rules should be consulted to ensure that the write-requests to L1 are processed _before_ the write-request to `RISCV_IC_INVALIDATE_InvalidateAll` is processed, otherwise the flush could happen before the new instructions are written, and speculative instruction fetches due to the hardware prefetcher and/or branch predictor could repopulate the cache with old instructions. One robust instruction sequence is:
 

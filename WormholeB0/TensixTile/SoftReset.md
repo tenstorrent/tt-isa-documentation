@@ -126,7 +126,7 @@ On Wormhole, for RISCV NC, the [PIC](PIC.md) is reset too, and stays in reset fo
 <tr><th align="left">RISCV T2</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[2] ? Config.TRISC_RESET_PC_SEC2_PC : 0x0E000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[2] ? RISCV_DEBUG_REG_TRISC2_RESET_PC : 0x0E000</code></td></tr>
 <tr><th align="left">RISCV NC</th><td align="right"><code>Config.NCRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en ? Config.NCRISC_RESET_PC_PC : 0x12000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_NCRISC_RESET_PC_OVERRIDE ? RISCV_DEBUG_REG_NCRISC_RESET_PC : 0x12000</code></td></tr></table>
 
-On Wormhole, `Config` in the above table is referencing [Tensix backend configuration](TensixCoprocessor/BackendConfiguration.md); on Blackhole, the registers are those described above.
+On Wormhole, `Config` in the above table is referencing [Tensix backend configuration](../../TensixTile/TensixCoprocessor/BackendConfiguration.md); on Blackhole, the registers are those described above.
 
 ## `SrcA` data soft reset
 
@@ -271,7 +271,7 @@ Part of bit 17 affects the connection between all packers and `Dst`.
 
 ## THCON configuration soft reset
 
-Software is encouraged to use [`STATE_RESET_EN_ADDR32`](TensixCoprocessor/BackendConfiguration.md#special-cases) rather than relying heavily on THCON configuration soft reset.
+Software is encouraged to use [`STATE_RESET_EN_ADDR32`](../../TensixTile/TensixCoprocessor/BackendConfiguration.md#special-cases) rather than relying heavily on THCON configuration soft reset.
 
 **Upon entering soft reset:**
 ```c

@@ -98,7 +98,7 @@ The block mask consists of nine bits, named B0 (least significant bit) through B
 |**B4**|Block thread from starting new [Mover](XMOV.md) instructions|
 |**B5**|Block thread from starting new [Scalar Unit (ThCon)](ScalarUnit.md) instructions|
 |**B6**|Block thread from starting new [Matrix Unit (FPU)](MatrixUnit.md) instructions|
-|**B7**|Block thread from starting new [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md) instructions|
+|**B7**|Block thread from starting new [Configuration Unit](ConfigurationUnit.md) instructions|
 |**B8**|Block thread from starting new Vector Unit (SFPU) instructions|
 
 The exact set of instructions blocked from starting by each bit, on Wormhole and Blackhole, is:

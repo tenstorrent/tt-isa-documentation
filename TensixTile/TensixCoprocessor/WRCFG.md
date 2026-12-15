@@ -2,7 +2,7 @@
 
 **Summary:** Move either 32 or 128 bits from Tensix GPRs to thread-agnostic backend configuration. The current thread's `CFG_STATE_ID_StateID` determines which configuration bank is written to. This instruction cannot be used to write to `ThreadConfig` (see [`SETC16`](SETC16.md) for that).
 
-**Backend execution unit:** [Configuration Unit](../../WormholeB0/TensixTile/TensixCoprocessor/ConfigurationUnit.md)
+**Backend execution unit:** [Configuration Unit](ConfigurationUnit.md)
 
 On Quasar, there is a single configuration state, so `WRCFG` always writes `Config[0]`.
 
