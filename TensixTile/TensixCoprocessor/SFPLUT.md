@@ -108,4 +108,4 @@ The evaluation of `a * b + c` is as per [`SFPMAD`](SFPMAD.md#ieee754-conformance
 
 On Wormhole, if `SFPLUT` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPLUT`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
 
-On Blackhole, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
+On Blackhole and Quasar, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).

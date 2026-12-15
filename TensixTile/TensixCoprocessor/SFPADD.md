@@ -1,8 +1,6 @@
 # `SFPADD` (Vectorized floating-point addition)
 
-**Summary:** Identical to [`SFPMAD`](SFPMAD.md), but is the preferred opcode when `VA == 10`, as this causes the computation to be lanewise FP32 `VD = 1.0 * VB + VC`, or on Blackhole `VD = ±(1.0 * VB) ± VC` (see the definition of [`LReg[10]`](LReg.md)). Do not use this instruction unless `VA == 10`; use `SFPMAD` instead for other cases.
-
-This document describes Wormhole and Blackhole.
+**Summary:** Identical to [`SFPMAD`](SFPMAD.md), but is the preferred opcode when `VA == 10`, as this causes the computation to be lanewise FP32 `VD = 1.0 * VB + VC`, or on Blackhole and Quasar `VD = ±(1.0 * VB) ± VC` (see the definition of [`LReg[10]`](LReg.md)). Do not use this instruction unless `VA == 10`; use `SFPMAD` instead for other cases.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
 
@@ -28,4 +26,4 @@ As per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
 
 On Wormhole, if `SFPADD` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPADD`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
 
-On Blackhole, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
+On Blackhole and Quasar, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).

@@ -53,8 +53,8 @@ lanewise {
 Supporting definitions:
 
 ```c
-#define SFPMAD_MOD1_NEGATE_VA 1 // Blackhole only
-#define SFPMAD_MOD1_NEGATE_VC 2 // Blackhole only
+#define SFPMAD_MOD1_NEGATE_VA 1 // Not on Wormhole
+#define SFPMAD_MOD1_NEGATE_VC 2 // Not on Wormhole
 #define SFPMAD_MOD1_INDIRECT_VA 4
 #define SFPMAD_MOD1_INDIRECT_VD 8
 ```
@@ -99,6 +99,21 @@ On Blackhole, `SFPMAD` requires two cycles to compute its result. If `SFPMAD` is
 > * [`SFPLOADI`](SFPLOADI.md) with `SFPLOADI_MOD0_UPPER` or `SFPLOADI_MOD0_LOWER`, and [`SFPLOAD`](SFPLOAD.md) with `MOD0_FMT_HI16_ONLY` or `MOD0_FMT_LO16_ONLY`: these write half of `LReg[VD]` and preserve the other half, but if `SFPMAD` wrote the same `LReg`, the half that should be preserved is instead an `UnpredictableValue()`.
 >
 > If `SFPMAD` is followed by one of the above cases, with `SFPMAD` writing to a location which is not detected by the automatic stalling logic, software must ensure a gap of at least one cycle between `SFPMAD` and the consuming instruction. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+
+On Quasar, as on Blackhole, `SFPMAD` writes its result a cycle late, and hardware stalls the thread for one cycle if the next Vector Unit (SFPU) instruction reads an `LReg` that the `SFPMAD` writes. If `SFPMAD_MOD1_INDIRECT_VD` is used, the `SFPMAD` counts as writing every one of `LReg[0]` through `LReg[7]`. The same holds for the other instructions which write their result a cycle late: [`SFPLUT`](SFPLUT.md), [`SFPLUTFP32`](SFPLUTFP32.md), [`SFPMULI`](SFPMULI.md), [`SFPADDI`](SFPADDI.md), [`SFPMUL24`](SFPMUL24.md), [`SFPADD`](SFPADD.md) and [`SFPMUL`](SFPMUL.md).
+
+> [!CAUTION]
+> On Quasar, the automatic stalling does not see these reads:
+> * [`SFPIADD`](SFPIADD.md) without `SFPIADD_MOD1_ARG_IMM`: its read of `VD`.
+> * [`SFPSHFT`](SFPSHFT.md): its read of `VD`, unless both `SFPSHFT_MOD1_ARG_IMM` and `SFPSHFT_MOD1_ARG_IMM_USE_VC` are used.
+> * [`SFPSETEXP`](SFPSETEXP.md), [`SFPSETMAN`](SFPSETMAN.md) and [`SFPSETSGN`](SFPSETSGN.md) without their `_MOD1_ARG_IMM` modifier: their read of `VD`.
+> * [`SFPAND`](SFPAND.md) and [`SFPOR`](SFPOR.md) with bit 0 of `Mod1` set (reserved on Quasar): their read of `VB`, unless `VB` is also `VC` or `VD`.
+> * [`SFPSWAP`](SFPSWAP.md): its reads of `VC` and `VD`.
+> * [`SFPCONFIG`](SFPCONFIG.md): its read of `LReg[0]`.
+> * [`SFPSHFT2`](SFPSHFT2.md): the reads its page lists.
+> * `SFPNONLINEAR` with `Mod1` 4, 5, 8, 9, 12 or 13: its read of `VC`.
+>
+> If the Vector Unit (SFPU) instruction right before one of these is an instruction which writes its result a cycle late, and writes the `LReg` read this way, that `LReg` is `UnpredictableValue()` in every lane when the reading instruction executes. An [`SFPNOP`](SFPNOP.md) or any unrelated Vector Unit (SFPU) instruction in between is sufficient. The half-width writes of [`SFPLOADI`](SFPLOADI.md#instruction-scheduling) and [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) are as their pages say.
 
 A Matrix Unit (FPU) instruction pushed right behind an [`SFPSTORE`](SFPSTORE.md) that this stall holds back can access `Dst` before the `SFPSTORE` does; see [`Dst`](Dst.md#blackhole).
 
