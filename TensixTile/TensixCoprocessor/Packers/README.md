@@ -1,6 +1,6 @@
 # Packers
 
-This document describes Wormhole and Blackhole.
+This page describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 There are four packers per Tensix Coprocessor on Wormhole; Blackhole has a single packer with four `Dst` read interfaces in their place (see [`PACR`](../PACR.md)). Each packer has a pipeline which looks like:
 
@@ -53,3 +53,27 @@ struct Packer {
 };
 Packer Packers[4];
 ```
+
+## Quasar
+
+On Quasar, there are two packers, and they work differently from Wormhole's and Blackhole's: there is no single `PACR` instruction, and there are no ADCs, configuration contexts or `PACR_SETREG`, and no compression, downsampling or exponent histogram. Instead, each pack names a [buffer descriptor](../BufferDescriptors.md), which says where its tiles lie in L1 and their format and shape; finds its register rows and its place in L1 from its packer's [address counters](../ADCs.md#quasars-address-counters) plus the instruction's own indices; and is one of several instruction forms, each with an opcode per packer:
+
+|Packer|Reads|
+|---|---|
+|0|`Dst`|
+|1|[`SrcS`](../SrcS.md)|
+
+|Form|`Dst` (packer 0)|`SrcS` (packer 1)|
+|---|---|---|
+|Tile|`PACR0_TILE` (0x0F)|`PACR1_TILE` (0x2C)|
+|Tile, incrementing|`PACR0_TILE_INC` (0x19)|`PACR1_TILE_INC` (0x2D)|
+|Face|`PACR0_FACE` (0x1F)|`PACR1_FACE` (0x2E)|
+|Face, incrementing|`PACR0_FACE_INC` (0x20)|`PACR1_FACE_INC` (0x2F)|
+|Row|`PACR0_ROW` (0x2A)|`PACR1_ROW` (0x3B)|
+|Row, incrementing|`PACR0_ROW_INC` (0x2B)|`PACR1_ROW_INC` (0x6E)|
+
+Three more instructions name their packer in a field: `PACR_STRIDE` (0x1D) writes four rows to one tile in L1, a configured stride apart, `PACR_UNTILIZE` (0x42) writes one tile from `Dst` to L1 row-major, on packer 0 only, and `RV_PACR` (0x35) takes its buffer and addresses from GPRs. The instructions themselves are not described here yet.
+
+A pack reads its buffer descriptor, its packer's configuration and `FMT_CTRL` when it enters the packer, so a configuration write that lands while an earlier pack waits does not affect that pack. It forms its addresses and steps its packer's address counters, then waits for its rows: packer 0 for the `Dst` bank its rows are in to be the packer's ([`Dst`](../Dst.md)), packer 1 for its `SrcS` bank to be handed to it ([`SrcS`](../SrcS.md)). It reads each datum (a `Dst` row whose zero flag is set reads as zero), applies the exponent threshold, ReLU and edge mask, converts it from the packer's register format to the descriptor's format, and writes it to L1, or with `L1_ACC` adds it to what L1 holds. With `ClrDatValid` set, it then sets its packer's three `Src` address counters to zero and hands its rows back: packer 0 by marking its read as the last of its `Dst` bank, packer 1 by handing its `SrcS` bank back to the Vector Unit. The configuration fields of packer `p` (0 or 1) are named `THCON_PACKER<p>_REG0_...` through `THCON_PACKER<p>_REG3_...`; among them, `THCON_PACKER<p>_REG0_IN_DATA_FORMAT` is the register format, as an 8-bit [format code](../BufferDescriptors.md#format-codes).
+
+The packers' writes to L1 are not all ordered. A packer's tile and face forms (and `RV_PACR`'s tile packs) keep the order of their instructions among themselves, and so do its row forms, but its row forms against its tile and face forms, its `PACR_STRIDE`s and `PACR_UNTILIZE`s against any of its packs, each other included, and one packer against the other, are not ordered: where two such packs write the same bytes of L1, which pack's data L1 ends up holding there depends on timing. Software wanting a defined result should use [`STALLWAIT`](../STALLWAIT.md) with block bit B2 on C4 (packer 0) or C5 (packer 1) to wait for the first pack to finish before issuing the second.
