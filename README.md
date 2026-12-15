@@ -17,7 +17,7 @@ At the moment, three architectures are covered in this repository:
 * [Blackhole A0](BlackholeA0/README.md) - The version of Blackhole shipped to customers (p100 / p150).
 * Quasar - In progress, described so far in the shared [Tensix tile pages](TensixTile/README.md).
 
-Tensix tile pages that describe more than one architecture live in [TensixTile](TensixTile/README.md), and each architecture's pages link to them. The shared pages state where the architectures differ: behavior documented for one architecture does not automatically carry over to another.
+The Tensix tile pages live in [TensixTile](TensixTile/README.md), shared across the architectures, and each architecture's pages link to them. The shared pages state where the architectures differ: behavior documented for one architecture does not automatically carry over to another.
 
 See also [ttsim](https://github.com/tenstorrent/ttsim), the official simulator and golden reference implementation of the Tenstorrent ISA.
 

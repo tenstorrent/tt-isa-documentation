@@ -18,7 +18,7 @@ On Blackhole:
 
 ![](../../Diagrams/Out/NoC_BH_1.svg)
 
-In [Tensix tiles](../TensixTile/README.md) and Ethernet tiles, the NIU's data paths are connected to [the address space](../../TensixTile/BabyRISCV/README.md#memory-map) of the tile, and the NIU's control paths are [exposed as MMIO registers](MemoryMap.md) ([Blackhole](../../BlackholeA0/NoC/MemoryMap.md)) allowing the RISCV cores to initiate and monitor NoC transactions. The NoC overlay in these tiles can also initiate transactions (along with being informed of particular arriving write requests).
+In [Tensix tiles](../../TensixTile/README.md) and Ethernet tiles, the NIU's data paths are connected to [the address space](../../TensixTile/BabyRISCV/README.md#memory-map) of the tile, and the NIU's control paths are [exposed as MMIO registers](MemoryMap.md) ([Blackhole](../../BlackholeA0/NoC/MemoryMap.md)) allowing the RISCV cores to initiate and monitor NoC transactions. The NoC overlay in these tiles can also initiate transactions (along with being informed of particular arriving write requests).
 
 On Wormhole, in DRAM tiles, the NIU's data paths are connected to 2 GiB of GDDR6. Each 2 GiB of GDDR6 has six NIUs attached to it (three per NoC), and all six of the NIUs can access the entire 2 GiB. There are no control paths allowing the NIUs in DRAM tiles to initiate transactions; they exclusively respond as part of transactions initiated elsewhere.
 
