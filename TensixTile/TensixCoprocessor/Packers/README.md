@@ -72,8 +72,253 @@ On Quasar, there are two packers, and they work differently from Wormhole's and 
 |Row|`PACR0_ROW` (0x2A)|`PACR1_ROW` (0x3B)|
 |Row, incrementing|`PACR0_ROW_INC` (0x2B)|`PACR1_ROW_INC` (0x6E)|
 
-Three more instructions name their packer in a field: `PACR_STRIDE` (0x1D) writes four rows to one tile in L1, a configured stride apart, `PACR_UNTILIZE` (0x42) writes one tile from `Dst` to L1 row-major, on packer 0 only, and `RV_PACR` (0x35) takes its buffer and addresses from GPRs. The instructions themselves are not described here yet.
+Three more instructions name their packer in a field: `PACR_STRIDE` (0x1D) writes four rows to one tile in L1, a configured stride apart, `PACR_UNTILIZE` (0x42) writes one tile from `Dst` to L1 row-major, on packer 0 only, and `RV_PACR` (0x35) takes its buffer and addresses from GPRs. The tile, face and row forms are described on [`PACR_TILE`](../PACR_TILE.md), [`PACR_FACE`](../PACR_FACE.md) and [`PACR_ROW`](../PACR_ROW.md); the other three are not described here yet.
 
 A pack reads its buffer descriptor, its packer's configuration and `FMT_CTRL` when it enters the packer, so a configuration write that lands while an earlier pack waits does not affect that pack. It forms its addresses and steps its packer's address counters, then waits for its rows: packer 0 for the `Dst` bank its rows are in to be the packer's ([`Dst`](../Dst.md)), packer 1 for its `SrcS` bank to be handed to it ([`SrcS`](../SrcS.md)). It reads each datum (a `Dst` row whose zero flag is set reads as zero), applies the exponent threshold, ReLU and edge mask, converts it from the packer's register format to the descriptor's format, and writes it to L1, or with `L1_ACC` adds it to what L1 holds. With `ClrDatValid` set, it then sets its packer's three `Src` address counters to zero and hands its rows back: packer 0 by marking its read as the last of its `Dst` bank, packer 1 by handing its `SrcS` bank back to the Vector Unit. The configuration fields of packer `p` (0 or 1) are named `THCON_PACKER<p>_REG0_...` through `THCON_PACKER<p>_REG3_...`; among them, `THCON_PACKER<p>_REG0_IN_DATA_FORMAT` is the register format, as an 8-bit [format code](../BufferDescriptors.md#format-codes).
 
 The packers' writes to L1 are not all ordered. A packer's tile and face forms (and `RV_PACR`'s tile packs) keep the order of their instructions among themselves, and so do its row forms, but its row forms against its tile and face forms, its `PACR_STRIDE`s and `PACR_UNTILIZE`s against any of its packs, each other included, and one packer against the other, are not ordered: where two such packs write the same bytes of L1, which pack's data L1 ends up holding there depends on timing. Software wanting a defined result should use [`STALLWAIT`](../STALLWAIT.md) with block bit B2 on C4 (packer 0) or C5 (packer 1) to wait for the first pack to finish before issuing the second.
+
+### Functional model of a pack on Quasar
+
+The tile, face and row forms of both packers run `QuasarPack`, given their fields. `p` is the packer; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments.
+
+```c
+void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, uint8_t DstTileIdx,
+                uint2_t SrcTileStep, uint3_t DstTileStep, uint2_t SrcFaceIdx, uint2_t DstFaceIdx,
+                uint4_t SrcRowIdx, uint4_t DstRowIdx, uint5_t BufferDescriptorTableSel, bool ClrDatValid) {
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  auto& PackerConfig = ConfigState.THCON_PACKER[p];
+  uint8_t InFormat = PackerConfig.IN_DATA_FORMAT;
+  uint18_t WrapTileDim = PackerConfig.WRAP_TILE_DIM;
+  if (ConfigState.THCON_PACKER[0].SELF_CHECK_EN) {
+    UndefinedBehavior(); // A hardware self-test
+  }
+  if (PackerConfig.STOCH_RND_EN || (p == 0 && (PackerConfig.READ_MODE & 2))) {
+    UnsupportedFunctionality(); // Stochastic rounding and READ_MODE bit 1 are not described here
+  }
+  if (p == 0 && QuasarOddMXUntilizes) {
+    UndefinedBehavior(); // Behind an odd number of MX PACR_UNTILIZEs, below
+  }
+  // Packer 1 has no READ_MODE or DEST_REG_WRAP_MODE.
+  bool Strided = p == 0 && (PackerConfig.READ_MODE & 1);
+  bool WrapWide = p == 0 && (PackerConfig.DEST_REG_WRAP_MODE & 1);
+
+  // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md).
+  BufferDescriptor Desc;
+  Desc.L1Base = BufferDescriptorTable[BufferDescriptorTableSel].L1Base;
+  Desc.Format = BufferDescriptorTable[BufferDescriptorTableSel].Format;
+  Desc.L1Limit = BufferDescriptorTable[BufferDescriptorTableSel].L1Limit;
+  Desc.TileX = BufferDescriptorTable[BufferDescriptorTableSel].TileX;
+  Desc.TileY = BufferDescriptorTable[BufferDescriptorTableSel].TileY;
+  Desc.TileZ = BufferDescriptorTable[BufferDescriptorTableSel].TileZ;
+  bool MX = IsMXFormat(Desc.Format);
+  if (!QuasarPackPairIsLegal(InFormat, Desc.Format) || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
+   || !TileShapeIsLegal(Desc) || (MX && Desc.TileY == 1)) {
+    UndefinedBehavior();
+  }
+  if (MX && (PackerConfig.L1_ACC || Row || Strided)) {
+    UnsupportedFunctionality(); // L1 accumulation, row forms and READ_MODE bit 0 with an MX format
+  }
+  bool Wide = InFormat == FP32 || InFormat == INT32; // 32-bit register rows
+
+  // The register side: the first register row read, from the packer's Src address counters (ADCs.md) and the
+  // instruction's indices: the tile's rows, the face's 16 rows in a tile of four faces, and the row, in 11 bits;
+  // with READ_MODE bit 0 that row transposed; then SRC_ADDR_OFFSET, and packer 1 starts two SrcS slices in.
+  unsigned n = DatumsPerTile(Desc);
+  unsigned f = DatumsPerFace(Desc);
+  uint18_t SrcTileNum = AddressCounters[3 + p].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
+  uint11_t SrcFaceNum = AddressCounters[3 + p].Src.Face + (!Tile && !Inc ? SrcFaceIdx : 0);
+  uint11_t SrcRowNum = AddressCounters[3 + p].Src.Row + (Row && !Inc ? SrcRowIdx : 0);
+  uint11_t Row0 = (Desc.TileZ == 4 ? 64 * SrcTileNum + 16 * SrcFaceNum : Desc.TileY * SrcTileNum) + SrcRowNum;
+  unsigned g = (Wide ? 4 : 5) + WrapWide;
+  uint11_t Row1 = Strided ? 16 * (Row0 % (1 << g)) + Row0 / (1 << g) : Row0;
+  unsigned SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
+  uint32_t Start = Row1 + PackerConfig.SRC_ADDR_OFFSET + SrcSOffset;
+  unsigned WrapBit = (Wide ? 8 : 9) + WrapWide;
+
+  // The L1 side: the first datum of the buffer written (K0), from the packer's Dst address counters and the
+  // instruction's indices, its place in its tile in 11 bits.
+  uint18_t DstTileNum = AddressCounters[3 + p].Dst.Tile + (Tile && !Inc ? DstTileIdx : 0);
+  uint11_t DstFaceNum = AddressCounters[3 + p].Dst.Face + (!Tile && !Inc ? DstFaceIdx : 0);
+  uint11_t DstRowNum = AddressCounters[3 + p].Dst.Row + (Row && !Inc ? DstRowIdx : 0);
+  uint11_t InTile = DstFaceNum * f + DstRowNum * 16;
+  uint32_t K0 = DstTileNum * n + InTile;
+  unsigned NumRows = Tile ? n / 16 : Row ? 1 : f / 16;
+  if (MX && K0 % (Tile ? n : f) != 0) {
+    UnsupportedFunctionality(); // An MX pack starting partway into its tile or face
+  }
+  // An MX pack converts aligned pairs of register rows (2i and 2i + 1): from an odd start, each block of two L1
+  // rows takes its rows from two such pairs (below).
+  bool MXOdd = MX && Start % 2 != 0;
+  if (MXOdd && p == 1) {
+    UnsupportedFunctionality();
+  }
+  if (MXOdd) {
+    NonContractualBehavior(); // Each datum encoded against its own row's pair, as below
+  }
+
+  // Packer 0 reads Dst in requests of four rows, and waits for the bank each request's rows are in to be the
+  // packer's (Dst.md); it marks its last request as its client's "last" with ClrDatValid. Packer 1 waits for its
+  // SrcS bank to be handed to it (SrcS.md).
+  unsigned Half = Wide ? 256 : 512;
+  bool Wait0 = false;
+  bool Wait1 = false;
+  unsigned Bank = 0;
+  unsigned NumRequests = (NumRows + 3) / 4;
+  if (p == 0) {
+    for (unsigned k = 0; k < NumRequests; ++k) {
+      uint32_t a = QuasarPackRequestRow(Start, k, Strided, WrapBit);
+      if (a >= 2 * Half) {
+        UndefinedBehavior(); // A row past Dst
+      }
+      Bank = (a >= Half) ^ DstClients[3].Bank;
+      if (Bank == 0) {
+        Wait0 = true;
+      } else {
+        Wait1 = true;
+      }
+    }
+    QuasarPackWaitDst(Wait0, Wait1);
+  }
+
+  // The datums: row j of the pack (16 datums) is register row QuasarPackReadRow(...j...), converted in blocks of
+  // two rows, rows 2i and 2i + 1 of the pack (a pack of one row: the row and nothing), or from an odd MX start the
+  // aligned register pair holding the datum's own row; it goes to datum K0 + i of the buffer.
+  unsigned Count = 16 * NumRows;
+  for (unsigned i = 0; i < Count; ++i) {
+    unsigned j = i / 16;
+    uint32_t r = QuasarPackReadRow(p, Start, j, Strided, WrapBit);
+    if (p == 1 && r >= (Wide ? 12 : 24)) {
+      UndefinedBehavior(); // A row past SrcS
+    }
+    uint32_t Block0 = MXOdd ? r - r % 2 : QuasarPackReadRow(p, Start, j - j % 2, Strided, WrapBit);
+    uint32_t Block1 = MXOdd ? r - r % 2 + 1 : j - j % 2 + 1 < NumRows ? QuasarPackReadRow(p, Start, j - j % 2 + 1, Strided, WrapBit) : 0xFFFFFFFF;
+    QuasarPackWrite(p, r, r - SrcSOffset, i % 16, Block0, Block1, K0 + i, L1DatumAddress(Desc, K0 + i));
+  }
+
+  // An MX pack's scales: each block's scale to its byte of the scale section, a block of two pack rows taking the
+  // scale of the block of their register rows, or from an odd start of the aligned pair holding its first row; then
+  // the scale bytes the pack's place covers past its blocks', and the padding after the tile's datums, are written 0:
+  // a tile form covers the first 32, 16, 8, 4 or 2 bytes of the section, by the shape, and a face form the 8 bytes of
+  // its face's eight blocks.
+  if (MX) {
+    unsigned NumBlocks = NumRows / 2;
+    for (unsigned m = 0; m < NumBlocks; ++m) {
+      uint32_t r = QuasarPackReadRow(p, Start, 2 * m, Strided, WrapBit);
+      uint32_t Block0 = MXOdd ? r - r % 2 : r;
+      uint32_t Block1 = MXOdd ? r - r % 2 + 1 : QuasarPackReadRow(p, Start, 2 * m + 1, Strided, WrapBit);
+      QuasarPackWriteScale(p, Block0, Block1, L1ScaleAddress(Desc, K0 + 32 * m));
+    }
+    uint32_t TileAddress = 16 * Desc.L1Base + (K0 / n) * TileBytes(Desc);
+    unsigned FirstBlock = K0 % n / 32;
+    unsigned Lo = Tile ? 0 : FirstBlock - FirstBlock % 8;
+    unsigned Hi = Tile ? (Desc.TileY == 16 ? (Desc.TileZ == 4 ? 32 : 16) : Desc.TileY) : Lo + 8;
+    for (unsigned b = 0; b < 32; ++b) {
+      if (b >= Lo && b < Hi && (b < FirstBlock || b >= FirstBlock + NumBlocks)) {
+        QuasarPackWriteZero(TileAddress + b);
+      }
+    }
+    unsigned DataEnd = ScaleSectionBytes(Desc) + n * L1DatumBits(Desc.Format) / 8;
+    for (unsigned b = 0; b < 16; ++b) {
+      if (DataEnd + b < TileBytes(Desc)) {
+        QuasarPackWriteZero(TileAddress + DataEnd + b);
+      }
+    }
+  }
+
+  // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
+  // by the _TILE_INC forms' indices; the face and row counters by the _FACE_INC and _ROW_INC forms' indices, each
+  // wrapped at the tile's faces or rows; the Dst tile counter at WRAP_TILE_DIM tiles, unless that is 0.
+  uint9_t SrcTileInc = !Tile ? (1 << SrcTileStep) >> 1 : Inc ? SrcTileIdx : 0;
+  uint8_t DstTileInc = !Tile ? (1 << DstTileStep) >> 1 : Inc ? DstTileIdx : 0;
+  AddressCounters[3 + p].Src.Tile += SrcTileInc;
+  uint19_t NewSrcFace = AddressCounters[3 + p].Src.Face + (!Tile && Inc ? SrcFaceIdx : 0);
+  AddressCounters[3 + p].Src.Face = NewSrcFace >= Desc.TileZ ? NewSrcFace - Desc.TileZ : NewSrcFace;
+  uint12_t NewSrcRow = AddressCounters[3 + p].Src.Row + (Row && Inc ? SrcRowIdx : 0);
+  AddressCounters[3 + p].Src.Row = NewSrcRow >= Desc.TileY ? NewSrcRow - Desc.TileY : NewSrcRow;
+  uint18_t NewDstTile = AddressCounters[3 + p].Dst.Tile + DstTileInc;
+  if (WrapTileDim != 0 && NewDstTile >= WrapTileDim) {
+    NewDstTile -= WrapTileDim;
+  }
+  AddressCounters[3 + p].Dst.Tile = NewDstTile;
+  uint19_t NewDstFace = AddressCounters[3 + p].Dst.Face + (!Tile && Inc ? DstFaceIdx : 0);
+  AddressCounters[3 + p].Dst.Face = NewDstFace >= Desc.TileZ ? NewDstFace - Desc.TileZ : NewDstFace;
+  uint12_t NewDstRow = AddressCounters[3 + p].Dst.Row + (Row && Inc ? DstRowIdx : 0);
+  AddressCounters[3 + p].Dst.Row = NewDstRow >= Desc.TileY ? NewDstRow - Desc.TileY : NewDstRow;
+  if (ClrDatValid) {
+    // The next pack starts at the register's first row.
+    AddressCounters[3 + p].Src.Tile = 0;
+    AddressCounters[3 + p].Src.Face = 0;
+    AddressCounters[3 + p].Src.Row = 0;
+    QuasarPackHandOff(p, Bank);
+  }
+}
+
+// The register row packer 0's k-th Dst read request names: the second request names Start + 4, or Start + 64 with
+// READ_MODE bit 0 (a strided read); each later one steps the same from the one before, unless that step changes
+// address bit WrapBit (a half of Dst, or with DEST_REG_WRAP_MODE bit 0 the next bit up): then it names w + 1 instead,
+// w starting at Start and counting such wraps.
+uint32_t QuasarPackRequestRow(uint32_t Start, unsigned k, bool Strided, unsigned WrapBit) {
+  unsigned Step = Strided ? 64 : 4;
+  uint32_t a = Start;
+  uint32_t w = Start;
+  if (k >= 1) {
+    a = Start + Step;
+  }
+  for (unsigned i = 2; i < 16; ++i) {
+    uint32_t Next = a + Step;
+    if (i <= k) {
+      if (((a >> WrapBit) & 1) != ((Next >> WrapBit) & 1)) {
+        w += 1;
+        a = w;
+      } else {
+        a = Next;
+      }
+    }
+  }
+  return a;
+}
+
+// The register row packer p reads for row j of a pack whose first row is Start: each request names four rows, the
+// aligned group of four holding its address, and they come out starting at the address's own row, wrapping inside
+// the group; with READ_MODE bit 0, the four rows 16 apart in the address's aligned 64, likewise. Packer 1's requests
+// step by four.
+uint32_t QuasarPackReadRow(unsigned p, uint32_t Start, unsigned j, bool Strided, unsigned WrapBit) {
+  uint32_t a = p == 0 ? QuasarPackRequestRow(Start, j / 4, Strided, WrapBit) : Start + 4 * (j / 4);
+  return Strided ? a - a % 64 + (a % 64 + 16 * (j % 4)) % 64 : a - a % 4 + (a + j % 4) % 4;
+}
+
+void QuasarPackWaitDst(bool Bank0, bool Bank1) {
+  // Not described here.
+}
+
+void QuasarPackWrite(unsigned p, uint32_t RegRow, uint32_t MaskRow, unsigned Column, uint32_t Block0,
+                     uint32_t Block1, uint32_t L1Datum, uint32_t L1Address) {
+  // Not described here.
+}
+
+void QuasarPackWriteScale(unsigned p, uint32_t Block0, uint32_t Block1, uint32_t L1Address) {
+  // Not described here.
+}
+
+void QuasarPackWriteZero(uint32_t L1Address) {
+  // Not described here.
+}
+
+void QuasarPackHandOff(unsigned p, unsigned Bank) {
+  // Not described here.
+}
+```
+
+`QuasarPackWaitDst` waits for each bank of `Dst` that a flag names to be packer 0's, as [`Dst`](../Dst.md) describes for client 3. `QuasarPackWrite` reads the datum in column `Column` of register row `RegRow`: for packer 0, a row of `Dst16b`, or of `Dst32b` for a 32-bit register format, with `DstClients[3].Bank` XORed into its top bit, where a row whose zero flag is set reads as zero; for packer 1, a row of the bank of [`SrcS`](../SrcS.md) that packer 1 holds. It converts the datum ([format conversion](FormatConversion.md#quasar)) within the 32-datum block of register rows `Block0` and `Block1` (`Block1` `0xFFFFFFFF`: nothing, read as zeros), the edge mask and integer descale taking row `MaskRow`, and writes its L1 bits to datum `L1Datum` of the buffer, at byte `L1Address` wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers); with `THCON_PACKER<p>_REG0_ZERO_WRITE` it writes 0, and with `THCON_PACKER<p>_REG0_L1_ACC` it adds the datum to what L1 holds, a 16-byte word at a time ([accumulation](Accumulation.md#quasar)). `QuasarPackWriteScale` writes the scale of the block of register rows `Block0` and `Block1` (0 with `ZERO_WRITE`) to byte `L1Address`, and `QuasarPackWriteZero` writes 0 to byte `L1Address`, each wrapped in a FIFO the same way. `QuasarPackHandOff` hands the rows back: packer 0 as a "last" of client 3 on `Dst` bank `Bank` ([`Dst`](../Dst.md)), which marks every earlier read of packer 0 done, and packer 1 by handing its `SrcS` bank back to the Vector Unit and moving to the other bank ([`SrcS`](../SrcS.md)). How the converted datums are laid out in each L1 write is not described here.
+
+Packer 0 keeps one bit of state of its own, which an MX `PACR_UNTILIZE` toggles:
+
+```c
+bool QuasarOddMXUntilizes = false;
+```
+
+Behind an odd number of MX `PACR_UNTILIZE`s, packer 0's next pack's first writes on one of its L1 write paths go to the untilize's L1 address, and a `PACR_UNTILIZE` that is not MX never finishes; so any packer-0 pack other than an MX `PACR_UNTILIZE` while it is `true` is `UndefinedBehavior`. Software should run MX `PACR_UNTILIZE`s in pairs.
+
+From an odd start row (`SRC_ADDR_OFFSET` odd, say), an MX pack of packer 0 still converts aligned pairs of `Dst` rows: each datum is encoded against the block of the pair holding its own row, and each L1 block's scale is that of the pair holding the block's first row, so every L1 block's second row is encoded against a scale the block does not carry. This is `NonContractualBehavior`, and so is anything relying on it.

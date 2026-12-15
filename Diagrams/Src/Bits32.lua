@@ -558,6 +558,46 @@ local diagrams = {
       extra_w = 75,
     }
   end,
+  PACR_TILE = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "ClrDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 9, "SrcTileIdx"},
+      {16, 8, "DstTileIdx"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
+  PACR_FACE = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "ClrDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 2, "SrcTileStep", y = 2, edge = "left"},
+      {9, 3, "DstTileStep", y = 3, edge = "left"},
+      {12, 2, "SrcFace", y = 4, edge = "left"},
+      {14, 2, "DstFace", y = 5, edge = "left"},
+      {16, 8, "0"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
+  PACR_ROW = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "ClrDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 2, "SrcTileStep", y = 2, edge = "left"},
+      {9, 3, "DstTileStep", y = 3, edge = "left"},
+      {12, 2, "SrcFace", y = 4, edge = "left"},
+      {14, 2, "DstFace", y = 5, edge = "left"},
+      {16, 4, "SrcRow"},
+      {20, 4, "DstRow"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
   POP_TILES = function()
     return Bits32{
       {0, 5, "TileCounter", y = 1},
