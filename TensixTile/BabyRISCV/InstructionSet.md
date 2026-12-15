@@ -1,10 +1,11 @@
 # Instruction Set
 
-This document describes Blackhole, but for its [Quasar](#quasar) section.
+This document describes Blackhole, but for its [Quasar](#quasar) section and its [summary for compilers](#summary-for-compilers), which covers Wormhole, Blackhole and Quasar.
 
 The "baby" RISCV cores implement 32-bit RISCV with some extensions:
-* RV32I Base Integer Instruction Set, Version 2.1, with two minor caveats:
+* RV32I Base Integer Instruction Set, Version 2.1, with three minor caveats:
   * `ebreak` triggers a debug pause, in the same fashion as a hardware breakpoint
+  * `ecall` does nothing
   * `fence` is conformant for device input and memory reads and memory writes, but not for all cases of device output
 * `M` Extension for Integer Multiplication and Division, Version 2.0
 * "Zicsr" Extension for Control and Status Register (CSR) Instructions, Version 2.0
@@ -40,7 +41,9 @@ The "baby" RISCV cores implement 32-bit RISCV with some extensions:
 
 ## Base Instruction Set
 
-The majority of base instructions do not require any commentary, as they conform to the standard and the standard exactly ties down their semantics. The minor exceptions are `ebreak` and `fence`.
+The majority of base instructions do not require any commentary, as they conform to the standard and the standard exactly ties down their semantics. The minor exceptions are `ebreak`, `ecall` and `fence`.
+
+`ecall` does nothing: there are no exceptions or traps.
 
 `ebreak` triggers a debug pause, in the same fashion as a hardware breakpoint. This will pause the RISCV core, and requires some other entity (for example a debugger running on the host) to resume it.
 
@@ -135,3 +138,30 @@ Every load and store (but not atomic instructions) also passes through two check
 * The address check: a load or store fails if its address lies outside the core's two configurable windows of L1 and outside the tile's ranges of memory-mapped registers. At reset, the windows cover all of L1.
 
 The address checked is the address the instruction computes, before a misaligned access is rounded down. A load or store that fails either check never leaves the core: a store writes nothing, and a load writes zero to its destination register (`0xFFFF_0000` for `flh`, the NaN-boxed zero), and execution continues. The instruction's `pc` is recorded in a [CSR](CSRs.md#quasar).
+
+## Summary for compilers
+
+What a compiler or other toolchain needs to know about each architecture's baby RISCV cores, with links to the details:
+
+||Wormhole|Blackhole|Quasar|
+|---|---|---|---|
+|**Standard extensions**|RV32IM ([details](README.md#instruction-set))|RV32IM, "Zicsr", "Zaamo", "Zba", "Zbb", and parts of "Zicntr", `F` and "Zfh" ([details](#instruction-set)); RISCV T2 also has part of `V`|RV32IMF, "Zicsr", "Zaamo", "Zba", "Zbb", "Zfh", "Zfbfmin", and part of "Zicntr" ([details](#quasar))|
+|**Closest `-march`**|`rv32im`|`rv32im_zicsr_zaamo_zba_zbb`, and `f_zfh` only within the limits below|`rv32imf_zicsr_zaamo_zba_zbb_zfh_zfbfmin`, within the limits below|
+|**Other instructions**|[`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension)|`.ttinsn`, `pack`, `brev8` and `grevi` ([details](#bit-manipulation))|As Blackhole|
+|**Compressed instructions (`C`)**|Not implemented: `.ttinsn` uses their encoding space|As Wormhole|As Wormhole|
+|**Exceptions and traps**|None: an instruction the cores do not implement is `UndefinedBehavior`, rather than something a trap handler could emulate|As Wormhole|As Wormhole|
+|**`ecall` and `ebreak`**|Both trigger a debug pause|`ebreak` triggers a debug pause, and `ecall` does nothing|As Blackhole|
+|**`fence`**|Executes as if it were `nop`|Mode bits ignored; ordering as strong as the hardware can give, though not for all device output ([details](#base-instruction-set))|As Blackhole ([details](#quasar))|
+|**`fence.i`**|Not implemented|Executes as `fence` does (`NonContractualBehavior`)|As Blackhole|
+|**Misaligned loads and stores**|No fault: rounded down to an aligned address (`NonContractualBehavior`)|No fault: loads rounded down, stores written within an aligned block (`NonContractualBehavior`; [details](README.md#loadstore-unit-1))|As Blackhole ([details](#quasar))|
+|**Atomics**|None|"Zaamo", against L1 only; no `lr.w` or `sc.w`|As Blackhole|
+|**Floating-point arithmetic**|None|Not IEEE 754: `fdiv` and `fsqrt` hang the core; the rounding mode is ignored and always RNE; no exception flags are ever set; add, multiply and multiply-add flush denormals to zero, and multiply-add is not fused|IEEE 754, except that `fdiv` and `fsqrt` write zero, `fcvt.w` and `fcvt.wu` never set the invalid flag, and underflow is detected before rounding|
+|**Floating-point CSRs**|None|`fcsr` only; no `fflags` or `frm`|As Blackhole|
+|**`mhartid`**|No CSRs|Always zero|The core's index, 0 to 3|
+
+For code generation, this means:
+* On Blackhole and Quasar, a compiler with `F` or "Zfh" enabled must not emit `fdiv.s`, `fsqrt.s`, `fdiv.h` or `fsqrt.h`, and should call software routines instead.
+* On Blackhole and Quasar, the pseudo-instructions `frflags`, `fsflags`, `fsflagsi`, `frrm`, `fsrm` and `fsrmi` access `fflags` or `frm`, which do not exist: use `frcsr` and `fscsr` (`fcsr` holds the flags in bits 4 through 0 and the rounding mode in bits 7 through 5).
+* On Blackhole, a C cast from `float` to an integer type compiled as `fcvt.w.s ..., rtz` rounds to nearest even instead of truncating.
+* On Quasar, a load or store through `sp` below the stack limit (`0xFFFF` at reset) is dropped: a store writes nothing and a load returns zero (see [the stack limit check](#quasar)).
+* On every architecture, nothing traps, so an unimplemented instruction cannot be emulated, and a misaligned access cannot be split up by a trap handler: the compiler must not emit either.
