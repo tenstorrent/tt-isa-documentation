@@ -43,7 +43,7 @@ case 3: *Offset += 16; break;
 }
 ```
 
-See the [memory map](../../WormholeB0/TensixTile/BabyRISCV/README.md#memory-map) for details of what exists within the `0xFFB_____` range.
+See the [memory map](../BabyRISCV/README.md#memory-map) for details of what exists within the `0xFFB_____` range.
 
 ## Performance
 

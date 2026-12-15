@@ -2,7 +2,7 @@
 
 Each Tensix tile contains:
   * [1536 KiB of RAM called L1](../../TensixTile/L1.md)
-  * [5x "Baby" RISCV cores](BabyRISCV/README.md)
+  * [5x "Baby" RISCV cores](../../TensixTile/BabyRISCV/README.md#blackhole)
   * [2x NoC connections](../NoC/README.md) allowing the local RISCV cores to access data in other tiles, and allowing other tiles to access data from this tile
   * [1x NoC overlay](../NoC/Overlay/README.md) - a little coprocessor that can assist with NoC transactions
   * 1x Tensix coprocessor - a big AI coprocessor, itself containing:

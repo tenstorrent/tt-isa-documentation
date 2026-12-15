@@ -31,7 +31,7 @@ if (uintptr_t(Addr) < 0xFFB11000) {
 }
 ```
 
-See the [memory map](../../WormholeB0/TensixTile/BabyRISCV/README.md#memory-map) for details of what exists within the `0xFFB_____` range. The values from the above are captured, and then at some later point in time, the following happens:
+See the [memory map](../BabyRISCV/README.md#memory-map) for details of what exists within the `0xFFB_____` range. The values from the above are captured, and then at some later point in time, the following happens:
 
 ```c
 *GPR = *Addr;

@@ -7,7 +7,7 @@ Blackhole differs from the description below in the ways listed in [its own sect
 Each of RISCV (B, T0, T1, T2) has a GDB/Debug interface, which allows an external agent to:
 * Bring the core to a pause, and then either single-step it or resume it.
 * When paused, read `pc` and read / write the GPRs `x1` through `x31` (`x0` is also readable, but it always contains zero, and is not writable).
-* When paused, issue memory loads / stores as if they were issued by the core. Notably, this allows an external agent to inspect [RISCV local data RAM](../../WormholeB0/TensixTile/BabyRISCV/README.md#local-data-ram).
+* When paused, issue memory loads / stores as if they were issued by the core. Notably, this allows an external agent to inspect [RISCV local data RAM](README.md#local-data-ram).
 * Place up to eight hardware breakpoints / memory watchpoints.
 
 This interface is intended for use by debuggers such as GDB or [TT-ExaLens](https://github.com/tenstorrent/tt-exalens), but it is not specific to GDB in any way.
@@ -190,7 +190,7 @@ On Blackhole, bit 8 of `DR(1)` is a [flush](#flush) instead.
 
 If a core is paused waiting for a debugger to inspect it or resume it, and [`DR(1)`](#command-and-control-bitmask) is written to, and the value being written has bit 5 set, then a memory read is performed. This cannot be simultaneously combined with bits 1 or 2 or 6. Prior to writing to `DR(1)`, software should put the desired memory address into `DR(2)`. The core will then be temporarily busy while it performs the read, and bit 0 of [`DR(0)`](#status-bitmask) will be `false` while the core is busy. Once the read completes, the result of the read will be put in `DR(4)` and bit 0 of `DR(0)` will simultaneously revert to `true`. Software is expected to poll `DR(0)` until bit 0 reverts to `true`, and then read from `DR(4)`.
 
-The read will be performed as if it were an `lw` instruction executed by the core, and any part of the [memory map](../../WormholeB0/TensixTile/BabyRISCV/README.md#memory-map) can be accessed. Notably, this allows a debugger to inspect [RISCV local data RAM](../../WormholeB0/TensixTile/BabyRISCV/README.md#local-data-ram).
+The read will be performed as if it were an `lw` instruction executed by the core, and any part of the [memory map](README.md#memory-map) can be accessed. Notably, this allows a debugger to inspect [RISCV local data RAM](README.md#local-data-ram).
 
 On Blackhole, see also [reading and writing memory](#reading-and-writing-memory).
 
@@ -198,7 +198,7 @@ On Blackhole, see also [reading and writing memory](#reading-and-writing-memory)
 
 If a core is paused waiting for a debugger to inspect it or resume it, and [`DR(1)`](#command-and-control-bitmask) is written to, and the value being written has bit 6 set, then a memory write is performed. This cannot be simultaneously combined with bits 1 or 2 or 5. Prior to writing to `DR(1)`, software should put the desired memory address into `DR(2)` and the desired value of that memory into `DR(3)`. The core will then be temporarily busy while it performs the write, and bit 0 of [`DR(0)`](#status-bitmask) will be `false` while the core is busy. Once the write completes, bit 0 of `DR(0)` will revert to `true`. Software is expected to poll `DR(0)` until bit 0 reverts to `true`.
 
-The write will be performed as if it were an `sw` instruction executed by the core, and any part of the [memory map](../../WormholeB0/TensixTile/BabyRISCV/README.md#memory-map) can be accessed. Notably, this allows a debugger to inspect [RISCV local data RAM](../../WormholeB0/TensixTile/BabyRISCV/README.md#local-data-ram).
+The write will be performed as if it were an `sw` instruction executed by the core, and any part of the [memory map](README.md#memory-map) can be accessed. Notably, this allows a debugger to inspect [RISCV local data RAM](README.md#local-data-ram).
 
 Note that instructions already in the RISCV pipeline might have already performed their memory reads, and the instruction that [meets the requirements for leaving the Load/Store Unit](MemoryOrdering.md#mechanical-description) will _definitely_ have already performed its memory read (if any). As such, unless in [slow execution mode](#slow-execution-mode), debuggers should expect that several subsequent instructions will need to execute before memory writes become visible to instructions.
 

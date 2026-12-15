@@ -2,7 +2,7 @@
 
 Each Ethernet tile contains one RISCV core. It is called a "baby" core as it is a relatively small 32-bit in-order single-issue core, optimized for area and power efficiency rather than for high performance. The RISCV core is intended to execute one RV32IM instruction per cycle, running at a clock speed of 1 GHz.
 
-The baby RISCV core in every Ethernet tile is very similar to [the baby RISCV cores in every Tensix tile](../../TensixTile/BabyRISCV/README.md). As a continuation of the naming scheme used there, "RISCV E" is used to refer to the baby RISCV core in an Ethernet tile. From the RISCV point of view, the major differences in Ethernet tiles as compared to Tensix tiles are:
+The baby RISCV core in every Ethernet tile is very similar to [the baby RISCV cores in every Tensix tile](../../../TensixTile/BabyRISCV/README.md). As a continuation of the naming scheme used there, "RISCV E" is used to refer to the baby RISCV core in an Ethernet tile. From the RISCV point of view, the major differences in Ethernet tiles as compared to Tensix tiles are:
 * Just one RISCV core in every Ethernet tile (versus five in every Tensix tile).
 * Just 256 KiB of [L1](../L1.md) in every Ethernet tile (versus 1464 KiB in every Tensix tile).
 * The RISCV core is attached to Ethernet transmit and receive subsystems, rather than being attached to a Tensix coprocessor.
@@ -37,7 +37,7 @@ Instructions can only be fetched and executed from L1 or from a core-local instr
 
 ## Integer Unit
 
-Identical to that of [the baby RISCV cores in Tensix tiles](../../TensixTile/BabyRISCV/README.md#integer-unit).
+Identical to that of [the baby RISCV cores in Tensix tiles](../../../TensixTile/BabyRISCV/README.md#integer-unit).
 
 ## Load/Store Unit
 
@@ -57,7 +57,7 @@ Throughput of sustained stores to L1 is at most one store every five cycles. Oth
 
 ## Retire Unit
 
-Identical to that of [the baby RISCV cores in Tensix tiles](../../TensixTile/BabyRISCV/README.md#retire-unit).
+Identical to that of [the baby RISCV cores in Tensix tiles](../../../TensixTile/BabyRISCV/README.md#retire-unit).
 
 ## Memory map
 
@@ -85,7 +85,7 @@ A byte or halfword load or store (`lb`, `lbu`, `lh`, `lhu`, `sb`, `sh`) to any a
 
 ## Faults / exceptions
 
-Identical to that of [the baby RISCV cores in Tensix tiles](../../TensixTile/BabyRISCV/README.md#faults--exceptions).
+Identical to that of [the baby RISCV cores in Tensix tiles](../../../TensixTile/BabyRISCV/README.md#faults--exceptions).
 
 ## Local data RAM
 

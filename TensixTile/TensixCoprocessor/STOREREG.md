@@ -35,7 +35,7 @@ if (Addr < 0xFFB40000 || Addr >= 0xFFB80000) {
 *(uint32_t*)Addr = GPRs[CurrentThread][DataReg];
 ```
 
-See the [memory map](../../WormholeB0/TensixTile/BabyRISCV/README.md#memory-map) for details of what exists within the `0xFFB_____` range.
+See the [memory map](../BabyRISCV/README.md#memory-map) for details of what exists within the `0xFFB_____` range.
 
 ## Performance
 
