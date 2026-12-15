@@ -322,7 +322,7 @@ Each NIU has a handful of configuration registers in its memory map. Some of the
 |--:|--:|---|
 |0|1|NIU clock gating enable; if set to `true`, the NIU's clock stops while the NIU is idle, and restarts when it has work to do|
 |1|8|Reserved; software should preserve the values of these bits when modifying other bits (their reset value makes `NIU_CFG_0` read `0x0000_0004` after reset)|
-|9|3|Error signal enables, one per [NIU error counter](#niu-error-counters): bit 9 for `NUM_MEM_PARITY_ERR`, bit 10 for `NUM_HEADER_1B_ERR`, bit 11 for `NUM_HEADER_2B_ERR`. While a bit is set and its counter is non-zero, the NIU signals that kind of error to its tile; in a Tensix tile, the signal can raise [hardware IRQ 3](../TensixTile/PIC.md#hardware-irqs)|
+|9|3|Error signal enables, one per [NIU error counter](#niu-error-counters): bit 9 for `NUM_MEM_PARITY_ERR`, bit 10 for `NUM_HEADER_1B_ERR`, bit 11 for `NUM_HEADER_2B_ERR`. While a bit is set and its counter is non-zero, the NIU signals that kind of error to its tile; in a Tensix tile, the signal can raise [hardware IRQ 3](../../TensixTile/PIC.md#hardware-irqs)|
 |12|1|Tile clock disable; if set to `true`, then the tile attached to the NIU will be disabled (firmware will set this to `true` for fused-off tiles); see [tile clock disable](#tile-clock-disable)|
 |13|1|Double store disable; has no effect in Tensix tiles and Ethernet tiles, but if set to `true` in other types of tile, the tile will ignore the `NOC_PACKET_TAG_HEADER_STORE` flag|
 |14|1|Coordinate translation enable; if set to `true`, various other registers [define a coordinate translation scheme](Coordinates.md#coordinate-translation)|
@@ -376,7 +376,7 @@ Upon initial ASIC power-on, this register will contain the [X and Y coordinates]
 
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
 |--:|--:|---|---|
-|0|16|`NIU_TRANS_COUNT_RTZ_CFG_INT_ENABLE`|Bitmask of which [`NIU_TRANS_COUNT_RTZ_SOURCE`](#niu_trans_count_rtz_source) bits cause an IRQ (and hence, if enabled at the [PIC](../TensixTile/PIC.md), an interrupt). Bit `i` relates to bit `i` of `NIU_TRANS_COUNT_RTZ_SOURCE`, which relates to the `NIU_MST_REQS_OUTSTANDING_ID(i)` [counter](Counters.md).|
+|0|16|`NIU_TRANS_COUNT_RTZ_CFG_INT_ENABLE`|Bitmask of which [`NIU_TRANS_COUNT_RTZ_SOURCE`](#niu_trans_count_rtz_source) bits cause an IRQ (and hence, if enabled at the [PIC](../../TensixTile/PIC.md#blackhole), an interrupt). Bit `i` relates to bit `i` of `NIU_TRANS_COUNT_RTZ_SOURCE`, which relates to the `NIU_MST_REQS_OUTSTANDING_ID(i)` [counter](Counters.md).|
 |16|12|Reserved|
 |28|1|`NIU_TRANS_COUNT_RTZ_CFG_RC_DISABLE`|Controls the semantics of reading from [`NIU_TRANS_COUNT_RTZ_NUM`](#niu_trans_count_rtz_num).|
 |29|3|Reserved|
@@ -402,7 +402,7 @@ Writing to `NIU_TRANS_COUNT_RTZ_SOURCE` has no effect. Instead, hardware will se
 * Writing to [`NIU_TRANS_COUNT_RTZ_CLR`](#niu_trans_count_rtz_clr)
 * Reading from `NIU_TRANS_COUNT_RTZ_NUM` (when the `NIU_TRANS_COUNT_RTZ_CFG_RC_DISABLE` bit of [`NIU_TRANS_COUNT_RTZ_CFG`](#niu_trans_count_rtz_cfg) is clear)
 
-If `NIU_TRANS_COUNT_RTZ_SOURCE & NIU_TRANS_COUNT_RTZ_CFG_INT_ENABLE` is non-zero, the [PIC](../TensixTile/PIC.md)'s NoC NIU IRQ will be raised. See [NIU Interrupts](Interrupts.md) for a step-by-step walkthrough of setting this up.
+If `NIU_TRANS_COUNT_RTZ_SOURCE & NIU_TRANS_COUNT_RTZ_CFG_INT_ENABLE` is non-zero, the [PIC](../../TensixTile/PIC.md#blackhole)'s NoC NIU IRQ will be raised. See [NIU Interrupts](Interrupts.md) for a step-by-step walkthrough of setting this up.
 
 ### `NIU_TRANS_COUNT_RTZ_NUM`
 

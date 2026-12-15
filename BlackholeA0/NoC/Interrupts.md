@@ -7,11 +7,11 @@ To use NIU interrupts, some one-time setup is required:
 * Write `1u << i` to `NIU_BASE + 0x0060`, to ensure that `NIU_MST_REQS_OUTSTANDING_ID(i)` is zero.
 * Write `1u << i` to [`NIU_TRANS_COUNT_RTZ_CLR`](MemoryMap.md#niu_trans_count_rtz_clr), to ensure that bit `i` of [`NIU_TRANS_COUNT_RTZ_SOURCE`](MemoryMap.md#niu_trans_count_rtz_source) is clear.
 * Set bit `i` of [`NIU_TRANS_COUNT_RTZ_CFG`](MemoryMap.md#niu_trans_count_rtz_cfg) to `true`, leaving other bits unchanged. This ensures that an IRQ will be raised when bit `i` of [`NIU_TRANS_COUNT_RTZ_SOURCE`](MemoryMap.md#niu_trans_count_rtz_source) is set.
-* Write the address of an interrupt handler to [`HW_INT_PC[1]`](../TensixTile/PIC.md#memory-map) (for NoC #0) or [`HW_INT_PC[2]`](../TensixTile/PIC.md#memory-map) (for NoC #1). This could be:
+* Write the address of an interrupt handler to [`HW_INT_PC[1]`](../../TensixTile/PIC.md#memory-map-1) (for NoC #0) or [`HW_INT_PC[2]`](../../TensixTile/PIC.md#memory-map-1) (for NoC #1). This could be:
     * A [bulk interrupt handler](#bulk-interrupt-handler)
     * A [non-bulk interrupt handler](#non-bulk-interrupt-handler)
 * If using a non-bulk interrupt handler, set bit 28 of [`NIU_TRANS_COUNT_RTZ_CFG`](MemoryMap.md#niu_trans_count_rtz_cfg) to `true`, to ensure that reads from [`NIU_TRANS_COUNT_RTZ_NUM`](MemoryMap.md#niu_trans_count_rtz_num) clear the matching bit in [`NIU_TRANS_COUNT_RTZ_SOURCE`](MemoryMap.md#niu_trans_count_rtz_source).
-* Set bit 1 (for NoC #0) or bit 2 (for NoC #1) of [`BRISC_HW_INT_EN`](../TensixTile/PIC.md#memory-map) (for RISCV B) and/or [`NCRISC_HW_INT_EN`](../TensixTile/PIC.md#memory-map) (for RISCV NC), leaving other bits unchanged. This will cause the raised IRQ to interrupt RISCV B and/or RISCV NC.
+* Set bit 1 (for NoC #0) or bit 2 (for NoC #1) of [`BRISC_HW_INT_EN`](../../TensixTile/PIC.md#memory-map-1) (for RISCV B) and/or [`NCRISC_HW_INT_EN`](../../TensixTile/PIC.md#memory-map-1) (for RISCV NC), leaving other bits unchanged. This will cause the raised IRQ to interrupt RISCV B and/or RISCV NC.
 
 Then for every initiated NoC request:
 * Ensure that the `NOC_PACKET_TRANSACTION_ID` field within [`NOC_PACKET_TAG`](MemoryMap.md#noc_packet_tag) is set to `i` (and that no other unrelated requests have this field set to `i`).
@@ -36,7 +36,7 @@ The interrupt handler should:
 6. Restore any modified RISCV execution state.
 7. Execute an `mret` instruction.
 
-General details about [PIC interrupt handlers](../TensixTile/PIC.md#interrupt-handlers) may also be relevant.
+General details about [PIC interrupt handlers](../../TensixTile/PIC.md#interrupt-handlers) may also be relevant.
 
 ## Non-bulk interrupt handler
 
@@ -51,4 +51,4 @@ The interrupt handler should:
 
 If multiple bits within `NIU_TRANS_COUNT_RTZ_SOURCE & NIU_TRANS_COUNT_RTZ_CFG` were initially set, then one of those bits will be selected by the read of [`NIU_TRANS_COUNT_RTZ_NUM`](MemoryMap.md#niu_trans_count_rtz_num), and then after `mret` is executed, hardware will shortly invoke the interrupt handler again to handle the next set bit.
 
-General details about [PIC interrupt handlers](../TensixTile/PIC.md#interrupt-handlers) may also be relevant.
+General details about [PIC interrupt handlers](../../TensixTile/PIC.md#interrupt-handlers) may also be relevant.
