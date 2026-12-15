@@ -2,9 +2,11 @@
 
 **Summary:** Performs lanewise conversion of 32-bit sign-magnitude integers to FP32. The conversion is exact for inputs <code>|x| ≤ 2<sup>24</sup></code>. Inputs outside this range require rounding, which can either be stochastic or round to nearest with ties to even.
 
-**Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md), simple sub-unit
+**Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
-This document also describes Quasar. On Quasar, `Mod1` also selects conversions between sign-magnitude and two's complement integers, and from FP32 to sign-magnitude integers (rounding to nearest with ties to even or stochastically).
+On Blackhole, `Mod1` values 2 and 3 select two other operations, each on a page of its own: [two's complement integer absolute value](SFPCAST_IntAbs.md) and [conversion between two's complement and sign-magnitude integers](SFPCAST_IntInt.md).
+
+On Quasar, `Mod1` also selects conversions between sign-magnitude and two's complement integers, and from FP32 to sign-magnitude integers (rounding to nearest with ties to even or stochastically).
 
 ## Syntax
 
@@ -14,7 +16,7 @@ TT_SFPCAST(/* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SFPCAST.svg)
+![](../../Diagrams/Out/Bits32_SFPCAST.svg)
 
 ## Functional model
 
@@ -26,6 +28,15 @@ if (TTArchitecture == Quasar) {
   if (Mod1 & 8) { // Reserved instruction modifier
     NonContractualBehavior();
     Mod1 &= 7; // Current silicon behavior (not architecturally guaranteed)
+  }
+} else if (TTArchitecture == Blackhole) {
+  if (Mod1 > 3) { // Reserved instruction modifiers
+    NonContractualBehavior();
+    Mod1 &= 3; // Current silicon behavior (not architecturally guaranteed)
+  }
+  if (Mod1 > SFPCAST_MOD1_RND_STOCH) {
+    // Is some other flavor of SFPCAST; see SFPCAST_IntAbs and SFPCAST_IntInt.
+    return;
   }
 } else if (Mod1 > 1) { // Reserved instruction modifiers
   NonContractualBehavior();

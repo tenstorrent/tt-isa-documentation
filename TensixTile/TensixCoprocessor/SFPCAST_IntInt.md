@@ -2,7 +2,11 @@
 
 **Summary:** Performs lanewise conversion of 32-bit signed two's complement integers to 32-bit sign-magnitude integers, or conversion of 32-bit sign-magnitude integers to 32-bit signed two's complement integers. Both formats have one value not representable in the other (two's complement <code>-2<sup>31</sup></code> and sign-magnitude `-0`), and the conversion maps these values to each other. To avoid surprises, software is encouraged to avoid input values which are not representable in the output format.
 
-**Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md), simple sub-unit
+Wormhole does not have this mode of `SFPCAST`.
+
+This document describes Blackhole.
+
+**Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
 ## Syntax
 
@@ -12,13 +16,13 @@ TT_SFPCAST(/* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SFPCAST.svg)
+![](../../Diagrams/Out/Bits32_SFPCAST.svg)
 
 ## Data type conversions
 
 One of the following data type conversions is performed. Software does not need to explicitly indicate which of the two it desires, as their implementations are identical.
 
-|Input [`LReg` data type](../../../TensixTile/TensixCoprocessor/LReg.md#data-types)|→|Output [`LReg` data type](../../../TensixTile/TensixCoprocessor/LReg.md#data-types)|Notes|
+|Input [`LReg` data type](LReg.md#data-types)|→|Output [`LReg` data type](LReg.md#data-types)|Notes|
 |---|---|---|---|
 |Sign-magnitude integer|→|Two's complement integer|`-0` becomes <code>-2<sup>31</sup></code>|
 |Two's complement integer|→|Sign-magnitude integer|<code>-2<sup>31</sup></code> becomes `-0`|

@@ -45,7 +45,7 @@ The instruction table does not yet cover Quasar's instruction set.
 <tr><td><a href="SFPMUL24.md"><code>SFPMUL24</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>2 cycles</td><td><code>VD = (VA * VB) &amp; 0x7fffff</code> or<br/><code>VD = ((VA &amp; 0x7fffff) * (VB &amp; 0x7fffff)) &gt;&gt; 23</code></td></tr>
 <tr><td><a href="SFPIADD.md"><code>SFPIADD</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = VC ± VD</code> or <code>VD = VC ± Imm11</code> (‡)</td></tr>
 <tr><td><a href="SFPABS.md"><code>SFPABS</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
-<tr><td><a href="../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntAbs.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
+<tr><td><a href="SFPCAST_IntAbs.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VC &lt; 0</code> or <code>VC != 0</code> or <code>VC &gt;= 0</code> or <code>VC == 0</code></td></tr>
 <thead><tr><th colspan="4" align="left">Sign-magnitude integer arithmetic instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
@@ -70,9 +70,9 @@ The instruction table does not yet cover Quasar's instruction set.
 <tr><td><a href="SFPSHFT2.md"><code>SFPSHFT2</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = VB &lt;&lt; ( VC % 32)</code> or<br/><code>VD = VB &gt;&gt; (-VC % 32)</code></td></tr>
 <thead><tr><th colspan="4" align="left">Data type conversion instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
-<tr><td><a href="../../WormholeB0/TensixTile/TensixCoprocessor/SFPCAST.md"><code>SFPCAST</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = SignMag32ToFp32(VC)</code></td></tr>
-<tr><td><a href="../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntInt.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = SignMag32ToInt32(VC)</code>, or <code>VD = -2<sup>31</sup></code> when <code>VC</code> is -0</td></tr>
-<tr><td><a href="../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntInt.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Int32ToSignMag32(VC)</code>, or <code>VD = -0</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
+<tr><td><a href="SFPCAST.md"><code>SFPCAST</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = SignMag32ToFp32(VC)</code></td></tr>
+<tr><td><a href="SFPCAST_IntInt.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = SignMag32ToInt32(VC)</code>, or <code>VD = -2<sup>31</sup></code> when <code>VC</code> is -0</td></tr>
+<tr><td><a href="SFPCAST_IntInt.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Int32ToSignMag32(VC)</code>, or <code>VD = -0</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatFloat.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToBf16(VC) &lt;&lt 16</code> or<br/><code>VD = Fp32ToTf32(VC)</code></td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatInt.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToInt32(Min(Abs(VC), 255))</code> or<br/><code>VD = Fp32ToInt32(Min(Abs(VC), 65535))</code></td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatInt.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToSignMag32(Clamp(VC, ±127))</code> or<br/><code>VD = Fp32ToSignMag32(Clamp(VC, ±32767))</code></td></tr>
@@ -187,7 +187,7 @@ uint32_t LutCoefficients[32][2] = {0}; // Quasar only
 
 ## PRNG
 
-Some modes of the [`SFPMOV`](SFPMOV.md), [`SFPCAST`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPCAST.md) (on Blackhole, [`SFPCAST`](../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntFloat.md)), and [`SFPSTOCHRND`](SFPSTOCHRND.md) instructions make use of a hardware PRNG, the behavior of which is:
+Some modes of the [`SFPMOV`](SFPMOV.md), [`SFPCAST`](SFPCAST.md), and [`SFPSTOCHRND`](SFPSTOCHRND.md) instructions make use of a hardware PRNG, the behavior of which is:
 
 ```c
 uint32_t PRNGState[32];
