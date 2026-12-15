@@ -98,11 +98,11 @@ To use the same `EdgeMask` for all rows of `Dst`, regardless of the tile positio
 
 Edge masking is performed on datums coming from `Dst`, which can selectively replace datums with 0 or with -∞, based on their _position_ within the tile being packed. This can be useful when manipulating tiles smaller than 16x16 which have been padded up to 16x16, or for keeping only the row, column or datum of a tile that holds a reduction's result: everything else can be forced back to 0 or to -∞ as part of a pack operation.
 
-The mechanism is the same as [on Wormhole](#wormhole), except that Blackhole has a single packer: the 2-bit selectors are indexed by the `PACR` instruction's [configuration context](../../../BlackholeA0/TensixTile/TensixCoprocessor/PACR.md#configuration-contexts) (usually its `CfgContext`) rather than by packer index, the tile position advances once per `Dst` row read rather than once per 16-byte word of `Dst`, and the tile row at which each `PACR` starts depends on the packer's `Dst` offset.
+The mechanism is the same as [on Wormhole](#wormhole), except that Blackhole has a single packer: the 2-bit selectors are indexed by the `PACR` instruction's [configuration context](../PACR.md#configuration-contexts) (usually its `CfgContext`) rather than by packer index, the tile position advances once per `Dst` row read rather than once per 16-byte word of `Dst`, and the tile row at which each `PACR` starts depends on the packer's `Dst` offset.
 
 ### Functional model
 
-Every enabled `Dst` read interface of a `PACR` reads one row of 16 datums (see [`PACR`](../../../BlackholeA0/TensixTile/TensixCoprocessor/PACR.md)). For the `k`'th enabled read interface (counting only enabled interfaces, starting at zero), the row's edge mask is:
+Every enabled `Dst` read interface of a `PACR` reads one row of 16 datums (see [`PACR`](../PACR.md#blackhole)). For the `k`'th enabled read interface (counting only enabled interfaces, starting at zero), the row's edge mask is:
 
 ```c
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
@@ -198,7 +198,7 @@ struct TilePositionGenerator {
 };
 ```
 
-The `THCON_SEC0_REG1` fields shown are those of configuration context 0; context `Ctx` reads its own `pack_dis_y_pos_start_offset`, `In_data_format` and `Downsample_rate`, and the `pack_start_intf_pos` of its register section (see [`PACR`](../../../BlackholeA0/TensixTile/TensixCoprocessor/PACR.md#configuration-contexts)). `Ystride` is in bytes of the packer's input format, so `YStrideRows` is the Y stride in `Dst` rows for the usual formats. With a Y stride of one row and a `Dst` offset that is a multiple of four rows, `YStart` is `pack_start_intf_pos`, normally zero.
+The `THCON_SEC0_REG1` fields shown are those of configuration context 0; context `Ctx` reads its own `pack_dis_y_pos_start_offset`, `In_data_format` and `Downsample_rate`, and the `pack_start_intf_pos` of its register section (see [`PACR`](../PACR.md#configuration-contexts)). `Ystride` is in bytes of the packer's input format, so `YStrideRows` is the Y stride in `Dst` rows for the usual formats. With a Y stride of one row and a `Dst` offset that is a multiple of four rows, `YStart` is `pack_start_intf_pos`, normally zero.
 
 `Y` returns to zero only when advancing it lands exactly on `pack_reads_per_xy_plane`: if `NumEnabled` does not divide `pack_reads_per_xy_plane`, `Y` steps over it and `Z` never advances. Without a `Downsample_rate`, `ReadsPerStep` is 1, or 2 for an `In_data_format` of FP32, TF32 or INT32, so the position advances once per `PACR`, after all of its reads (with an `In_data_format` of FP32, TF32 or INT32, both halves of every row read through the same position). A nonzero `Downsample_rate` changes how often and by how much it advances, and the edge masks themselves (see [downsampling](Downsampling.md#blackhole)). This model assumes `pack_yz_transposed` is false.
 
