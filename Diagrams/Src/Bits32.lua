@@ -506,6 +506,20 @@ local diagrams = {
       extra_w = 75,
     }
   end,
+  UNPACR_TILIZE = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "SetDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 2, "UnpackSel", y = 2, edge = "left"},
+      {9, 2, "SrcFaceInc", y = 3, edge = "left"},
+      {11, 2, "DstFaceInc", y = 4, edge = "left"},
+      {13, 2, "CntrResetMask", y = 5, edge = "left"},
+      {15, 9, "Reserved"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
   UNPACR_ROW = function()
     return Bits32{
       {0, 1, "0"},
