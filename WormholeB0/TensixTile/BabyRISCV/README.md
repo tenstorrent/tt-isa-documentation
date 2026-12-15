@@ -8,7 +8,7 @@ Each Tensix tile contains five RISCV cores. Collectively, these are called "baby
 |**Tensix coprocessor access**|OK|Great|Great|Great|[Only via debug bus](../../../TensixTile/BabyRISCV/PushTensixInstruction.md#debug-registers)|
 |**Local data memory**|4 KiB RAM|2 KiB RAM|2 KiB RAM|2 KiB RAM|4 KiB RAM|
 |**Local instruction memory**|2 KiB cache|2 KiB cache|½ KiB cache|2 KiB cache|½ KiB cache + 16 KiB RAM|
-|**[GDB/Debug interface](DebugInterface.md)**|Yes|Yes|Yes|Yes|No|
+|**[GDB/Debug interface](../../../TensixTile/BabyRISCV/DebugInterface.md)**|Yes|Yes|Yes|Yes|No|
 
 If using TT-Metalium, data movement kernels run on RISCV B and RISCV NC, whereas compute kernels run on RISCV T0 (`UNPACK` part of kernel) and T1 (`MATH` part of kernel) and T2 (`PACK` part of kernel).
 
@@ -16,7 +16,7 @@ If using TT-Metalium, data movement kernels run on RISCV B and RISCV NC, whereas
 
 The full RV32IM instruction set is implemented, with two caveats:
 * The `fence` instruction is executed as if it were `nop`, and hence cannot be used to enforce memory ordering.
-* The `ebreak` and `ecall` instructions [trigger a debug pause, in the same fashion as a hardware breakpoint](DebugInterface.md#ebreak-and-ecall-instructions).
+* The `ebreak` and `ecall` instructions [trigger a debug pause, in the same fashion as a hardware breakpoint](../../../TensixTile/BabyRISCV/DebugInterface.md#ebreak-and-ecall-instructions).
 
 Consult the RISCV specifications of "RV32I Base Integer Instruction Set" and "M Standard Extension for Integer Multiplication and Division" for full details of RV32IM, including instruction semantics and instruction encodings.
 
@@ -114,7 +114,7 @@ A byte or halfword load or store (`lb`, `lbu`, `lh`, `lhu`, `sb`, `sh`) to any a
 The baby RISCV cores cannot fault. Scenarios which might be expected to cause a fault are instead handled in some way:
 * Unaligned memory accesses are silently rounded down to the nearest aligned address. This is a `NonContractualBehavior`. The exception is the NoC 0 and NoC 1 registers that match the byte address in full (see above): an unaligned load from one of them returns zero, and an unaligned store to one of them changes nothing.
 * A load or store to an address that the [memory map](#memory-map) leaves unmapped for the core is never accepted, so the core stalls forever; this is `UndefinedBehavior`. The exception is the local-register ranges `0xFFB1_0000` to `0xFFB7_FFFF` and `0xFFB9_0000` to `0xFFBB_FFFF`: there, a load from an address no register occupies returns `0` and a store to one is discarded, which is `NonContractualBehavior`.
-* RISCV `ecall` / `ebreak` instructions will pause the core, [as if a pause was requested via the GDB/Debug interface](DebugInterface.md#ebreak-and-ecall-instructions).
+* RISCV `ecall` / `ebreak` instructions will pause the core, [as if a pause was requested via the GDB/Debug interface](../../../TensixTile/BabyRISCV/DebugInterface.md#ebreak-and-ecall-instructions).
 * Invalid/unsupported RISCV instructions result in `UndefinedBehavior`.
 
 ## Local data RAM

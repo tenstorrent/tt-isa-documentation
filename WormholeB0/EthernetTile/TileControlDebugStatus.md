@@ -3,7 +3,7 @@
 An assortment of interesting registers exist in the address space starting at address `RISCV_DEBUG_REGS_START_ADDR` (`0xFFB12000`), and some more start at address `ETH_CTRL_REGS_START` (`0xFFB94000`). These are accessible to RISCV E and to external clients via the NoC and via Ethernet. Amongst other things, this region of the address space includes:
 * [Soft reset](SoftReset.md) (`RISCV_DEBUG_REG_SOFT_RESET_0`)
 * [Cycle counters](CycleCounters.md) (`RISCV_DEBUG_REG_WALL_CLOCK_L`, `RISCV_DEBUG_REG_WALL_CLOCK_H`, `RISCV_DEBUG_REG_WDT`).
-* [The RISCV GDB/Debug Interface](../TensixTile/BabyRISCV/DebugInterface.md#debug-register-access) (`RISCV_DEBUG_REG_RISC_DBG_CNTL_0`, `RISCV_DEBUG_REG_RISC_DBG_CNTL_1`, `RISCV_DEBUG_REG_RISC_DBG_STATUS_0`, `RISCV_DEBUG_REG_RISC_DBG_STATUS_1`)
+* [The RISCV GDB/Debug Interface](../../TensixTile/BabyRISCV/DebugInterface.md#debug-register-access) (`RISCV_DEBUG_REG_RISC_DBG_CNTL_0`, `RISCV_DEBUG_REG_RISC_DBG_CNTL_1`, `RISCV_DEBUG_REG_RISC_DBG_STATUS_0`, `RISCV_DEBUG_REG_RISC_DBG_STATUS_1`)
 * [The debug daisychain](../TensixTile/DebugDaisychain.md) (`RISCV_DEBUG_REG_DBG_BUS_CNTL_REG`, `RISCV_DEBUG_REG_DBG_RD_DATA`, `RISCV_DEBUG_REG_DBG_L1_MEM_REG2` et al.)
 
 ## Spare registers available for general use
