@@ -7,7 +7,7 @@
 * Negate a vector of sign-magnitude integers or a vector of FP32.
 * Obtain a vector of random bits from the PRNG.
 
-**See also:** [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) for moving from `Dst` to `LReg`, [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) for moving from `LReg` to `Dst`, [`SFPCONFIG`](SFPCONFIG.md) for moving from `LReg[0]` to configuration.
+**See also:** [`SFPLOAD`](SFPLOAD.md) for moving from `Dst` to `LReg`, [`SFPSTORE`](SFPSTORE.md) for moving from `LReg` to `Dst`, [`SFPCONFIG`](SFPCONFIG.md) for moving from `LReg[0]` to configuration.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 

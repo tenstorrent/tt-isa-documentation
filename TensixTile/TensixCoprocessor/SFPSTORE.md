@@ -1,6 +1,6 @@
 # `SFPSTORE` (Move from `LReg` to `Dst`)
 
-**Summary:** Move (up to) 32 datums from an `LReg` to the even or odd columns of four consecutive rows of [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md). To bridge the gap between [`LReg` data types](../../../TensixTile/TensixCoprocessor/LReg.md#data-types) and [`Dst` data types](../../../TensixTile/TensixCoprocessor/Dst.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a preceding [`SFPSTOCHRND`](../../../TensixTile/TensixCoprocessor/SFPSTOCHRND.md) or [`SFPCAST`](SFPCAST.md) instruction to achieve a richer set of conversions.
+**Summary:** Move (up to) 32 datums from an `LReg` to the even or odd columns of four consecutive rows of [`Dst`](Dst.md). To bridge the gap between [`LReg` data types](LReg.md#data-types) and [`Dst` data types](Dst.md#data-types), some data type conversions are supported as part of the instruction, though software might still want a preceding [`SFPSTOCHRND`](SFPSTOCHRND.md) or [`SFPCAST`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPCAST.md) instruction to achieve a richer set of conversions.
 
 > [!TIP]
 > Compared to Wormhole, some modes of `SFPSTORE` have changes in Blackhole:
@@ -10,7 +10,9 @@
 >
 > There is also a minor change to the encoding of `AddrMod`, though this is invisible to the programmer if using the `TT_SFPSTORE` macro (or one of its siblings).
 
-**Backend execution unit:** [Vector Unit (SFPU)](../../../TensixTile/TensixCoprocessor/VectorUnit.md)
+This document describes Wormhole and Blackhole.
+
+**Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
 
 ## Syntax
 
@@ -20,17 +22,17 @@ TT_SFPSTORE(/* u4 */ VD, /* u4 */ Mod0, /* u2 */ AddrMod, /* u10 */ Imm10)
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_SFPSTORE.svg)
+![](../../Diagrams/Out/Bits32_SFPSTORE.svg)
 
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
-![](../../../Diagrams/Out/Bits32_SFPSTORE_BH.svg)
+![](../../Diagrams/Out/Bits32_SFPSTORE_BH.svg)
 
 ## Data type conversions
 
 One of the following data type conversions is specified using the `Mod0` field:
 
-|`SFPSTORE` Mode|Expected [`LReg` data type](../../../TensixTile/TensixCoprocessor/LReg.md#data-types)|→|Resultant [`Dst` data type](../../../TensixTile/TensixCoprocessor/Dst.md#data-types)|
+|`SFPSTORE` Mode|Expected [`LReg` data type](LReg.md#data-types)|→|Resultant [`Dst` data type](Dst.md#data-types)|
 |---|---|---|---|
 |`MOD0_FMT_FP16`|FP32 (not containing NaN)|→|FP16 (†)|
 |`MOD0_FMT_BF16`|FP32 (on Wormhole, not containing NaN)|→|BF16 (†)|
@@ -49,7 +51,7 @@ One of the following data type conversions is specified using the `Mod0` field:
 |`MOD0_FMT_LO16`|Unsigned integer (rotated left by 16 bits)|→|Opaque 32 bits|
 |`MOD0_FMT_HI16`|Unsigned integer|→|Opaque 32 bits|
 
-(*) This mode is deprecated. It is included in the table because it was useful in Wormhole, but Blackhole no longer performs conversions from two's complement integers to sign-magnitude as part of `SFPSTORE`. Software is encouraged to use [`SFPCAST`](../../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntInt.md) instead.
+(*) This mode is deprecated. It is included in the table because it was useful in Wormhole, but Blackhole no longer performs conversions from two's complement integers to sign-magnitude as part of `SFPSTORE`. Software is encouraged to use [`SFPCAST`](../../BlackholeA0/TensixTile/TensixCoprocessor/SFPCAST_IntInt.md) instead.
 
 (†) As part of the conversion to FP32 / FP16 / BF16, denormals will be flushed to zero. Additionally, when converting to FP16 / BF16, mantissa will be truncated towards zero. If converting to FP16, magnitudes below 2<sup>-14</sup> are flushed to zero too, and magnitudes of 2<sup>17</sup> or more, infinities and NaNs all saturate to exponent 31 with an all-ones mantissa (see `ToFP16` below), which `Dst` treats as a large finite value rather than as an infinity or NaN, so software is advised to avoid NaN inputs for this conversion. If converting to BF16, the mantissa truncation can turn _some_ NaN values into infinity; on Wormhole, software is again advised to avoid NaN inputs for this conversion, while on Blackhole canonical NaNs produced by arithmetic instructions do not suffer any truncation.
 
@@ -61,7 +63,7 @@ The `MOD0_FMT_SRCB` mode resolves to one of `MOD0_FMT_FP16` or `MOD0_FMT_BF16` o
 
 Assuming all 32 lanes active:
 
-![](../../../Diagrams/Out/CrossLane_SFPSTORE.svg)
+![](../../Diagrams/Out/CrossLane_SFPSTORE.svg)
 
 Note that this pattern is the exact inverse of [`SFPLOAD`](SFPLOAD.md).
 
@@ -153,9 +155,9 @@ for (unsigned i = 0; i < 4; ++i) {
 ApplyPartialAddrMod(AddrMod);
 ```
 
-The rows are marked as defined even when no lane is enabled, and when the instruction is written to `InstructionTemplate` (`VD ≥ 12`) instead of writing `Dst`. The cells it doesn't write keep their previous contents, so a row that [`ZEROACC`](../../../TensixTile/TensixCoprocessor/ZEROACC.md) marked undefined then reads as whatever it held before the `ZEROACC`, not as zero. Software storing under lane flags to rows that may be undefined should store to every column of the group's rows, or write them first.
+The rows are marked as defined even when no lane is enabled, and when the instruction is written to `InstructionTemplate` (`VD ≥ 12`) instead of writing `Dst`. The cells it doesn't write keep their previous contents, so a row that [`ZEROACC`](ZEROACC.md) marked undefined then reads as whatever it held before the `ZEROACC`, not as zero. Software storing under lane flags to rows that may be undefined should store to every column of the group's rows, or write them first.
 
-See [RWCs](../../../TensixTile/TensixCoprocessor/RWCs.md) for the definition of `ApplyPartialAddrMod`.
+See [RWCs](RWCs.md) for the definition of `ApplyPartialAddrMod`.
 
 Supporting definitions:
 ```c
@@ -236,6 +238,6 @@ uint16_t SignMag11ToFP16(uint32_t x) {
 
 ## Instruction scheduling
 
-On Wormhole, if an `SFPSTORE` writes to `Dst` in the same cycle as a Matrix Unit (FPU) instruction writes to the same half of `Dst`, the behaviour is `UndefinedBehavior`. The halves are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data. In practice, the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](../../../TensixTile/TensixCoprocessor/MVMUL.md), [`DOTPV`](../../../TensixTile/TensixCoprocessor/DOTPV.md), [`ELWADD`](../../../TensixTile/TensixCoprocessor/ELWADD.md), [`ELWSUB`](../../../TensixTile/TensixCoprocessor/ELWSUB.md), [`ELWMUL`](../../../TensixTile/TensixCoprocessor/ELWMUL.md), [`GAPOOL`](../../../TensixTile/TensixCoprocessor/GAPOOL.md) or [`GMPOOL`](../../../TensixTile/TensixCoprocessor/GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) (with block bit B8 and condition code C7) prior to `SFPSTORE`. Condition code C7 only considers the current thread's instructions, so if another thread is using the Matrix Unit (FPU), including for `MOVA2D` or `MOVB2D`, software needs to ensure some other way that the two do not write to the same half of `Dst` at the same time, for example by having them work on different halves. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).
+On Wormhole, if an `SFPSTORE` writes to `Dst` in the same cycle as a Matrix Unit (FPU) instruction writes to the same half of `Dst`, the behaviour is `UndefinedBehavior`. The halves are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data. In practice, the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7) prior to `SFPSTORE`. Condition code C7 only considers the current thread's instructions, so if another thread is using the Matrix Unit (FPU), including for `MOVA2D` or `MOVB2D`, software needs to ensure some other way that the two do not write to the same half of `Dst` at the same time, for example by having them work on different halves. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md).
 
-Nothing makes an `SFPSTORE` wait for an earlier [`UNPACR`](../../../TensixTile/TensixCoprocessor/UNPACR.md) to `Dst` either, from the same thread or another, and the unpack writes its rows one at a time for as long as its L1 reads take. So the unpack can write a row after an `SFPSTORE` issued later has written it: the cells such an `SFPSTORE` writes in rows the unpack writes are `UnpredictableValue`. On Wormhole an unpack's write also meets an `SFPSTORE` into its half as a Matrix Unit (FPU) instruction's does: if the two write that half in the same cycle, the unpack's write is lost, whichever rows of that half the two target, so after an `SFPSTORE` into a half while the unpack is still writing it, every cell of the rows the unpack writes in that half is `UnpredictableValue`. For example, on Wormhole an `UNPACR` of 1024 FP32 datums to 32-bit `Dst`, then an `SFPSTORE` into its last four rows with up to four `NOP`s between them (up to 16 when both are issued from the replay buffer), leaves the unpack's datums there rather than the `SFPSTORE`'s, and an `SFPSTORE` into other rows of that half can leave one of the unpack's rows holding its old contents. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md). Wait for the unpacker first with [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) condition C1 and block bit B8, or, if the rows are handed to another thread, with block bit B1 before the `SEMPOST`.
+Nothing makes an `SFPSTORE` wait for an earlier [`UNPACR`](UNPACR.md) to `Dst` either, from the same thread or another, and the unpack writes its rows one at a time for as long as its L1 reads take. So the unpack can write a row after an `SFPSTORE` issued later has written it: the cells such an `SFPSTORE` writes in rows the unpack writes are `UnpredictableValue`. On Wormhole an unpack's write also meets an `SFPSTORE` into its half as a Matrix Unit (FPU) instruction's does: if the two write that half in the same cycle, the unpack's write is lost, whichever rows of that half the two target, so after an `SFPSTORE` into a half while the unpack is still writing it, every cell of the rows the unpack writes in that half is `UnpredictableValue`. For example, on Wormhole an `UNPACR` of 1024 FP32 datums to 32-bit `Dst`, then an `SFPSTORE` into its last four rows with up to four `NOP`s between them (up to 16 when both are issued from the replay buffer), leaves the unpack's datums there rather than the `SFPSTORE`'s, and an `SFPSTORE` into other rows of that half can leave one of the unpack's rows holding its old contents. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md). Wait for the unpacker first with [`STALLWAIT`](STALLWAIT.md) condition C1 and block bit B8, or, if the rows are handed to another thread, with block bit B1 before the `SEMPOST`.

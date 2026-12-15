@@ -2,7 +2,7 @@
 
 **Summary:** Operating lanewise, starts with a 32-bit sign-magnitude integer, shifts the magnitude right by some number of bits (the discarded bits are used for rounding, which can be stochastic or round to nearest with ties away from zero, or on Blackhole and Quasar round to zero †), then either clamps to the range -127 through +127 or takes the absolute value and then clamps to the range 0 through 255. The result remains a 32-bit sign-magnitude integer, though if the absolute value was taken, the result can be interpreted as any kind of integer.
 
-This flavour of `SFPSTOCHRND` is intended to be used prior to an [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) instruction with `MOD0_FMT_INT8`.
+This flavour of `SFPSTOCHRND` is intended to be used prior to an [`SFPSTORE`](SFPSTORE.md) instruction with `MOD0_FMT_INT8`.
 
 (†) Due to a hardware bug, stochastic rounding has a slight bias towards increasing the magnitude rather than being 50:50, and can even sometimes increase the magnitude of values which do not require rounding. On Blackhole, the same bug also means that round to zero does not always round to zero. The functional model faithfully describes the buggy behavior; the corrected logic would have `> PRNGBits` instead of `>= PRNGBits`.
 

@@ -332,7 +332,7 @@ uint19_t ShuffleTF32(uint19_t x) {
 
 ## Instruction scheduling
 
-On Quasar, a `MOVD2B` right after an [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) of a `Dst` datum it reads, or while a store that an [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) scheduled has yet to write that datum (or wrote it within the two cycles before), can read the datum's old or new contents: the SrcB datum it makes is an `UnpredictableValue()`.
+On Quasar, a `MOVD2B` right after an [`SFPSTORE`](SFPSTORE.md) of a `Dst` datum it reads, or while a store that an [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) scheduled has yet to write that datum (or wrote it within the two cycles before), can read the datum's old or new contents: the SrcB datum it makes is an `UnpredictableValue()`.
 
 The rest of this section describes Wormhole and Blackhole.
 

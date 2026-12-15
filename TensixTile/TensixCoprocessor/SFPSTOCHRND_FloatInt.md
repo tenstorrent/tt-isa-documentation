@@ -6,7 +6,7 @@
 * Take absolute value, then clamp to 0 through 255.
 * Take absolute value, then clamp to 0 through 65535.
 
-The result is a 32-bit sign-magnitude integer, though if the absolute value was taken, the result can be interpreted as any kind of integer. This flavour of `SFPSTOCHRND` is intended to be used prior to certain modes of an [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) instruction:
+The result is a 32-bit sign-magnitude integer, though if the absolute value was taken, the result can be interpreted as any kind of integer. This flavour of `SFPSTOCHRND` is intended to be used prior to certain modes of an [`SFPSTORE`](SFPSTORE.md) instruction:
 
 |`SFPSTOCHRND` Mode|Resultant range|Matching `SFPSTORE` Mode|
 |---|---|---|

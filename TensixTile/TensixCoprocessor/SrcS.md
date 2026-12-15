@@ -23,7 +23,7 @@ struct {
 
 Each bank is 24 rows of 16 datums of 16 bits, in [`Dst`](Dst.md)'s 16-bit layouts. A bank can also be viewed as 12 rows of 32-bit datums, in `Dst`'s 32-bit layouts: the high 16 bits of 32-bit row `r` are 16-bit row `8 * (r / 4) + r % 4`, and its low 16 bits are the 16-bit row four rows on. `FormatRecord` is an 8-bit [format code](BufferDescriptors.md#format-codes): an unpack to `SrcS` with `SetDatValid` records its register format in the bank it hands over (an `UNPACR_NOP` or `SETDVALID` hand-over records none).
 
-Each client accesses the bank its `Bank` names: Unpacker 2's writes, the Vector Unit's reads ([`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) with bit 10 of `Imm11` set) and its writes ([`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) likewise), and Packer 1's reads. An access of a 16-bit row 24 or above, or a 32-bit row 12 or above, is `UndefinedBehavior`.
+Each client accesses the bank its `Bank` names: Unpacker 2's writes, the Vector Unit's reads ([`SFPLOAD`](SFPLOAD.md) with bit 10 of `Imm11` set) and its writes ([`SFPSTORE`](SFPSTORE.md) likewise), and Packer 1's reads. An access of a 16-bit row 24 or above, or a 32-bit row 12 or above, is `UndefinedBehavior`.
 
 ## Hand-off
 

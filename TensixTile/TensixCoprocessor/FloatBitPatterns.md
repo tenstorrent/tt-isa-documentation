@@ -75,10 +75,10 @@ There is no IEEE 754 specification for this type, but one can be reasonably infe
 <tr><td>0</td><td>31</td><td>1 - 1022</td><td>+NaN</td><td colspan="2">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
 <tr><td>0</td><td>31</td><td>0</td><td>+Infinity</td><td colspan="2">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
 <tr><td>0</td><td>1 - 30</td><td>Any</td><td colspan="3">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
-<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>10</sup>) * 2<sup>-14</sup></td><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: (1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup><br/><a href="../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md"><code>SFPLOAD</code></a>: (0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup> (*)</td><td>+0 (†)</td></tr>
-<tr><td>0</td><td>0</td><td>0</td><td>+0</td><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: (1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup><br/><a href="../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md"><code>SFPLOAD</code></a> and <a href="../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md"><code>SFPSTORE</code></a>: +0</td><td>+0</td></tr>
-<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td><a href="../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md"><code>SFPLOAD</code></a> and <a href="../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md"><code>SFPSTORE</code></a>: -0<br/><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: -(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-0 (†)</td></tr>
-<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>10</sup>) * 2<sup>-14</sup></td><td><a href="../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md"><code>SFPLOAD</code></a>: -(0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup> (*)<br/><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: -(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-0 (†)</td></tr>
+<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>10</sup>) * 2<sup>-14</sup></td><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: (1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup><br/><a href="SFPLOAD.md"><code>SFPLOAD</code></a>: (0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup> (*)</td><td>+0 (†)</td></tr>
+<tr><td>0</td><td>0</td><td>0</td><td>+0</td><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: (1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup><br/><a href="SFPLOAD.md"><code>SFPLOAD</code></a> and <a href="SFPSTORE.md"><code>SFPSTORE</code></a>: +0</td><td>+0</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a> and <a href="SFPSTORE.md"><code>SFPSTORE</code></a>: -0<br/><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: -(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-0 (†)</td></tr>
+<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>10</sup>) * 2<sup>-14</sup></td><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a>: -(0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup> (*)<br/><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: -(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-0 (†)</td></tr>
 <tr><td>1</td><td>1 - 30</td><td>Any</td><td colspan="3">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
 <tr><td>1</td><td>31</td><td>0</td><td>-Infinity</td><td colspan="2">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
 <tr><td>1</td><td>31</td><td>1 - 1022</td><td>-NaN</td><td colspan="2">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
@@ -86,7 +86,7 @@ There is no IEEE 754 specification for this type, but one can be reasonably infe
 
 (†) Arithmetic instructions will never produce this bit pattern as an output, but if this bit pattern is presented as an input, it'll be interpreted as shown.
 
-(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as the Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent (as will [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md)), and [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) can optionally be configured to interpret this bit pattern as ±Infinity.
+(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as the Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent (as will [`SFPSTORE`](SFPSTORE.md)), and [`SFPLOAD`](SFPLOAD.md) can optionally be configured to interpret this bit pattern as ±Infinity.
 
 (*) This will become an FP32 denormal, which subsequent arithmetic instructions within the Vector Unit (SFPU) will interpret as zero.
 
@@ -126,7 +126,7 @@ The unpackers convert BFP8 / BFP4 / BFP2 to BF16 with `BFP8ToBF16`, and BFP8a / 
 
 On Quasar, the IEEE 754 columns of the FP32, TF32, BF16 and FP16 tables above hold as they are; the unit columns differ:
 * The Matrix Unit (FPU) treats the all-ones exponent (255, or 31 for FP16) as IEEE 754 does: a zero mantissa is ±Infinity and any other is NaN. Infinity times zero and Infinity minus Infinity give NaN, and every NaN it emits is the one pattern with a clear sign bit and all exponent and mantissa bits set (`0x7fffffff` in FP32 layout). As on Wormhole and Blackhole, an operand with a zero exponent is zero. A result below the normal range is a zero of its sign, and one too large to represent is ±Infinity. The exact rules, including how a NaN is recognized in each fidelity phase, are in [Matrix Unit arithmetic](MatrixUnitArithmetic.md#quasar).
-* The Vector Unit (SFPU) interprets FP32 bit patterns as on Blackhole (see [`SFPMAD`](SFPMAD.md)). How [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) reads FP16 on Quasar is on its page.
+* The Vector Unit (SFPU) interprets FP32 bit patterns as on Blackhole (see [`SFPMAD`](SFPMAD.md)). How [`SFPLOAD`](SFPLOAD.md) reads FP16 on Quasar is on its page.
 
 Quasar's L1 formats add two FP8 formats and the OCP microscaling (MX) formats, which the unpackers convert to the register formats and the packers produce.
 

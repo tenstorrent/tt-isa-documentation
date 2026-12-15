@@ -1,6 +1,6 @@
 # `SFPLOADMACRO` (Move from `Dst` to `LReg` and then schedule up to four additional vector instructions)
 
-**Summary:** This instruction starts by executing as per [`SFPLOAD`](SFPLOAD.md) to move (up to) 32 datums from [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md) to an `LReg`. It then schedules up to four additional Vector Unit (SFPU) instructions for execution in future cycles, with this consisting of at most one instruction from each of the following four columns:
+**Summary:** This instruction starts by executing as per [`SFPLOAD`](../../../TensixTile/TensixCoprocessor/SFPLOAD.md) to move (up to) 32 datums from [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md) to an `LReg`. It then schedules up to four additional Vector Unit (SFPU) instructions for execution in future cycles, with this consisting of at most one instruction from each of the following four columns:
 
 |Simple (at most one †)|MAD (at most one)|Round (at most one †)|Store (at most one)|
 |---|---|---|---|
@@ -39,11 +39,11 @@ Assuming all 32 lanes active:
 
 ![](../../../Diagrams/Out/CrossLane_SFPLOAD.svg)
 
-Note that this pattern is the exact inverse of [`SFPSTORE`](SFPSTORE.md).
+Note that this pattern is the exact inverse of [`SFPSTORE`](../../../TensixTile/TensixCoprocessor/SFPSTORE.md).
 
 ## Functional model
 
-The `SFPLOAD` part of `SFPLOADMACRO` executes as per the [`SFPLOAD` functional model](SFPLOAD.md#functional-model), using this pair of definitions:
+The `SFPLOAD` part of `SFPLOADMACRO` executes as per the [`SFPLOAD` functional model](../../../TensixTile/TensixCoprocessor/SFPLOAD.md#functional-model), using this pair of definitions:
 
 ```c
 uint10_t Imm10 = (Imm9 << 1) | VDHi;
@@ -164,7 +164,7 @@ If scheduling Vector Unit (SFPU) instructions for future execution, software sho
 
 If the MAD sub-unit's byte of a `Sequence` has bit 6 set (so `Insn.VD = 16`) but schedules `SFPNOP` (or an instruction which the MAD sub-unit cannot execute, which becomes `SFPNOP`), and that `SFPNOP` reaches the MAD sub-unit on the cycle immediately after the MAD sub-unit started an instruction other than `SFPNOP` (issued or scheduled via `SFPLOADMACRO`), then every subsequent [`SFPSWAP`](../../../TensixTile/TensixCoprocessor/SFPSWAP.md) (issued or scheduled) writes the value meant for its `VD` to `LReg[16]` instead, leaving `LReg[VD]` unchanged, until the MAD sub-unit next starts an instruction other than `SFPNOP`. This is a hardware bug; software should not set bit 6 of a MAD sub-unit byte which schedules `SFPNOP`.
 
-On Wormhole, a scheduled `SFPSTORE` whose delay counts cycles writes `Dst` 3 + `Delay` cycles after its `SFPLOADMACRO`, and nothing holds a Matrix Unit (FPU) instruction back while the store waits, whichever kind of delay it has: as with a regular [`SFPSTORE`](SFPSTORE.md#instruction-scheduling), if a Matrix Unit (FPU) instruction writes the same half of `Dst` in the cycle the store writes, the behaviour is `UndefinedBehavior`; in practice the Matrix Unit's write is lost. For example, an `SFPLOADMACRO` whose store has a delay of 4 cycles, then an `SFPLOADI`, then an `ELWADD` into other rows of the same half loses the `ELWADD`'s write, as does a delay of 7 cycles with three `NOP`s before the `ELWADD`. [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) with block bit B6 and condition C14 before the Matrix Unit (FPU) instruction waits until the schedule has drained, which avoids this.
+On Wormhole, a scheduled `SFPSTORE` whose delay counts cycles writes `Dst` 3 + `Delay` cycles after its `SFPLOADMACRO`, and nothing holds a Matrix Unit (FPU) instruction back while the store waits, whichever kind of delay it has: as with a regular [`SFPSTORE`](../../../TensixTile/TensixCoprocessor/SFPSTORE.md#instruction-scheduling), if a Matrix Unit (FPU) instruction writes the same half of `Dst` in the cycle the store writes, the behaviour is `UndefinedBehavior`; in practice the Matrix Unit's write is lost. For example, an `SFPLOADMACRO` whose store has a delay of 4 cycles, then an `SFPLOADI`, then an `ELWADD` into other rows of the same half loses the `ELWADD`'s write, as does a delay of 7 cycles with three `NOP`s before the `ELWADD`. [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md) with block bit B6 and condition C14 before the Matrix Unit (FPU) instruction waits until the schedule has drained, which avoids this.
 
 On Blackhole, a scheduled `SFPSTORE` is protected from the other clients of `Dst` for only seven cycles after the `SFPLOADMACRO`, so a store with a delay of 5 or more cycles, or one whose delay counts instructions, can meet a Matrix Unit (FPU) instruction or an unpack in the same half of `Dst`; see [`Dst`](../../../TensixTile/TensixCoprocessor/Dst.md#blackhole) for what then happens and how far apart to keep them.
 
@@ -176,4 +176,4 @@ If `SFPCONFIG` is used to change `LoadMacroConfig.InstructionTemplate[i]` and th
 
 On Wormhole, if an [`SFPSWAP`](../../../TensixTile/TensixCoprocessor/SFPSWAP.md) is written to `InstructionTemplate[VD - 12]` by way of `VD ≥ 12`, the very next Vector Unit (SFPU) instruction is executed twice (e.g. `SFPIADD` adds its immediate twice, `SFPPUSHC` pushes twice, `SFPPOPC` pops twice, and `SFPLOADMACRO` acts as two `SFPLOADMACRO` instructions back to back), and either execution can meet an instruction scheduled by an earlier `SFPLOADMACRO`, as described above. Software should insert an [`SFPNOP`](../../../TensixTile/TensixCoprocessor/SFPNOP.md) instruction immediately after such an `SFPSWAP`. Other instructions written to `InstructionTemplate` this way don't do this, and on Blackhole an `SFPSWAP` doesn't either: the next instruction executes once.
 
-For the purpose of writing to `InstructionTemplate[VD - 12]` via `VD ≥ 12`, the `VD` field of [`SFPLOAD`](SFPLOAD.md), [`SFPLOADI`](../../../TensixTile/TensixCoprocessor/SFPLOADI.md), [`SFPSTORE`](SFPSTORE.md) and [`SFPLUT`](../../../TensixTile/TensixCoprocessor/SFPLUT.md) is in bits 23:20 of the instruction, and that of every other instruction is in bits 7:4. `SFPCONFIG` and `SFPLOADMACRO` are never written to `InstructionTemplate` this way.
+For the purpose of writing to `InstructionTemplate[VD - 12]` via `VD ≥ 12`, the `VD` field of [`SFPLOAD`](../../../TensixTile/TensixCoprocessor/SFPLOAD.md), [`SFPLOADI`](../../../TensixTile/TensixCoprocessor/SFPLOADI.md), [`SFPSTORE`](../../../TensixTile/TensixCoprocessor/SFPSTORE.md) and [`SFPLUT`](../../../TensixTile/TensixCoprocessor/SFPLUT.md) is in bits 23:20 of the instruction, and that of every other instruction is in bits 7:4. `SFPCONFIG` and `SFPLOADMACRO` are never written to `InstructionTemplate` this way.

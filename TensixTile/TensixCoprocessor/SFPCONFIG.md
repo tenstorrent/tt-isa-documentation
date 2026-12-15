@@ -136,14 +136,14 @@ uint18_t LaneConfig[32] = {0}; // Indexed by lane; LaneConfig[Lane].Field is the
 
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
 |--:|--:|---|---|
-|0|1|`ENABLE_FP16A_INF`|Controls how [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) interprets [FP16 bit patterns](FloatBitPatterns.md#fp16) that can mean infinity|
-|1|1|`DISABLE_BACKDOOR_LOAD`|If `false`, instructions with `VD ≥ 12` (other than `SFPCONFIG` and `SFPLOADMACRO`) are treated as writes (of the instruction bits) to `LoadMacroConfig.InstructionTemplate[VD - 12]`; software should set to `true` if it wants to execute [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) or [`SFPSWAP`](SFPSWAP.md) with `VD ≥ 12`|
+|0|1|`ENABLE_FP16A_INF`|Controls how [`SFPLOAD`](SFPLOAD.md) interprets [FP16 bit patterns](FloatBitPatterns.md#fp16) that can mean infinity|
+|1|1|`DISABLE_BACKDOOR_LOAD`|If `false`, instructions with `VD ≥ 12` (other than `SFPCONFIG` and `SFPLOADMACRO`) are treated as writes (of the instruction bits) to `LoadMacroConfig.InstructionTemplate[VD - 12]`; software should set to `true` if it wants to execute [`SFPSTORE`](SFPSTORE.md) or [`SFPSWAP`](SFPSWAP.md) with `VD ≥ 12`|
 |2|1|`ENABLE_DEST_INDEX`|If `true`, causes [`SFPSWAP`](SFPSWAP.md) to perform `argmin` and `argmax` rather than `min` and `max`; while this bit is set, instructions other than `SFPLOAD`, `SFPLOADI`, `SFPSWAP`, or `SFPTRANSP` that write `LReg[4..7]` are `UnsupportedFunctionality` due to Wormhole/Blackhole HW erratum `TEN-2932` (fixed in Quasar)|
-|3|1|`CAPTURE_DEFAULT_DEST_INDEX`|If both this and `ENABLE_DEST_INDEX` are `true`, causes [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) to perform a 2<sup>nd</sup> `LReg` write containing the `Dst` index|
-|4|1|`BLOCK_DEST_WR_FROM_SFPU`|If `true`, [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) will not write to `Dst`|
-|5|1|`BLOCK_SFPU_RD_FROM_DEST`|If `true`, [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) will not write to `LReg`|
-|6|1|`DEST_RD_COL_EXCHANGE`|If `true`, [`SFPLOAD`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOAD.md) always loads from odd columns of `Dst`|
-|7|1|`DEST_WR_COL_EXCHANGE`|If `true`, [`SFPSTORE`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPSTORE.md) always stores to odd columns of `Dst`|
+|3|1|`CAPTURE_DEFAULT_DEST_INDEX`|If both this and `ENABLE_DEST_INDEX` are `true`, causes [`SFPLOAD`](SFPLOAD.md) to perform a 2<sup>nd</sup> `LReg` write containing the `Dst` index|
+|4|1|`BLOCK_DEST_WR_FROM_SFPU`|If `true`, [`SFPSTORE`](SFPSTORE.md) will not write to `Dst`|
+|5|1|`BLOCK_SFPU_RD_FROM_DEST`|If `true`, [`SFPLOAD`](SFPLOAD.md) will not write to `LReg`|
+|6|1|`DEST_RD_COL_EXCHANGE`|If `true`, [`SFPLOAD`](SFPLOAD.md) always loads from odd columns of `Dst`|
+|7|1|`DEST_WR_COL_EXCHANGE`|If `true`, [`SFPSTORE`](SFPSTORE.md) always stores to odd columns of `Dst`|
 |8|1|`EXCHANGE_SRCB_SRCC`|If `true`, causes [`SFPSWAP`](SFPSWAP.md) to invert the comparison result (thus computing `max` and `min` rather than `min` and `max`)|
 |9|2|`BLOCK_DEST_MOV`|Used to disable individual columns during [`MOVA2D`](MOVA2D.md), [`MOVB2D`](MOVB2D.md), [`MOVD2A`](MOVD2A.md), and [`MOVD2B`](MOVD2B.md) instructions|
 |11|1|Reserved||
