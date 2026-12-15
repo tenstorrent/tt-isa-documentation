@@ -2,7 +2,9 @@
 
 **Summary:** Like [`UNPACR_NOP` (MMIO register write sequenced with UNPACR)](UNPACR_NOP_SETREG.md), but for writing to very specific NoC Overlay registers. This mode is `NonContractualBehavior`; it has no known usage, and the write is ordered against nothing other than the unpacker's own L1 reads.
 
-**Backend execution unit:** [Unpackers](../../../TensixTile/TensixCoprocessor/Unpackers/README.md)
+This document describes Wormhole.
+
+**Backend execution unit:** [Unpackers](Unpackers/README.md)
 
 ## Syntax
 
@@ -16,8 +18,8 @@ TT_UNPACR_NOP(/* u1 */ WhichUnpacker,
 
 ## Encoding
 
-![](../../../Diagrams/Out/Bits32_UNPACR_NOP_OverlayClear0.svg)
-![](../../../Diagrams/Out/Bits32_UNPACR_NOP_OverlayClear3.svg)
+![](../../Diagrams/Out/Bits32_UNPACR_NOP_OverlayClear0.svg)
+![](../../Diagrams/Out/Bits32_UNPACR_NOP_OverlayClear3.svg)
 
 ## Functional model
 
@@ -35,4 +37,4 @@ NOC_STREAM_WRITE_REG(StreamId, STREAM_MSG_DATA_CLEAR_REG_INDEX, 1);
 
 Only the high three bits of `ClearCount` are looked at, and only to choose the stream: every form clears one message, whatever `ClearCount` and `ThreadConfig[CurrentThread].NOC_OVERLAY_MSG_CLEAR_MsgNum[WhichUnpacker]` hold.
 
-See [Overlay streams transmitting to software](../../NoC/Overlay/TransmitToSoftware.md) for context around `STREAM_MSG_DATA_CLEAR_REG_INDEX`.
+See [Overlay streams transmitting to software](../../WormholeB0/NoC/Overlay/TransmitToSoftware.md) for context around `STREAM_MSG_DATA_CLEAR_REG_INDEX`.

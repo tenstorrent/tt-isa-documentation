@@ -121,7 +121,7 @@ if (FlipSrcB) {
 }
 ```
 
-On Quasar, a `FlipSrcA` or `FlipSrcB` that gives back a bank an [`UNPACR_NOP`](../../WormholeB0/TensixTile/TensixCoprocessor/UNPACR_NOP.md) has given to the Matrix Unit (FPU), before any wait has seen it given over, is `UndefinedBehavior`; see [`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank).
+On Quasar, a `FlipSrcA` or `FlipSrcB` that gives back a bank an [`UNPACR_NOP`](UNPACR_NOP.md) has given to the Matrix Unit (FPU), before any wait has seen it given over, is `UndefinedBehavior`; see [`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank).
 
 On Blackhole, bit 4 of the last operand, `Sp`, is also meaningful. When it is set, `RWCs[CurrentThread].Sp` (the stack pointer used by [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) with `MOD0_FMT_INT32_ALL`) is set to the 10-bit value formed by the low two bits of `DstVal` followed by `SrcBVal` and `SrcAVal`, whatever the other mask bits:
 

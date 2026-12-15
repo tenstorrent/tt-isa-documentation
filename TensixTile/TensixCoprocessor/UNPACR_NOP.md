@@ -1,10 +1,23 @@
-# `UNPACR_NOP` (Set `SrcA` or `SrcB` to a constant, sequenced with UNPACR)
+# `UNPACR_NOP`
 
-**Summary:** Similar to a [`ZEROSRC`](../../../TensixTile/TensixCoprocessor/ZEROSRC.md) instruction, but sequenced after previous instructions to the same unpacker, and optionally setting data valid afterwards. Blackhole's encoding of this instruction differs from Wormhole's throughout.
+This document describes Wormhole and Blackhole.
 
-**Backend execution unit:** [Unpackers](../../../TensixTile/TensixCoprocessor/Unpackers/README.md)
+## Wormhole
 
-## Syntax
+This instruction has five distinct modes:
+* [`UNPACR_NOP` (Set `SrcA` or `SrcB` to zero, sequenced with UNPACR)](UNPACR_NOP_ZEROSRC.md)
+* [`UNPACR_NOP` (Give `SrcA` or `SrcB` banks to Matrix Unit, sequenced with UNPACR)](UNPACR_NOP_SETDVALID.md)
+* [`UNPACR_NOP` (MMIO register write sequenced with UNPACR)](UNPACR_NOP_SETREG.md)
+* [`UNPACR_NOP` (MMIO register write to Overlay `STREAM_MSG_DATA_CLEAR_REG_INDEX`, sequenced with UNPACR)](UNPACR_NOP_OverlayClear.md)
+* [`UNPACR_NOP` (Occupy Unpacker for one cycle)](UNPACR_NOP_Nop.md)
+
+## Blackhole
+
+**Summary:** Similar to a [`ZEROSRC`](ZEROSRC.md) instruction, but sequenced after previous instructions to the same unpacker, and optionally setting data valid afterwards. Blackhole's encoding of this instruction differs from Wormhole's throughout.
+
+**Backend execution unit:** [Unpackers](Unpackers/README.md)
+
+### Syntax
 
 ```c
 TT_UNPACR_NOP(/* u1 */ WhichUnpacker,
@@ -18,7 +31,7 @@ TT_UNPACR_NOP(/* u1 */ WhichUnpacker,
               /* u2 */ Mode)
 ```
 
-## Functional model
+### Functional model
 
 ```c
 if (Mode != 1) {
@@ -76,7 +89,7 @@ if (SetDvalid) {
 
 The clear covers the whole bank, whatever the unpacker's X counter range (`SETADCXX`): it doesn't narrow to the span the next `UNPACR` reads.
 
-## Clearing to one or to a register value
+### Clearing to one or to a register value
 
 `ClearValue` values of 2 and 3, and a nonzero `ClrTo1FmtCtrl`, are `NonContractualBehavior`. The hardware's behavior is as follows. The value is written in one of four formats, picked by `ClearFmt`:
 
@@ -106,11 +119,11 @@ uint19_t WriteSrcInt8(uint8_t x, bool Unsigned) {
 }
 ```
 
-`WriteSrcTF32`, `WriteSrcFP16` and `WriteSrcBF16` are as in [`UNPACR`](../../../TensixTile/TensixCoprocessor/UNPACR_Regular.md). `Reg` and `Unsigned` are read when the clear happens, after its wait; the formats when the unpacker accepts the instruction.
+`WriteSrcTF32`, `WriteSrcFP16` and `WriteSrcBF16` are as in [`UNPACR`](UNPACR_Regular.md). `Reg` and `Unsigned` are read when the clear happens, after its wait; the formats when the unpacker accepts the instruction.
 
 `ClrTo1FmtCtrl` has no effect on the value; the value 3 together with `ClearValue` 2 turns the instruction into something other than a clear, not described here, which is `UnsupportedFunctionality`. `ClearValue` 2 and 3 on unpacker 0 also leave the hazard described under "Clearing both banks" armed.
 
-## Clearing both banks
+### Clearing both banks
 
 `BothBanks` is `UnsupportedFunctionality`, but the hardware's behavior is as follows. After the same wait as above, every datum of both banks of the selected register is set to `ClearVal`; bank ownership, the unpacker's bank, and implied formats are unchanged. Nothing waits for the bank that the wait didn't cover, so if the Matrix Unit has that bank, it can be cleared while being read.
 
@@ -119,6 +132,6 @@ The two unpackers share the hardware signal that selects both banks, so a `BothB
 * While unpacker 1 clears both banks of `SrcB`, an `UNPACR` on unpacker 0 at the same time can lose some of its writes to `SrcA` (or `Dst`). This depends on `ClearValue` from unpacker 0's most recent clear, which nothing resets: it happens if that was 2 or 3, or if unpacker 0 hasn't done a clear since reset.
 * An `UNPACR` on unpacker 1 is unaffected by a `BothBanks` clear on unpacker 0.
 
-Software that uses `BothBanks` anyway should order it against the other unpacker with [`STALLWAIT`](../../../TensixTile/TensixCoprocessor/STALLWAIT.md): wait for both unpackers to be idle before the clear, and for the clearing unpacker to be idle before the other unpacker's next instruction.
+Software that uses `BothBanks` anyway should order it against the other unpacker with [`STALLWAIT`](STALLWAIT.md): wait for both unpackers to be idle before the clear, and for the clearing unpacker to be idle before the other unpacker's next instruction.
 
-(The datum layout is that of [`SrcA`](../../../TensixTile/TensixCoprocessor/SrcASrcB.md): sign in bit 18, mantissa in bits 17 through 8, exponent in bits 7 through 0.)
+(The datum layout is that of [`SrcA`](SrcASrcB.md): sign in bit 18, mantissa in bits 17 through 8, exponent in bits 7 through 0.)
