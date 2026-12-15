@@ -44,7 +44,7 @@ Note that instructions in _other units_ can also interact with `Dst`, `SrcA`, an
 <tr><th align="right">Writes to <code>SrcB</code></th><td>Matrix Unit (FPU)</td><td>Unpacker 1</td><td><a href="STOREIND_Src.md"><code>STOREIND</code> (<code>SrcB</code>)</a></td><td/></tr>
 <tr><th align="right">Writes to L1</th><td>Packers 0-3</td><td>Packer 0, <a href="XMOV.md"><code>XMOV</code></a><td><a href="STOREIND_L1.md"><code>STOREIND</code> (L1)</a>, <a href="ATSWAP.md"><code>ATSWAP</code></a></td><td/></tr>
 <tr><th align="right">Accumulates onto L1</th><td>Packers 0-3</td><td>Packer 0</td><td><a href="ATINCGET.md"><code>ATINCGET</code></a>, <a href="ATINCGETPTR.md"><code>ATINCGETPTR</code></a></td><td/></tr>
-<tr><th align="right">Writes to <code>LReg</code></th><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a>, <a href="../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md"><code>SFPLOADMACRO</code></a></td><td/><td/><td>Vector Unit (SFPU)</td></tr>
+<tr><th align="right">Writes to <code>LReg</code></th><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a>, <a href="SFPLOADMACRO.md"><code>SFPLOADMACRO</code></a></td><td/><td/><td>Vector Unit (SFPU)</td></tr>
 </table>
 
 ## Legacy instructions

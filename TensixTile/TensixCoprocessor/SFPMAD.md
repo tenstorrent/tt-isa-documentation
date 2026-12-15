@@ -82,7 +82,7 @@ On Wormhole, if `SFPMAD` is used, software must ensure that on the next cycle, t
 On Blackhole, `SFPMAD` requires two cycles to compute its result. If `SFPMAD` is used, hardware will ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPMAD`. If a thread presents a Vector Unit (SFPU) instruction which wants to read from such a location, then hardware will automatically stall the thread for one cycle. If `SFPMAD_MOD1_INDIRECT_VA` is used, the stalling logic conservatively assumes that `SFPMAD` reads from every `LReg`. Similarly, if `SFPMAD_MOD1_INDIRECT_VD` is used, the stalling logic conservatively assumes that `SFPMAD` writes to every `LReg`. This can lead to decreased performance when these modifiers are used.
 
 > [!CAUTION]
-> Automatic stalling does not apply to `SFPMAD` instructions executed as part of an [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) sequence. When constructing such sequences, software must ensure a gap of at least one cycle between the `SFPMAD` instruction and any instruction consuming the output of `SFPMAD`.
+> Automatic stalling does not apply to `SFPMAD` instructions executed as part of an [`SFPLOADMACRO`](SFPLOADMACRO.md) sequence. When constructing such sequences, software must ensure a gap of at least one cycle between the `SFPMAD` instruction and any instruction consuming the output of `SFPMAD`.
 
 > [!CAUTION]
 > Due to hardware bugs, a handful of cases are not detected by the automatic stalling logic:
@@ -104,4 +104,4 @@ A Matrix Unit (FPU) instruction pushed right behind an [`SFPSTORE`](SFPSTORE.md)
 
 ## Performance
 
-Each `SFPMAD` instruction can perform 32 FP32 multiplications and 32 FP32 additions, for 64 FP32 operations total. Running at Wormhole's standard 1 GHz clock rate, this gives 0.064 TFLOP/s (per Vector Unit), and at Blackhole's standard 1.35 GHz, 0.0864 TFLOP/s. To hit this number whilst simultaneously moving data in and out of the Vector Unit (SFPU), [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) needs to be used.
+Each `SFPMAD` instruction can perform 32 FP32 multiplications and 32 FP32 additions, for 64 FP32 operations total. Running at Wormhole's standard 1 GHz clock rate, this gives 0.064 TFLOP/s (per Vector Unit), and at Blackhole's standard 1.35 GHz, 0.0864 TFLOP/s. To hit this number whilst simultaneously moving data in and out of the Vector Unit (SFPU), [`SFPLOADMACRO`](SFPLOADMACRO.md) needs to be used.

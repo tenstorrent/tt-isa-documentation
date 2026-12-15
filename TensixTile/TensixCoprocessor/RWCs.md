@@ -77,7 +77,7 @@ The [`SETRWC`](SETRWC.md) and [`INCRWC`](INCRWC.md) instructions exist purely to
 * Data movement: [`SHIFTXB`](SHIFTXB.md), [`MOVA2D`](MOVA2D.md), [`MOVDBGA2D`](MOVDBGA2D.md), [`MOVB2A`](MOVB2A.md), [`MOVB2D`](MOVB2D.md), [`MOVD2A`](MOVD2A.md), [`MOVD2B`](MOVD2B.md)
 * Clearing: [`ZEROACC`](ZEROACC.md) (some modes only)
 * Legacy: `MFCONV3S1`, `CONV3S1`, `CONV3S2`, `MPOOL3S1`, `MPOOL3S2`, `APOOL3S1`, `APOOL3S2`
-* Vector: [`SFPLOAD`](SFPLOAD.md), [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md), [`SFPSTORE`](SFPSTORE.md) (though they neither consume nor increment `FidelityPhase`)
+* Vector: [`SFPLOAD`](SFPLOAD.md), [`SFPLOADMACRO`](SFPLOADMACRO.md), [`SFPSTORE`](SFPSTORE.md) (though they neither consume nor increment `FidelityPhase`)
 
 On Wormhole and Blackhole, the [`SETC16`](SETC16.md) instruction is used to set the various bits of `ThreadConfig` which are used to apply the `AddrMod` bits.
 

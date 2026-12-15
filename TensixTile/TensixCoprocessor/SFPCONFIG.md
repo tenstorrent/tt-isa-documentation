@@ -152,7 +152,7 @@ uint18_t LaneConfig[32] = {0}; // Indexed by lane; LaneConfig[Lane].Field is the
 
 ## `LoadMacroConfig`
 
-See [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md#functional-model) for a description of `LoadMacroConfig`.
+See [`SFPLOADMACRO`](SFPLOADMACRO.md#functional-model) for a description of `LoadMacroConfig`.
 
 ## Instruction scheduling
 

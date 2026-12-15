@@ -190,7 +190,7 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 
 ## Vector Unit (SFPU) soft reset
 
-**Upon entering soft reset:** Any in-flight [Vector Unit (SFPU)](../../TensixTile/TensixCoprocessor/VectorUnit.md) instructions will be aborted, and any instructions scheduled for future execution via [`SFPLOADMACRO`](TensixCoprocessor/SFPLOADMACRO.md) will be forgotten.
+**Upon entering soft reset:** Any in-flight [Vector Unit (SFPU)](../../TensixTile/TensixCoprocessor/VectorUnit.md) instructions will be aborted, and any instructions scheduled for future execution via [`SFPLOADMACRO`](../../TensixTile/TensixCoprocessor/SFPLOADMACRO.md) will be forgotten.
 
 **Whilst held in soft reset:** New Vector Unit (SFPU) instructions are discarded: they don't wait for the Vector Unit to leave soft reset, and neither does the thread that issued them.
 

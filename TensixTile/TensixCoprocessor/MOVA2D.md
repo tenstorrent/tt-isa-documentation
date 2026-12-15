@@ -305,7 +305,7 @@ On Blackhole, the data writes of that last kind of move are also clocked like a 
 
 ## Instruction scheduling
 
-On Quasar, a `MOVA2D` right after an [`SFPSTORE`](SFPSTORE.md) of a `Dst` datum it writes, which the store holds back, or in the cycle right after an [`SFPLOADMACRO`](../../WormholeB0/TensixTile/TensixCoprocessor/SFPLOADMACRO.md) whose scheduled store writes that datum, can leave either value: the datum is an `UnpredictableValue()`.
+On Quasar, a `MOVA2D` right after an [`SFPSTORE`](SFPSTORE.md) of a `Dst` datum it writes, which the store holds back, or in the cycle right after an [`SFPLOADMACRO`](SFPLOADMACRO.md) whose scheduled store writes that datum, can leave either value: the datum is an `UnpredictableValue()`.
 
 The rest of this section describes Wormhole and Blackhole.
 
