@@ -70,11 +70,11 @@ On Quasar, there are three unpackers, and they work differently from Wormhole's 
 |Face, incrementing|[`UNPACR0_FACE_INC`](../UNPACR_FACE.md) (0x3F)|[`UNPACR1_FACE_INC`](../UNPACR_FACE.md) (0x6B)|[`UNPACR2_FACE_INC`](../UNPACR_FACE.md) (0x9E)|[`UNPACR_DEST_FACE_INC`](../UNPACR_FACE.md) (0xAF)|
 |Row|[`UNPACR0_ROW`](../UNPACR_ROW.md) (0x4B)|[`UNPACR1_ROW`](../UNPACR_ROW.md) (0x6C)|[`UNPACR2_ROW`](../UNPACR_ROW.md) (0x9F)|[`UNPACR_DEST_ROW`](../UNPACR_ROW.md) (0xA7)|
 |Row, incrementing|[`UNPACR0_ROW_INC`](../UNPACR_ROW.md) (0x4C)|[`UNPACR1_ROW_INC`](../UNPACR_ROW.md) (0x6D)|[`UNPACR2_ROW_INC`](../UNPACR_ROW.md) (0xA8)|[`UNPACR_DEST_ROW_INC`](../UNPACR_ROW.md) (0x65)|
-|Eight rows, strided in L1|`UNPACR0_STRIDE` (0x6F)|`UNPACR1_STRIDE` (0xAA)|`UNPACR2_STRIDE` (0x4E)|`UNPACR_DEST_STRIDE` (0xBD)|
+|Eight rows, strided in L1|[`UNPACR0_STRIDE`](../UNPACR_STRIDE.md) (0x6F)|[`UNPACR1_STRIDE`](../UNPACR_STRIDE.md) (0xAA)|[`UNPACR2_STRIDE`](../UNPACR_STRIDE.md) (0x4E)|[`UNPACR_DEST_STRIDE`](../UNPACR_STRIDE.md) (0xBD)|
 
 Four more instructions name their unpacker in a field: `UNPACR_TILIZE` (0xBE) reads a row-major tensor and writes one tile, `UNPACR_TILE_MISC` (0xBF) broadcasts rows or writes a tile with set stride, `UNPACR_NOP` (0x43) clears a bank or hands it on in sequence with the unpacker's other work, and `RV_UNPACR` (0x39) takes its buffer and addresses from GPRs. The instructions themselves are not described here yet.
 
-An unpack reads its buffer descriptor and its unpacker's configuration when it enters the unpacker, so a configuration write that lands while an earlier unpack waits does not affect that unpack. It forms its addresses and steps its unpacker's address counters, waits for the bank it writes to be its unpacker's ([`SrcA` and `SrcB`](../SrcASrcB.md), [`Dst`](../Dst.md), [`SrcS`](../SrcS.md)), converts each datum from the descriptor's format to the unpacker's register format, and writes it. With `SetDatValid` set, it then hands the bank to the unit that reads it, and sets its unpacker's three `Dst` address counters to zero, so that the next bank starts at its first row. The configuration fields of unpacker `u` (from 0 to 2) are named `THCON_UNPACKER<u>_REG0_...` and `THCON_UNPACKER<u>_REG1_...`; among them, `THCON_UNPACKER<u>_REG0_OUT_DATA_FORMAT` is the register format, as an 8-bit [format code](../BufferDescriptors.md#format-codes).
+An unpack reads its buffer descriptor and its unpacker's configuration when it enters the unpacker, so a configuration write that lands while an earlier unpack waits does not affect that unpack. It forms its addresses and steps its unpacker's address counters, waits for the bank it writes to be its unpacker's ([`SrcA` and `SrcB`](../SrcASrcB.md), [`Dst`](../Dst.md), [`SrcS`](../SrcS.md)), converts each datum from the descriptor's format to the unpacker's register format, and writes it. With `SetDatValid` set, it then hands the bank to the unit that reads it, and sets its unpacker's three `Dst` address counters to zero, so that the next bank starts at its first row. The configuration fields of unpacker `u` (from 0 to 2), `THCON_UNPACKER<u>_REG<r>_<Field>`, are written `ConfigState.THCON_UNPACKER[u].<Field>` below, and its eight fields `UNPACK_STRIDE_ROW_MASK<j>` and `UNPACK_STRIDE_OFFSET_<j>` as the arrays `UNPACK_STRIDE_ROW_MASK[j]` and `UNPACK_STRIDE_OFFSET[j]`. Only unpacker 0 has `SELF_CHECK_EN`, and unpacker 2 has no `TRANSPOSE`, `UNPACR_STRIDE_SET_STRIDE` or `SET_STRIDE_MODE`; a field an unpacker lacks reads as 0. Among the fields, `OUT_DATA_FORMAT` is the register format, as an 8-bit [format code](../BufferDescriptors.md#format-codes).
 
 ### Functional model of an unpack on Quasar
 
@@ -87,21 +87,13 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
   unsigned u = Target == 1 ? 1 : Target == 3 ? 2 : 0; // The unpacker
-  uint8_t OutFormat = u == 0 ? ConfigState.THCON_UNPACKER0_REG0_OUT_DATA_FORMAT
-                    : u == 1 ? ConfigState.THCON_UNPACKER1_REG0_OUT_DATA_FORMAT
-                    : ConfigState.THCON_UNPACKER2_REG0_OUT_DATA_FORMAT;
-  uint18_t WrapTileDim = u == 0 ? ConfigState.THCON_UNPACKER0_REG0_WRAP_TILE_DIM
-                       : u == 1 ? ConfigState.THCON_UNPACKER1_REG0_WRAP_TILE_DIM
-                       : ConfigState.THCON_UNPACKER2_REG0_WRAP_TILE_DIM;
-  bool ArgMailbox = u == 0 ? ConfigState.THCON_UNPACKER0_REG0_ENABLE_ARG_FIFO
-                  : u == 1 ? ConfigState.THCON_UNPACKER1_REG0_ENABLE_ARG_FIFO
-                  : ConfigState.THCON_UNPACKER2_REG0_ENABLE_ARG_FIFO;
-  bool Transpose = u == 0 ? ConfigState.THCON_UNPACKER0_REG0_TRANSPOSE
-                 : u == 1 ? ConfigState.THCON_UNPACKER1_REG0_TRANSPOSE : false;
-  if (u == 0 && ConfigState.THCON_UNPACKER0_REG0_SELF_CHECK_EN) {
+  auto& UnpackerConfig = ConfigState.THCON_UNPACKER[u];
+  uint8_t OutFormat = UnpackerConfig.OUT_DATA_FORMAT;
+  uint18_t WrapTileDim = UnpackerConfig.WRAP_TILE_DIM;
+  if (UnpackerConfig.SELF_CHECK_EN) {
     UndefinedBehavior(); // A hardware self-test
   }
-  if (ArgMailbox || Transpose) {
+  if (UnpackerConfig.ENABLE_ARG_FIFO || UnpackerConfig.TRANSPOSE) {
     UnsupportedFunctionality(); // The argument mailbox and transposes are not described here
   }
 

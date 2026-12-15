@@ -492,6 +492,20 @@ local diagrams = {
       extra_w = 75,
     }
   end,
+  UNPACR_STRIDE = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "SetDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 6, "RowIdx"},
+      {13, 3, "RowMaskSel", y = 2, edge = "left"},
+      {16, 1, "TileIdxInc", y = 3, edge = "left"},
+      {17, 3, "TileIdx", y = 4, edge = "left"},
+      {20, 4, "DstRowInc"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
   UNPACR_ROW = function()
     return Bits32{
       {0, 1, "0"},
