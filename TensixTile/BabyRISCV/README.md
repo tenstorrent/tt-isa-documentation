@@ -131,7 +131,7 @@ Each Tensix tile contains five RISCV cores. Collectively, these are called "baby
 
 ### Instruction set
 
-The full RV32IM instruction set is implemented, plus all of "Zicsr" / "Zaamo" / "Zba" / "Zbb", plus some (but not all) of "Zicntr" / `F` / "Zfh". RISCV T2 additionally implements some (but not all) of `V`. See [instruction set](../../BlackholeA0/TensixTile/BabyRISCV/InstructionSet.md) for details.
+The full RV32IM instruction set is implemented, plus all of "Zicsr" / "Zaamo" / "Zba" / "Zbb", plus some (but not all) of "Zicntr" / `F` / "Zfh". RISCV T2 additionally implements some (but not all) of `V`. See [instruction set](InstructionSet.md) for details.
 
 One entirely bespoke instruction set extension is implemented: [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension).
 
@@ -201,7 +201,7 @@ The latency of a load instruction depends upon the memory region being accessed.
 
 <table><thead><tr><th>Load address range</th><th>Load latency (cycles)</th></tr></thead>
 <tr><td><a href="README.md#local-data-ram">Core-local data RAM</a> via <code>MEM_LOCAL_BASE</code><br/><a href="../L1.md">L1 scratchpad RAM (1536 KiB)</a> with L0 data cache hit</td><td>2</td></tr>
-<tr><td><a href="Mailboxes.md">Mailboxes</a><br/><a href="PCBufs.md">PCBufs</a><br/><a href="../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md">Manual TTSync</a><br/><a href="../TensixCoprocessor/SyncUnit.md#semaphores">Tensix semaphores</a></td><td>≥ 3 (more if waiting on an empty FIFO or waiting on Manual TTSync)</td></tr>
+<tr><td><a href="Mailboxes.md">Mailboxes</a><br/><a href="PCBufs.md">PCBufs</a><br/><a href="ManualTTSync.md">Manual TTSync</a><br/><a href="../TensixCoprocessor/SyncUnit.md#semaphores">Tensix semaphores</a></td><td>≥ 3 (more if waiting on an empty FIFO or waiting on Manual TTSync)</td></tr>
 <tr><td><a href="../TensixCoprocessor/ScalarUnit.md#gprs">Tensix GPRs</a><br/><a href="../TensixCoprocessor/BackendConfiguration.md">Tensix backend configuration</a><br/><a href="../TDMA-RISC.md">TDMA-RISC&nbsp;configuration&nbsp;and&nbsp;command</a></td><td>≥ 4 (more in the case of access conflicts, or if waiting due to Auto TTSync)</td></tr>
 <tr><td><a href="../TileControlDebugStatus.md">Tile control / debug / status</a><br/><a href="../PIC.md#blackhole">PIC configuration and status</a><br/><a href="../../BlackholeA0/NoC/MemoryMap.md">NoC 0 configuration and command</a><br/><a href="../../BlackholeA0/NoC/MemoryMap.md">NoC 1 configuration and command</a><br/><a href="../../BlackholeA0/NoC/Overlay/README.md">NoC&nbsp;overlay&nbsp;configuration&nbsp;and&nbsp;command</a></td><td>≥ 7 (more in the case of access conflicts)</td></tr>
 <tr><td><a href="README.md#local-data-ram">Core-local data RAM</a> via slow access path</td><td>≥ 8 (more in the case of access conflicts)</td></tr>
@@ -261,7 +261,7 @@ The "NoC" column indicates which parts of the address space are made available t
 <tr><td><code>INSTRN1_BUF_BASE</code><br/><code>0xFFE5_0000</code> to <code>0xFFE5_FFFF</code></td><td><a href="PushTensixInstruction.md">Push Tensix T1 instruction</a>, after T1 MOP expander</td><td colspan="5">Unmapped</td></tr>
 <tr><td><code>INSTRN2_BUF_BASE</code><br/><code>0xFFE6_0000</code> to <code>0xFFE6_FFFF</code></td><td><a href="PushTensixInstruction.md">Push Tensix T2 instruction</a>, after T2 MOP expander</td><td colspan="5">Unmapped</td></tr>
 <tr><td><code>PC_BUF_BASE</code><br/><code>0xFFE8_0000</code> to <code>0xFFE8_0003</code></td><td rowspan="3"><a href="PCBufs.md">PCBuf</a> from B to T0, B side</td><td><a href="PCBufs.md">PCBuf</a> from B to T0, T side</td><td><a href="PCBufs.md">PCBuf</a> from B to T1, T side</td><td><a href="PCBufs.md">PCBuf</a> from B to T2, T side</td><td colspan="2" rowspan="3">Unmapped</td></tr>
-<tr><td><code>0xFFE8_0004</code> to <code>0xFFE8_001F</code></td><td><a href="../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md">Manual TTSync T0</a></td><td><a href="../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md">Manual TTSync T1</a></td><td><a href="../../BlackholeA0/TensixTile/BabyRISCV/ManualTTSync.md">Manual TTSync T2</a></td></tr>
+<tr><td><code>0xFFE8_0004</code> to <code>0xFFE8_001F</code></td><td><a href="ManualTTSync.md">Manual TTSync T0</a></td><td><a href="ManualTTSync.md">Manual TTSync T1</a></td><td><a href="ManualTTSync.md">Manual TTSync T2</a></td></tr>
 <tr><td><code>0xFFE8_0020</code> to <code>0xFFE8_FFFF</code></td><td colspan="3"><a href="../TensixCoprocessor/SyncUnit.md#semaphores">Tensix semaphores</a></td></tr>
 <tr><td><code>PC1_BUF_BASE</code><br/><code>0xFFE9_0000</code> to <code>0xFFE9_FFFF</code></td><td><a href="PCBufs.md">PCBuf</a> from B to T1, B side</td><td colspan="5">Unmapped</td></tr>
 <tr><td><code>PC2_BUF_BASE</code><br/><code>0xFFEA_0000</code> to <code>0xFFEA_FFFF</code></td><td><a href="PCBufs.md">PCBuf</a> from B to T2, B side</td><td colspan="5">Unmapped</td></tr>
@@ -281,7 +281,7 @@ A byte or halfword load or store (`lb`, `lbu`, `lh`, `lhu`, `sb`, `sh`) to any a
 
 ### L0 Data Cache
 
-Each baby RISCV has a tiny L0 data cache between it and L1. The capacity of this L0 data cache is a mere 64 bytes: 4 lines of 16 bytes each. The entire L0 data cache will be flushed by any `fence` or atomic instruction, and every request the RISCV sends to memory (load or store, hit or miss, any address) also has a ~0.8% chance of flushing the entire cache (though see the [`cfg0` CSR](../../BlackholeA0/TensixTile/BabyRISCV/CSRs.md#cfg0) `DisLowCachePeriodicFlush` bit to disable this). The cache is _not_ coherent: if other clients write to L1, doing so will not invalidate the L0 of any baby RISCV.
+Each baby RISCV has a tiny L0 data cache between it and L1. The capacity of this L0 data cache is a mere 64 bytes: 4 lines of 16 bytes each. The entire L0 data cache will be flushed by any `fence` or atomic instruction, and every request the RISCV sends to memory (load or store, hit or miss, any address) also has a ~0.8% chance of flushing the entire cache (though see the [`cfg0` CSR](CSRs.md#cfg0) `DisLowCachePeriodicFlush` bit to disable this). The cache is _not_ coherent: if other clients write to L1, doing so will not invalidate the L0 of any baby RISCV.
 
 Stores to L1 cause the containing cache line to be flushed if it was previously present in the L0 data cache. As such, the L0 data cache is never dirty. That said, the store queue in the Load/Store Unit can be seen as a kind of cache (especially when it is coalescing stores), and if viewed in that manner, the store queue is _always_ dirty.
 

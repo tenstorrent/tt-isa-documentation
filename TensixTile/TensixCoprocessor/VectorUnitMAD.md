@@ -1,6 +1,6 @@
 # Vector Unit MAD arithmetic
 
-The MAD sub-unit of the [Vector Unit (SFPU)](VectorUnit.md) computes FP32 `a * b + c` for [`SFPMAD`](SFPMAD.md) (and so `SFPADD` and `SFPMUL`), [`SFPADDI`](SFPADDI.md), [`SFPMULI`](SFPMULI.md), [`SFPLUT`](SFPLUT.md) and [`SFPLUTFP32`](SFPLUTFP32.md). On Blackhole, the Baby RISCV [`fmadd.s` family](../../BlackholeA0/TensixTile/BabyRISCV/InstructionSet.md) computes the same way. Blackhole and Quasar have the same design; Wormhole has its own.
+The MAD sub-unit of the [Vector Unit (SFPU)](VectorUnit.md) computes FP32 `a * b + c` for [`SFPMAD`](SFPMAD.md) (and so `SFPADD` and `SFPMUL`), [`SFPADDI`](SFPADDI.md), [`SFPMULI`](SFPMULI.md), [`SFPLUT`](SFPLUT.md) and [`SFPLUTFP32`](SFPLUTFP32.md). On Blackhole, the Baby RISCV [`fmadd.s` family](../BabyRISCV/InstructionSet.md) computes the same way. Blackhole and Quasar have the same design; Wormhole has its own.
 
 The result is not `a * b + c` rounded once. The product is exact, then cut to 27 bits and a sticky bit, so a sum that cancels the product's top bits sees the bits cut from it only as that sticky bit, and a `c` far below the product is dropped rather than rounded. The two terms are aligned to the larger exponent and added once, and the sum is rounded once, to nearest with ties to even. Beyond that:
 

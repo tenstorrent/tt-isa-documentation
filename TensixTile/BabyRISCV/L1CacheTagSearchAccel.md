@@ -1,5 +1,7 @@
 # L1 Cache Tag Search Accelerator
 
+This document describes Blackhole.
+
 A small hardware block exists within each Tensix tile for the purpose of accelerating certain array search operations. Said search operations are motivated by the potential use-case of L1 being a software-managed cache, hence the name "L1 Cache Tag Search Accelerator". This hardware block is only usable by RISCV B.
 
 ## Configuration

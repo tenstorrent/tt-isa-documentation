@@ -1,8 +1,10 @@
 # Auto TTSync
 
+This document describes Blackhole.
+
 Once enabled (by using a `SETC16` instruction to set `TENSIX_TRISC_SYNC_TrackTensixInstructions` to `true` and one or more of `TENSIX_TRISC_SYNC_TrackGPR` / `TENSIX_TRISC_SYNC_TrackTDMARegs` / `TENSIX_TRISC_SYNC_TrackGlobalCfg` to `true`), Auto TTSync makes the programming model slightly easier by ensuring that some common patterns seen in RISCV T0 / T1 / T2 code are race-free by default, rather than requiring explicit programmer care to make them race-free.
 
-Tracking of Tensix Backend Configuration also needs the `TT_SETC16(CFG_STATE_ID_StateID_ADDR32, x)` which [`SETC16`](../../../TensixTile/TensixCoprocessor/SETC16.md#instruction-scheduling) requires after reset: until the first one, Auto TTSync treats pushed Tensix instructions as accessing no configuration at all, so it orders no RISCV access to configuration against them.
+Tracking of Tensix Backend Configuration also needs the `TT_SETC16(CFG_STATE_ID_StateID_ADDR32, x)` which [`SETC16`](../TensixCoprocessor/SETC16.md#instruction-scheduling) requires after reset: until the first one, Auto TTSync treats pushed Tensix instructions as accessing no configuration at all, so it orders no RISCV access to configuration against them.
 
 ## Tracked resources
 

@@ -275,7 +275,7 @@ The debug interface on Blackhole is as described above, except as follows.
 
 ### Clock gating
 
-The debug interface can't reach RISCV T<sub>i</sub> while its [clock gater](../../BlackholeA0/TensixTile/ClockGating.md#idle-riscv-cores) has stopped its clock: a read of one of its `DR` registers doesn't complete (`RISCV_DEBUG_REG_RISC_DBG_STATUS_0` never shows it done) for as long as the clock stays stopped, as the access doesn't wake the core. A debugger should clear bit 10 + i of `RISCV_DEBUG_REG_CG_CTRL_EN` before using the debug interface on RISCV T<sub>i</sub>, and keep it clear until it's done.
+The debug interface can't reach RISCV T<sub>i</sub> while its [clock gater](../ClockGating.md#idle-riscv-cores) has stopped its clock: a read of one of its `DR` registers doesn't complete (`RISCV_DEBUG_REG_RISC_DBG_STATUS_0` never shows it done) for as long as the clock stays stopped, as the access doesn't wake the core. A debugger should clear bit 10 + i of `RISCV_DEBUG_REG_CG_CTRL_EN` before using the debug interface on RISCV T<sub>i</sub>, and keep it clear until it's done.
 
 ### Commands
 

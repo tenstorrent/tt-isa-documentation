@@ -153,7 +153,7 @@ atomic {
 
 ## Zaamo operations (Blackhole only)
 
-RISCV cores can use the instructions provided by ["Zaamo"](../../BlackholeA0/TensixTile/BabyRISCV/InstructionSet.md#zaamo) to perform atomic operations on their local address space. All of the same underlying operations are also available via the NoC, which enables the operations to be performed against the L1 of a different Tensix or Ethernet tile. To perform one of these operations, software should populate `NOC_AT_LEN_BE` with:
+RISCV cores can use the instructions provided by ["Zaamo"](../../TensixTile/BabyRISCV/InstructionSet.md#zaamo) to perform atomic operations on their local address space. All of the same underlying operations are also available via the NoC, which enables the operations to be performed against the L1 of a different Tensix or Ethernet tile. To perform one of these operations, software should populate `NOC_AT_LEN_BE` with:
 
 ![](../../Diagrams/Out/Bits32_NOC_AT_LEN_BE_Zaamo.svg)
 
