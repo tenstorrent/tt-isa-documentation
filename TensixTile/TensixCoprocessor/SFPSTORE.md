@@ -10,14 +10,20 @@
 >
 > There is also a minor change to the encoding of `AddrMod`, though this is invisible to the programmer if using the `TT_SFPSTORE` macro (or one of its siblings).
 
-This document describes Wormhole and Blackhole.
-
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
+
+On Quasar, `SFPSTORE` can also store to [`SrcS`](SrcS.md), which is not described here yet, and its modes differ: see [Quasar](#quasar).
 
 ## Syntax
 
 ```c
 TT_SFPSTORE(/* u4 */ VD, /* u4 */ Mod0, /* u2 */ AddrMod, /* u10 */ Imm10)
+```
+
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPSTORE(/* u4 */ VD, /* u4 */ Mod0, /* u3 */ AddrMod, /* bool */ Done, /* u11 */ Imm11)
 ```
 
 ## Encoding
@@ -27,6 +33,12 @@ TT_SFPSTORE(/* u4 */ VD, /* u4 */ Mod0, /* u2 */ AddrMod, /* u10 */ Imm10)
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_SFPSTORE_BH.svg)
+
+On Quasar, the encoding is instead:
+
+![](../../Diagrams/Out/Bits32_SFPSTORE_Quasar.svg)
+
+Bit 12 is reserved, and setting it is `UnsupportedFunctionality`. Bit 10 of `Imm11` selects `SrcS` (when set) or `Dst`, and bit 0 is reserved: setting it is `UnsupportedFunctionality` too.
 
 ## Data type conversions
 
@@ -70,6 +82,10 @@ Note that this pattern is the exact inverse of [`SFPLOAD`](SFPLOAD.md).
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar) {
+  QuasarStore(VD, Mod0, AddrMod, Done, Imm11);
+  return;
+}
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 
@@ -173,6 +189,7 @@ Supporting definitions:
 #define MOD0_FMT_LO16      9
 #define MOD0_FMT_INT32_ALL 10
 #define MOD0_FMT_ZERO      11
+#define MOD0_FMT_UINT8     11 // Quasar
 #define MOD0_FMT_INT32_SM  12
 #define MOD0_FMT_INT8_COMP 13
 #define MOD0_FMT_LO16_ONLY 14
@@ -236,7 +253,166 @@ uint16_t SignMag11ToFP16(uint32_t x) {
 }
 ```
 
+## Quasar
+
+On Quasar, `SFPSTORE` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It sets the format record of the bank it writes, and marks all four rows of its group as defined, as on Wormhole and Blackhole. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names, or where that record names none of the formats below, from `SFPU_DEST_FMT` or the `Dstacc` format. The modes otherwise differ from Wormhole and Blackhole: the FP32, BF16 and FP16 conversions give a NaN a canonical mantissa, and `MOD0_FMT_FP16` gives exponent 31 to infinities and to magnitudes of 2<sup>17</sup> or more (with `ENABLE_FP16A_INF` clear, 2<sup>16</sup> or more), with a zero mantissa except for NaN; `MOD0_FMT_INT8` stores a 7-bit magnitude, with exponent field 16 only when it is nonzero; mode 10 (a stack mode) and `MOD0_FMT_INT32_SM` (which writes one cell of a 32-bit row) are not described here; mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude, like `MOD0_FMT_INT8`) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT8_COMP` stores 0.
+
+```c
+void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
+  if (TTArchitecture != Quasar) {
+    return; // Wormhole and Blackhole: the functional model above
+  }
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  if (Imm11 & 1) {
+    UnsupportedFunctionality(); // Reserved
+  }
+  if (Imm11 & 0x400) {
+    // A store to SrcS rather than Dst, which is not described here.
+  } else {
+    // Resolve MOD0_FMT_SRCB from the format record of the Vector Unit's Dst bank.
+    uint4_t Mode = Mod0;
+    if (Mode == MOD0_FMT_SRCB) {
+      if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
+        UnsupportedFunctionality(); // Not described here
+      }
+      uint8_t Rec = DstBanks[DstClients[2].Bank].FormatRecord;
+      uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base : ConfigState.ALU_FORMAT_SPEC_REG2_Dstacc;
+      Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Fmt & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+      switch (Rec) {
+      case FP32:  Mode = MOD0_FMT_FP32; break;
+      case FP16:  Mode = MOD0_FMT_FP16; break;
+      case BF16:  Mode = MOD0_FMT_BF16; break;
+      case INT32: Mode = MOD0_FMT_INT32; break;
+      case INT8:  Mode = MOD0_FMT_INT8; break;
+      case INT16: Mode = MOD0_FMT_INT16; break;
+      case UINT8: Mode = MOD0_FMT_UINT8; break;
+      }
+    } else if (Mode == MOD0_FMT_INT32_ALL || Mode == MOD0_FMT_INT32_SM) {
+      UnsupportedFunctionality(); // Not described here
+    }
+
+    // Form the Dst row, in the Vector Unit's Dst bank.
+    bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_LO16, MOD0_FMT_HI16};
+    if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
+      NonContractualBehavior(); // Past the end of Dst: the offset wraps
+    }
+    uint10_t Addr = (Imm11 & 0x3ff) + RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+    Addr += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+    Addr += (RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base) & 3;
+    Addr ^= Is32b ? (DstClients[2].Bank << 8) : (DstClients[2].Bank << 9);
+    if (Is32b && Addr >= 512) {
+      UndefinedBehavior(); // Not a Dst32b row
+    }
+    uint1_t Bank = Is32b ? (Addr >> 8) & 1 : Addr >> 9;
+
+    // Record the format in the bank written, whatever the lane enables.
+    DstBanks[Bank].FormatRecord = QuasarStoreRecord(Mod0, DstBanks[DstClients[2].Bank].FormatRecord);
+
+    for (unsigned Lane = 0; Lane < 32; ++Lane) {
+      if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) continue;
+      if ((VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) && LaneEnabled[Lane]) {
+        uint10_t Row = (Addr & ~3) + (Lane / 8);
+        uint4_t Column = (Lane & 7) * 2;
+        if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_WR_COL_EXCHANGE) {
+          Column += 1;
+        }
+        uint32_t Cells = QuasarStoreDatum(Mode, LReg[VD][Lane].u32, LaneConfig[Lane].ENABLE_FP16A_INF);
+        DstBits[Is32b ? Adj32(Row) : Row][Column] = Cells >> 16;
+        if (Is32b) {
+          DstBits[Adj32Low(Row)][Column] = Cells & 0xffff;
+        }
+      }
+    }
+
+    // Mark all four rows of the group as defined, however many lanes are enabled.
+    for (unsigned i = 0; i < 4; ++i) {
+      uint10_t Row = (Addr & ~3) + i;
+      DstRowValid[Is32b ? Adj32(Row) : Row] = true;
+    }
+
+    // Advance Dst / SrcA / SrcB RWCs (but _not_ Fidelity RWC).
+    ApplyPartialAddrMod(AddrMod);
+
+    // With Done, a "last" of the Vector Unit's Dst client on the bank the row is in.
+    if (Done) {
+      DstLast(2, Bank, ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask,
+              ConfigState.SFPU_DEST_DVALID_CTRL_disable_auto_bank_id_toggle);
+    }
+  }
+}
+
+uint32_t QuasarToFP32(uint32_t x) {
+  // Flush denormals to signed zero, and give NaNs a canonical mantissa.
+  uint32_t Sign = x & 0x80000000;
+  uint32_t Exp  = x & 0x7f800000;
+  uint32_t Man  = x & 0x007fffff;
+  if (Exp == 0) {
+    Man = 0;
+  } else if (Exp == 0x7f800000 && Man != 0) {
+    Man = 0x400000;
+  }
+  return Sign | Exp | Man;
+}
+
+uint8_t QuasarStoreRecord(uint4_t Mod0, uint8_t SrcbRecord) {
+  // The format record a store of mode Mod0 leaves: for MOD0_FMT_SRCB, SrcbRecord (that of the
+  // Vector Unit's Dst bank); 0xff names no format.
+  uint8_t Record = 0xff;
+  switch (Mod0) {
+  case MOD0_FMT_SRCB:   Record = SrcbRecord; break;
+  case MOD0_FMT_FP16:   Record = FP16; break;
+  case MOD0_FMT_BF16:   Record = BF16; break;
+  case MOD0_FMT_FP32:   Record = FP32; break;
+  case MOD0_FMT_INT32:  Record = INT32; break;
+  case MOD0_FMT_INT8:   Record = INT8; break;
+  case MOD0_FMT_UINT16: Record = INT16; break;
+  case MOD0_FMT_INT16:  Record = INT16; break;
+  }
+  return Record;
+}
+
+uint16_t QuasarToFP16(uint32_t x, bool ENABLE_FP16A_INF) {
+  // To Dst's Sign,Man(10b),Exp(5b)
+  uint32_t Sign = x >> 31;
+  uint32_t Exp = (x >> 23) & 0xff;
+  uint32_t Man = (x >> 13) & 0x3ff;
+  if (Exp <= 112) {
+    Exp = 0, Man = 0; // Underflow and denormals become signed zero
+  } else if (Exp >= 112 + 32 || (Exp == 112 + 31 && !ENABLE_FP16A_INF)) {
+    Man = (Exp == 255 && (x & 0x7fffff) != 0) ? 0x200 : 0; // Saturate: NaN keeps a canonical mantissa
+    Exp = 31;
+  } else {
+    Exp -= 112; // Rebias from 8b Exp to 5b Exp, and truncate the mantissa toward zero
+  }
+  return (Sign << 15) | (Man << 5) | Exp;
+}
+
+uint32_t QuasarStoreDatum(uint4_t Mode, uint32_t Datum, bool ENABLE_FP16A_INF) {
+  // The Dst cell written (high 16 bits) and, for a 32-bit mode, the low cell (low 16 bits).
+  uint16_t Hi = 0; // Also MOD0_FMT_INT8_COMP
+  uint16_t Lo = 0;
+  switch (Mode) {
+  case MOD0_FMT_FP16:      Hi = QuasarToFP16(Datum, ENABLE_FP16A_INF); break;
+  case MOD0_FMT_BF16:      Hi = DstEncodeBF16(QuasarToFP32(Datum) >> 16); break;
+  case MOD0_FMT_FP32:      Hi = DstEncodeBF16(QuasarToFP32(Datum) >> 16), Lo = QuasarToFP32(Datum) & 0xffff; break;
+  case MOD0_FMT_INT32:     Hi = DstEncodeBF16(Datum >> 16), Lo = Datum & 0xffff; break;
+  case MOD0_FMT_INT8:      Hi = ((Datum >> 31) << 15) | ((Datum & 0x7f) << 5) | ((Datum & 0x7f) ? 16 : 0); break;
+  case MOD0_FMT_UINT8:     Hi = ((Datum & 0xff) << 5) | ((Datum & 0xff) ? 16 : 0); break;
+  case MOD0_FMT_LO16_ONLY: Hi = Datum & 0xffff; break;
+  case MOD0_FMT_HI16_ONLY: Hi = Datum >> 16; break;
+  case MOD0_FMT_INT16:     Hi = ((Datum >> 31) << 15) | (Datum & 0x7fff); break;
+  case MOD0_FMT_UINT16:    Hi = Datum & 0xffff; break;
+  case MOD0_FMT_LO16:      Hi = Datum & 0xffff, Lo = Datum >> 16; break;
+  case MOD0_FMT_HI16:      Hi = Datum >> 16, Lo = Datum & 0xffff; break;
+  }
+  return (uint32_t(Hi) << 16) | Lo;
+}
+```
+
 ## Instruction scheduling
+
+On Quasar, an `SFPSTORE` right after a Matrix Unit (FPU) instruction of the same thread that writes the same `Dst` row can be overwritten by it, and a Matrix Unit (FPU) instruction right after an `SFPSTORE` of a cell it reads can read the cell's old contents, as can one with one instruction other than a Vector Unit (SFPU) instruction between them, if the `SFPSTORE` stores an `LReg` that the Vector Unit instruction before it writes a cycle late (which also lets such a Matrix Unit write overwrite the `SFPSTORE`'s). An `SFPSTORE` into rows that an unpack to `Dst` may still be writing (until the thread that issued the unpack has waited for unpacker 0) can be overwritten by the unpack. The cells such an `SFPSTORE` writes, or the datums such a Matrix Unit (FPU) instruction reads, are then `UnpredictableValue`. The rest of this section describes Wormhole and Blackhole.
 
 On Wormhole, if an `SFPSTORE` writes to `Dst` in the same cycle as a Matrix Unit (FPU) instruction writes to the same half of `Dst`, the behaviour is `UndefinedBehavior`. The halves are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data. In practice, the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B8 and condition code C7) prior to `SFPSTORE`. Condition code C7 only considers the current thread's instructions, so if another thread is using the Matrix Unit (FPU), including for `MOVA2D` or `MOVB2D`, software needs to ensure some other way that the two do not write to the same half of `Dst` at the same time, for example by having them work on different halves. The same applies to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).
 
