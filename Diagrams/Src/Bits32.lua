@@ -1501,6 +1501,14 @@ local diagrams = {
       {24, 8, "0x7B"},
     }
   end,
+  SFPNONLINEAR = function()
+    return Bits32{
+      {0, 4, "Mod1"},
+      {4, 4, "VD"},
+      {8, 4, "VC"},
+      {24, 8, "0x99"},
+    }
+  end,
   SFPMOV = function()
     return Bits32{
       {0, 4, "Mod1"},

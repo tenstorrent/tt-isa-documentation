@@ -111,7 +111,7 @@ On Quasar, as on Blackhole, `SFPMAD` writes its result a cycle late, and hardwar
 > * [`SFPSWAP`](SFPSWAP.md): its reads of `VC` and `VD`.
 > * [`SFPCONFIG`](SFPCONFIG.md): its read of `LReg[0]`.
 > * [`SFPSHFT2`](SFPSHFT2.md): the reads its page lists.
-> * `SFPNONLINEAR` with `Mod1` 4, 5, 8, 9, 12 or 13: its read of `VC`.
+> * [`SFPNONLINEAR`](SFPNONLINEAR.md) with `Mod1` 4, 5, 8, 9, 12 or 13: its read of `VC`.
 >
 > If the Vector Unit (SFPU) instruction right before one of these is an instruction which writes its result a cycle late, and writes the `LReg` read this way, that `LReg` is `UnpredictableValue()` in every lane when the reading instruction executes. An [`SFPNOP`](SFPNOP.md) or any unrelated Vector Unit (SFPU) instruction in between is sufficient. The half-width writes of [`SFPLOADI`](SFPLOADI.md#instruction-scheduling) and [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) are as their pages say.
 

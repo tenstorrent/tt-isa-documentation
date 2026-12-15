@@ -2,7 +2,7 @@
 
 **Summary:** Performs lanewise FP32 reciprocal (`1/x`) or lanewise FP32 exponential (<code>e<sup>x</sup></code>). In both cases, the computation is [approximate](#approximation-accuracy). Software may wish to follow this instruction with other instructions to improve the accuracy (for example performing a few Newton-Raphson iterations), or precede it with other instructions to reduce the input range down to where the approximation works best.
 
-Wormhole and Quasar do not have this instruction.
+Wormhole and Quasar do not have this instruction. On Quasar, its opcode is [`SFPNONLINEAR`](SFPNONLINEAR.md).
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
