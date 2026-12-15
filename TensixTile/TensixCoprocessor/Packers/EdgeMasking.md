@@ -1,6 +1,6 @@
 # Edge Masking
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 ## Wormhole
 
@@ -203,3 +203,14 @@ The `THCON_SEC0_REG1` fields shown are those of configuration context 0; context
 `Y` returns to zero only when advancing it lands exactly on `pack_reads_per_xy_plane`: if `NumEnabled` does not divide `pack_reads_per_xy_plane`, `Y` steps over it and `Z` never advances. Without a `Downsample_rate`, `ReadsPerStep` is 1, or 2 for an `In_data_format` of FP32, TF32 or INT32, so the position advances once per `PACR`, after all of its reads (with an `In_data_format` of FP32, TF32 or INT32, both halves of every row read through the same position). A nonzero `Downsample_rate` changes how often and by how much it advances, and the edge masks themselves (see [downsampling](Downsampling.md#blackhole)). This model assumes `pack_yz_transposed` is false.
 
 To use the same edge mask for all rows of `Dst`, regardless of the tile position generator, set all four of `PCK_EDGE_OFFSET_SEC[c].mask` to the same value.
+
+## Quasar
+
+On Quasar, each packer has four 16-bit column masks, `THCON_PACKER<p>_REG1_EDGE_MASK0` through `THCON_PACKER<p>_REG1_EDGE_MASK3` (`EdgeMask` below), and for each row of a 64-row window a choice of one of them, two bits per row in `THCON_PACKER<p>_REG2_EDGE_MASK_SELECT_FACE0` through `THCON_PACKER<p>_REG2_EDGE_MASK_SELECT_FACE3` (`EdgeMaskSelectFace`). A set bit masks the datum in that column. `Row` is the register row as the packer addresses it, including `SRC_ADDR_OFFSET` but not packer 1's `SrcS` offset, and `Col` is the datum's column. Bit 0 of `THCON_PACKER<p>_REG1_EDGE_MASK_MODE` says what a masked datum becomes: 0 for +0, 1 for -∞ (all ones for the integer register formats), as [`QuasarPackOps`](ReLU.md#quasar) gives. The edge mask applies after the exponent threshold and ReLU, and not to INT16 datums.
+
+```c
+bool QuasarPackEdgeMasked(uint16_t EdgeMask[4], uint32_t EdgeMaskSelectFace[4], uint10_t Row, uint4_t Col) {
+  uint2_t Sel = EdgeMaskSelectFace[(Row >> 4) & 3] >> (2 * (Row & 15));
+  return (EdgeMask[Sel] >> Col) & 1;
+}
+```

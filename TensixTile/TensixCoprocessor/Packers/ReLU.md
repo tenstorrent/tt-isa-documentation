@@ -1,6 +1,6 @@
 # ReLU
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 A ReLU operation can optionally be performed on datums coming from `Dst`, shortly after the early format conversion has been performed. Note that the Vector Unit (SFPU) can also be used to perform ReLU operations on datums in `Dst`.
 
@@ -64,3 +64,61 @@ On Blackhole, `MIN_THRESHOLD_RELU` does not always replace a datum equal to `Thr
 * With `IntermediateFormat` FP16, `PCK_DEST_RD_CTRL_Round_10b_mant` set and `PCK_DEST_RD_CTRL_Read_32b_data` clear, whether such a datum is kept depends on other contents of `Dst`.
 
 With `PCK_DEST_RD_CTRL_Read_int8` set (`Read_raw` in [format conversion](FormatConversion.md)), `PCK_DEST_RD_CTRL_Read_32b_data` clear and `IntermediateFormat` FP16 or BF16, whether `MIN_THRESHOLD_RELU` replaces a datum equal to `Threshold` with zero depends on other contents of `Dst`, in columns 0 through 3 and 8 through 11 on Wormhole and columns 0 through 7 on Blackhole, whatever the low bits of `STACC_RELU_ReluThreshold`. The other half of the datum's own 32-bit `Dst` row does not decide it. Every other datum is as `ReLUStage` gives.
+
+## Quasar
+
+On Quasar, each packer applies the [exponent threshold](ExponentThresholding.md), ReLU and [edge mask](EdgeMasking.md) to each datum in one step, `QuasarPackOps`, after reading it from its cells (`QuasarPackRead`) and before its [format conversion](FormatConversion.md#quasar) (`QuasarPackFront` and on). Each packer has its own configuration for them: `ReluMode` is `THCON_PACKER<p>_REG3_RELU_MODE`, `ReluThreshold` is `THCON_PACKER<p>_REG3_RELU_THRESHOLD`, `ExpThresholdEn` and `ExpThreshold` are `THCON_PACKER<p>_REG0_EXP_THRESHOLD_EN` and `THCON_PACKER<p>_REG0_EXP_THRESHOLD`, `EdgeMaskMode` is bit 0 of `THCON_PACKER<p>_REG1_EDGE_MASK_MODE` (bit 1 does nothing), and `EdgeMasked` is whether the edge mask selects the datum (`QuasarPackEdgeMasked`). `InFormat` is the packer's register format.
+
+The exponent threshold compares the datum's exponent field (FP16's five bits) with `ExpThreshold`, and applies to the floating-point register formats only. The datum and the ReLU threshold are compared as 32-bit patterns in the register format's own layout, unsigned; every mode first makes a negative datum +0. A floating-point threshold with its sign bit set in mode 2 or 3 is `NonContractualBehavior`: it compares the same way, so mode 2 makes every datum but a NaN +0, and mode 3 acts as mode 1. Only the register format's bits of `ReluThreshold` count: bits 15 through 0 for FP16 and BF16, bits 7 through 0 for INT8 and UINT8. A NaN is never thresholded or changed by ReLU, but the edge mask still replaces it. INT16 datums go through untouched, even where the edge mask selects them.
+
+```c
+QuasarPackValue QuasarPackOps(uint8_t InFormat, uint2_t ReluMode, uint32_t ReluThreshold, bool ExpThresholdEn,
+                              uint8_t ExpThreshold, bool EdgeMaskMode, bool EdgeMasked, QuasarPackValue v) {
+  if (InFormat == INT16) {
+    // Word becomes the datum's Hi cell
+    v.Man &= 0x7f0000;
+    v.Word = ((uint32_t)v.Sign << 15) | ((v.Man >> 16) << 8) | v.Exp;
+    return v;
+  }
+  bool Float = InFormat in {FP32, FP16, BF16};
+  bool NaN = Float && v.Exp == (InFormat == FP16 ? 0x1f : 0xff) && v.Man != 0;
+
+  // The threshold and the datum as 32-bit patterns in the register format's layout
+  uint32_t T = ReluThreshold;
+  if (InFormat == FP16) T = (((T >> 15) & 1) << 31) | ((T & 0x7fff) << 13);
+  else if (InFormat == BF16) T = (T & 0xffff) << 16;
+  else if (InFormat == INT8) T = (((T >> 7) & 1) << 31) | ((T & 0x7f) << 13);
+  else if (InFormat == UINT8) T = (T & 0xff) << 13;
+  uint32_t x;
+  if (InFormat == FP32) x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | v.Man;
+  else if (InFormat == FP16) x = ((uint32_t)v.Sign << 31) | ((uint32_t)(v.Exp & 0x1f) << 23) | (v.Man & 0x7fe000);
+  else if (InFormat == BF16) x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | (v.Man & 0x7f0000);
+  else if (InFormat == INT8) x = ((uint32_t)v.Sign << 31) | (v.Man & 0xfe000);
+  else if (InFormat == UINT8) x = v.Man & 0x1fe000;
+  else x = v.Word;
+
+  bool Negative = ReluMode != 0 && v.Sign && InFormat != UINT8 && !NaN;
+  bool BelowThreshold = Float && ExpThresholdEn && v.Exp < ExpThreshold && !NaN;
+  if (Negative || BelowThreshold) x = 0;
+  if (Float && (ReluMode & 2) && (T >> 31)) {
+    NonContractualBehavior(); // A negative float threshold in mode 2 or 3: compared as above
+  }
+  if (!NaN) {
+    if (ReluMode == 1 && (x >> 31)) x = 0;
+    else if (ReluMode == 2 && x <= T) x = 0;
+    else if (ReluMode == 3 && x > T) x = T;
+  }
+  if (EdgeMasked) {
+    if (!EdgeMaskMode) x = 0;
+    else if (InFormat == FP16) x = 0x8f800000; // -Infinity
+    else if (InFormat in {FP32, BF16}) x = 0xff800000; // -Infinity
+    else x = 0xffffffff;
+  }
+
+  v.Sign = x >> 31;
+  v.Exp = (x >> 23) & 0xff;
+  v.Man = x & 0x7fffff;
+  v.Word = x;
+  return v;
+}
+```

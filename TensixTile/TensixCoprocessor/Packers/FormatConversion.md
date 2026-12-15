@@ -420,7 +420,7 @@ bool QuasarPackPairIsLegal(uint8_t InFormat, uint8_t OutFormat) {
 }
 ```
 
-A pack converts its datums in blocks of 32, two 16-datum rows at a time, as an MX format shares one scale among them. Each datum is read from its two cells, `Hi` and `Lo` (`Lo` only for a 32-bit register format), by `QuasarPackRead`; goes through the exponent threshold, ReLU and edge mask (which on Quasar are not described here yet); and is taken apart by `QuasarPackFront`, where `Masked` is true for a datum the edge mask replaced in edge mask mode 1. The block's exponent and scale come from all 32 datums (`QuasarPackBlockExp`, `QuasarPackScale`), and then each datum becomes its L1 bits (`QuasarPackElement`, `QuasarPackL1Bits`), which the pack writes as [its layout in L1](../BufferDescriptors.md#layout-in-l1) says; an MX block's scale goes to its byte of the tile's scale section. `FP8OverflowEn` is `FMT_CTRL_FP8_OVF_EN`, `NegZeroInf` is `FMT_CTRL_MXINT_NEGZERO_EQ_NEGINF` and `RoundToInf` is `FMT_CTRL_MX_BLOCK_EXP_RND_TO_INF`. `Descale` is the datum's integer descale shift, 0 unless `THCON_PACKER<p>_REG0_INT_DESCALE_ENABLE`. Rounding is to nearest, ties to even; stochastic rounding (`THCON_PACKER<p>_REG0_STOCH_RND_EN`) is not described here.
+A pack converts its datums in blocks of 32, two 16-datum rows at a time, as an MX format shares one scale among them. Each datum is read from its two cells, `Hi` and `Lo` (`Lo` only for a 32-bit register format), by `QuasarPackRead`; goes through the exponent threshold, ReLU and edge mask ([`QuasarPackOps`](ReLU.md#quasar)); and is taken apart by `QuasarPackFront`, where `Masked` is true for a datum the edge mask replaced in edge mask mode 1. The block's exponent and scale come from all 32 datums (`QuasarPackBlockExp`, `QuasarPackScale`), and then each datum becomes its L1 bits (`QuasarPackElement`, `QuasarPackL1Bits`), which the pack writes as [its layout in L1](../BufferDescriptors.md#layout-in-l1) says; an MX block's scale goes to its byte of the tile's scale section. `FP8OverflowEn` is `FMT_CTRL_FP8_OVF_EN`, `NegZeroInf` is `FMT_CTRL_MXINT_NEGZERO_EQ_NEGINF` and `RoundToInf` is `FMT_CTRL_MX_BLOCK_EXP_RND_TO_INF`. `Descale` is the datum's integer descale shift (`QuasarPackDescale`, below). Rounding is to nearest, ties to even; stochastic rounding (`THCON_PACKER<p>_REG0_STOCH_RND_EN`) is not described here.
 
 ```c
 // A datum as read: its sign, its exponent field (FP16's 5 bits in the low bits), its mantissa field left-aligned
@@ -757,5 +757,26 @@ uint32_t QuasarPackL1Bits(uint8_t Format, QuasarPackParts p) {
   if (Format == MXFP6_E2M3) return (p.Sign << 7) | ((p.Exp & 3) << 5) | (p.Man >> 18);
   if (Format == MXFP4) return (p.Sign << 3) | ((p.Exp & 3) << 1) | (p.Man >> 22);
   return 0;
+}
+```
+
+An INT32 datum packed to INT8 or UINT8 can first be shifted right (`Descale`), by an amount from a table of 64 bytes that both packers share, `INT_DESCALE_VALUES_SEC0_V` through `INT_DESCALE_VALUES_SEC15_V` (`Values` below: byte `k` is bits `8 * (k % 4)` through `8 * (k % 4) + 7` of `INT_DESCALE_VALUES_SEC<k / 4>_V`). `Enable` is `THCON_PACKER<p>_REG0_INT_DESCALE_ENABLE` and `Mode` is `THCON_PACKER<p>_REG0_INT_DESCALE_MODE`. The shift is the low five bits of a byte chosen by the datum's register row `Row` (as the [edge mask](EdgeMasking.md#quasar) takes it) and its column `Col`; in mode 1, by the row's tile, from the buffer descriptor's tile shape (`TileY` and `TileZ`).
+
+```c
+uint5_t QuasarPackDescale(bool Enable, uint3_t Mode, uint8_t Values[64], uint8_t TileY, uint8_t TileZ, uint10_t Row,
+                          uint4_t Col) {
+  if (!Enable) return 0;
+  unsigned k = 0;
+  if (Mode == 1) {
+    unsigned Shift = (TileZ == 4 || TileY == 16) ? 4 : TileY == 8 ? 3 : TileY == 4 ? 2 : TileY == 2 ? 1 : 0;
+    k = (Row >> Shift) & 63;
+  } else if (Mode == 2) {
+    k = Row & 63;
+  } else if (Mode == 3) {
+    k = (Row & 0x30) + Col;
+  } else if (Mode >= 4) {
+    k = Col;
+  }
+  return Values[k] & 0x1f;
 }
 ```

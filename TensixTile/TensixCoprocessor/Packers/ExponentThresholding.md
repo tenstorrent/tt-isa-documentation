@@ -1,6 +1,6 @@
 # Exponent Thresholding
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 Exponent thresholding can optionally be used to replace values which are close to zero with zero. Its use (`Exp_threshold_en` set) is `UnsupportedFunctionality`.
 
@@ -38,3 +38,7 @@ Datum ApplyExponentThresholding(Datum d) {
 }
 
 ```
+
+## Quasar
+
+On Quasar, exponent thresholding is supported, on the floating-point register formats (FP32, FP16 and BF16): with `THCON_PACKER<p>_REG0_EXP_THRESHOLD_EN` set, a datum whose exponent field is below `THCON_PACKER<p>_REG0_EXP_THRESHOLD` becomes +0, unless it is a NaN. It is one step with ReLU and the edge mask, as [`QuasarPackOps`](ReLU.md#quasar) gives.
