@@ -1,6 +1,6 @@
 # Format Conversion
 
-This document describes Wormhole and Blackhole.
+This page describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 Two data format conversions happen during the pipeline of each packer: an early conversion just after reading datums from `Dst`, and a late conversion just before writing datums to `L1`. To avoid double rounding, software should ensure that at least one conversion is an identity conversion, or ensure that both conversions are truncating. In general, the early format conversion should be used to make types narrower using rounding, and the late format conversion should be used to make types wider. To make types narrower using truncation, it is sometimes the case that either conversion could be used, in which case the early conversion should be preferred.
 
@@ -398,3 +398,364 @@ It is usually the case that `IntermediateFormat` and `LateFromFormat` should be 
 |`0b1111`|`BFP2`|Not valid|BFP2|
 
 `0b1100` and `0b1101` have no name. The BFP formats are only actually BFP in `LateToFormat`, where each group of 16 datums gets one shared exponent; in the other two fields, `BFP8a` and `BFP8` name a type with the exponent width of the BFP format but one exponent per datum, which in the case of `BFP8` gives a type almost identical to BF16.
+
+## Quasar
+
+On Quasar, there is one conversion, not an early and a late one: a pack converts each datum from its packer's register format (`THCON_PACKER<p>_REG0_IN_DATA_FORMAT`) to its buffer descriptor's `Format`, both [format codes](../BufferDescriptors.md#format-codes). The pairs it can convert are these; any other pair is `UndefinedBehavior`:
+
+|Register format|→|L1 format|
+|---|---|---|
+|`FP32`|→|`FP32`, `TF32`, `FP16`, `BF16`, `FP8_E5M2`, `FP8_E4M3`, or any MX format|
+|`FP16` or `BF16`|→|`FP16`, `BF16`, `FP8_E5M2`, `FP8_E4M3`, or any MX format|
+|`INT32`|→|`INT32`, `INT8` or `UINT8`|
+|`INT16`, `INT8` or `UINT8`|→|The same format|
+
+```c
+bool QuasarPackPairIsLegal(uint8_t InFormat, uint8_t OutFormat) {
+  bool Small = OutFormat in {FP16, BF16, FP8_E5M2, FP8_E4M3} || IsMXFormat(OutFormat);
+  return (InFormat == FP32 && (OutFormat in {FP32, TF32} || Small))
+      || (InFormat in {FP16, BF16} && Small)
+      || (InFormat == INT32 && OutFormat in {INT32, INT8, UINT8})
+      || (InFormat in {INT16, INT8, UINT8} && OutFormat == InFormat);
+}
+```
+
+A pack converts its datums in blocks of 32, two 16-datum rows at a time, as an MX format shares one scale among them. Each datum is read from its two cells, `Hi` and `Lo` (`Lo` only for a 32-bit register format), by `QuasarPackRead`; goes through the exponent threshold, ReLU and edge mask (which on Quasar are not described here yet); and is taken apart by `QuasarPackFront`, where `Masked` is true for a datum the edge mask replaced in edge mask mode 1. The block's exponent and scale come from all 32 datums (`QuasarPackBlockExp`, `QuasarPackScale`), and then each datum becomes its L1 bits (`QuasarPackElement`, `QuasarPackL1Bits`), which the pack writes as [its layout in L1](../BufferDescriptors.md#layout-in-l1) says; an MX block's scale goes to its byte of the tile's scale section. `FP8OverflowEn` is `FMT_CTRL_FP8_OVF_EN`, `NegZeroInf` is `FMT_CTRL_MXINT_NEGZERO_EQ_NEGINF` and `RoundToInf` is `FMT_CTRL_MX_BLOCK_EXP_RND_TO_INF`. `Descale` is the datum's integer descale shift, 0 unless `THCON_PACKER<p>_REG0_INT_DESCALE_ENABLE`. Rounding is to nearest, ties to even; stochastic rounding (`THCON_PACKER<p>_REG0_STOCH_RND_EN`) is not described here.
+
+```c
+// A datum as read: its sign, its exponent field (FP16's 5 bits in the low bits), its mantissa field left-aligned
+// in 23 bits (an INT8 or UINT8 magnitude in bits 19 through 13 or 20 through 13), and the integer word of INT32 (Word).
+struct QuasarPackValue {
+  uint1_t Sign;
+  uint8_t Exp;
+  uint23_t Man;
+  uint32_t Word;
+};
+
+QuasarPackValue QuasarPackRead(uint8_t InFormat, uint16_t Hi, uint16_t Lo) {
+  QuasarPackValue v;
+  bool Exp8 = InFormat in {FP32, BF16, INT32, INT16};
+  v.Sign = Hi >> 15;
+  v.Exp = Exp8 ? Hi & 0xff : Hi & 0x1f;
+  if (InFormat == FP32) {
+    v.Man = (((Hi >> 8) & 0x7f) << 16) | Lo;
+  } else {
+    v.Man = (((Hi >> 8) & 0x7f) << 16) | (Exp8 ? 0 : ((Hi >> 5) & 7) << 13);
+  }
+  v.Word = ((uint32_t)(Hi >> 15) << 31) | ((uint32_t)(Hi & 0xff) << 23) | (((Hi >> 8) & 0x7f) << 16) | Lo;
+  return v;
+}
+
+// A datum as the converter takes it: Exp is its exponent rebiased to 127 (0 stays 0), or 0 where it must not take
+// part in the block's exponent: an infinity or NaN for an MX format, or a datum masked in edge mask mode 1 for an
+// MX integer format.
+struct QuasarPackIn {
+  uint1_t Sign;
+  uint23_t Man;
+  uint32_t Word;
+  uint8_t Exp;
+  bool Zero;
+  bool Inf;
+  bool NaN;
+  bool Masked;
+};
+
+QuasarPackIn QuasarPackFront(uint8_t InFormat, uint8_t OutFormat, QuasarPackValue v, bool Masked) {
+  QuasarPackIn d;
+  bool Float = InFormat in {FP32, FP16, BF16};
+  uint8_t Ones = InFormat == FP16 ? 0x1f : 0xff;
+  uint8_t Bias = InFormat == FP16 ? 15 : Float ? 127 : 0;
+  bool MXInt = OutFormat in {MXINT8, MXINT4, MXINT2};
+  d.Sign = v.Sign;
+  d.Man = v.Man;
+  d.Word = v.Word;
+  d.Zero = v.Exp == 0 && v.Man == 0;
+  d.Inf = Float && v.Exp == Ones && v.Man == 0;
+  d.NaN = Float && v.Exp == Ones && v.Man != 0;
+  d.Masked = Masked;
+  uint8_t Rebiased = (d.Inf || d.NaN) ? 0xff : v.Exp == 0 ? 0 : v.Exp - Bias + 127;
+  bool Aside = ((d.Inf || d.NaN) && IsMXFormat(OutFormat)) || (Masked && MXInt);
+  d.Exp = Aside ? 0 : Rebiased;
+  return d;
+}
+
+// Whether a datum's mantissa is flushed as a subnormal of its register format.
+bool QuasarPackFlushes(uint8_t InFormat, uint8_t OutFormat, QuasarPackIn d) {
+  return d.Exp == 0 && InFormat in {FP32, FP16, BF16} && InFormat != OutFormat;
+}
+
+// The block's exponent: the largest of its 32 datums' Exp, plus one with RoundToInf unless it is 0, 254 or 255.
+uint8_t QuasarPackBlockExp(uint8_t Exp[32], bool RoundToInf) {
+  uint8_t Largest = 0;
+  for (unsigned i = 0; i < 32; ++i) {
+    if (Exp[i] > Largest) Largest = Exp[i];
+  }
+  return RoundToInf && Largest != 0 && Largest < 254 ? Largest + 1 : Largest;
+}
+
+// What the converter knows of a format.
+struct QuasarPackFormat {
+  uint8_t Bias;
+  uint8_t MaxExp;   // The largest normal exponent, biased to 127
+  uint23_t MaxMan;  // An MX integer's largest magnitude
+  uint8_t SatExp;   // What an overflow saturates to
+  uint23_t SatMan;
+  uint8_t InfExp;   // Infinity's exponent field (its mantissa field is 0)
+  uint8_t NaNExp;   // NaN's
+  uint23_t NaNMan;
+  bool HasSat;
+  bool HasInf;
+  bool HasNaN;
+  bool HasSubnormal;
+  bool MXInt;
+  bool MXFloat;
+  bool Integer;
+  bool Signed8;
+  unsigned Prec;    // Mantissa bits kept below the leading one (an MX integer's magnitude bits)
+};
+
+QuasarPackFormat QuasarPackFormatOf(uint8_t Format) {
+  QuasarPackFormat f;
+  f.Bias = 0;
+  f.MaxExp = 0;
+  f.MaxMan = 0;
+  f.SatExp = 0;
+  f.SatMan = 0;
+  f.InfExp = 0;
+  f.NaNExp = 0;
+  f.NaNMan = 0;
+  f.HasSat = false;
+  f.HasInf = false;
+  f.HasNaN = false;
+  f.HasSubnormal = false;
+  f.MXInt = false;
+  f.MXFloat = false;
+  f.Integer = false;
+  f.Signed8 = false;
+  f.Prec = 10;
+  if (Format in {FP32, TF32, BF16, FP16}) {
+    f.Bias = Format == FP16 ? 15 : 127;
+    f.MaxExp = Format == FP16 ? 143 : 254;
+    f.SatExp = Format == FP16 ? 0x1f : 0xff;
+    f.SatMan = Format == FP32 ? 0x7fffff : Format == BF16 ? 0x7f0000 : 0x7fe000;
+    f.InfExp = f.SatExp;
+    f.NaNExp = f.SatExp;
+    f.NaNMan = 0x400000;
+    f.HasInf = true;
+    f.HasNaN = true;
+    f.Prec = Format == BF16 ? 7 : 10;
+  } else if (Format in {FP8_E5M2, MXFP8_E5M2, FP8_E4M3, MXFP8_E4M3, MXFP6_E3M2, MXFP6_E2M3, MXFP4}) {
+    bool E5M2 = Format in {FP8_E5M2, MXFP8_E5M2};
+    bool E4M3 = Format in {FP8_E4M3, MXFP8_E4M3};
+    f.Bias = E5M2 ? 15 : E4M3 ? 7 : Format == MXFP6_E3M2 ? 3 : 1;
+    f.SatExp = E5M2 ? 0x1e : E4M3 ? 0xf : Format == MXFP6_E3M2 ? 7 : 3;
+    f.SatMan = Format == MXFP6_E2M3 ? 0x700000 : Format == MXFP4 ? 0x400000 : 0x600000;
+    f.MaxExp = f.SatExp - f.Bias + 127;
+    f.HasSat = !E5M2;
+    f.HasInf = E5M2;
+    f.HasNaN = E5M2 || E4M3;
+    f.InfExp = E5M2 ? 0x1f : 0;
+    f.NaNExp = E5M2 ? 0x1f : E4M3 ? 0xf : 0;
+    f.NaNMan = E5M2 ? 0x400000 : E4M3 ? 0x700000 : 0;
+    f.HasSubnormal = true;
+    f.MXFloat = IsMXFormat(Format);
+    f.Prec = E5M2 || Format == MXFP6_E3M2 ? 2 : Format == MXFP4 ? 1 : 3;
+  } else if (Format in {MXINT8, MXINT4, MXINT2}) {
+    f.Prec = Format == MXINT8 ? 7 : Format == MXINT4 ? 3 : 1;
+    f.MaxMan = (0x7fffff << (23 - f.Prec)) & 0x7fffff;
+    f.SatMan = f.MaxMan;
+    f.HasSat = true;
+    f.MXInt = true;
+  } else if (Format in {INT32, INT16, INT8, UINT8}) {
+    f.Integer = true;
+    f.Signed8 = Format == INT8;
+  }
+  return f;
+}
+
+// The block's scale, from its exponent and, per datum (bit i), whether it is a NaN, an infinity, and a zero or
+// flushed: 255 when all 32 are NaN, 254 when one is an infinity and the rest are infinities, NaNs, zeros or
+// flushed; else an MX integer format's block exponent, an MX float format's block exponent less its largest
+// exponent (both biased to 127), floored at 0. Only an MX format reads it.
+uint8_t QuasarPackScale(uint8_t OutFormat, uint8_t BlockExp, uint32_t NaN, uint32_t Inf, uint32_t ZeroOrFlushed) {
+  QuasarPackFormat f = QuasarPackFormatOf(OutFormat);
+  uint8_t Floor = f.MaxExp - 127;
+  if (NaN == 0xffffffff) return 255;
+  if (Inf != 0 && (Inf | NaN | ZeroOrFlushed) == 0xffffffff) return 254;
+  if (f.MXInt) return BlockExp;
+  if (BlockExp > Floor) return BlockExp - f.MaxExp + 127;
+  return 0;
+}
+
+struct QuasarPackParts {
+  uint1_t Sign;
+  uint8_t Exp;
+  uint23_t Man;
+};
+
+// Rounds mantissa Man (its leading one at bit 23, or an MX integer's magnitude from bit 23 down) with exponent Exp
+// (bit 8 set for an exponent below zero) to the format's precision, to nearest, ties to even. A carry out of a
+// subnormal gives exponent 128, the mark of a datum rounded up to the smallest normal.
+QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, uint24_t Man) {
+  QuasarPackParts r;
+  unsigned Keep = f.MXInt ? f.Prec : f.Prec + 1;
+  unsigned Trunc = 24 - Keep;
+  bool Lsb = (Man >> Trunc) & 1;
+  bool Guard = (Man >> (Trunc - 1)) & 1;
+  bool Sticky = (Man & ((1u << (Trunc - 1)) - 1)) != 0;
+  uint64_t x = ((uint64_t)Exp << 24) | (Man & (0xffffff << Trunc) & 0xffffff);
+  uint64_t y = Guard && (Lsb || Sticky) ? x + (1u << Trunc) : x;
+  bool ToNormal = ((x >> 23) & 1) == 0 && ((y >> 23) & 1) == 1 && !f.MXInt;
+  uint32_t p = (Man == 0 || (y >> 33) != 0) ? 0 : (y >> 32) != 0 ? 0xffffffff : (uint32_t)y;
+  r.Exp = ToNormal ? 128 : p >> 24;
+  uint23_t m = f.MXInt ? (p >> 1) & 0x7fffff : p & 0x7fffff;
+  bool Inf = !f.MXInt && r.Exp == 255;
+  r.Man = (Inf ? 0 : m) & (0x7fffff << (23 - f.Prec));
+  r.Sign = f.MXInt && r.Man == 0 && (r.Exp == Exp || r.Exp == 0) ? 0 : Sign;
+  return r;
+}
+
+// An INT32 datum (sign and magnitude) to INT8 or UINT8: the magnitude shifted right by Descale, rounded to
+// nearest with ties to even, saturated at 127 or 255; the sign kept, also on a zero result.
+QuasarPackParts QuasarPackRoundInt(bool Signed8, uint32_t Word, uint5_t Descale) {
+  QuasarPackParts r;
+  bool Lsb = (Word >> Descale) & 1;
+  bool Guard = Descale > 0 && ((Word >> (Descale - 1)) & 1);
+  bool Sticky = Descale > 1 && (Word & ((1u << (Descale - 1)) - 1)) != 0;
+  uint31_t q = (Word & 0x7fffffff) >> Descale;
+  uint9_t q9 = (q & 0xff) + (Guard && (Lsb || Sticky) ? 1 : 0);
+  bool Overflow = (q >> 8) != 0 || (q9 >> 8) != 0 || (Signed8 && ((q9 >> 7) & 1));
+  uint8_t u = Word == 0 ? 0 : Overflow ? (Signed8 ? 0x7f : 0xff) : q9 & 0xff;
+  r.Sign = Word >> 31;
+  r.Exp = 0;
+  r.Man = u << 13;
+  return r;
+}
+
+// One datum of the block to its L1 element: aligned to the scale (an MX integer's magnitude shifted right by the
+// block exponent less its own; an MX float, FP8, FP16 or TF32 datum below the normal range shifted to its subnormal
+// place), rounded, then the special cases: NaN to the format's NaN (or +0 where it has none); infinity, and
+// overflow, to the format's infinity where it has one (FP8_E5M2 only with FP8OverflowEn), FP8_E4M3's NaN with
+// FP8OverflowEn, and the largest finite value otherwise; a subnormal to zero where the format has none; and an MX
+// integer in two's complement. Equal formats are not rounded.
+QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8OverflowEn, bool NegZeroInf,
+                                  uint8_t BlockExp, uint8_t Scale, uint5_t Descale, QuasarPackIn d) {
+  QuasarPackFormat fi = QuasarPackFormatOf(InFormat);
+  QuasarPackFormat fo = QuasarPackFormatOf(OutFormat);
+  bool Same = InFormat == OutFormat;
+  bool MX = fo.MXInt || fo.MXFloat;
+  bool IntPath = InFormat in {INT32, INT16};
+  uint8_t DatumExp = fo.MXInt ? 1 : d.Exp;
+  uint9_t Rel = (fo.MXFloat ? Scale : 127) - DatumExp - fo.Bias;
+  bool Under = (DatumExp == 0 || (Rel >> 8) == 0) && !fo.Integer && !fo.MXInt && !d.Inf && !d.NaN;
+  uint9_t Shamt = !Same && Under && !d.Zero ? Rel + 1 : 0;
+  uint8_t Shift = fo.MXInt ? BlockExp - d.Exp : Shamt & 0xff;
+  uint24_t Man;
+  if (QuasarPackFlushes(InFormat, OutFormat, d) || (fo.MXInt && d.Man == 0 && d.Exp == 0)) {
+    Man = 0;
+  } else {
+    Man = ((1u << 23) | d.Man) >> (Shift > 31 ? 31 : Shift);
+  }
+  uint1_t Sign0 = IntPath ? d.Word >> 31 : d.Sign;
+  uint8_t Exp0 = IntPath ? (d.Word >> 23) & 0xff : DatumExp;
+  uint24_t Man0 = IntPath ? d.Word & 0xffffff : Man;
+  uint8_t Rescaled = Under ? 0 : MX ? Exp0 - Scale + 127 : Exp0;
+  QuasarPackParts r;
+  if (Same) {
+    r.Sign = Sign0;
+    r.Exp = IntPath ? Exp0 : Rescaled;
+    r.Man = Man0 & 0x7fffff;
+  } else if (IntPath) {
+    r = QuasarPackRoundInt(fo.Signed8, d.Word, Descale);
+  } else {
+    r = QuasarPackRound(fo, Sign0, Rescaled, Man0);
+  }
+  int9_t Exp9 = IntPath ? r.Exp : (fo.MXInt || r.Exp == 0) ? 0 : Rescaled == 0 ? r.Exp - 127 : r.Exp - 127 + fo.Bias;
+  bool FP8 = OutFormat in {FP8_E5M2, MXFP8_E5M2, FP8_E4M3, MXFP8_E4M3};
+  bool HasSat = FP8 ? !FP8OverflowEn : fo.HasSat;
+  bool OverflowNaN = OutFormat in {FP8_E4M3, MXFP8_E4M3} && FP8OverflowEn;
+  bool HasInf = OutFormat in {FP8_E5M2, MXFP8_E5M2} ? FP8OverflowEn : fo.HasInf;
+  QuasarPackParts o;
+  o.Sign = r.Sign;
+  o.Exp = Exp9 & 0xff;
+  o.Man = r.Man;
+  if (fi.HasNaN && d.NaN) {
+    if (fo.HasNaN) {
+      o.Exp = fo.NaNExp;
+      o.Man = fo.NaNMan;
+    } else {
+      o.Sign = 0;
+      o.Exp = 0;
+      o.Man = 0;
+    }
+  }
+  if (fi.HasInf && d.Inf) {
+    if (HasInf) {
+      o.Sign = Sign0;
+      o.Exp = fo.InfExp;
+      o.Man = 0;
+    } else if (OverflowNaN) {
+      o.Exp = fo.NaNExp;
+      o.Man = fo.NaNMan;
+    } else {
+      o.Sign = Sign0;
+      o.Exp = fo.SatExp;
+      o.Man = fo.SatMan;
+    }
+  }
+  bool AboveSat = Exp9 > fo.SatExp || (Exp9 == fo.SatExp && r.Man >= fo.SatMan);
+  bool AboveMax = Exp9 > fo.SatExp || (Exp9 == fo.SatExp && r.Man > fo.SatMan);
+  if (HasSat && !d.NaN && AboveSat) {
+    o.Sign = Sign0;
+    o.Exp = fo.SatExp;
+    o.Man = fo.SatMan;
+  }
+  if (HasInf && !d.NaN && Exp9 >= fo.InfExp) {
+    o.Sign = Sign0;
+    o.Exp = fo.InfExp;
+    o.Man = 0;
+  }
+  if (OverflowNaN && !d.NaN && AboveMax) {
+    o.Exp = fo.NaNExp;
+    o.Man = fo.NaNMan;
+  }
+  if (!fo.HasSubnormal && Under && !Same && !(r.Exp != 0 && Rescaled == 0)) {
+    o.Exp = 0;
+    o.Man = 0;
+  }
+  if (fo.MXInt && NegZeroInf && (d.Masked || (d.Inf && Sign0))) {
+    o.Sign = 1;
+    o.Man = 0;
+  }
+  if (fo.MXInt) {
+    if (DatumExp == Scale && !d.NaN && !d.Inf) {
+      o.Man = r.Man;
+    } else if (r.Exp > Rescaled && !d.NaN && !d.Inf) {
+      o.Man = fo.MaxMan;
+    }
+    if (o.Sign) {
+      o.Man = ((uint8_t)(~(o.Man >> 15) + 1) << 15) | (o.Man & 0x7fff);
+    }
+  }
+  return o;
+}
+
+// The bits the pack writes for a datum of L1 format Format, in the low bits of the result: an MXFP6 element in the
+// high six bits of its byte, INT8 as a sign and magnitude.
+uint32_t QuasarPackL1Bits(uint8_t Format, QuasarPackParts p) {
+  if (Format in {FP32, TF32, INT32}) return ((uint32_t)p.Sign << 31) | ((uint32_t)p.Exp << 23) | p.Man;
+  if (Format == BF16) return (p.Sign << 15) | (p.Exp << 7) | (p.Man >> 16);
+  if (Format == FP16) return (p.Sign << 15) | ((p.Exp & 0x1f) << 10) | (p.Man >> 13);
+  if (Format == INT16) return p.Man & 0xffff;
+  if (Format in {INT8, MXINT8}) return (p.Sign << 7) | ((p.Man >> (Format == INT8 ? 13 : 16)) & 0x7f);
+  if (Format == UINT8) return (p.Man >> 13) & 0xff;
+  if (Format == MXINT4) return (p.Sign << 3) | (p.Man >> 20);
+  if (Format == MXINT2) return (p.Sign << 1) | (p.Man >> 22);
+  if (Format in {FP8_E5M2, MXFP8_E5M2}) return (p.Sign << 7) | ((p.Exp & 0x1f) << 2) | (p.Man >> 21);
+  if (Format in {FP8_E4M3, MXFP8_E4M3}) return (p.Sign << 7) | ((p.Exp & 0xf) << 3) | (p.Man >> 20);
+  if (Format == MXFP6_E3M2) return (p.Sign << 7) | ((p.Exp & 7) << 4) | (p.Man >> 19);
+  if (Format == MXFP6_E2M3) return (p.Sign << 7) | ((p.Exp & 3) << 5) | (p.Man >> 18);
+  if (Format == MXFP4) return (p.Sign << 3) | ((p.Exp & 3) << 1) | (p.Man >> 22);
+  return 0;
+}
+```
