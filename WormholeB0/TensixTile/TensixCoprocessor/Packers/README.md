@@ -6,11 +6,11 @@ There are four packers per Tensix Coprocessor. Each of the four packers has a pi
 
 In its most basic configuration, with all optional features disabled, each packer just moves [a contiguous range of datums from `Dst`](InputAddressGenerator.md) to [a contiguous range of L1](OutputAddressGenerator.md). Various optional features can then be added on:
 * [Format conversions](FormatConversion.md) (early, or late, or both).
-* [Edge masking](EdgeMasking.md), to replace some datums with zero or with -∞.
+* [Edge masking](../../../../TensixTile/TensixCoprocessor/Packers/EdgeMasking.md), to replace some datums with zero or with -∞.
 * [ReLU](ReLU.md), to replace negative datums with zero, and optionally also either clamp large datums or replace small datums with zero.
 * [Exponent histogramming](ExponentHistogram.md), to determine the maximum exponent and exponent distribution of datums.
 * [Exponent thresholding](ExponentThresholding.md), to replace values close to zero with zero.
-* [Downsampling](Downsampling.md), to select a non-contiguous range of datums from `Dst`.
+* [Downsampling](../../../../TensixTile/TensixCoprocessor/Packers/Downsampling.md), to select a non-contiguous range of datums from `Dst`.
 * [Compression](Compression.md), to allow data containing lots of zeroes to take up less space in L1 (though attempting to compress data which _doesn't_ contain lots of zeroes will instead cause it to take up _more_ space in L1).
 * [Accumulation](Accumulation.md), to perform `L1 += Datum` rather than `L1 = Datum`.
 

@@ -250,7 +250,7 @@ uint8_t BFPCount() {
 }
 ```
 
-In `INT_DESCALE_Mode`, `z` is the Z position of the packer's tile position generator (see [edge masking](EdgeMasking.md)) plus the packer's `DEST_TARGET_REG_CFG_PACK_SEC[i].ZOffset`, so each XY plane of `pack_reads_per_xy_plane` rows can have its own shift amount. Only the low five bits of the selected byte are used, in either mode. It does not affect conversions to INT32.
+In `INT_DESCALE_Mode`, `z` is the Z position of the packer's tile position generator (see [edge masking](../../../../TensixTile/TensixCoprocessor/Packers/EdgeMasking.md)) plus the packer's `DEST_TARGET_REG_CFG_PACK_SEC[i].ZOffset`, so each XY plane of `pack_reads_per_xy_plane` rows can have its own shift amount. Only the low five bits of the selected byte are used, in either mode. It does not affect conversions to INT32.
 
 The conversion these variables select is a cell of the tables above: a row (the format converted to) and how. `Read_32b_data` decides whether `Dst` is read as 32-bit or 16-bit datums, but no variable says which format the datums in `Dst` are, so each 16-bit case below names the `Dst` format it is described for. Combinations for which `SelectEarlyConversion` gives `NotDescribed` are not described here:
 

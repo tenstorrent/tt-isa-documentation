@@ -93,7 +93,7 @@ for (unsigned i = 0; i < 3; ++i) {
 }
 ```
 
-Each packer then reads its input datums and passes them on through the rest of the packer pipeline (unless [downsampling](Downsampling.md) discards some of them):
+Each packer then reads its input datums and passes them on through the rest of the packer pipeline (unless [downsampling](../../../../TensixTile/TensixCoprocessor/Packers/Downsampling.md) discards some of them):
 
 ```c
 for (unsigned i = 0; i < InputNumDatums; ++i) {
