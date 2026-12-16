@@ -1,8 +1,6 @@
 # Packers
 
-This page describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
-
-There are four packers per Tensix Coprocessor on Wormhole; Blackhole has a single packer with four `Dst` read interfaces in their place (see [`PACR`](../PACR.md)). Each packer has a pipeline which looks like:
+There are four packers per Tensix Coprocessor on Wormhole; Blackhole has a single packer with four `Dst` read interfaces in their place (see [`PACR`](../PACR.md)); Quasar has two packers, packer 0 reading `Dst` and packer 1 reading [`SrcS`](../SrcS.md), which work differently (see [Quasar](#quasar)). On Wormhole and Blackhole, each packer has a pipeline which looks like:
 
 ![](../../../Diagrams/Out/PackerPipeline.svg)
 
@@ -10,10 +8,10 @@ In its most basic configuration, with all optional features disabled, each packe
 * [Format conversions](FormatConversion.md) (early, or late, or both).
 * [Edge masking](EdgeMasking.md), to replace some datums with zero or with -∞.
 * [ReLU](ReLU.md), to replace negative datums with zero, and optionally also either clamp large datums or replace small datums with zero.
-* [Exponent histogramming](ExponentHistogram.md), to determine the maximum exponent and exponent distribution of datums.
+* [Exponent histogramming](ExponentHistogram.md), to determine the maximum exponent and exponent distribution of datums (Wormhole and Blackhole only).
 * [Exponent thresholding](ExponentThresholding.md), to replace values close to zero with zero.
-* [Downsampling](Downsampling.md), to select a non-contiguous range of datums from `Dst`.
-* [Compression](Compression.md), to allow data containing lots of zeroes to take up less space in L1 (though attempting to compress data which _doesn't_ contain lots of zeroes will instead cause it to take up _more_ space in L1).
+* [Downsampling](Downsampling.md), to select a non-contiguous range of datums from `Dst` (Wormhole and Blackhole only).
+* [Compression](Compression.md), to allow data containing lots of zeroes to take up less space in L1 (though attempting to compress data which _doesn't_ contain lots of zeroes will instead cause it to take up _more_ space in L1); Wormhole and Blackhole only.
 * [Accumulation](Accumulation.md), to perform `L1 += Datum` rather than `L1 = Datum`.
 
 On Wormhole, it is usually the case that all four packers are instructed at once, each one moving a distinct range of `Dst` to a distinct range of L1. The packers work through their instructions independently of one another, and their writes to L1 are not ordered among packers: if two packers' ranges of L1 overlap, which packer's data L1 ends up holding where they overlap depends on timing, even when the later `PACR` instruction gives the work to the other packer. Software wanting a defined result should give each packer its own range of L1, or use `STALLWAIT` to wait for the first packer to finish before giving the second its work.
@@ -22,9 +20,11 @@ On Wormhole, it is usually the case that all four packers are instructed at once
 
 The [`PACR`](../PACR.md) instruction is used to give work to between one and four packers (on Blackhole, to between one and four of its packer's read interfaces), or to flush the output buffers sitting just before L1. The [`PACR_SETREG`](../PACR_SETREG.md) instruction can be used to write to a small region of address space, with the write sequenced with other `PACR` / `PACR_SETREG` instructions: per the "Register Write" block in the pipeline diagram, the write will occur _after_ all earlier `PACR` instructions have completed all of their late format conversions. At most one of these instructions can be started per cycle. For both of these instructions, the issuing Tensix thread will be blocked until the packers referenced by the instruction have _accepted_ the work, and then the thread can proceed on to its next instruction. To wait for the packers to have finished the work, use `STALLWAIT`.
 
+On Quasar, packs are given by one instruction per form and packer instead, listed under [Quasar](#quasar).
+
 ## State
 
-Each packer keeps the following state between instructions. Instruction descriptions call the packer an instruction runs on `CurrentPacker`.
+On Wormhole and Blackhole, each packer keeps the following state between instructions. Instruction descriptions call the packer an instruction runs on `CurrentPacker`.
 
 ```c
 struct PackerMetadata {
@@ -56,12 +56,7 @@ Packer Packers[4];
 
 ## Quasar
 
-On Quasar, there are two packers, and they work differently from Wormhole's and Blackhole's: there is no single `PACR` instruction, and there are no ADCs, configuration contexts or `PACR_SETREG`, and no compression, downsampling or exponent histogram. Instead, each pack names a [buffer descriptor](../BufferDescriptors.md), which says where its tiles lie in L1 and their format and shape; finds its register rows and its place in L1 from its packer's [address counters](../ADCs.md#quasars-address-counters) plus the instruction's own indices; and is one of several instruction forms, each with an opcode per packer:
-
-|Packer|Reads|
-|---|---|
-|0|`Dst`|
-|1|[`SrcS`](../SrcS.md)|
+Quasar's two packers work differently from Wormhole's and Blackhole's: there is no single `PACR` instruction, and there are no ADCs, configuration contexts or `PACR_SETREG`. Instead, each pack names a [buffer descriptor](../BufferDescriptors.md), which says where its tiles lie in L1 and their format and shape; finds its register rows and its place in L1 from its packer's [address counters](../ADCs.md#quasars-address-counters) plus the instruction's own indices; and is one of several instruction forms, each with an opcode per packer:
 
 |Form|`Dst` (packer 0)|`SrcS` (packer 1)|
 |---|---|---|
