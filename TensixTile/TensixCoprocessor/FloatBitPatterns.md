@@ -4,25 +4,25 @@ The Tensix coprocessor does not entirely conform to IEEE 754. For the various fl
 
 Software running on the host system will generally expect IEEE 754 interpretation of various bit patterns, so to bridge the gap between the interpretations, software may want to perform a pre-processing step before presenting data to the coprocessor, and similarly perform a post-processing step after receiving data back from the coprocessor. This is especially true for FP16 data.
 
-The tables give the Wormhole and Blackhole interpretations. Quasar's Matrix Unit treats these bit patterns differently, and Quasar has FP8 and MX formats in place of BFP; see [Quasar](#quasar).
+The tables give each unit's interpretation; the Matrix Unit (FPU) has a column for Wormhole and Blackhole and one for Quasar, and the Vector Unit (SFPU) column holds for all three chips except where it says otherwise. Quasar has FP8 and MX formats in place of BFP; see [Quasar](#quasar).
 
 ## FP32
 
-<table><thead><tr><th>Sign</th><th>Exp&nbsp;(8b)</th><th>Mant&nbsp;(23b)</th><th>IEEE 754</th><th>Vector Unit (SFPU)</th><th>Matrix Unit (FPU)</th></tr></thead>
-<tr><td>0</td><td>255</td><td>Non-zero</td><td colspan="2">+NaN</td><td>(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup> (†)</td></tr>
-<tr><td>0</td><td>255</td><td>0</td><td colspan="2">+Infinity</td><td>(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup> (‡)</td></tr>
-<tr><td>0</td><td>1 - 254</td><td>Any</td><td colspan="3">(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup></td></tr>
-<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>23</sup>) * 2<sup>-126</sup></td><td colspan="2">+0 (†)</td></tr>
-<tr><td>0</td><td>0</td><td>0</td><td colspan="3">+0</td></tr>
-<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td colspan="2">-0 (†)</td></tr>
-<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>23</sup>) * 2<sup>-126</sup></td><td colspan="2">-0 (†)</td></tr>
-<tr><td>1</td><td>1 - 254</td><td>Any</td><td colspan="3">-(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup></td></tr>
-<tr><td>1</td><td>255</td><td>0</td><td colspan="2">-Infinity</td><td>-(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup> (‡)</td></tr>
-<tr><td>1</td><td>255</td><td>Non-zero</td><td colspan="2">-NaN</td><td>-(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup> (†)</td></tr></table>
+<table><thead><tr><th>Sign</th><th>Exp&nbsp;(8b)</th><th>Mant&nbsp;(23b)</th><th>IEEE 754</th><th>Vector Unit (SFPU)</th><th>Matrix Unit (FPU), Wormhole and Blackhole</th><th>Matrix Unit (FPU), Quasar</th></tr></thead>
+<tr><td>0</td><td>255</td><td>Non-zero</td><td colspan="2">+NaN</td><td>(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup> (†)</td><td>+NaN</td></tr>
+<tr><td>0</td><td>255</td><td>0</td><td colspan="2">+Infinity</td><td>(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup> (‡)</td><td>+Infinity</td></tr>
+<tr><td>0</td><td>1 - 254</td><td>Any</td><td colspan="4">(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup></td></tr>
+<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>23</sup>) * 2<sup>-126</sup></td><td colspan="3">+0 (†)</td></tr>
+<tr><td>0</td><td>0</td><td>0</td><td colspan="4">+0</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td colspan="2">-0 (†)</td><td>-0</td></tr>
+<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>23</sup>) * 2<sup>-126</sup></td><td colspan="3">-0 (†)</td></tr>
+<tr><td>1</td><td>1 - 254</td><td>Any</td><td colspan="4">-(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup></td></tr>
+<tr><td>1</td><td>255</td><td>0</td><td colspan="2">-Infinity</td><td>-(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup> (‡)</td><td>-Infinity</td></tr>
+<tr><td>1</td><td>255</td><td>Non-zero</td><td colspan="2">-NaN</td><td>-(1 + Mant/2<sup>23</sup>) * 2<sup>Exp-127</sup> (†)</td><td>-NaN (†)</td></tr></table>
 
 (†) Arithmetic instructions will never produce this bit pattern as an output, but if this bit pattern is presented as an input, it'll be interpreted as shown.
 
-(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as the Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent.
+(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as Wormhole's and Blackhole's Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent.
 
 On Blackhole and Quasar, the Vector Unit (SFPU)'s arithmetic can produce -0, as it flushes a result below the normal range to a zero of the same sign (see [`SFPMAD`](SFPMAD.md)).
 
@@ -32,61 +32,61 @@ When the Vector Unit (SFPU) emits a NaN value on Wormhole, the mantissa will be 
 
 There is no IEEE 754 specification for this type, but one can be reasonably inferred by starting with IEEE 754 FP32 and then truncating the mantissa down to 10 bits.
 
-<table><thead><tr><th>Sign</th><th>Exp&nbsp;(8b)</th><th>Mant&nbsp;(10b)</th><th>Truncated IEEE 754 FP32</th><th>Matrix Unit (FPU)</th></tr></thead>
-<tr><td>0</td><td>255</td><td>Non-zero</td><td>+NaN</td><td>(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup> (†)</td></tr>
-<tr><td>0</td><td>255</td><td>0</td><td>+Infinity</td><td>(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup> (‡)</td></tr>
-<tr><td>0</td><td>1 - 254</td><td>Any</td><td colspan="2">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup></td></tr>
-<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup></td><td>+0 (†)</td></tr>
-<tr><td>0</td><td>0</td><td>0</td><td colspan="2">+0</td></tr>
-<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td>-0 (†)</td></tr>
-<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup></td><td>-0 (†)</td></tr>
-<tr><td>1</td><td>1 - 254</td><td>Any</td><td colspan="2">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup></td></tr>
-<tr><td>1</td><td>255</td><td>0</td><td>-Infinity</td><td>-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup> (‡)</td></tr>
-<tr><td>1</td><td>255</td><td>Non-zero</td><td>-NaN</td><td>-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup> (†)</td></tr></table>
+<table><thead><tr><th>Sign</th><th>Exp&nbsp;(8b)</th><th>Mant&nbsp;(10b)</th><th>Truncated IEEE 754 FP32</th><th>Matrix Unit (FPU), Wormhole and Blackhole</th><th>Matrix Unit (FPU), Quasar</th></tr></thead>
+<tr><td>0</td><td>255</td><td>Non-zero</td><td>+NaN</td><td>(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup> (†)</td><td>+NaN</td></tr>
+<tr><td>0</td><td>255</td><td>0</td><td>+Infinity</td><td>(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup> (‡)</td><td>+Infinity</td></tr>
+<tr><td>0</td><td>1 - 254</td><td>Any</td><td colspan="3">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup></td></tr>
+<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup></td><td colspan="2">+0 (†)</td></tr>
+<tr><td>0</td><td>0</td><td>0</td><td colspan="3">+0</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td>-0 (†)</td><td>-0</td></tr>
+<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup></td><td colspan="2">-0 (†)</td></tr>
+<tr><td>1</td><td>1 - 254</td><td>Any</td><td colspan="3">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup></td></tr>
+<tr><td>1</td><td>255</td><td>0</td><td>-Infinity</td><td>-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup> (‡)</td><td>-Infinity</td></tr>
+<tr><td>1</td><td>255</td><td>Non-zero</td><td>-NaN</td><td>-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-127</sup> (†)</td><td>-NaN (†)</td></tr></table>
 
 (†) Arithmetic instructions will never produce this bit pattern as an output, but if this bit pattern is presented as an input, it'll be interpreted as shown.
 
-(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as the Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent.
+(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as Wormhole's and Blackhole's Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent.
 
 ## BF16
 
 There is no IEEE 754 specification for this type, but one can be reasonably inferred by starting with IEEE 754 FP32 and then truncating the mantissa down to 7 bits.
 
-<table><thead><tr><th>Sign</th><th>Exp&nbsp;(8b)</th><th>Mant&nbsp;(7b)</th><th>Truncated IEEE 754 FP32</th><th>Vector Unit (SFPU)</th><th>Matrix Unit (FPU)</th></tr></thead>
-<tr><td>0</td><td>255</td><td>Non-zero</td><td colspan="2">+NaN</td><td>(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup> (†)</td></tr>
-<tr><td>0</td><td>255</td><td>0</td><td colspan="2">+Infinity</td><td>(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup> (‡)</td></tr>
-<tr><td>0</td><td>1 - 254</td><td>Any</td><td colspan="3">(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup></td></tr>
-<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>7</sup>) * 2<sup>-126</sup></td><td colspan="2">+0 (†)</td></tr>
-<tr><td>0</td><td>0</td><td>0</td><td colspan="3">+0</td></tr>
-<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td colspan="2">-0 (†)</td></tr>
-<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>7</sup>) * 2<sup>-126</sup></td><td colspan="2">-0 (†)</td></tr>
-<tr><td>1</td><td>1 - 254</td><td>Any</td><td colspan="3">-(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup></td></tr>
-<tr><td>1</td><td>255</td><td>0</td><td colspan="2">-Infinity</td><td>-(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup> (‡)</td></tr>
-<tr><td>1</td><td>255</td><td>Non-zero</td><td colspan="2">-NaN</td><td>-(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup> (†)</td></tr></table>
+<table><thead><tr><th>Sign</th><th>Exp&nbsp;(8b)</th><th>Mant&nbsp;(7b)</th><th>Truncated IEEE 754 FP32</th><th>Vector Unit (SFPU)</th><th>Matrix Unit (FPU), Wormhole and Blackhole</th><th>Matrix Unit (FPU), Quasar</th></tr></thead>
+<tr><td>0</td><td>255</td><td>Non-zero</td><td colspan="2">+NaN</td><td>(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup> (†)</td><td>+NaN</td></tr>
+<tr><td>0</td><td>255</td><td>0</td><td colspan="2">+Infinity</td><td>(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup> (‡)</td><td>+Infinity</td></tr>
+<tr><td>0</td><td>1 - 254</td><td>Any</td><td colspan="4">(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup></td></tr>
+<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>7</sup>) * 2<sup>-126</sup></td><td colspan="3">+0 (†)</td></tr>
+<tr><td>0</td><td>0</td><td>0</td><td colspan="4">+0</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td colspan="2">-0 (†)</td><td>-0</td></tr>
+<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>7</sup>) * 2<sup>-126</sup></td><td colspan="3">-0 (†)</td></tr>
+<tr><td>1</td><td>1 - 254</td><td>Any</td><td colspan="4">-(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup></td></tr>
+<tr><td>1</td><td>255</td><td>0</td><td colspan="2">-Infinity</td><td>-(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup> (‡)</td><td>-Infinity</td></tr>
+<tr><td>1</td><td>255</td><td>Non-zero</td><td colspan="2">-NaN</td><td>-(1 + Mant/2<sup>7</sup>) * 2<sup>Exp-127</sup> (†)</td><td>-NaN (†)</td></tr></table>
 
 (†) Arithmetic instructions will never produce this bit pattern as an output, but if this bit pattern is presented as an input, it'll be interpreted as shown.
 
-(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as the Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent.
+(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as Wormhole's and Blackhole's Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent.
 
 ## FP16
 
-<table><thead><tr><th>Sign</th><th>Exp&nbsp;(5b)</th><th>Mant&nbsp;(10b)</th><th>IEEE 754</th><th>Vector Unit (SFPU)</th><th>Matrix Unit (FPU)</th></tr></thead>
-<tr><td>0</td><td>31</td><td>1023</td><td>+NaN</td><td>(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup> or +Infinity</td><td>(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup> (‡)</td></tr>
-<tr><td>0</td><td>31</td><td>1 - 1022</td><td>+NaN</td><td colspan="2">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
-<tr><td>0</td><td>31</td><td>0</td><td>+Infinity</td><td colspan="2">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
-<tr><td>0</td><td>1 - 30</td><td>Any</td><td colspan="3">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
-<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>10</sup>) * 2<sup>-14</sup></td><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: (1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup><br/><a href="SFPLOAD.md"><code>SFPLOAD</code></a>: (0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup> (*)</td><td>+0 (†)</td></tr>
-<tr><td>0</td><td>0</td><td>0</td><td>+0</td><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: (1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup><br/><a href="SFPLOAD.md"><code>SFPLOAD</code></a> and <a href="SFPSTORE.md"><code>SFPSTORE</code></a>: +0</td><td>+0</td></tr>
-<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a> and <a href="SFPSTORE.md"><code>SFPSTORE</code></a>: -0<br/><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: -(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-0 (†)</td></tr>
-<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>10</sup>) * 2<sup>-14</sup></td><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a>: -(0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup> (*)<br/><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: -(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-0 (†)</td></tr>
-<tr><td>1</td><td>1 - 30</td><td>Any</td><td colspan="3">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
-<tr><td>1</td><td>31</td><td>0</td><td>-Infinity</td><td colspan="2">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
-<tr><td>1</td><td>31</td><td>1 - 1022</td><td>-NaN</td><td colspan="2">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
-<tr><td>1</td><td>31</td><td>1023</td><td>-NaN</td><td>-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup> or -Infinity</td><td>-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup> (‡)</td></tr></table>
+<table><thead><tr><th>Sign</th><th>Exp&nbsp;(5b)</th><th>Mant&nbsp;(10b)</th><th>IEEE 754</th><th>Vector Unit (SFPU), Wormhole and Blackhole</th><th>Matrix Unit (FPU), Wormhole and Blackhole</th><th>Matrix Unit (FPU), Quasar</th></tr></thead>
+<tr><td>0</td><td>31</td><td>1023</td><td>+NaN</td><td>(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup> or +Infinity</td><td>(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup> (‡)</td><td>+NaN</td></tr>
+<tr><td>0</td><td>31</td><td>1 - 1022</td><td>+NaN</td><td colspan="2">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>+NaN</td></tr>
+<tr><td>0</td><td>31</td><td>0</td><td>+Infinity</td><td colspan="2">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>+Infinity</td></tr>
+<tr><td>0</td><td>1 - 30</td><td>Any</td><td colspan="4">(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
+<tr><td>0</td><td>0</td><td>Non-zero</td><td>(0 + Mant/2<sup>10</sup>) * 2<sup>-14</sup></td><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: (1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup><br/><a href="SFPLOAD.md"><code>SFPLOAD</code></a>: (0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup> (*)</td><td colspan="2">+0 (†)</td></tr>
+<tr><td>0</td><td>0</td><td>0</td><td>+0</td><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: (1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup><br/><a href="SFPLOAD.md"><code>SFPLOAD</code></a> and <a href="SFPSTORE.md"><code>SFPSTORE</code></a>: +0</td><td colspan="2">+0</td></tr>
+<tr><td>1</td><td>0</td><td>0</td><td>-0</td><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a> and <a href="SFPSTORE.md"><code>SFPSTORE</code></a>: -0<br/><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: -(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-0 (†)</td><td>-0</td></tr>
+<tr><td>1</td><td>0</td><td>Non-zero</td><td>-(0 + Mant/2<sup>10</sup>) * 2<sup>-14</sup></td><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a>: -(0 + Mant/2<sup>10</sup>) * 2<sup>-126</sup> (*)<br/><a href="SFPLOADI.md"><code>SFPLOADI</code></a>: -(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td colspan="2">-0 (†)</td></tr>
+<tr><td>1</td><td>1 - 30</td><td>Any</td><td colspan="4">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td></tr>
+<tr><td>1</td><td>31</td><td>0</td><td>-Infinity</td><td colspan="2">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-Infinity</td></tr>
+<tr><td>1</td><td>31</td><td>1 - 1022</td><td>-NaN</td><td colspan="2">-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup></td><td>-NaN (†)</td></tr>
+<tr><td>1</td><td>31</td><td>1023</td><td>-NaN</td><td>-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup> or -Infinity</td><td>-(1 + Mant/2<sup>10</sup>) * 2<sup>Exp-15</sup> (‡)</td><td>-NaN (†)</td></tr></table>
 
 (†) Arithmetic instructions will never produce this bit pattern as an output, but if this bit pattern is presented as an input, it'll be interpreted as shown.
 
-(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as the Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent (as will [`SFPSTORE`](SFPSTORE.md)), and [`SFPLOAD`](SFPLOAD.md) can optionally be configured to interpret this bit pattern as ±Infinity.
+(‡) In some contexts, this bit pattern behaves similarly to ±Infinity, as Wormhole's and Blackhole's Matrix Unit (FPU) will output this bit pattern for values whose magnitude is too large to represent (as will [`SFPSTORE`](SFPSTORE.md)), and [`SFPLOAD`](SFPLOAD.md) can optionally be configured to interpret this bit pattern as ±Infinity.
 
 (*) This will become an FP32 denormal, which subsequent arithmetic instructions within the Vector Unit (SFPU) will interpret as zero.
 
@@ -124,9 +124,7 @@ The unpackers convert BFP8 / BFP4 / BFP2 to BF16 with `BFP8ToBF16`, and BFP8a / 
 
 ## Quasar
 
-On Quasar, the IEEE 754 columns of the FP32, TF32, BF16 and FP16 tables above hold as they are; the unit columns differ:
-* The Matrix Unit (FPU) treats the all-ones exponent (255, or 31 for FP16) as IEEE 754 does: a zero mantissa is ±Infinity and any other is NaN. Infinity times zero and Infinity minus Infinity give NaN, and every NaN it emits is the one pattern with a clear sign bit and all exponent and mantissa bits set (`0x7fffffff` in FP32 layout). As on Wormhole and Blackhole, an operand with a zero exponent is zero. A result below the normal range is a zero of its sign, and one too large to represent is ±Infinity. The exact rules, including how a NaN is recognized in each fidelity phase, are in [Matrix Unit arithmetic](MatrixUnitArithmetic.md#quasar).
-* The Vector Unit (SFPU) interprets FP32 bit patterns as on Blackhole (see [`SFPMAD`](SFPMAD.md)). How [`SFPLOAD`](SFPLOAD.md) reads FP16 on Quasar is on its page.
+On Quasar, the Matrix Unit (FPU) treats the all-ones exponent as IEEE 754 does (its column above). Infinity times zero and Infinity minus Infinity give NaN, and every NaN it emits is the one pattern with a clear sign bit and all exponent and mantissa bits set (`0x7fffffff` in FP32 layout). A result below the normal range is a zero of its sign, and one too large to represent is ±Infinity. The exact rules, including how a NaN is recognized in each fidelity phase, are in [Matrix Unit arithmetic](MatrixUnitArithmetic.md#quasar). The Vector Unit (SFPU) interprets FP32 bit patterns as on Blackhole (see [`SFPMAD`](SFPMAD.md)); how [`SFPLOAD`](SFPLOAD.md) reads FP16 on Quasar is on its page.
 
 Quasar's L1 formats add two FP8 formats and the OCP microscaling (MX) formats, which the unpackers convert to the register formats and the packers produce.
 
