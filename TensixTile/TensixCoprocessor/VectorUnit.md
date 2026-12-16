@@ -2,7 +2,7 @@
 
 The Vector Unit (SFPU) performs arithmetic and manipulation on 32-bit floating-point values or 32-bit integers in [`LReg`](LReg.md). It can be considered as a general-purpose SIMD engine, consisting of 32 lanes of 32 bits.
 
-The instruction table does not yet cover Quasar's instruction set.
+The IPC and latency columns describe Wormhole and Blackhole. A row marked with chip names describes only those chips, and a "Quasar:" line gives what Quasar does where it differs.
 
 > [!TIP]
 > Compared to Wormhole, the Vector Unit (SFPU) in Blackhole gains new `SFPARECIP`, `SFPGT`, `SFPLE`, `SFPMUL24` instructions, new modes of the existing `SFPCAST`, `SFPPUSHC`, and `SFPSTOCHRND` instructions, small enhancements to the existing `SFPAND`, `SFPMAD`, `SFPOR`, and `SFPSHFT` instructions, small changes to the existing `SFPLOAD` and `SFPSTORE` instructions, and bugfixes to the existing `SFPPOPC` and `SFPSHFT2` instructions. It also clocks at 1.35 GHz rather than 1 GHz.
@@ -13,21 +13,24 @@ The instruction table does not yet cover Quasar's instruction set.
 <thead><tr><th colspan="4" align="left">FP32 arithmetic instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
 <tr><td><a href="SFPADDI.md"><code>SFPADDI</code></a></td><td>1</td><td>2 cycles</td><td><code>VD += BF16ToFP32(Imm16)</code></td></tr>
-<tr><td><a href="SFPADD.md"><code>SFPADD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD =      VB + VC</code><br/>Blackhole: <code>VD =      ±VB ± VC</code></td></tr>
-<tr><td><a href="SFPMAD.md"><code>SFPMAD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB + VC</code><br/>Blackhole: <code>VD = VA * ±VB ± VC</code></td></tr>
-<tr><td><a href="SFPMUL.md"><code>SFPMUL</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB</code><br/>Blackhole: <code>VD = VA * ±VB</code></td></tr>
+<tr><td><a href="SFPADD.md"><code>SFPADD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD =      VB + VC</code><br/>Blackhole and Quasar: <code>VD =      ±VB ± VC</code></td></tr>
+<tr><td><a href="SFPMAD.md"><code>SFPMAD</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB + VC</code><br/>Blackhole and Quasar: <code>VD = VA * ±VB ± VC</code></td></tr>
+<tr><td><a href="SFPMUL.md"><code>SFPMUL</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = VA * VB</code><br/>Blackhole and Quasar: <code>VD = VA * ±VB</code></td></tr>
 <tr><td><a href="SFPMULI.md"><code>SFPMULI</code></a></td><td>1</td><td>2 cycles</td><td><code>VD *= BF16ToFP32(Imm16)</code></td></tr>
-<tr><td><a href="SFPLUT.md"><code>SFPLUT</code></a></td><td>1</td><td>2 cycles</td><td><code>VD = Lut8ToFp32(LReg[i] &gt;&gt; 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[i])</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
-<tr><td><a href="SFPLUTFP32.md"><code>SFPLUTFP32</code></a>&nbsp;(†)</td><td>1</td><td>2 cycles</td><td><code>VD = LReg[i] * Abs(LReg[3]) + LReg[4+i]</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
-<tr><td><a href="SFPLUTFP32.md"><code>SFPLUTFP32</code></a>&nbsp;(†)</td><td>1</td><td>2 cycles</td><td><code>VD = Lut16ToFp32(LReg[i] &gt;&gt; 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[i])</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
-<tr><td><a href="SFPLUTFP32.md"><code>SFPLUTFP32</code></a>&nbsp;(†)</td><td>1</td><td>2 cycles</td><td><code>VD = Lut16ToFp32(LReg[i] &gt;&gt; j) * Abs(LReg[3]) + Lut16ToFp32(LReg[4+i] &gt;&gt; j)</code><br/>Where, depending on the magnitude of <code>LReg[3]</code>, <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, and <code>j</code> is <code>0</code> or <code>16</code></td></tr>
-<tr><td><a href="SFPSWAP.md"><code>SFPSWAP</code></a>&nbsp;(†)</td><td>≤ 1</td><td>2 cycles</td><td><code>VD = Min(VC, VD)</code> and<br/><code>VC = Max(VC, VD)</code> (simultaneous assignments)</td></tr>
+<tr><td><a href="SFPLUT.md"><code>SFPLUT</code></a>&nbsp;(§)</td><td>1</td><td>2 cycles</td><td><code>VD = Lut8ToFp32(LReg[i] &gt;&gt; 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[i])</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
+<tr><td><a href="SFPLUTFP32.md"><code>SFPLUTFP32</code></a>&nbsp;(†)&nbsp;(§)</td><td>1</td><td>2 cycles</td><td><code>VD = LReg[i] * Abs(LReg[3]) + LReg[4+i]</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
+<tr><td><a href="SFPLUTFP32.md"><code>SFPLUTFP32</code></a>&nbsp;(†)&nbsp;(§)</td><td>1</td><td>2 cycles</td><td><code>VD = Lut16ToFp32(LReg[i] &gt;&gt; 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[i])</code><br/>Where <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, depending on the magnitude of <code>LReg[3]</code></td></tr>
+<tr><td><a href="SFPLUTFP32.md"><code>SFPLUTFP32</code></a>&nbsp;(†)&nbsp;(§)</td><td>1</td><td>2 cycles</td><td><code>VD = Lut16ToFp32(LReg[i] &gt;&gt; j) * Abs(LReg[3]) + Lut16ToFp32(LReg[4+i] &gt;&gt; j)</code><br/>Where, depending on the magnitude of <code>LReg[3]</code>, <code>i</code> is <code>0</code> or <code>1</code> or <code>2</code>, and <code>j</code> is <code>0</code> or <code>16</code></td></tr>
+<tr><td><a href="SFPSWAP.md"><code>SFPSWAP</code></a>&nbsp;(†)</td><td>≤ 1</td><td>2 cycles</td><td><code>VD = Min(VC, VD)</code> and<br/><code>VC = Max(VC, VD)</code> (simultaneous assignments)<br/>Quasar, with <code>Fp32</code>: -0 equals +0, and a NaN is neither smaller nor larger</td></tr>
 <tr><td><a href="SFPMOV.md"><code>SFPMOV</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = -VC</code></td></tr>
 <tr><td><a href="SFPSETSGN.md"><code>SFPSETSGN</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code> or <code>VD = -Abs(VC)</code></td></tr>
 <tr><td><a href="SFPABS.md"><code>SFPABS</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is NaN</td></tr>
 <tr><td><a href="SFPARECIP.md"><code>SFPARECIP</code></a>&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Approximate(1.0 / VC)</code> or<br/><code>VD = VB ≤ -0 ? Approximate(1.0 / Abs(VC)) : VC</code> or<br/><code>VD = Approximate(e<sup>Abs(VC)</sup>) * (VC ≤ -0 ? -1 : +1)</code></td></tr>
+<tr><td><a href="SFPNONLINEAR.md"><code>SFPNONLINEAR</code></a>&nbsp;(Quasar)</td><td></td><td></td><td><code>VD = Approximate(1.0 / VC)</code> or<br/><code>VD = VC.Sign ? Approximate(1.0 / VC) : VC</code> or<br/><code>VD = Max(VC, 0)</code> or<br/><code>VD = Approximate(Sqrt(VC))</code> or<br/><code>VD = Approximate(e<sup>VC</sup>)</code> or<br/><code>VD = Approximate(Tanh(VC))</code></td></tr>
 <tr><td><a href="SFPGT.md"><code>SFPGT</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VD &gt;  VC</code>, where -NaN < -Inf < ... < -0 < +0 < ... < +Inf < +NaN</td></tr>
 <tr><td><a href="SFPLE.md"><code>SFPLE</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VD &lt;= VC</code>, where -NaN < -Inf < ... < -0 < +0 < ... < +Inf < +NaN</td></tr>
+<tr><td><a href="SFPGT.md"><code>SFPGT</code></a>&nbsp;(†)&nbsp;(Quasar)</td><td></td><td></td><td>With <code>Fp32</code>: set per-lane flags based on <code>VD &gt;  VC</code>, where -0 == +0 and every comparison with a NaN is false</td></tr>
+<tr><td><a href="SFPLE.md"><code>SFPLE</code></a>&nbsp;(†)&nbsp;(Quasar)</td><td></td><td></td><td>With <code>Fp32</code>: set per-lane flags based on <code>VD &lt;= VC</code>, where -0 == +0 and every comparison with a NaN is false</td></tr>
 <tr><td><a href="SFPLZ.md"><code>SFPLZ</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VC != 0</code> or <code>VC == 0</code></td></tr>
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Provided that <code>VC</code> is neither negative zero nor any kind of NaN:<br/>Set per-lane flags based on <code>VC &lt; 0</code> or <code>VC != 0</code> or <code>VC &gt;= 0</code> or <code>VC == 0</code></td></tr>
 <thead><tr><th colspan="4" align="left">FP32 field manipulation instructions (sign, exponent, mantissa), operating lanewise</th></tr></thead>
@@ -42,14 +45,17 @@ The instruction table does not yet cover Quasar's instruction set.
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set flags based on <code>VC.Sign</code></td></tr>
 <thead><tr><th colspan="4" align="left">Two's complement integer arithmetic instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
-<tr><td><a href="SFPMUL24.md"><code>SFPMUL24</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>2 cycles</td><td><code>VD = (VA * VB) &amp; 0x7fffff</code> or<br/><code>VD = ((VA &amp; 0x7fffff) * (VB &amp; 0x7fffff)) &gt;&gt; 23</code></td></tr>
+<tr><td><a href="SFPMUL24.md"><code>SFPMUL24</code></a>&nbsp;(†)&nbsp;(Blackhole,&nbsp;Quasar)</td><td>1</td><td>2 cycles</td><td><code>VD = (VA * VB) &amp; 0x7fffff</code> or<br/><code>VD = ((VA &amp; 0x7fffff) * (VB &amp; 0x7fffff)) &gt;&gt; 23</code></td></tr>
 <tr><td><a href="SFPIADD.md"><code>SFPIADD</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = VC ± VD</code> or <code>VD = VC ± Imm11</code> (‡)</td></tr>
-<tr><td><a href="SFPABS.md"><code>SFPABS</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
+<tr><td><a href="SFPABS.md"><code>SFPABS</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is -2<sup>31</sup><br/>Quasar: <code>VD = 2<sup>31</sup>-1</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
 <tr><td><a href="SFPCAST_IntAbs.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Abs(VC)</code>, or <code>VD = VC</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VC &lt; 0</code> or <code>VC != 0</code> or <code>VC &gt;= 0</code> or <code>VC == 0</code></td></tr>
+<tr><td><a href="SFPGT.md"><code>SFPGT</code></a>&nbsp;(†)&nbsp;(Quasar)</td><td></td><td></td><td><code>VD = VD &gt;  VC ? -1 : 0</code> (‡)</td></tr>
+<tr><td><a href="SFPLE.md"><code>SFPLE</code></a>&nbsp;(†)&nbsp;(Quasar)</td><td></td><td></td><td><code>VD = VD &lt;= VC ? -1 : 0</code> (‡)</td></tr>
+<tr><td><a href="SFPSWAP.md"><code>SFPSWAP</code></a>&nbsp;(†)&nbsp;(Quasar)</td><td></td><td></td><td><code>VD = Min(VC, VD)</code> and<br/><code>VC = Max(VC, VD)</code> (simultaneous assignments)</td></tr>
 <thead><tr><th colspan="4" align="left">Sign-magnitude integer arithmetic instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
-<tr><td><a href="SFPMUL24.md"><code>SFPMUL24</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>2 cycles</td><td><code>VD = (Abs(VA) * Abs(VB)) &amp; 0x7fffff</code> or<br/><code>VD = ((Abs(VA) &amp; 0x7fffff) * (Abs(VB) &amp; 0x7fffff)) &gt;&gt; 23</code></td></tr>
+<tr><td><a href="SFPMUL24.md"><code>SFPMUL24</code></a>&nbsp;(†)&nbsp;(Blackhole,&nbsp;Quasar)</td><td>1</td><td>2 cycles</td><td><code>VD = (Abs(VA) * Abs(VB)) &amp; 0x7fffff</code> or<br/><code>VD = ((Abs(VA) &amp; 0x7fffff) * (Abs(VB) &amp; 0x7fffff)) &gt;&gt; 23</code></td></tr>
 <tr><td><a href="SFPGT.md"><code>SFPGT</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = VD &gt;  VC ? -(2<sup>31</sup>-1) : +0</code>, where -0 < +0 (‡)</td></tr>
 <tr><td><a href="SFPLE.md"><code>SFPLE</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = VD &lt;= VC ? -(2<sup>31</sup>-1) : +0</code>, where -0 < +0 (‡)</td></tr>
 <tr><td><a href="SFPMOV.md"><code>SFPMOV</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = -VC</code></td></tr>
@@ -58,7 +64,7 @@ The instruction table does not yet cover Quasar's instruction set.
 <tr><td><a href="SFPSTOCHRND_IntInt.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Clamp(Round(VC &gt;&gt; (VB % 32)), ±127)</code> or<br/><code>VD = Clamp(Round(VC &gt;&gt; Imm5), ±127)</code></td></tr>
 <tr><td><a href="SFPLZ.md"><code>SFPLZ</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VC != 0</code> or <code>VC == 0</code></td></tr>
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Provided that <code>VC</code> is not negative zero:<br/>Set per-lane flags based on <code>VC &lt; 0</code> or <code>VC != 0</code> or <code>VC &gt;= 0</code> or <code>VC == 0</code></td></tr>
-<tr><td><a href="SFPSWAP.md"><code>SFPSWAP</code></a>&nbsp;(†)</td><td>≤ 1</td><td>2 cycles</td><td><code>VD = Min(VC, VD)</code> and<br/><code>VC = Max(VC, VD)</code> (simultaneous assignments)</td></tr>
+<tr><td><a href="SFPSWAP.md"><code>SFPSWAP</code></a>&nbsp;(†)&nbsp;(Wormhole,&nbsp;Blackhole)</td><td>≤ 1</td><td>2 cycles</td><td><code>VD = Min(VC, VD)</code> and<br/><code>VC = Max(VC, VD)</code> (simultaneous assignments)</td></tr>
 <thead><tr><th colspan="4" align="left">Bit manipulation instructions (32 bits, unsigned), operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
 <tr><td><a href="SFPAND.md"><code>SFPAND</code></a></td><td>1</td><td>1 cycle</td><td><code>VD &amp;= VC</code><br/><a href="SFPAND.md">Blackhole</a>: <code>VD = VB &amp; VC</code></td></tr>
@@ -66,21 +72,24 @@ The instruction table does not yet cover Quasar's instruction set.
 <tr><td><a href="SFPXOR.md"><code>SFPXOR</code></a></td><td>1</td><td>1 cycle</td><td><code>VD ^= VC</code></td></tr>
 <tr><td><a href="SFPNOT.md"><code>SFPNOT</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = ~VC</code></td></tr>
 <tr><td><a href="SFPLZ.md"><code>SFPLZ</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = CountLeadingZeros(VC)</code> (‡)</td></tr>
-<tr><td><a href="SFPSHFT.md"><code>SFPSHFT</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = VD &lt;&lt; ( VC % 32)</code> or <code>VD = VD &lt;&lt;  Imm5</code> or<br/><code>VD = VD &gt;&gt; (-VC % 32)</code> or <code>VD = VD &gt;&gt; -Imm5</code><br/><a href="SFPSHFT.md">Blackhole</a>: <code>VD = VD &lt;&lt;  ( VC % 32)</code> or <code>VD = VC &lt;&lt;   Imm5</code> or<br/><code>VD = VD &gt;&gt;  (-VC % 32)</code> or <code>VD = VC &gt;&gt;  -Imm5</code> or<br/><code>VD = VD &gt;&gt;&gt; (-VC % 32)</code> or <code>VD = VC &gt;&gt;&gt; -Imm5</code></td></tr>
-<tr><td><a href="SFPSHFT2.md"><code>SFPSHFT2</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = VB &lt;&lt; ( VC % 32)</code> or<br/><code>VD = VB &gt;&gt; (-VC % 32)</code></td></tr>
+<tr><td><a href="SFPSHFT.md"><code>SFPSHFT</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = VD &lt;&lt; ( VC % 32)</code> or <code>VD = VD &lt;&lt;  Imm5</code> or<br/><code>VD = VD &gt;&gt; (-VC % 32)</code> or <code>VD = VD &gt;&gt; -Imm5</code><br/><a href="SFPSHFT.md">Blackhole</a>: <code>VD = VD &lt;&lt;  ( VC % 32)</code> or <code>VD = VC &lt;&lt;   Imm5</code> or<br/><code>VD = VD &gt;&gt;  (-VC % 32)</code> or <code>VD = VC &gt;&gt;  -Imm5</code> or<br/><code>VD = VD &gt;&gt;&gt; (-VC % 32)</code> or <code>VD = VC &gt;&gt;&gt; -Imm5</code><br/>Quasar: a shift of 32 or more places gives 0, or all ones for an arithmetic right shift of a negative value</td></tr>
+<tr><td><a href="SFPSHFT2.md"><code>SFPSHFT2</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = VB &lt;&lt; ( VC % 32)</code> or<br/><code>VD = VB &gt;&gt; (-VC % 32)</code><br/>Quasar: <code>VD = VD &lt;&lt; VC</code> or <code>VD = VD &gt;&gt; -VC</code>, or <code>VD = 0</code> when <code>VC</code> is outside -31 to 31</td></tr>
 <thead><tr><th colspan="4" align="left">Data type conversion instructions, operating lanewise</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
 <tr><td><a href="SFPCAST.md"><code>SFPCAST</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = SignMag32ToFp32(VC)</code></td></tr>
 <tr><td><a href="SFPCAST_IntInt.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = SignMag32ToInt32(VC)</code>, or <code>VD = -2<sup>31</sup></code> when <code>VC</code> is -0</td></tr>
 <tr><td><a href="SFPCAST_IntInt.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Blackhole)</td><td>1</td><td>1 cycle</td><td><code>VD = Int32ToSignMag32(VC)</code>, or <code>VD = -0</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
+<tr><td><a href="SFPCAST.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Quasar)</td><td></td><td></td><td><code>VD = SignMag32ToInt32(VC)</code>, or <code>VD = 0</code> when <code>VC</code> is -0</td></tr>
+<tr><td><a href="SFPCAST.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Quasar)</td><td></td><td></td><td><code>VD = Int32ToSignMag32(VC)</code>, or <code>VD = -(2<sup>31</sup>-1)</code> when <code>VC</code> is -2<sup>31</sup></td></tr>
+<tr><td><a href="SFPCAST.md"><code>SFPCAST</code></a>&nbsp;(†)&nbsp;(Quasar)</td><td></td><td></td><td><code>VD = Fp32ToSignMag32(Round(VC))</code>, saturating at ±(2<sup>31</sup>-1), rounding to nearest with ties to even or stochastically</td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatFloat.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToBf16(VC) &lt;&lt 16</code> or<br/><code>VD = Fp32ToTf32(VC)</code></td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatInt.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToInt32(Min(Abs(VC), 255))</code> or<br/><code>VD = Fp32ToInt32(Min(Abs(VC), 65535))</code></td></tr>
 <tr><td><a href="SFPSTOCHRND_FloatInt.md"><code>SFPSTOCHRND</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Fp32ToSignMag32(Clamp(VC, ±127))</code> or<br/><code>VD = Fp32ToSignMag32(Clamp(VC, ±32767))</code></td></tr>
 <tr><td><a href="SFPLOADI.md"><code>SFPLOADI</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = Bf16ToFp32(Imm16)</code> or<br/><code>VD = Fp16ToFp32(Imm16)</code> or<br/><code>VD = Imm16</code> or<br/><code>VD = ±Imm15</code> or<br/><code>VD.High16 = Imm16</code> or<br/><code>VD.Low16 = Imm16</code></td></tr>
 <thead><tr><th colspan="4" align="left">Data movement instructions</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
-<tr><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = Dst[R:R+4, 0:15:2]</code> or <code>VD = Dst[R:R+4, 1:16:2]</code></td></tr>
-<tr><td><a href="SFPSTORE.md"><code>SFPSTORE</code></a></td><td>1</td><td>1 cycle</td><td><code>Dst[R:R+4, 0:15:2] = VD</code> or <code>Dst[R:R+4, 1:16:2] = VD</code></td></tr>
+<tr><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a></td><td>1</td><td>1 cycle</td><td><code>VD = Dst[R:R+4, 0:15:2]</code> or <code>VD = Dst[R:R+4, 1:16:2]</code><br/>Quasar: can also load from <code>SrcS</code></td></tr>
+<tr><td><a href="SFPSTORE.md"><code>SFPSTORE</code></a></td><td>1</td><td>1 cycle</td><td><code>Dst[R:R+4, 0:15:2] = VD</code> or <code>Dst[R:R+4, 1:16:2] = VD</code><br/>Quasar: can also store to <code>SrcS</code></td></tr>
 <tr><td><a href="SFPLOADMACRO.md"><code>SFPLOADMACRO</code></a></td><td>1</td><td>Complex</td><td>Like <code>SFPLOAD</code>, then schedule up to four additional vector instructions</td></tr>
 <tr><td><a href="SFPMOV.md"><code>SFPMOV</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = VC</code></td></tr>
 <tr><td><a href="SFPCONFIG.md"><code>SFPCONFIG</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Broadcast(LReg[0][0:8])</code> (when 11 ≤ <code>VD</code> ≤ 14)</td></tr>
@@ -94,20 +103,22 @@ The instruction table does not yet cover Quasar's instruction set.
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
 <tr><td><a href="SFPENCC.md"><code>SFPENCC</code></a></td><td>1</td><td>1 cycle</td><td>Enable or disable conditional execution</td></tr>
 <tr><td><a href="SFPSETCC.md"><code>SFPSETCC</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td>Set per-lane flags based on <code>VC &lt; 0</code> or <code>VC != 0</code> or <code>VC &gt;= 0</code> or <code>VC == 0</code></td></tr>
-<tr><td><a href="SFPPUSHC.md"><code>SFPPUSHC</code></a></td><td>1</td><td>1 cycle</td><td>Push flags onto flag stack<br/>Blackhole: Push flags onto flag stack or mutate top of flag stack</td></tr>
+<tr><td><a href="SFPPUSHC.md"><code>SFPPUSHC</code></a></td><td>1</td><td>1 cycle</td><td>Push flags onto flag stack<br/>Blackhole and Quasar: Push flags onto flag stack or mutate top of flag stack</td></tr>
 <tr><td><a href="SFPCOMPC.md"><code>SFPCOMPC</code></a></td><td>1</td><td>1 cycle</td><td>SIMT mapping of <code>else</code> in context of <code>if</code> / <code>else</code></td></tr>
 <tr><td><a href="SFPPOPC.md"><code>SFPPOPC</code></a></td><td>1</td><td>1 cycle</td><td>Pop or peek flag stack</td></tr>
 <thead><tr><th colspan="4" align="left">Other instructions</th></tr></thead>
 <thead><tr><th>Instruction</th><th>IPC</th><th>Latency</th><th>Approximate semantics (see instruction page for full details)</th></tr></thead>
-<tr><td><a href="SFPCONFIG.md"><code>SFPCONFIG</code></a>&nbsp;(†)</td><td>1</td><td>≤&nbsp;2&nbsp;cycles</td><td><code>Configuration = Broadcast(LReg[0][0:8])</code> or <code>Configuration = Imm16</code></td></tr>
+<tr><td><a href="SFPCONFIG.md"><code>SFPCONFIG</code></a>&nbsp;(†)</td><td>1</td><td>≤&nbsp;2&nbsp;cycles</td><td><code>Configuration = Broadcast(LReg[0][0:8])</code> or <code>Configuration = Imm16</code><br/>Quasar: also <code>LutCoefficients</code></td></tr>
 <tr><td><a href="SFPMOV.md"><code>SFPMOV</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = Configuration</code></td></tr>
 <tr><td><a href="SFPMOV.md"><code>SFPMOV</code></a>&nbsp;(†)</td><td>1</td><td>1 cycle</td><td><code>VD = AdvancePRNG()</code></td></tr>
-<tr><td><a href="SFPNOP.md"><code>SFPNOP</code></a></td><td>1</td><td>1 cycle</td><td>Causes no effects</td></tr>
+<tr><td><a href="SFPNOP.md"><code>SFPNOP</code></a></td><td>1</td><td>1 cycle</td><td>Causes no effects<br/>Quasar: can hand on a <code>Dst</code> bank and <code>SrcS</code> banks</td></tr>
 </table>
 
 (†) This row is describing one possible mode or interpretation of the instruction; other rows describe its other modes or interpretations.
 
 (‡) Can also set per-lane flags.
+
+(§) On Quasar, [`LutCoefficients[Lane][0]`](#lut-coefficients), `LutCoefficients[Lane][1]` and `LReg[11]` take the place of `LReg[0]`, `LReg[1]` and `LReg[2]`, and `LReg[12]`, `LReg[13]` and `LReg[14]` that of `LReg[4]`, `LReg[5]` and `LReg[6]`.
 
 ## Sub-units
 
