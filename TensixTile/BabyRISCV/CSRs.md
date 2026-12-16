@@ -1,61 +1,71 @@
 # CSRs
 
-This document describes Blackhole, but for its [Quasar](#quasar) section.
+This document describes Blackhole and Quasar.
 
-The baby RISCV cores recognize the following CSRs:
+The baby RISCV cores (on Quasar, RISCV T0 through T3) recognize the following CSRs:
 
 |Address|Name|Specification|Notes|
 |---|---|---|---|
-|`0x003`|`fcsr`|`F` Extension|Hardware ignores rounding mode bits, and floating-point instructions never set the exception flag bits. All eight bits can be written and read back.|
-|`0x008`|`vstart`|`V` Extension|Read-only, always zero. Not strictly conformant, as should be writable. Hardware never takes an interrupt in the middle of a vector instruction, so it would be conformant if this was writable but subsequently executing a vector instruction with non-zero `vstart` caused an illegal instruction exception.|
-|`0x009`|`vxsat`|`V` Extension||
-|`0x00a`|`vxrm`|`V` Extension||
+|`0x003`|`fcsr`|`F` Extension|Blackhole: hardware ignores rounding mode bits, and floating-point instructions never set the exception flag bits. All eight bits can be written and read back.<br/>Quasar: bits 7 through 5 are the rounding mode and bits 4 through 0 the exception flags, as the standard specifies; all eight can be written and read back. Bits 31 through 8 read as zero.|
+|`0x008`|`vstart`|`V` Extension|Blackhole only. Read-only, always zero. Not strictly conformant, as should be writable. Hardware never takes an interrupt in the middle of a vector instruction, so it would be conformant if this was writable but subsequently executing a vector instruction with non-zero `vstart` caused an illegal instruction exception.|
+|`0x009`|`vxsat`|`V` Extension|On Quasar, present on all four cores, though vector instructions are `UnsupportedFunctionality`.|
+|`0x00a`|`vxrm`|`V` Extension|On Quasar, present on all four cores, though vector instructions are `UnsupportedFunctionality`.|
 |`0x300`|`mstatus`|Machine-level&nbsp;ISA|Read-only, always `0x80006600` (indicating FP register state and vector register state permanently dirty). Non-conformant, as not writable.|
-|`0x301`|`misa`|Machine-level&nbsp;ISA|Read-only, always `0x40201123` (indicating RV32IMABFV). Non-conformant, as each of `A` / `B` / `F` / `V` are at best only partially implemented, and bit 23 should be set to indicate presence of non-standard extensions.|
-|`0x320`|`mcountinhibit`|Machine-level&nbsp;ISA|Non-conformant, as cannot be used to inhibit incrementing of `mcycle` or `minstret` counters (but can be used to inhibit other counters). Due to a hardware bug, bit 3 inhibits `mhpmcounter4` as well as `mhpmcounter3`. See [performance counters](#performance-counters).|
-|`0x323`|`mhpmevent3`|Machine-level&nbsp;ISA|See [performance counters](#performance-counters).|
-|`0x324`|`mhpmevent4`|Machine-level&nbsp;ISA|See [performance counters](#performance-counters).|
-|`0x7c0`|`cfg0`|Custom|Various configuration / chicken bits.|
+|`0x301`|`misa`|Machine-level&nbsp;ISA|Read-only, always `0x40201123` (indicating RV32IMABFV), on Quasar on all four cores. Non-conformant, as each of `A` / `B` / `F` / `V` (on Quasar, `A` / `B` / `V`) is at best only partially implemented, and bit 23 should be set to indicate presence of non-standard extensions.|
+|`0x320`|`mcountinhibit`|Machine-level&nbsp;ISA|Blackhole: non-conformant, as cannot be used to inhibit incrementing of `mcycle` or `minstret` counters (but can be used to inhibit other counters). Due to a hardware bug, bit 3 inhibits `mhpmcounter4` as well as `mhpmcounter3`. See [performance counters](#performance-counters).<br/>Quasar: all 32 bits can be written and read back.|
+|`0x323`|`mhpmevent3`|Machine-level&nbsp;ISA|Blackhole: see [performance counters](#performance-counters).<br/>Quasar: all 32 bits can be written and read back.|
+|`0x324`|`mhpmevent4`|Machine-level&nbsp;ISA|Blackhole: see [performance counters](#performance-counters).<br/>Quasar: all 32 bits can be written and read back.|
+|`0x7c0`|`cfg0`|Custom|Various configuration / chicken bits. On Quasar, bit 29 is `DisTTStatusReg` (see `0xbc0` to `0xbc9`).|
 |`0x7c1`|`pmacfg0`|Custom||
 |`0x7c2`|`pmacfg1`|Custom||
-|`0x7c3`|`cfg1`|Custom|Scratch CSR; software can use for any purpose.|
+|`0x7c3`|`cfg1`|Custom|Blackhole: scratch CSR; software can use for any purpose.<br/>Quasar: bit 1 set turns off the stack limit check, and bit 2 set turns off the address check (see [instruction set](InstructionSet.md#quasar)). The other bits are configuration bits.|
 |`0x7c4`|`hwa_mask`|Custom|Scratch CSR; software can use for any purpose.|
 |`0x7c5`|`hwa_cfg`|Custom|Scratch CSR; software can use for any purpose.|
 |`0x7c6`|`vgsrc`|Custom|Scratch CSR; software can use for any purpose.|
+|`0x7d0` to `0x7d9`|-|Custom|Quasar only. Configuration registers.|
 |`0xb00`|`mcycle`|Machine-level&nbsp;ISA|See `mcycleh` for high bits.|
 |`0xb02`|`minstret`|Machine-level&nbsp;ISA|See `minstreth` for high bits.|
-|`0xb03`|`mhpmcounter3`|Machine-level&nbsp;ISA|See `mhpmcounter3h` for high bits. See `mhpmevent3` for event selector.|
-|`0xb04`|`mhpmcounter4`|Machine-level&nbsp;ISA|See `mhpmcounter4h` for high bits. See `mhpmevent4` for event selector.|
+|`0xb03`|`mhpmcounter3`|Machine-level&nbsp;ISA|See `mhpmcounter3h` for high bits. On Blackhole, see `mhpmevent3` for event selector.|
+|`0xb04`|`mhpmcounter4`|Machine-level&nbsp;ISA|See `mhpmcounter4h` for high bits. On Blackhole, see `mhpmevent4` for event selector.|
 |`0xb80`|`mcycleh`|Machine-level&nbsp;ISA||
 |`0xb82`|`minstreth`|Machine-level&nbsp;ISA||
 |`0xb83`|`mhpmcounter3h`|Machine-level&nbsp;ISA||
 |`0xb84`|`mhpmcounter4h`|Machine-level&nbsp;ISA||
-|`0xbc0`|`tt_cfg_qstatus`|Custom|Tensix coprocessor frontend status, and Vector Unit (SFPU) conditional execution status|
-|`0xbc1`|`tt_cfg_bstatus`|Custom|Tensix coprocessor busy status|
-|`0xbc2`|`tt_cfg_sstatus0`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
-|`0xbc3`|`tt_cfg_sstatus1`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
-|`0xbc4`|`tt_cfg_sstatus2`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
-|`0xbc5`|`tt_cfg_sstatus3`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
-|`0xbc6`|`tt_cfg_sstatus4`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
-|`0xbc7`|`tt_cfg_sstatus5`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
-|`0xbc8`|`tt_cfg_sstatus6`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
-|`0xbc9`|`tt_cfg_sstatus7`|Custom|RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
-|`0xbca`|`intp_restore_pc`|Custom|Copy of the `pc` to which `mret` will return. As it is just a copy, writing to it does not affect `mret` (and due to a hardware bug, interrupt handlers cannot perform CSR writes, so its writability is a moot point).|
-|`0xc00`|`cycle`|Zicntr|Read/write alias of `mcycle`. Not strictly conformant, as should be a read-only alias.|
-|`0xc02`|`instret`|Zicntr|Read/write alias of `minstret`. Not strictly conformant, as should be a read-only alias.|
-|`0xc20`|`vl`|`V` Extension|Not strictly conformant, as writable using regular CSR instructions in addition to `vset{i}vl{i}` instructions.|
-|`0xc21`|`vtype`|`V` Extension|Not strictly conformant, as writable using regular CSR instructions in addition to `vset{i}vl{i}` instructions. A CSR instruction that writes `vtype` also writes `vl`, as `vsetivli` would: AVL is the instruction's bits [19:15] (the register number of `rs1`, not its value, or the immediate), and VLMAX comes from the LMUL (bits [2:0]) and SEW (bits [4:3]; bit 5 is ignored) of the instruction's operand, not of the new value of `vtype` (they differ for `csrrs` and `csrrc`), for VLEN 128. An operand whose LMUL and SEW give no VLMAX (SEW 64, LMUL `0b100`, or SEW 32 with LMUL 1/8) makes `vl` `UnpredictableValue`.|
-|`0xc22`|`vlenb`|`V` Extension|Value is initially `16`. Not strictly conformant, as should be read-only (writes have no effect on vector execution; they only affect the value observed by subsequent CSR reads).|
-|`0xc80`|`cycleh`|Zicntr|Read/write alias of `mcycleh`. Not strictly conformant, as should be a read-only alias.|
-|`0xc82`|`instreth`|Zicntr|Read/write alias of `minstreth`. Not strictly conformant, as should be a read-only alias.|
-|`0xf14`|`mhartid`|Machine&#8209;level&nbsp;ISA|Read-only, always zero. Non-conformant, as should be unique per hart.|
+|`0xbc0` to `0xbc9`|-|Custom|Quasar: while `cfg0` bit 29 (`DisTTStatusReg`) is clear, reads return status from the Tensix coprocessor, and a write is overwritten in the next cycle. While it is set, these are scratch CSRs. As status, `0xbc2` is the index of the core's Tensix coprocessor within the tile (0 to 3), and `0xbc3` is the index of the core (`i` for RISCV T<sub>i</sub>).|
+|`0xbc0`|`tt_cfg_qstatus`|Custom|Blackhole: Tensix coprocessor frontend status, and Vector Unit (SFPU) conditional execution status|
+|`0xbc1`|`tt_cfg_bstatus`|Custom|Blackhole: Tensix coprocessor busy status|
+|`0xbc2`|`tt_cfg_sstatus0`|Custom|Blackhole, RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Blackhole, elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
+|`0xbc3`|`tt_cfg_sstatus1`|Custom|Blackhole, RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Blackhole, elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
+|`0xbc4`|`tt_cfg_sstatus2`|Custom|Blackhole, RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Blackhole, elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
+|`0xbc5`|`tt_cfg_sstatus3`|Custom|Blackhole, RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Blackhole, elsewhere: STREAM_CURR_PHASE_REG_INDEX of some NoC Overlay stream.|
+|`0xbc6`|`tt_cfg_sstatus4`|Custom|Blackhole, RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Blackhole, elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
+|`0xbc7`|`tt_cfg_sstatus5`|Custom|Blackhole, RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Blackhole, elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
+|`0xbc8`|`tt_cfg_sstatus6`|Custom|Blackhole, RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Blackhole, elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
+|`0xbc9`|`tt_cfg_sstatus7`|Custom|Blackhole, RISCV B and RISCV NC: Zero; a scratch CSR only while [`cfg0`](#cfg0) bit 29 (`DisTTStatusReg`) is set.<br/>Blackhole, elsewhere: STREAM_NUM_MSGS_RECEIVED_REG_INDEX of some NoC Overlay stream.|
+|`0xbca`|`intp_restore_pc`|Custom|Blackhole: copy of the `pc` to which `mret` will return. As it is just a copy, writing to it does not affect `mret` (and due to a hardware bug, interrupt handlers cannot perform CSR writes, so its writability is a moot point).<br/>Quasar: copy of the `pc` to which an interrupt handler returns. A write stores an `UnpredictableValue`.|
+|`0xbcb`|-|Custom|Quasar only. The `pc` of a recently retired instruction; which one is `UnpredictableValue`.|
+|`0xbcc`|-|Custom|Quasar only. Read-only.|
+|`0xbcd`|-|Custom|Quasar only. Read-only: the `pc` of the last load or store which failed the stack limit check, or zero if none has. If two consecutive instructions failed it, either one's `pc` (`UnpredictableValue`).|
+|`0xbce`|-|Custom|Quasar only. Read-only: the `pc` of the last load or store which failed the address check (or would have, while the check is turned off), or zero if none has. If two consecutive instructions failed it, either one's `pc` (`UnpredictableValue`).|
+|`0xbcf`|-|Custom|Quasar only. Read-only. Zero until a load times out, then an `UnpredictableValue`: the `pc` of an instruction near the load, not necessarily the load's own.|
+|`0xbd0`|-|Custom|Quasar only. Write-only; reads return zero.|
+|`0xc00`|`cycle`|Zicntr|Blackhole: read/write alias of `mcycle`. Not strictly conformant, as should be a read-only alias.<br/>Quasar: alias of `mcycle`.|
+|`0xc02`|`instret`|Zicntr|Blackhole: read/write alias of `minstret`. Not strictly conformant, as should be a read-only alias.<br/>Quasar: alias of `minstret`.|
+|`0xc20`|`vl`|`V` Extension|Blackhole: not strictly conformant, as writable using regular CSR instructions in addition to `vset{i}vl{i}` instructions.<br/>Quasar: writable using regular CSR instructions. Reads return bits 7 through 0 of the value written.|
+|`0xc21`|`vtype`|`V` Extension|Blackhole: not strictly conformant, as writable using regular CSR instructions in addition to `vset{i}vl{i}` instructions. A CSR instruction that writes `vtype` also writes `vl`, as `vsetivli` would: AVL is the instruction's bits [19:15] (the register number of `rs1`, not its value, or the immediate), and VLMAX comes from the LMUL (bits [2:0]) and SEW (bits [4:3]; bit 5 is ignored) of the instruction's operand, not of the new value of `vtype` (they differ for `csrrs` and `csrrc`), for VLEN 128. An operand whose LMUL and SEW give no VLMAX (SEW 64, LMUL `0b100`, or SEW 32 with LMUL 1/8) makes `vl` `UnpredictableValue`.<br/>Quasar: writable using regular CSR instructions. A CSR instruction that writes `vtype` also makes `vl` an `UnpredictableValue`.|
+|`0xc22`|`vlenb`|`V` Extension|Value is initially `16`. Not strictly conformant, as should be read-only (on Blackhole, writes have no effect on vector execution; they only affect the value observed by subsequent CSR reads).|
+|`0xc80`|`cycleh`|Zicntr|Blackhole: read/write alias of `mcycleh`. Not strictly conformant, as should be a read-only alias.<br/>Quasar: alias of `mcycleh`.|
+|`0xc82`|`instreth`|Zicntr|Blackhole: read/write alias of `minstreth`. Not strictly conformant, as should be a read-only alias.<br/>Quasar: alias of `minstreth`.|
+|`0xf14`|`mhartid`|Machine&#8209;level&nbsp;ISA|Read-only: on Blackhole always zero, on Quasar the index of the core (`i` for RISCV T<sub>i</sub>), the same in each Tensix coprocessor of the tile. Non-conformant, as should be unique per hart.|
 
 A CSR instruction naming any other address, such as `mhpmcounter5` or `mhpmevent5`, does not raise an exception: reads
-return zero, and writes have no effect.
+return zero, and writes have no effect. On Quasar, this includes `fflags` (`0x001`) and `frm` (`0x002`), which the `F` Extension specifies as views of `fcsr`: software must read and write the flags and the rounding mode through `fcsr`.
 
-Of the six CSR instructions, only `csrrs` with `rs1` of `x0` (as in the `csrr` pseudo-instruction) reads its CSR without writing it. Not strictly conformant: `csrrc` with `rs1` of `x0`, and `csrrsi` and `csrrci` with an immediate of zero, also write the CSR, with its value unchanged. This matters where a write has an effect beyond the value written: for example, any of them naming `vtype` also writes `vl`, as described in the table above.
+Of the six CSR instructions, only `csrrs` with `rs1` of `x0` (as in the `csrr` pseudo-instruction) reads its CSR without writing it. Not strictly conformant: `csrrc` with `rs1` of `x0`, and `csrrsi` and `csrrci` with an immediate of zero, also write the CSR, with its value unchanged. This matters where a write has an effect beyond the value written: for example, on Blackhole, any of them naming `vtype` also writes `vl`, as described in the table above.
 
 ## Performance counters
+
+This section describes Blackhole.
 
 `mcycle` increments every cycle, and `minstret` increments once per instruction retired. Both are 64 bits wide, and
 neither can be stopped by `mcountinhibit`.
@@ -216,6 +226,8 @@ Event indices not listed never count.
 
 ## `cfg0`
 
+This section describes Blackhole.
+
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
 |--:|--:|---|---|
 |0|1|`DisLdBufByp`|If set, load instructions will wait (in EX1) for the store queue to be empty before entering the Load/Store Unit (if the tail of the store queue is a store to L1, the duration of this wait can depend on `StMergeTimer`)|
@@ -247,11 +259,15 @@ At reset, all fields are initialized to zero/clear, except for `StMergeTimer`, w
 
 ## `pmacfg0` and `pmacfg1`
 
+This section describes Blackhole.
+
 Both of these CSRs are 32 bits wide, but only the low bit of each is meaningful. If the low bit of _either_ (or both) is set, then all load and store instructions become strongly ordered, and behave as if a `fence` instruction was inserted immediately before them.
 
 The high 31 bits of these CSRs were _intended_ to be used to specify an aligned address space range, but due to a hardware bug, the range selection always selects the entire address space. As such, the utility of these CSRs is significantly reduced.
 
 ## `tt_cfg_qstatus`
+
+This section describes Blackhole.
 
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
 |--:|--:|---|---|
@@ -279,6 +295,8 @@ The 11-bit bitmasks consist of:
 
 ## `tt_cfg_bstatus`
 
+This section describes Blackhole.
+
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
 |--:|--:|---|---|
 |0|11|`tensix_busy_status`|RISCV T<sub>i</sub>: Thread-specific bitmask of instruction types, bit set if at least one instruction of that type has been pushed by RISCV T<sub>i</sub> and is still occupying queue space somewhere in the Tensix frontend, or at least one instruction of that type was generated by RISCV T<sub>i</sub> and is executing in the backend<br/>Elsewhere: Copy of `or_reduced_tensix_busy_status`|
@@ -296,52 +314,3 @@ Due to a hardware bug, bit 8 of these bitmasks does not report backend work as t
 |RISCV T<sub>2</sub>|Unpacker 1 busy with RISCV T<sub>0</sub>'s instructions|
 
 So the backend part of bit 8 of `or_reduced_tensix_busy_status` (bit 19, and bit 8 as RISCV B and RISCV NC see it) is set while RISCV T<sub>0</sub>'s Scalar Unit or unpacker work executes, and never for packer or Mover work, nor for any other thread's work. Software that needs to know whether these units are busy should test bits 2 through 5 (Scalar Unit, Mover, Unpacker, Packer), or bits 13 through 16 for all threads together, rather than bit 8 or bit 19. This is erratum TEN-3029.
-
-## Quasar
-
-On Quasar, the baby RISCV cores (RISCV T0 through T3) recognize the following CSRs:
-
-|Address|Name|Specification|Notes|
-|---|---|---|---|
-|`0x003`|`fcsr`|`F` Extension|Bits 7 through 5 are the rounding mode and bits 4 through 0 the exception flags, as the standard specifies; all eight can be written and read back. Bits 31 through 8 read as zero.|
-|`0x009`|`vxsat`|`V` Extension|Present on all four cores, though vector instructions are `UnsupportedFunctionality`.|
-|`0x00a`|`vxrm`|`V` Extension|Present on all four cores, though vector instructions are `UnsupportedFunctionality`.|
-|`0x300`|`mstatus`|Machine-level&nbsp;ISA|Read-only, always `0x80006600`. Non-conformant, as not writable.|
-|`0x301`|`misa`|Machine-level&nbsp;ISA|Read-only, always `0x40201123` (indicating RV32IMABFV), on all four cores. Non-conformant, as each of `A` / `B` / `V` is at best only partially implemented, and bit 23 should be set to indicate presence of non-standard extensions.|
-|`0x320`|`mcountinhibit`|Machine-level&nbsp;ISA|All 32 bits can be written and read back.|
-|`0x323`|`mhpmevent3`|Machine-level&nbsp;ISA|All 32 bits can be written and read back.|
-|`0x324`|`mhpmevent4`|Machine-level&nbsp;ISA|All 32 bits can be written and read back.|
-|`0x7c0`|`cfg0`|Custom|Various configuration / chicken bits. Bit 29 is `DisTTStatusReg` (see `0xbc0` to `0xbc9`).|
-|`0x7c1`|`pmacfg0`|Custom||
-|`0x7c2`|`pmacfg1`|Custom||
-|`0x7c3`|`cfg1`|Custom|Bit 1 set turns off the stack limit check, and bit 2 set turns off the address check (see [instruction set](InstructionSet.md#quasar)). The other bits are configuration bits.|
-|`0x7c4`|`hwa_mask`|Custom|Scratch CSR; software can use for any purpose.|
-|`0x7c5`|`hwa_cfg`|Custom|Scratch CSR; software can use for any purpose.|
-|`0x7c6`|`vgsrc`|Custom|Scratch CSR; software can use for any purpose.|
-|`0x7d0` to `0x7d9`|-|Custom|Configuration registers.|
-|`0xb00`|`mcycle`|Machine-level&nbsp;ISA|See `mcycleh` for high bits.|
-|`0xb02`|`minstret`|Machine-level&nbsp;ISA|See `minstreth` for high bits.|
-|`0xb03`|`mhpmcounter3`|Machine-level&nbsp;ISA|See `mhpmcounter3h` for high bits.|
-|`0xb04`|`mhpmcounter4`|Machine-level&nbsp;ISA|See `mhpmcounter4h` for high bits.|
-|`0xb80`|`mcycleh`|Machine-level&nbsp;ISA||
-|`0xb82`|`minstreth`|Machine-level&nbsp;ISA||
-|`0xb83`|`mhpmcounter3h`|Machine-level&nbsp;ISA||
-|`0xb84`|`mhpmcounter4h`|Machine-level&nbsp;ISA||
-|`0xbc0` to `0xbc9`|-|Custom|While `cfg0` bit 29 (`DisTTStatusReg`) is clear, reads return status from the Tensix coprocessor, and a write is overwritten in the next cycle. While it is set, these are scratch CSRs. As status, `0xbc2` is the index of the core's Tensix coprocessor within the tile (0 to 3), and `0xbc3` is the index of the core (`i` for RISCV T<sub>i</sub>).|
-|`0xbca`|`intp_restore_pc`|Custom|Copy of the `pc` to which an interrupt handler returns. A write stores an `UnpredictableValue`.|
-|`0xbcb`|-|Custom|The `pc` of a recently retired instruction; which one is `UnpredictableValue`.|
-|`0xbcc`|-|Custom|Read-only.|
-|`0xbcd`|-|Custom|Read-only: the `pc` of the last load or store which failed the stack limit check, or zero if none has. If two consecutive instructions failed it, either one's `pc` (`UnpredictableValue`).|
-|`0xbce`|-|Custom|Read-only: the `pc` of the last load or store which failed the address check (or would have, while the check is turned off), or zero if none has. If two consecutive instructions failed it, either one's `pc` (`UnpredictableValue`).|
-|`0xbcf`|-|Custom|Read-only. Zero until a load times out, then an `UnpredictableValue`: the `pc` of an instruction near the load, not necessarily the load's own.|
-|`0xbd0`|-|Custom|Write-only; reads return zero.|
-|`0xc00`|`cycle`|Zicntr|Alias of `mcycle`.|
-|`0xc02`|`instret`|Zicntr|Alias of `minstret`.|
-|`0xc20`|`vl`|`V` Extension|Writable using regular CSR instructions. Reads return bits 7 through 0 of the value written.|
-|`0xc21`|`vtype`|`V` Extension|Writable using regular CSR instructions. A CSR instruction that writes `vtype` also makes `vl` an `UnpredictableValue`.|
-|`0xc22`|`vlenb`|`V` Extension|Value is initially `16`. Not strictly conformant, as should be read-only.|
-|`0xc80`|`cycleh`|Zicntr|Alias of `mcycleh`.|
-|`0xc82`|`instreth`|Zicntr|Alias of `minstreth`.|
-|`0xf14`|`mhartid`|Machine&#8209;level&nbsp;ISA|Read-only: the index of the core (`i` for RISCV T<sub>i</sub>), the same in each Tensix coprocessor of the tile. Non-conformant, as should be unique per hart.|
-
-A CSR instruction naming any other address does not raise an exception: reads return zero, and writes have no effect. This includes `fflags` (`0x001`) and `frm` (`0x002`), which the `F` Extension specifies as views of `fcsr`: software must read and write the flags and the rounding mode through `fcsr`. As on Blackhole, of the six CSR instructions, only `csrrs` with `rs1` of `x0` reads its CSR without writing it.

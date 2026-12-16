@@ -106,7 +106,7 @@ On Quasar, each Tensix coprocessor has four baby RISCV cores, RISCV T0 through T
   * `ecall` does nothing
   * `fence` ignores its mode bits: it waits until the store queue has been drained and all in-flight loads have completed, and invalidates the L0 data cache. As on Blackhole, this does not wait for write requests to reach their final destination and be processed, so reordering can still occur between two requests that target two different memory regions.
 * `M` Extension for Integer Multiplication and Division, Version 2.0
-* "Zicsr" Extension for Control and Status Register (CSR) Instructions, Version 2.0; see [CSRs](CSRs.md#quasar)
+* "Zicsr" Extension for Control and Status Register (CSR) Instructions, Version 2.0; see [CSRs](CSRs.md)
 * "Zaamo" Extension for Atomic Memory Operations, for L1 only: an atomic instruction against any other address is `UndefinedBehavior` (against the local data RAM, it is never answered and the core hangs). As on Blackhole, "Zalrsc" is not implemented: `lr.w` and `sc.w` are `UndefinedBehavior`.
 * "Zba" and "Zbb", and the miscellaneous bit manipulation instructions `pack`, `brev8` and `grevi`, all as on Blackhole (see [bit manipulation](#bit-manipulation))
 * [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension), which pushes to the core's own Tensix thread
@@ -122,7 +122,7 @@ On Quasar, each Tensix coprocessor has four baby RISCV cores, RISCV T0 through T
 * "Zfbfmin" Extension for Scalar BF16 Converts, Version 1.0, with the same caveats as for `F` regarding flags
 * Vector instructions are `UnsupportedFunctionality`, on all four cores
 
-The cores do not implement `D`, `Q`, `C`, "Zbs" (though [`misa`](CSRs.md#quasar) has its `B` bit set), "Zbc" or "Zifencei" (`fence.i` executes as `fence` does, which is `NonContractualBehavior`). The compressed instruction encoding space is used by `.ttinsn` instead.
+The cores do not implement `D`, `Q`, `C`, "Zbs" (though [`misa`](CSRs.md) has its `B` bit set), "Zbc" or "Zifencei" (`fence.i` executes as `fence` does, which is `NonContractualBehavior`). The compressed instruction encoding space is used by `.ttinsn` instead.
 
 The cores cannot fault: there are no exceptions or traps. An instruction which the cores do not implement is `UndefinedBehavior`.
 
@@ -133,11 +133,11 @@ Misaligned memory accesses do not fault either, and are handled as on Blackhole,
 
 Misaligned accesses to any other address are `UndefinedBehavior`.
 
-Every load and store (but not atomic instructions) also passes through two checks within the core, each of which can be turned off in [`cfg1`](CSRs.md#quasar):
+Every load and store (but not atomic instructions) also passes through two checks within the core, each of which can be turned off in [`cfg1`](CSRs.md):
 * The stack limit check: a load or store whose base register is `x2` (`sp`) fails if its address is below the stack limit, the register `DBG_TRISC_STACK_LIMIT` at address `0x0080_0254`, which all four cores share and which is `0xFFFF` at reset. The stack should therefore be placed at addresses of `0x1_0000` and above (the local data RAM is), or the limit lowered, or the check turned off.
 * The address check: a load or store fails if its address lies outside the core's two configurable windows of L1 and outside the tile's ranges of memory-mapped registers. At reset, the windows cover all of L1.
 
-The address checked is the address the instruction computes, before a misaligned access is rounded down. A load or store that fails either check never leaves the core: a store writes nothing, and a load writes zero to its destination register (`0xFFFF_0000` for `flh`, the NaN-boxed zero), and execution continues. The instruction's `pc` is recorded in a [CSR](CSRs.md#quasar).
+The address checked is the address the instruction computes, before a misaligned access is rounded down. A load or store that fails either check never leaves the core: a store writes nothing, and a load writes zero to its destination register (`0xFFFF_0000` for `flh`, the NaN-boxed zero), and execution continues. The instruction's `pc` is recorded in a [CSR](CSRs.md).
 
 ## Summary for compilers
 
