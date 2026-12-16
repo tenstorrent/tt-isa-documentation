@@ -1,6 +1,6 @@
 # Push Tensix Instruction
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 The baby RISCV cores can push Tensix instructions to the [Tensix coprocessor](../TensixCoprocessor/README.md) (and indeed this is the _only_ way of getting instructions to the coprocessor; the coprocessor does not fetch instructions by itself). The coprocessor contains three separate threads of execution, with one instruction stream per thread. RISCV T0 can push instructions to Tensix thread T0, RISCV T1 can push instructions to Tensix thread T1, RISCV T2 can push instructions to Tensix thread T2, RISCV B can push instructions to any Tensix thread, and RISCV NC cannot push instructions.
 
@@ -21,6 +21,20 @@ On Blackhole:
 ![](../../Diagrams/Out/TensixFrontend_BH.svg)
 
 On Blackhole, the very first FIFO has a capacity of 32 instructions, but this capacity can only be hit by starting with 28 instructions and pushing four instructions in a single cycle via `.ttinsn` fusion. Once the FIFO contains more than 28 instructions, it needs to drop back down to 28 instructions before it'll accept any more. Furthermore, due to restrictions imposed by Auto TTSync's tracking machinery, the capacity of the downstream FIFOs is only additive to the first FIFO when MOP expansion or replay expansion happens. These restrictions are in effect even when Auto TTSync is turned off.
+
+## Quasar
+
+On Quasar, RISCV T<sub>i</sub> (i from 0 to 3) pushes instructions to Tensix thread T<sub>i</sub> only, by storing to `0x0080F000` through `0x0080F3FF`, or `0x0080F800` through `0x0080FBFF`; the rest of that 4 KiB window is the [replay buffer](../TensixCoprocessor/REPLAY.md#riscv-access-on-quasar). An `sw` to the window pushes one instruction, whichever word of the window it addresses. `sb` and `sh` stores to the window are `NonContractualBehavior`: on current hardware, one that writes the lowest byte of a 32-bit word pushes one instruction, the byte or halfword stored repeated to fill 32 bits, and one that doesn't pushes nothing. A load from any part of the window reads the replay buffer, as if bit 10 of its address were set. [`.ttinsn`](InstructionSet.md#quasar) pushes to the core's own thread in the same way.
+
+Each thread's instructions then pass through, in order:
+
+|Buffer|Capacity|Between|
+|---|---|---|
+|MOP buffer|32 instructions|The store and the [MOP Expander](../TensixCoprocessor/MOPExpander.md), both within RISCV T<sub>i</sub>|
+|Instruction FIFO|8 instructions|The MOP Expander and the [Replay Expander](../TensixCoprocessor/REPLAY.md)|
+|Instruction buffer|2 instructions|The Replay Expander and the [Wait Gate](../TensixCoprocessor/WaitGate.md)|
+
+Between them they hold at most 30 pushed instructions: once 30 of the thread's instructions are waiting in them (for example one held at the Wait Gate and 29 behind it), the next push waits, and RISCV T<sub>i</sub> with it, until the thread's instructions move on. A push is complete once its instruction is in the MOP buffer.
 
 ## `.ttinsn` instruction set extension
 
