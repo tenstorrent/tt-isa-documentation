@@ -1,6 +1,6 @@
 # "Baby" RISCVs
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section, which gives Quasar's memory map.
 
 ## Wormhole
 
@@ -317,3 +317,30 @@ This tiny memory region contains read-only snapshots of `pc` from each of the RI
 In all cases, the value of `pc` comes from instructions as they leave the frontend, which has some interesting implications:
 * Execution of the instruction at the given `pc` might not yet have begun, let alone finished.
 * The given `pc` can be result of speculation (from the branch predictor), which EX1 might subsequently detect as invalid and therefore squash. Accordingly, execution of the instruction at the given `pc` might never happen.
+
+## Quasar
+
+On Quasar, each Tensix coprocessor has four baby RISCV cores, RISCV T0 through T3; their instruction set is described in [instruction set](InstructionSet.md).
+
+### Memory map
+
+Each of RISCV T0 through T3 sees the same memory map. Where a range reaches a unit with one copy per Tensix thread, RISCV T<sub>i</sub> reaches the copy of Tensix thread T<sub>i</sub>.
+
+|Address range|Contents|
+|---|---|
+|`0x0000_0000` upwards|L1 (its size is not described here)|
+|`0x0080_0000` to `0x0080_B3FF`|Local registers, among them `DBG_TRISC_STACK_LIMIT` at `0x0080_0254` (see [the stack limit check](InstructionSet.md#quasar)), with the local data RAM windows at `0x0080_2000` to `0x0080_9FFF`; not otherwise described here|
+|`0x0080_C000` to `0x0080_C3FF`|[Tile counters](../TensixCoprocessor/SyncUnit.md#riscv-access-to-tile-counters)|
+|`0x0080_D000` to `0x0080_DFFF`|[GPRs](../TensixCoprocessor/ScalarUnit.md#gprs) of the core's own thread|
+|`0x0080_E000` to `0x0080_E083`|[MOP Expander configuration](../TensixCoprocessor/MOPExpander.md) of the core's own thread|
+|`0x0080_F000` to `0x0080_F3FF`,<br/>`0x0080_F800` to `0x0080_FBFF`|[Push Tensix instruction](PushTensixInstruction.md#quasar) to the core's own thread|
+|`0x0080_F400` to `0x0080_F5FF`|[Replay buffer and mutexes](../TensixCoprocessor/REPLAY.md#riscv-access-on-quasar) of the core's own thread|
+|`0x0081_0080` to `0x0081_00FF`|[Tensix semaphores](../TensixCoprocessor/SyncUnit.md#riscv-access-to-semaphores)|
+|`0x0081_1000` to `0x0081_1FFF`|Mailboxes between the four cores (not described here)|
+|`0x0081_2000` to `0x0081_2BFF`|Argument mailboxes of unpackers 0, 1 and 2 (not described here)|
+|`0x0081_8000` to `0x0081_FFFF`|[Tensix `Dst`](../TensixCoprocessor/Dst.md#quasar)|
+|`0x0082_0000` to `0x0082_0DDF`|Tensix backend configuration (not described here)|
+|`0x0184_0000` to `0x0184_2203`|Global registers, among them the global semaphores (not described here)|
+|`0x0200_0000` to `0x03FF_FFFF`|The tile's NoC interface and overlay (not described here)|
+
+Addresses the table does not list are not described here.
