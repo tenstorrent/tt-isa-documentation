@@ -115,6 +115,8 @@ On Quasar, as on Blackhole, `SFPMAD` writes its result a cycle late, and hardwar
 >
 > If the Vector Unit (SFPU) instruction right before one of these is an instruction which writes its result a cycle late, and writes the `LReg` read this way, that `LReg` is `UnpredictableValue()` in every lane when the reading instruction executes. An [`SFPNOP`](SFPNOP.md) or any unrelated Vector Unit (SFPU) instruction in between is sufficient. The half-width writes of [`SFPLOADI`](SFPLOADI.md#instruction-scheduling) and [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) are as their pages say.
 
+On Quasar, as on Blackhole, the automatic stalling does not apply to these instructions when [`SFPLOADMACRO`](SFPLOADMACRO.md#what-quasars-sub-units-execute) schedules them: every instruction on the next cycle reads the old value of the `LReg` they write, and the write of an instruction on that cycle to the same `LReg` replaces theirs.
+
 A Matrix Unit (FPU) instruction pushed right behind an [`SFPSTORE`](SFPSTORE.md) that this stall holds back can access `Dst` before the `SFPSTORE` does; see [`Dst`](Dst.md#blackhole).
 
 ## Performance

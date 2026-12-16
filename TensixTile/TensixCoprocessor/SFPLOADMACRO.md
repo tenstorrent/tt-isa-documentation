@@ -174,7 +174,7 @@ If an instruction scheduled via `SFPLOADMACRO` arrives at a sub-unit on the same
 
 ## Quasar
 
-On Quasar, the `SFPLOAD` part of `SFPLOADMACRO` loads from `Dst` as Quasar's [`SFPLOAD`](SFPLOAD.md#quasar) does, or with bit 10 of `Imm11` set from `SrcS`, with `VD` formed from `VDLo` and bit 0 of the address the load forms, as on Wormhole and Blackhole; bit 0 of `Imm11` is part of the address rather than reserved. `MOD0_FMT_SRCB` on `SrcS` is `UndefinedBehavior` (a hardware bug: the load takes no format). The `SFPLOADMACRO` then schedules the four instructions of `LoadMacroConfig.Sequence[MacroIndex]`, which is not described here yet for Quasar, but some of the scheduled store's work happens as the `SFPLOADMACRO` executes, which `QuasarLoadMacro` describes: a store to `Dst` marks the four rows of its group as defined (with the store's width) and leaves the format record as it is; one to `SrcS` first waits until the bank the Vector Unit writes is ready for it, and with `Done` that bank stops being the Vector Unit's (`SrcSBanks[Bank].VectorWriteReady` becomes `false`, and `SrcSClients[2].Bank` moves to the other bank), though Packer 1 does not get it until the store executes. Scheduling a store to `SrcS` while a store with `Done` that an earlier `SFPLOADMACRO` scheduled into the same bank has yet to execute is `UnsupportedFunctionality`. The copies of `LoadMacroConfig` for the eight lanes of each row (lanes `8 * r` through `8 * r + 7` take copies 0 through 7) must have the same `Sequence` and `Misc`, else the behavior is `UndefinedBehavior`.
+On Quasar, the `SFPLOAD` part of `SFPLOADMACRO` loads from `Dst` as Quasar's [`SFPLOAD`](SFPLOAD.md#quasar) does, or with bit 10 of `Imm11` set from `SrcS`, with `VD` formed from `VDLo` and bit 0 of the address the load forms, as on Wormhole and Blackhole; bit 0 of `Imm11` is part of the address rather than reserved. `MOD0_FMT_SRCB` on `SrcS` is `UndefinedBehavior` (a hardware bug: the load takes no format). The `SFPLOADMACRO` then schedules the four instructions of `LoadMacroConfig.Sequence[MacroIndex]` ([below](#quasars-schedule)), and some of the scheduled store's work happens as the `SFPLOADMACRO` executes, which `QuasarLoadMacro` describes: a store to `Dst` marks the four rows of its group as defined (with the store's width) and leaves the format record as it is; one to `SrcS` first waits until the bank the Vector Unit writes is ready for it, and with `Done` that bank stops being the Vector Unit's (`SrcSBanks[Bank].VectorWriteReady` becomes `false`, and `SrcSClients[2].Bank` moves to the other bank), though Packer 1 does not get it until the store executes. Scheduling a store to `SrcS` while a store with `Done` that an earlier `SFPLOADMACRO` scheduled into the same bank has yet to execute is `UnsupportedFunctionality`. The copies of `LoadMacroConfig` for the eight lanes of each row (lanes `8 * r` through `8 * r + 7` take copies 0 through 7) must have the same `Sequence` and `Misc`, else the behavior is `UndefinedBehavior`.
 
 ```c
 void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
@@ -280,9 +280,101 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
       }
     }
   }
-  // Then schedule the sequence's instructions, which is not described here yet.
+  // Then schedule the sequence's instructions (QuasarLoadMacroSchedule, below).
 }
 ```
+
+### Quasar's schedule
+
+On Quasar, each sub-unit has a queue of eight slots. `LoadMacroSlots[u][0]` is what sub-unit `u` (0 Simple, 1 MAD, 2 Round, 3 Store) executes in the current cycle, and `LoadMacroSlots[u][k]` what it executes `k` cycles later. The eight copies of `LoadMacroConfig` must have the same `Sequence`, `Misc` and (for a template a slot selects) `InstructionTemplate`, else the behavior is `UndefinedBehavior` (`Sequence` and `Misc`) or `UnsupportedFunctionality` (`InstructionTemplate`), so one queue per sub-unit describes every lane:
+
+```c
+struct LoadMacroEntry {
+  uint3_t Sel;    // 0 nothing; 1 the instruction issued in that cycle; 2 SFPNOP; 3 SFPSTORE; 4..7 InstructionTemplate[Sel - 4]
+  uint3_t Ld;     // The SFPLOADMACRO's VD
+  bool Stage;     // Bit 6 of the sequence byte: LReg[16], the staging register, as destination (or a store's source)
+  bool SrcB;      // Bit 7 of the sequence byte
+  uint11_t Addr;  // A store's address: bit 10 Done, bit 9 SrcS, bits 8:0 the row's bits 9:1
+  uint4_t Mod0;   // A store's mode
+  uint1_t Bank;   // A store's SrcS bank
+} LoadMacroSlots[4][8];
+LoadMacroEntry LoadMacroInsert[4];
+uint3_t LoadMacroInsertDelay[4];
+bool LoadMacroInsertValid;
+```
+
+After `QuasarLoadMacro`, the `SFPLOADMACRO` calls `QuasarLoadMacroSchedule` with its `MacroIndex`, the `VD` the load formed, `StoreMode`, the `SrcS` bank `WriteBank` the store writes (0 for `Dst`), and a `StoreAddr` holding `Done` in bit 10, whether the load was of `SrcS` in bit 9, and bits 9:1 of the row the load formed (`Addr`) in bits 8:0:
+
+```c
+void QuasarLoadMacroSchedule(uint2_t MacroIndex, uint3_t Ld, uint11_t StoreAddr, uint4_t StoreMode, uint1_t Bank) {
+  for (unsigned u = 0; u < 4; ++u) {
+    uint8_t SequenceBits = LoadMacroConfig[0].Sequence[MacroIndex] >> (u * 8);
+    uint3_t Sel = SequenceBits & 7;
+    uint11_t Offset = 0;
+    if (u == 3 && (SequenceBits & 0x80) && Sel >= 4) {
+      Offset = (LoadMacroConfig[0].InstructionTemplate[Sel - 4] >> 1) & 0x7ff; // Template bits 11:1
+    }
+    LoadMacroInsert[u] = {Sel, Ld, (SequenceBits & 0x40) != 0, (SequenceBits & 0x80) != 0, StoreAddr + Offset, StoreMode, Bank};
+    LoadMacroInsertDelay[u] = (SequenceBits >> 3) & 7;
+  }
+  if (LoadMacroInsert[3].Sel != 0 && (LoadMacroInsert[3].Addr >> 9) != (StoreAddr >> 9)) {
+    UnsupportedFunctionality(); // The offset carries into the Done or SrcS bit
+  }
+  LoadMacroInsertValid = true;
+}
+```
+
+At the end of every cycle of the Vector Unit (SFPU), whether or not a Vector Unit instruction was issued in it, the queues move up a slot, and then an `SFPLOADMACRO` of that cycle puts its entries in:
+
+```c
+void QuasarLoadMacroShift(bool Issued) { // Issued: a Vector Unit instruction was issued this cycle
+  bool Hold = false;
+  for (unsigned u = 0; u < 4; ++u) {
+    bool Pending = false;
+    for (unsigned k = 1; k < 8; ++k) Pending |= LoadMacroSlots[u][k].Sel != 0;
+    if (Pending && LoadMacroConfig[0].Misc.UnitDelayKind.Bit[u] && !Issued) Hold = true;
+  }
+  for (unsigned u = 0; u < 4; ++u) {
+    LoadMacroEntry e = LoadMacroInsert[u];
+    unsigned d = LoadMacroInsertDelay[u];
+    if (LoadMacroInsertValid && e.Sel != 0) {
+      LoadMacroEntry There = {}; // The entry the shift leaves in slot d
+      if (Hold && d != 0) There = LoadMacroSlots[u][d];
+      if (!Hold && d != 7) There = LoadMacroSlots[u][d + 1];
+      if (There.Sel != 0) {
+        UndefinedBehavior(); // Two SFPLOADMACROs scheduling one sub-unit for the same cycle (the later one's runs)
+      }
+    }
+    for (unsigned k = 0; k < 8; ++k) {
+      LoadMacroEntry Next = {};
+      if (k != 7) Next = LoadMacroSlots[u][k + 1];
+      if (LoadMacroInsertValid && d == k && (k != 0 || e.Sel != 0)) {
+        LoadMacroSlots[u][k] = e; // Even with Sel == 0, which cancels what was there
+      } else if (Hold) {
+        if (k == 0) LoadMacroSlots[u][k] = {};
+      } else {
+        LoadMacroSlots[u][k] = Next;
+      }
+    }
+  }
+  LoadMacroInsertValid = false;
+}
+```
+
+So an entry with a delay of `Delay` executes in the cycle `Delay + 1` after its `SFPLOADMACRO`, if no hold intervenes. A sub-unit whose `UnitDelayKind` bit is set holds every queue (all four, not just its own) on any cycle in which no Vector Unit instruction is issued, so long as it has an entry in slots 1 through 7.
+
+### What Quasar's sub-units execute
+
+In a cycle in which no queue has an entry in slot 0 (and no MAD-column result is due, below), the issued Vector Unit instruction executes as usual. Otherwise every instruction of the cycle reads `LReg`, `LaneFlags`, the PRNG and `LReg[16]` as they were when the cycle began: the issued instruction first if it uses no sub-unit (`SFPLOAD`, `SFPLOADI`, `SFPLOADMACRO`, `SFPNOP`, an instruction captured as a template, or an instruction for another unit), then the slot-0 entries of the other sub-units (an issued instruction for a sub-unit with nothing in slot 0 executes in its place). An issued instruction for a sub-unit whose slot 0 has an entry is `UndefinedBehavior` (the scheduled instruction runs and the issued one is lost). The Simple and Round sub-units share one write port: if both execute an instruction in one cycle, exactly one of them must write `LReg[16]`; both writing it is `UndefinedBehavior` (it takes the OR of the two values), neither is `UnsupportedFunctionality`.
+
+An entry executes as follows, with `Insn` the instruction `Sel` picks (as `InstructionTemplate` was when the cycle began):
+* `Sel == 1` is `UnsupportedFunctionality`.
+* Store sub-unit: `Insn` must be `SFPSTORE` (else `UnsupportedFunctionality`); see below.
+* Simple, MAD and Round sub-units: if `Insn` is not an instruction of that sub-unit, nothing happens (the columns are those of the table at the top of this page, with `SFPGT`, `SFPLE` and `SFPMUL24` present, and `SFPNONLINEAR` in the Simple column in place of `SFPARECIP`). `SFPTRANSP`, `SFPCONFIG`, `SFPSWAP`, `SFPSHFT2` in modes 0 through 4, `SFPLUT` and `SFPLUTFP32` are `UnsupportedFunctionality`. Otherwise `Insn` executes with these fields overridden: its destination is `LReg[Ld]` (or, with `Stage`, `LReg[16]`: only the write of the result goes there); on the Simple sub-unit and for `SFPSHFT2`, with `SrcB` the `LReg` it reads where it reads `VD` as a source is `Ld`, else `VC` is `Ld` and it reads `Insn.VD` where it reads `VD` as a source; on the MAD sub-unit and for `SFPSTOCHRND`, with `SrcB` `VB` is `Ld`, else `VC` is `Ld`, except that `SFPMULI` and `SFPADDI` (which read `VD` as their `LReg` operand) read `Ld` without `SrcB` and `Insn.VD` with it. An indirect operand or destination of a MAD-column instruction (`Mod1` bits 2 and 3) comes from `LReg[7]` in place of the overridden one, as when issued; with `Stage` the result still goes to `LReg[16]`. A scheduled instruction is never captured as a template.
+
+A MAD-column instruction that an `SFPLOADMACRO` scheduled writes its result at the end of the cycle after the one it executes in. No hardware stalls for it, so every instruction of that next cycle (issued or scheduled) reads the old value, and from the cycle after that the new one. If an instruction of that next cycle writes the same `LReg`, its write is the one that lands: the MAD column's is lost (for a write of only half of the `LReg`, `UnsupportedFunctionality`). If one writes `LReg[16]` in that cycle while the MAD column's result goes there, the behavior is `UndefinedBehavior`.
+
+The Store sub-unit stores `LReg[Ld]`, or with `Stage` `LReg[16]`, as an [`SFPSTORE`](SFPSTORE.md#quasar) in mode `Mod0` would, to row `((Addr & 0x1ff) << 1) | (Insn & 1)` of `SrcS` bank `Bank` (if bit 9 of `Addr` is set) or of `Dst` (else), with the lane enables and `LaneConfig` of the cycle it executes in. `Insn & 1` set is `UnsupportedFunctionality`, as is a `Mod0` of `MOD0_FMT_SRCB`. It does none of the work the issue stage does for an `SFPSTORE` (no wait, no `AddrMod`, no zero flags, no format record): `QuasarLoadMacro` did that as the `SFPLOADMACRO` issued. A store to `SrcS` with bit 10 of `Addr` (`Done`) set hands bank `Bank` to Packer 1 as it executes; a `SrcS` row of 12 or more (24 or more for a 16-bit mode) is `UndefinedBehavior`. A store of `LReg[16]` that an instruction scheduled by a later `SFPLOADMACRO` wrote (before this store's own instruction did, or after) stores `UnpredictableValue`s: how far apart the hardware spaces two `SFPLOADMACRO`s decides which value it gets.
 
 ## Instruction scheduling
 
@@ -305,3 +397,15 @@ If `SFPCONFIG` is used to change `LoadMacroConfig.InstructionTemplate[i]` and th
 On Wormhole, if an [`SFPSWAP`](SFPSWAP.md) is written to `InstructionTemplate[VD - 12]` by way of `VD ≥ 12`, the very next Vector Unit (SFPU) instruction is executed twice (e.g. `SFPIADD` adds its immediate twice, `SFPPUSHC` pushes twice, `SFPPOPC` pops twice, and `SFPLOADMACRO` acts as two `SFPLOADMACRO` instructions back to back), and either execution can meet an instruction scheduled by an earlier `SFPLOADMACRO`, as described above. Software should insert an [`SFPNOP`](SFPNOP.md) instruction immediately after such an `SFPSWAP`. Other instructions written to `InstructionTemplate` this way don't do this, and on Blackhole an `SFPSWAP` doesn't either: the next instruction executes once.
 
 For the purpose of writing to `InstructionTemplate[VD - 12]` via `VD ≥ 12`, the `VD` field of [`SFPLOAD`](SFPLOAD.md), [`SFPLOADI`](SFPLOADI.md), [`SFPSTORE`](SFPSTORE.md) and [`SFPLUT`](SFPLUT.md) is in bits 23:20 of the instruction, and that of every other instruction is in bits 7:4. `SFPCONFIG` and `SFPLOADMACRO` are never written to `InstructionTemplate` this way.
+
+On Quasar, while instructions scheduled by `SFPLOADMACRO` have yet to execute (or a scheduled MAD-column result has yet to land):
+* Issuing a MAD-column instruction, `SFPCONFIG`, `SFPSWAP`, `SFPTRANSP` or `SFPSHFT2` in modes 0 through 4 is `UnsupportedFunctionality`.
+* An instruction for another unit that touches neither `Dst` nor `SrcS` can be issued (for example `NOP`, `SETRWC`, `INCRWC`, `STALLWAIT`, `SEMPOST`, the Scalar Unit's and the Configuration Unit's instructions, and a `CLEARDVALID` that touches neither `SrcS` nor the Vector Unit's side of `Dst`); so can packs, Packer 1's and Unpacker 2's `SrcS` work, unpacks to `SrcA` or `SrcB`, Matrix Unit instructions and unpacks to `Dst`, as below. Anything else is `UnsupportedFunctionality`.
+* The issue stage holds a Matrix Unit write of `Dst`, and an unpack's write of `Dst`, until every scheduled store to `Dst` has written (three cycles after the cycle it executes in), except a Matrix Unit write issued right after an `SFPLOADMACRO` whose store is the only one pending: the issue stage misses that one (a hardware bug), and where the two write the same datum, both the store's value and the Matrix Unit's are `UnpredictableValue`. If a store that waits is held up by a sub-unit whose delay kind waits for issued instructions, the hold is `UnsupportedFunctionality` (in practice the thread can hang).
+* A Matrix Unit read or a pack of a `Dst` datum that a pending scheduled store will write, or wrote in one of the two cycles before, reads an `UnpredictableValue`.
+* An unpack to `Dst` writes about 17 cycles after it issues. An `SFPLOADMACRO` that loads rows an unpack to `Dst` (by any thread, without a `STALLWAIT` on Unpacker 0 since) wrote loads `UnpredictableValue`s, and if its store writes such rows, the store writes `UnpredictableValue`s.
+* A [`STALLWAIT`](STALLWAIT.md) whose condition waits for the Vector Unit waits until the schedule has run and the last MAD-column result has landed.
+
+If the MAD sub-unit's byte of a `Sequence` has bit 6 set but its entry is no MAD-column instruction (`SFPNOP`, or another sub-unit's instruction), and that entry reaches the MAD sub-unit on the cycle right after a scheduled MAD-column instruction executed, the behavior is `UndefinedBehavior`: in practice every later [`SFPSWAP`](SFPSWAP.md) writes the value meant for its `VD` to `LReg[16]` instead, leaving `LReg[VD]` unchanged, until the MAD sub-unit next executes a MAD-column instruction (the hardware bug described above for Wormhole and Blackhole).
+
+If [`SFPCONFIG`](SFPCONFIG.md) writes `LoadMacroConfig.Sequence[i]` and the next Vector Unit instruction is an `SFPLOADMACRO` of sequence `i`, the behavior is `UndefinedBehavior`.
