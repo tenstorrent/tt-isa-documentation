@@ -144,4 +144,8 @@ With `L1Limit` nonzero, the buffer is a FIFO of `Size = L1Limit - L1Base + 1` 16
 * An unpack that reads its datums in order (the tile, face and row forms, and the tiles that `UNPACR_TILE_MISC` writes to `SrcA` and `SrcB`) reads word `L1Base + (W - L1Base) % Size`, so its reads can go round the FIFO more than once. It reads in groups of eight words, word `S + j` (`S` being the word of its first datum) in group lane `j % 8`, and the first word `S + j % 8` of each lane must be at most one `Size` past `L1Limit`: if not, the behavior is `UndefinedBehavior`. Such a read of more than eight words from a FIFO of fewer than eight words, and an `MXINT2` one from a FIFO of fewer than eight words or whose first eight words reach more than one `Size` past `L1Limit`, are `UnsupportedFunctionality`.
 * Any other unpack read (a strided form, a tilize, a row broadcast, an MX scale) reads word `W - Size`; a word more than one `Size` past `L1Limit` is `UndefinedBehavior`.
 
+For example, a FIFO buffer that holds `n` tiles of 16x16x4 `MXFP8_E4M3` datums, each tile a 32-byte scale section and 1024 bytes of datums:
+
+![](../../Diagrams/Out/BufferDescriptors_Layout.svg)
+
 Instructions that take their buffer from GPRs instead of a descriptor have no FIFO.
