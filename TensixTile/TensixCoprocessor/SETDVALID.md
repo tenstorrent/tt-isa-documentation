@@ -4,11 +4,11 @@
 
 On Blackhole, this instruction is `NonContractualBehavior`: the implied data format it gives each bank is not tied to the bank's data. It is the output data format of the most recent `UNPACR` the bank's unpacker executed, which may have written the other bank or `Dst` (see [implied data format](SrcASrcB.md#implied-data-format-blackhole-only)). [`UNPACR_NOP`](UNPACR_NOP.md) is the alternative.
 
+On Quasar, it can also hand over Unpacker 2's [`SrcS`](SrcS.md) bank, and give Packer 1 its `SrcS` bank.
+
 See also [`CLEARDVALID`](CLEARDVALID.md).
 
-This document describes Wormhole and Blackhole.
-
-**Backend execution unit:** [Miscellaneous Unit](MiscellaneousUnit.md)
+**Backend execution unit:** [Miscellaneous Unit](MiscellaneousUnit.md) (Quasar has none; see [below](#quasar))
 
 ## Syntax
 
@@ -17,13 +17,61 @@ TT_SETDVALID(((/* bool */ FlipSrcB) << 1) +
                /* bool */ FlipSrcA)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SETDVALID(((/* bool */ PackerSrcS) << 4) +
+             ((/* bool */ SrcBMetadata) << 3) +
+             ((/* bool */ UnpackerSrcS) << 2) +
+             ((/* bool */ FlipSrcB) << 1) +
+               /* bool */ FlipSrcA)
+```
+
 ## Encoding
 
 ![](../../Diagrams/Out/Bits32_SETDVALID.svg)
 
+On Quasar, `UnpackerSrcS` is bit 2, `SrcBMetadata` bit 3 and `PackerSrcS` bit 4.
+
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar) {
+  if (SrcBMetadata) {
+    UnsupportedFunctionality(); // Handing over the sparsity metadata of SrcB is not described here
+  }
+  // As an unpack with SetDatValid hands its bank over, without writing data or recording a format.
+  if (FlipSrcA) {
+    if (Unpackers[0].WroteDst) {
+      UndefinedBehavior(); // See below
+    }
+    if (SrcA[Unpackers[0].SrcBank].AllowedClient != SrcClient::Unpackers) {
+      UnsupportedFunctionality(); // A bank the Matrix Unit already has is not described here
+    }
+    SrcA[Unpackers[0].SrcBank].AllowedClient = SrcClient::MatrixUnit;
+    Unpackers[0].SrcBank ^= 1;
+  }
+  if (FlipSrcB) {
+    if (SrcB[Unpackers[1].SrcBank].AllowedClient != SrcClient::Unpackers) {
+      UnsupportedFunctionality(); // A bank the Matrix Unit already has is not described here
+    }
+    SrcB[Unpackers[1].SrcBank].AllowedClient = SrcClient::MatrixUnit;
+    Unpackers[1].SrcBank ^= 1;
+  }
+  if (UnpackerSrcS) {
+    if (SrcSBanks[SrcSClients[0].Bank].DataValid) {
+      UnsupportedFunctionality(); // A bank the Vector Unit has not read yet is not described here
+    }
+    SrcSUnpackerDone();
+  }
+  if (PackerSrcS) {
+    // Packer 1's bank becomes ready for it, as if the Vector Unit had finished writing it, but no client
+    // moves to its other bank.
+    SrcSBanks[SrcSClients[3].Bank].PackReady = true;
+    SrcSBanks[SrcSClients[3].Bank].VectorWriteReady = false;
+  }
+  return;
+}
 if (TTArchitecture == Blackhole) {
   NonContractualBehavior(); // No known usage; UNPACR_NOP is recommended as an alternative
 }
@@ -56,4 +104,12 @@ if (FlipSrcB) {
 
 ## Instruction scheduling
 
+This section describes Wormhole and Blackhole.
+
 `SETDVALID` doesn't wait for anything: not at the Wait Gate for `AllowedClient == SrcClient::Unpackers`, and not for earlier [`UNPACR`](UNPACR_Regular.md) instructions to finish writing, not even the issuing thread's own. If an `UNPACR` to the bank is still writing when `SETDVALID` executes, the bank is given to the Matrix Unit with only the datums written so far, and the rest are written to the other bank once that bank is the Unpackers' (at the rows the hand-over's reset of the row pointer gives), so every datum that `UNPACR` writes is `UnpredictableValue` in both banks. Software should put a [`STALLWAIT`](STALLWAIT.md) with block bit B0 and condition C1 (for `SrcA`) or C2 (for `SrcB`) between its last `UNPACR` and `SETDVALID`; C1 and C2 only see the current thread's instructions, so when another thread does the unpacking, synchronize with that thread instead.
+
+## Quasar
+
+On Quasar, each bit hands a bank on as an unpack with `SetDatValid` would ([`SrcA` and `SrcB`](SrcASrcB.md), [`SrcS`](SrcS.md)), writing no data and recording no format; `PackerSrcS` gives Packer 1 its bank. `SrcSUnpackerDone` is with [`SrcS`](SrcS.md#hand-off). `UnpackerSrcS` or `PackerSrcS` while Unpacker 2 or Packer 1 holds instructions waiting for a `SrcS` bank is `UnsupportedFunctionality`, as for every instruction acting on the `SrcS` scheme directly.
+
+On Quasar, `Unpackers[0].WroteDst` is whether unpacker 0's last unpack was to `Dst`. While it is `true`, a `FlipSrcA` is `UndefinedBehavior`: it also counts as the "last" of an unpack to `Dst`, handing on a `Dst` bank the instruction does not name.

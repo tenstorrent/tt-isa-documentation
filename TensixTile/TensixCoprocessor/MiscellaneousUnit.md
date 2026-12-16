@@ -21,4 +21,4 @@ The instructions which live in the Miscellaneous Unit because they don't fit any
 
 ## Quasar
 
-Quasar has no Miscellaneous Unit. It has none of the ADC instructions above: its packers and unpackers use the [address counters](ADCs.md#quasars-address-counters) instead, which their own instructions set and step. A [`NOP`](NOP.md) leaves its thread's instruction buffer without going to any unit. Quasar's `SETDVALID` is not described here yet.
+Quasar has no Miscellaneous Unit. It has none of the ADC instructions above: its packers and unpackers use the [address counters](ADCs.md#quasars-address-counters) instead, which their own instructions set and step. A [`NOP`](NOP.md) leaves its thread's instruction buffer without going to any unit.
