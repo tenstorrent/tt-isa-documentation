@@ -1,6 +1,6 @@
 # ADCs
 
-Quasar has no ADCs; its packers and unpackers use the [address counters](#quasars-address-counters) at the end of this page instead.
+This document describes Wormhole and Blackhole, but for its [last section](#quasars-address-counters). Quasar does not have ADCs; its packers and unpackers use the address counters that section describes instead.
 
 On Wormhole and Blackhole, packer and unpacker instructions assume the presence of the following global variable:
 
