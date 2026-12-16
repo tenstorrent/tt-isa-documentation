@@ -1,6 +1,6 @@
 # Tensix Backend Configuration
 
-Instruction descriptions assume the presence of the global variables `Config` and `ThreadConfig`, which (along with, on Blackhole, `ConfigDualWrite`) are mapped (one immediately after the other) into the address space of RISCV B / T0 / T1 / T2 starting at address `TENSIX_CFG_BASE`:
+Instruction descriptions assume the presence of the global variables `Config` and `ThreadConfig`, which (along with, on Blackhole, `ConfigDualWrite`) are mapped (one immediately after the other) into the address space of RISCV B / T0 / T1 / T2 starting at address `TENSIX_CFG_BASE` (on Quasar, see [RISCV access on Quasar](#riscv-access-on-quasar)):
 
 ```c
 uint32_t Config[2][CFG_STATE_SIZE * 4];
@@ -58,6 +58,14 @@ sw t3, 0(t4)   # Push Tensix instruction
 **Danger two (Wormhole):** `sw` to push a Tensix instruction, followed by `sw` to write to `Config`, where that configuration is intended to be consumed only by future instructions. By default, the instruction pushed _before_ the configuration write might execute _after_ the configuration write, and thus consume the new configuration when it wasn't meant to. To guard against this, RISCV code needs to ensure that the pushed Tensix instruction has started (or ideally finished) execution before performing the `sw` to write to `Config`.
 
 On Blackhole, [Auto TTSync](../BabyRISCV/AutoTTSync.md), once enabled, causes any such mixing by RISCV T0 / T1 / T2 to be fine: the hardware will automatically stall any problematic writes whilst it waits for earlier conflicting writes to complete. Auto TTSync does not cover RISCV B or RISCV NC, and no `STALLWAIT` condition tracks their stores either, so their writes to `Config` need the same care as on Wormhole: either push a Tensix instruction (such as [`WRCFG`](WRCFG.md) or [`RMWCIB`](RMWCIB.md)) to perform the write, or read the written value back and consume it before pushing the instruction that needs it (see [memory ordering](../BabyRISCV/MemoryOrdering.md#enforcing-stronger-ordering)).
+
+## RISCV access on Quasar
+
+On Quasar, each of RISCV T0 through T3 has `Config[0]` mapped into its address space twice: word `i` at `0x0082_0000 + 4 * i` (the low window, `i` from 0 to 375) and again at `0x0082_0000 + 4 * (376 + i)` (the live window). Use `sw` to store and `lw` to load; a byte or halfword store, and an access past the live window, is `UnsupportedFunctionality`.
+
+A store through either window is seen by every Tensix instruction that its RISCV pushes after the store, and by none of the instructions pushed before it that read or write configuration, so neither of the dangers above arises on Quasar.
+
+Words 0 through 79 (the ALU, unpacker and packer configuration) also have a shadow copy, which a low-window access of those words can reach instead of `Config[0]`. A low-window load of one of them made while a configuration-writing instruction (`WRCFG`, `RMWCIB`, `CFGSHIFTMASK`, `RV_WRCFG`, `MOP` or `REPLAY`) that the same RISCV pushed earlier has not yet left its thread's instruction buffer reads the shadow copy, and so does every later low-window load of words 0 through 79 by that RISCV until a later instruction it pushes has left the instruction buffer. The shadow copy holds the RISCV's own store to the word if it made one in that time, and otherwise an older value (0 after reset), not what the configuration-writing instruction wrote. A load through the live window always reads `Config[0]`, the value the backend units see, so software that loads configuration it has just had a Tensix instruction write should load it through the live window.
 
 ## Special cases
 
