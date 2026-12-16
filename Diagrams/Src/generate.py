@@ -25,12 +25,13 @@ import MOPExpander
 import NoC
 import OverlayStream
 import PackerPipeline
+import SrcS
 import TensixBackend
 import TensixBackendMisc
 import TensixFrontend
 import UnpackerPipeline
 
-MODULES = [BabyRISCV, Bits32, CrossLane, EdgeTile, L1, MOPExpander, NoC, OverlayStream, PackerPipeline, TensixBackend,
+MODULES = [BabyRISCV, Bits32, CrossLane, EdgeTile, L1, MOPExpander, NoC, OverlayStream, PackerPipeline, SrcS, TensixBackend,
            TensixBackendMisc, TensixFrontend, UnpackerPipeline]
 
 

@@ -27,7 +27,11 @@ Each client accesses the bank its `Bank` names: Unpacker 2's writes, the Vector 
 
 ## Hand-off
 
-The banks go round from Unpacker 2 to the Vector Unit to Packer 1 and back. Each client waits for its bank to be ready, and then works on it until it hands the bank on:
+The banks go round from Unpacker 2 to the Vector Unit to Packer 1 and back. Each client waits for its bank to be ready, and then works on it until it hands the bank on. Each box below names the flag its client waits for, and each arrow is a hand-off with what it sets, after which the client moves on to its other bank:
+
+![](../../Diagrams/Out/SrcS_HandOff.svg)
+
+In the model:
 
 ```c
 // Unpacker 2 has filled its bank: an unpack to SrcS with SetDatValid, or UNPACR_NOP or SETDVALID handing
