@@ -205,6 +205,14 @@ bool IsNop(uint32_t Insn) {
 
 On Wormhole and Blackhole, `FollowsMOP` is `true` when this `MOP` reached the MOP Expander while the expansion of the previous `MOP` instruction (of either template) was still emitting instructions, so that its expansion starts straight after the last instruction of that one (see [Performance](#performance)), and `false` when it reached an idle MOP Expander. It only makes a difference to `MOP` instructions which are `NonContractualBehavior`.
 
+For example, a template 0 `MOP` with `Count1` of 3, both `HasB` and `HasA123` set, and a `Mask` whose low four bits are `0b0100` emits, left to right and then top to bottom:
+
+![](../../Diagrams/Out/MOP_Template0.svg)
+
+A template 1 `MOP` with an `OuterCount` of 2 and an `InnerCount` of 3, `LoopOp1` a `NOP`, and none of `StartOp`, `EndOp0` and `EndOp1` a `NOP`, emits:
+
+![](../../Diagrams/Out/MOP_Template1.svg)
+
 ## Configuration
 
 There is one instance of `MopCfg` per Tensix thread (two on Quasar, called banks), and one `MaskHi` per Tensix thread:
