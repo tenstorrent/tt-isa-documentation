@@ -28,6 +28,9 @@ On Quasar, RISCV T<sub>i</sub> (i from 0 to 3) pushes instructions to Tensix thr
 
 Each thread's instructions then pass through, in order:
 
+![](../../Diagrams/Out/TensixFrontend_Quasar.svg)
+
+
 |Buffer|Capacity|Between|
 |---|---|---|
 |MOP buffer|32 instructions|The store and the [MOP Expander](../TensixCoprocessor/MOPExpander.md), both within RISCV T<sub>i</sub>|

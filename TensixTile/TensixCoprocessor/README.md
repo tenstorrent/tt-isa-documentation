@@ -26,7 +26,11 @@ Finally, the minor paths between the various backend units:
 
 All three diagrams should be considered in unison to see the full scope of how the various units connect.
 
-These diagrams show Wormhole. On Quasar, the major paths for data flow between the backend units are instead:
+These diagrams show Wormhole. On Quasar, the frontend is instead:
+
+![](../../Diagrams/Out/TensixFrontend_Quasar.svg)
+
+And on Quasar, the major paths for data flow between the backend units are:
 
 ![](../../Diagrams/Out/TensixBackend_Quasar.svg)
 
