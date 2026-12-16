@@ -1,6 +1,6 @@
 # PCBufs
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole. Quasar does not have these PCBufs, as it has no RISCV B.
 
 There are three PCBufs within each Tensix tile: all PCBufs start from RISCV B, and then one PCBuf goes to each of RISCV T0 / T1 / T2. PCBufs cannot be accessed by RISCV NC nor by the NoC nor by the Tensix coprocessor. Each PCBuf is a FIFO queue of 32-bit values, along with 10 bits of configuration. Each FIFO queue can hold up to 16 32-bit values; attempting to push more values than this will cause the writes to sit in shared buffers within the RISCV B memory subsystem. If those shared buffers become full, RISCV B will be stalled until space becomes available.
 
