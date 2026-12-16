@@ -199,7 +199,7 @@ Another thread's reads of rows that an unpack to `Dst` writes need the unpacker'
 
 ## RISCV access to `Dst`
 
-This section describes Blackhole.
+This section describes Blackhole, but for its [Quasar](#quasar) subsection.
 
 RISCV T0 / T1 / T2 have `Dst` mapped into their address space, starting at address `0xFFBD_8000`. The nature of this mapping varies based on the Tensix backend configuration settings `RISC_DEST_ACCESS_CTRL_SEC[].{no_swizzle, unsigned_int, fmt}`; setting `no_swizzle` is `UnsupportedFunctionality`. Of these, the value of `fmt` controls the high level shape of the mapping:
 
@@ -421,6 +421,14 @@ void Store8(uint32_t Addr, uint8_t Value) {
 }
 ```
 
+### Quasar
+
+On Quasar, RISCV T0 / T1 / T2 / T3 each have `Dst` mapped into their address space from address `0x0081_8000` to `0x0081_FFFF`, shaped by `fmt` as in the table above, with the conversions given there, by the `RISC_DEST_ACCESS_CTRL_SEC[CurrentThread]` fields of the single configuration state. Setting `fmt` to 6 or 7 is `UnsupportedFunctionality`; setting `no_swizzle` moves the stored bits unconverted, and with `fmt` 5 reads and writes the low eight bits of the magnitude, as `unsigned_int` does. The differences from Blackhole are:
+* Every access is to one array element, whatever its width, at `Dst32b[Addr / 64][(Addr / 4) % 16]` for `fmt` 0 and 1, `Dst16b[Addr / 32][(Addr / 2) % 16]` for `fmt` 2 through 4, and `Dst16b[(Addr / 16) % 1024][Addr % 16]` for `fmt` 5, where `Addr` is the address less `0x0081_8000`. A load returns the element's value repeated to fill 32 bits, taking the bytes its address selects once rounded down to a multiple of its width: with `fmt` 3, `lw` returns the BF16 value twice and `lbu` of an odd address its high byte. A store writes the whole element from the low bits of its data, which a byte or halfword store repeats across the word: with `fmt` 4, `sb` of `0x81` stores the `int16_t` value `0x8181`. As on Blackhole, a load or store whose width is not the element's is `NonContractualBehavior`, and so is a store whose address is not a multiple of its width, which writes bytes of its data that depend on the address.
+* With `fmt` 1, the element is the two halves of the `Dst32b` datum as they are stored, with bit 31 the sign and bits 30 through 0 the magnitude, not the [Integer "32" bit layout](#data-type-bit-layout); it is converted to and from two's complement as on Blackhole, clamping -2<sup>31</sup> to -(2<sup>31</sup>-1).
+* With `fmt` 5, a store converts a negative value to sign-magnitude, clamping -128 to -127: `sb` of `0xFD` stores the Integer "8" value -3.
+* A load of a row whose `DstRowValid` is `false` returns zero, and a store sets `DstRowValid` of the row it writes (for `Dst32b[Row]`, `DstRowValid[Adj32(Row)]`). A load with `fmt` 2 through 5 of a `Dst16b` row `r` that has bit 8 set consults `DstRowValid[(r + 256) % 1024]` rather than `DstRowValid[r]` (or, depending on which other RISCV stores to `Dst` are in flight, `DstRowValid[r]`): such a load can return zero when row `(r + 256) % 1024` is marked undefined, and the stored bits when row `r` is.
+
 ## Debug reads of `Dst`
 
 On Wormhole and Blackhole, RISCV cores can also read `Dst` through the debug array registers (`RISCV_DEBUG_REG_DBG_ARRAY_RD_EN`, `RISCV_DEBUG_REG_DBG_ARRAY_RD_CMD` and `RISCV_DEBUG_REG_DBG_ARRAY_RD_DATA`), which are not otherwise described here. Any such read of `Dst` is `UndefinedBehavior`, whether or not the packers have work in flight. The read borrows packer 0's `Dst` read port, which the hardware expects to be idle. The read itself returns the right data, but packer 0 is left in a state that only a [soft reset of packer 0](../SoftReset.md#packer-soft-reset) clears:
@@ -428,7 +436,7 @@ On Wormhole and Blackhole, RISCV cores can also read `Dst` through the debug arr
 * If `PACR`s are queued or in flight on packer 0 at the time of the read, most of the rows they write to L1 from then on hold the wrong data (the debug read's own rows, zeros, or rows meant for an earlier `PACR`), and then packer 0 is left busy as above.
 * On Wormhole, if packer 0 has run a `PACR` since reset, the read also makes packer 0 write 256 bytes of other data into L1 at its current output address, which after a `PACR` with `Last` set is the start of the tile it just packed. Reading a single row is enough.
 
-Nothing reports any of this: the thread waiting on packer 0 just stops, and the packed data is silently wrong. A soft reset of packer 0 makes its next `PACR` work again, but it doesn't undo the wrong data already written to L1, and it aborts whatever packer 0 has in flight, including `PACR`s other threads issued. To look at `Dst`, software should pack it to L1 with `PACR`, or on Blackhole read it through the [RISCV window](#riscv-access-to-dst).
+Nothing reports any of this: the thread waiting on packer 0 just stops, and the packed data is silently wrong. A soft reset of packer 0 makes its next `PACR` work again, but it doesn't undo the wrong data already written to L1, and it aborts whatever packer 0 has in flight, including `PACR`s other threads issued. To look at `Dst`, software should pack it to L1 with `PACR`, or on Blackhole and Quasar read it through the [RISCV window](#riscv-access-to-dst).
 
 ## Pseudocode helpers
 
