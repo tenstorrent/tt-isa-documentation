@@ -206,4 +206,4 @@ Third-Party Dependencies:
 The following dependencies are utilized by this project but are not explicitly
 distributed as part of the software:
 
-- LuaJIT - [License available here](https://github.com/LuaJIT/LuaJIT/blob/v2.1/COPYRIGHT)
+- Python - [License available here](https://docs.python.org/3/license.html)
