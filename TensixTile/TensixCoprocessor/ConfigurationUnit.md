@@ -2,7 +2,7 @@
 
 The Configuration Unit can read or write [backend configuration](BackendConfiguration.md). Its `WRCFG` and `RDCFG` instructions access the same GPRs as the [Scalar Unit (ThCon)](ScalarUnit.md).
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 ## Wormhole
 
@@ -55,3 +55,7 @@ At most three instructions can be accepted per cycle (one from each thread), plu
 To prevent two instructions from occupying a stage at the same time, an instruction cannot enter the pipeline if the stage it would enter at is already occupied. Furthermore, to maintain relative ordering between instructions, an instruction cannot enter the pipeline if _any_ lower-numbered stage is occupied. However, due to a hardware bug, this only applies at stages -3 and above: a `STREAMWRCFG` instruction in stage -4 does _not_ prevent an instruction entering at stage -1 or stage 0. Due to another hardware bug, this ordering is enforced regardless of issuing thread, so for example a `STREAMWRCFG` instruction occupying stage -3 or -2 prevents _any_ thread from having an instruction enter at stage -1 or stage 0. These behaviors combine to allow instructions which enter at earlier stages to starve instructions which enter at later stages. Notably, excessive use of `WRCFG` by one thread can starve processing of RISCV read/write requests from other threads, causing high latency for read-requests and delayed processing of write-requests.
 
 If a Tensix instruction cannot enter the pipeline (for one of the reasons outlined in the prior paragraph), it'll wait at its thread's Wait Gate until it is able to enter the pipeline. If an external read/write request cannot enter, it'll wait within the memory subsystem of the external issuer.
+
+## Quasar
+
+One Configuration Unit serves all four threads, and RISCV read and write requests against the configuration. The instructions it executes are [`WRCFG`](WRCFG.md), [`RDCFG`](RDCFG.md), [`RMWCIB`](RMWCIB.md), [`CFGSHIFTMASK`](CFGSHIFTMASK.md) (each in both of their forms), [`RV_WRCFG`](RV_WRCFG.md), and `COMMIT_SHADOW`, which is not described here. Quasar has no `SETC16`. One thread's Configuration Unit instructions take effect in program order: a write followed, with nothing in between, by an `RDCFG` or `CFGSHIFTMASK` of the same word reads the written value. Their latency and throughput are not described here.
