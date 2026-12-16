@@ -1,6 +1,6 @@
 # Compression
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole. Quasar does not have packer compression.
 
 If compression is enabled, every datum is augmented with a four-bit counter specifying how many zeroes appear _before_ that datum. Datums which are zero can then be compressed away by representing them purely via the _next_ datum's counter.
 

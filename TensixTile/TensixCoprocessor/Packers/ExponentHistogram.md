@@ -1,6 +1,6 @@
 # Exponent Histogram
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole. Quasar does not have an exponent histogram.
 
 Each packer can create a histogram of the exponents of the datums from `Dst` as they pass through the packer.
 

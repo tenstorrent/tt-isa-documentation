@@ -1,6 +1,6 @@
 # Downsampling
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole. Quasar does not have packer downsampling.
 
 ## Wormhole
 
