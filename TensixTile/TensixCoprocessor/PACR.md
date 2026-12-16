@@ -120,7 +120,7 @@ The L1 address of a tile is computed by its first `PACR` (see the [output addres
 > [!TIP]
 > The `THCON_SEC0_REG1_Auto_set_last_pacr_intf_sel` configuration field causes hardware to compute `ReadIntfSel` for the final `PACR` of an xy plane from the number of rows remaining in the plane, which produces exactly the `0b0001` / `0b0011` / `0b0111` / `0b1111` masks.
 
-The tile position used for [edge masking](Packers/EdgeMasking.md#blackhole) advances by the number of enabled read interfaces per `PACR`, not by the number of datums each of them read, with the `k`'th enabled read interface (counting only enabled interfaces) using tile row position `TilePosition + YStart + k`, where `YStart` (usually zero) depends on the packer's `Dst` offset. `TilePosition` is an 8 bit counter whose low four bits give the tile row; it returns to zero, starting the next xy plane, only when advancing it lands exactly on `PACK_COUNTERS_SEC0_pack_reads_per_xy_plane`, so if the number of enabled read interfaces does not divide the configured rows per xy plane, the counter steps over that value and keeps incrementing instead.
+The tile position that [edge masking](Packers/EdgeMasking.md#blackhole) uses, and how each `PACR` advances it, are described there.
 
 #### Strided reads (`DstAccessMode`)
 
