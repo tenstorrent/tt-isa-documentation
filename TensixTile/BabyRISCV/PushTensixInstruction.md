@@ -26,7 +26,17 @@ On Blackhole, the very first FIFO has a capacity of 32 instructions, but this ca
 
 As pushing Tensix instructions is extremely common, the Tenstorrent RISCV assembler permits the syntax `.ttinsn IMM32` as a shorthand for storing the compile-time constant 32-bit value `IMM32` to address `INSTRN_BUF_BASE`. This syntax is only permitted when `IMM32` is less than `0xC0000000u`, but this is always true for valid Tensix instructions. The baby RISCV cores then implement a custom RISCV extension allowing `.ttinsn IMM32` to be encoded as a single 32-bit RISCV instruction, with the semantics of `.ttinsn IMM32` being _exactly_ identical to an `sw` instruction storing the value `IMM32` to address `INSTRN_BUF_BASE`. On Blackhole, furthermore, sequences of up to four adjacent `.ttinsn` instructions can be fused together by the RISCV T0 / T1 / T2 instruction caches and executed in a single cycle (this allows four Tensix instructions to be queued up per thread per cycle, but the maximum dequeue rate is only one instruction per thread per cycle).
 
-The encoding of `.ttinsn IMM32` is very simple: it is just `IMM32` rotated left by two bits. Due to the `0xC0000000u` constraint, after rotation, the low two bits will be `0b00` or `0b01` or `0b10` (never `0b11`). This lands in encoding space that many _other_ RISCV designs use for the RISCV "C"(ompressed) instruction set extension, but the baby RISCV cores do not implement the "C"(ompressed) instruction set extension; they instead treat this space as containing 32-bit `.ttinsn` instructions: the 32 bits of the instruction will be rotated right by two bits and then treated as a _value_ to be stored to `INSTRN_BUF_BASE` (`0xFFE40000`).
+The encoding of `.ttinsn IMM32` is `IMM32` rotated left by two bits, so thanks to the `0xC0000000u` constraint its low two bits are `0b00`, `0b01` or `0b10`, never `0b11`. This lands in encoding space that many _other_ RISCV designs use for the RISCV "C"(ompressed) instruction set extension, but the baby RISCV cores do not implement the "C"(ompressed) instruction set extension; they instead treat every instruction whose low two bits are not `0b11` as a 32-bit `.ttinsn` instruction, which stores the value `TtInsnValue(Insn)` to `INSTRN_BUF_BASE` (`0xFFE40000`):
+
+```c
+uint32_t TtInsnEncoding(uint32_t Imm32) { // Requires Imm32 < 0xC0000000u
+  return (Imm32 << 2) | (Imm32 >> 30);
+}
+
+uint32_t TtInsnValue(uint32_t Insn) { // For any Insn with (Insn & 3) != 3
+  return (Insn >> 2) | (Insn << 30);
+}
+```
 
 For the purposes of [RISCV memory ordering](MemoryOrdering.md), a `.ttinsn` instruction is _exactly_ identical to an `sw` instruction. On Blackhole, if fusion is performed, a fused sequence of up to four `.ttinsn` instructions still behaves like a single store instruction for ordering purposes, albeit storing up to 128 bits rather than just 32 bits (similar to the vector stores performable by RISCV T2, and also similar to coalesced stores to L1).
 
