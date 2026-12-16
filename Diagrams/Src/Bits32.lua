@@ -608,6 +608,20 @@ local diagrams = {
       extra_w = 75,
     }
   end,
+  PACR_STRIDE = function()
+    return Bits32{
+      {0, 1, "ClrDatValid", y = 1, edge = "left"},
+      {1, 1, "PackerSel", y = 2, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 6, "L1RowIdx"},
+      {13, 1, "TileIdxInc", y = 3, edge = "left"},
+      {14, 3, "TileIdx", y = 4, edge = "left"},
+      {17, 1, "SrcRowInc", y = 5, edge = "left"},
+      {18, 6, "SrcRowIdx"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
   POP_TILES = function()
     return Bits32{
       {0, 5, "TileCounter", y = 1},
