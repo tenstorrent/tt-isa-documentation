@@ -1,6 +1,6 @@
 # Soft Reset
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 > [!CAUTION]
 > There is no hardware functionality for atomically setting or clearing individual bits of any of the registers described on this page, so software needs to perform read-modify-write sequences, and software needs to enforce its own mutual exclusion if it wants such sequences to be free of data races.
@@ -129,6 +129,10 @@ On Wormhole, for RISCV NC, the [PIC](PIC.md) is reset too, and stays in reset fo
 <tr><th align="left">RISCV NC</th><td align="right"><code>Config.NCRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en ? Config.NCRISC_RESET_PC_PC : 0x12000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_NCRISC_RESET_PC_OVERRIDE ? RISCV_DEBUG_REG_NCRISC_RESET_PC : 0x12000</code></td></tr></table>
 
 On Wormhole, `Config` in the above table is referencing [Tensix backend configuration](TensixCoprocessor/BackendConfiguration.md); on Blackhole, the registers are those described above.
+
+## Quasar
+
+On Quasar, the soft reset bits of RISCV T0 through T3 of each Tensix coprocessor are bits 11 through 14 of `SOFT_RESET_0` (bit 11 + i for RISCV T<sub>i</sub>), which each of those cores reaches at `0x0080_00B8`; the register's other bits are not described here. Clearing RISCV T<sub>i</sub>'s bit starts it; if bit i of `TRISC_RESET_PC_OVERRIDE` (`0x0080_0110`) is set, it starts at the address in `TRISC<i>_RESET_PC` (`0x0080_0100 + 4 * i`). The caution at the top of this page applies to `SOFT_RESET_0` on Quasar too.
 
 ## `SrcA` data soft reset
 
