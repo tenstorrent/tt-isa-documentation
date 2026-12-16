@@ -12,7 +12,7 @@
 
 The Vector Unit (SFPU) is capable of executing up to five instructions per cycle: one load-style instruction (`SFPLOAD` or `SFPLOADI` or `SFPLOADMACRO` or `SFPNOP`), and then one instruction from each of the above four columns. However, `SFPLOADMACRO` is the only mechanism for attaining more than one instruction per cycle, and some pre-configuration is required (via [`SFPCONFIG`](SFPCONFIG.md)).
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), load sub-unit
 
@@ -27,6 +27,12 @@ TT_SFPLOADMACRO(((/* u2 */ MacroIndex) << 2) +
                   /* u1 */ VDHi)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_SFPLOADMACRO(/* u2 */ MacroIndex, /* u2 */ VDLo, /* u4 */ Mod0, /* u3 */ AddrMod, /* bool */ Done, /* u11 */ Imm11)
+```
+
 ## Encoding
 
 ![](../../Diagrams/Out/Bits32_SFPLOADMACRO.svg)
@@ -34,6 +40,12 @@ TT_SFPLOADMACRO(((/* u2 */ MacroIndex) << 2) +
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_SFPLOADMACRO_BH.svg)
+
+On Quasar, the encoding is instead:
+
+![](../../Diagrams/Out/Bits32_SFPLOADMACRO_Quasar.svg)
+
+Bit 12 is reserved, and setting it is `UnsupportedFunctionality`. Bit 10 of `Imm11` selects [`SrcS`](SrcS.md) (when set) or `Dst`.
 
 ## Cross-lane data movement pattern
 
@@ -44,6 +56,8 @@ Assuming all 32 lanes active:
 Note that this pattern is the exact inverse of [`SFPSTORE`](SFPSTORE.md).
 
 ## Functional model
+
+On Quasar, see [Quasar](#quasar) instead.
 
 The `SFPLOAD` part of `SFPLOADMACRO` executes as per the [`SFPLOAD` functional model](SFPLOAD.md#functional-model), using this pair of definitions:
 
@@ -157,6 +171,118 @@ Instructions on other units also have extra considerations for instructions sche
 * `SFPSHFT2` in `SFPSHFT2_MOD1_SHFT_IMM` mode: If the `SFPLOADMACRO` logic does `Insn.VB = VD`, then the usual `unsigned VB = Imm12 & 15;` assignment in the functional model is skipped.
 
 If an instruction scheduled via `SFPLOADMACRO` arrives at a sub-unit on the same cycle as software issues a regular Vector Unit (SFPU) instruction to that sub-unit, the behaviour is `UndefinedBehavior`; in practice the scheduled instruction takes priority and the regular instruction is silently discarded. Whether the two arrive on the same cycle can depend on issue timing, so software should keep them apart (see [Instruction scheduling](#instruction-scheduling)).
+
+## Quasar
+
+On Quasar, the `SFPLOAD` part of `SFPLOADMACRO` loads from `Dst` as Quasar's [`SFPLOAD`](SFPLOAD.md#quasar) does, or with bit 10 of `Imm11` set from `SrcS`, with `VD` formed from `VDLo` and bit 0 of the address the load forms, as on Wormhole and Blackhole; bit 0 of `Imm11` is part of the address rather than reserved. `MOD0_FMT_SRCB` on `SrcS` is `UndefinedBehavior` (a hardware bug: the load takes no format). The `SFPLOADMACRO` then schedules the four instructions of `LoadMacroConfig.Sequence[MacroIndex]`, which is not described here yet for Quasar, but some of the scheduled store's work happens as the `SFPLOADMACRO` executes, which `QuasarLoadMacro` describes: a store to `Dst` marks the four rows of its group as defined (with the store's width) and leaves the format record as it is; one to `SrcS` first waits until the bank the Vector Unit writes is ready for it, and with `Done` that bank stops being the Vector Unit's (`SrcSBanks[Bank].VectorWriteReady` becomes `false`, and `SrcSClients[2].Bank` moves to the other bank), though Packer 1 does not get it until the store executes. Scheduling a store to `SrcS` while a store with `Done` that an earlier `SFPLOADMACRO` scheduled into the same bank has yet to execute is `UnsupportedFunctionality`. The copies of `LoadMacroConfig` for the eight lanes of each row (lanes `8 * r` through `8 * r + 7` take copies 0 through 7) must have the same `Sequence` and `Misc`, else the behavior is `UndefinedBehavior`.
+
+```c
+void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
+  if (TTArchitecture != Quasar) {
+    return; // Wormhole and Blackhole: the functional model above
+  }
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+
+  // Resolve MOD0_FMT_SRCB from the format record of the Vector Unit's Dst bank.
+  uint4_t Mode = Mod0;
+  if (Mode == MOD0_FMT_SRCB) {
+    if (Imm11 & 0x400) {
+      UndefinedBehavior(); // A hardware bug: a load of SrcS takes no format
+    }
+    if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
+      UnsupportedFunctionality(); // Not described here
+    }
+    uint8_t Rec = DstBanks[DstClients[2].Bank].FormatRecord;
+    Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Rec & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+    switch (Rec) {
+    case FP32:  Mode = MOD0_FMT_FP32; break;
+    case FP16:  Mode = MOD0_FMT_FP16; break;
+    case BF16:  Mode = MOD0_FMT_BF16; break;
+    case INT32: Mode = MOD0_FMT_INT32; break;
+    case INT8:  Mode = MOD0_FMT_INT8; break;
+    case INT16: Mode = MOD0_FMT_INT16; break;
+    case UINT8: Mode = MOD0_FMT_UINT8; break;
+    }
+  } else if (Mode == MOD0_FMT_INT32_ALL) {
+    UnsupportedFunctionality(); // A stack mode, not described here
+  }
+
+  // The store the sequence schedules, if any, and its mode.
+  bool HasStore = ((LoadMacroConfig[0].Sequence[MacroIndex] >> 24) & 7) != 0;
+  uint4_t StoreMode = LoadMacroConfig[0].Misc.UsesLoadMod0ForStore.Bit[MacroIndex] ? Mode : LoadMacroConfig[0].Misc.StoreMod0;
+  if (HasStore && StoreMode in {MOD0_FMT_SRCB, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM}) {
+    UnsupportedFunctionality(); // Not described here
+  }
+  bool LoadIs32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_SM};
+  bool StoreIs32b = HasStore && StoreMode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_LO16, MOD0_FMT_HI16};
+
+  if (Imm11 & 0x400) {
+    // Form the SrcS row as a load of SrcS does, for VD.
+    uint10_t Addr = (Imm11 & 0x3ff) + ((RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base) & 3);
+    Addr += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+    Addr += RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base;
+    Addr &= 0x3f;
+    uint4_t VD = ((Addr & 1) << 2) | VDLo;
+    // With a store, this first waits until SrcSBanks[SrcSClients[2].Bank].VectorWriteReady.
+    uint1_t WriteBank = SrcSClients[2].Bank;
+    QuasarLoadSrcS(VD, Mod0, AddrMod, Done, Imm11);
+    if (HasStore && Done) {
+      SrcSBanks[WriteBank].VectorWriteReady = false;
+      SrcSClients[2].Bank = WriteBank ^ 1;
+    }
+  } else {
+    // Form the Dst row, in the Vector Unit's Dst bank, for the wider of the load and the store.
+    bool Is32b = LoadIs32b || StoreIs32b;
+    if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
+      NonContractualBehavior(); // Past the end of Dst: the offset wraps
+    }
+    uint10_t Addr = (Imm11 & 0x3ff) + RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+    Addr += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+    Addr += (RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base) & 3;
+    if (LoadIs32b != StoreIs32b && HasStore && DstClients[2].Bank) {
+      UnsupportedFunctionality(); // Not described here
+    }
+    Addr ^= Is32b ? (DstClients[2].Bank << 8) : (DstClients[2].Bank << 9);
+    if (LoadIs32b && Addr >= 512) {
+      UndefinedBehavior(); // Not a Dst32b row
+    }
+    uint4_t VD = ((Addr & 1) << 2) | VDLo;
+
+    // The load, as SFPLOAD's.
+    for (unsigned Lane = 0; Lane < 32; ++Lane) {
+      if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
+      if (LaneEnabled[Lane]) {
+        uint10_t Row = (Addr & ~3) + (Lane / 8);
+        uint4_t Column = (Lane & 7) * 2;
+        if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
+          Column += 1;
+        }
+        uint16_t Hi = DstBits[LoadIs32b ? Adj32(Row) : Row][Column];
+        uint16_t Lo = DstBits[LoadIs32b ? Adj32Low(Row) : Row][Column]; // Read only by 32-bit modes
+        LReg[VD][Lane].u32 = QuasarLoadDatum(Mode, Hi, Lo, LaneConfig[Lane].ENABLE_FP16A_INF, LReg[VD][Lane].u32);
+        if (VD < 4 && LaneConfig[Lane].ENABLE_DEST_INDEX && LaneConfig[Lane].CAPTURE_DEFAULT_DEST_INDEX) {
+          LReg[VD + 4][Lane].u32 = (Row << 4) | Column;
+        }
+      }
+    }
+    ApplyPartialAddrMod(AddrMod);
+    if (Done) {
+      DstLast(2, LoadIs32b ? (Addr >> 8) & 1 : Addr >> 9, ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask,
+              ConfigState.SFPU_DEST_DVALID_CTRL_disable_auto_bank_id_toggle);
+    }
+
+    // With a store, mark all four rows of its group as defined.
+    if (HasStore) {
+      for (unsigned i = 0; i < 4; ++i) {
+        uint10_t Row = (Addr & ~3) + i;
+        DstRowValid[StoreIs32b ? Adj32(Row) : Row] = true;
+      }
+    }
+  }
+  // Then schedule the sequence's instructions, which is not described here yet.
+}
+```
 
 ## Instruction scheduling
 

@@ -1409,6 +1409,17 @@ local diagrams = {
       {24, 8, "0x93"},
     }
   end,
+  SFPLOADMACRO_Quasar = function()
+    return Bits32{
+      {0, 11, "Imm11"},
+      {11, 1, "Done", y=1},
+      {13, 3, "AddrMod", y=1},
+      {16, 4, "Mod0"},
+      {20, 2, "VDLo"},
+      {22, 2, "MacroIndex", y=1},
+      {24, 8, "0x93"},
+    }
+  end,
   SFPSTORE = function()
     return Bits32{
       {0, 10, "Imm10"},
