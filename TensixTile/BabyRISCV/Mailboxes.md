@@ -29,7 +29,7 @@ On Wormhole and Blackhole, the mailbox referenced by a particular address depend
 <tr><td><code>TENSIX_MAILBOX3_BASE</code><br/><code>0xFFEC_3000</code> to <code>0xFFEC_3FFF</code></td><td>Write: B to T2<br/>Read: T2 to B</td><td>Write: T0 to T2<br/>Read: T2 to T0</td><td>Write: T1 to T2<br/>Read: T2 to T1</td><td>T2 to T2</td></tr>
 </table>
 
-On Quasar, RISCV T<sub>i</sub> reaches the mailboxes of its own Tensix coprocessor through four windows: at `0x0081_1000 + 0x400 * k` (`k` from 0 to 3), a write pushes onto the mailbox from T<sub>i</sub> to T<sub>k</sub>, and a read pops from (or queries) the mailbox from T<sub>k</sub> to T<sub>i</sub>; at `0x0081_1004 + 0x400 * k`, a read queries that mailbox.
+On Quasar, RISCV T<sub>i</sub> reaches the mailboxes of its own Tensix coprocessor through four windows: at `0x0081_1000 + 0x400 * k` (`k` from 0 to 3), a write pushes onto the mailbox from T<sub>i</sub> to T<sub>k</sub>, and a read pops from (or queries) the mailbox from T<sub>k</sub> to T<sub>i</sub>; at `0x0081_1004 + 0x400 * k`, a read queries that mailbox. Each of RISCV T0 through T3 can also reach any of its Tensix coprocessor's 16 mailboxes through the debug registers `TRISC_MAILBOX[m]`, at `0x0080_0180 + 4 * m` (`m` from 0 to 15): a write there pushes onto the mailbox from T<sub>m % 4</sub> to T<sub>m / 4</sub>, as if T<sub>m % 4</sub> had written it, and a read pops from that mailbox.
 
 Once the particular mailbox has been determined (`Mailbox` below is `Mailboxes[Writer][Reader]`), the functional model for writes is:
 ```c
@@ -63,7 +63,7 @@ Note that the `wait`s in the above happen within the memory subsystem; they prev
 
 ## Soft reset
 
-This section describes Wormhole and Blackhole. On Quasar, a read of a mailbox whose writer is held in soft reset is not answered by the mailbox either, but the reading RISCV's load timeout ends it, the load returning zero.
+This section describes Wormhole and Blackhole. On Quasar too, when a RISCV enters soft reset, the values in the four mailboxes it writes are discarded, and a write to one of them (through `TRISC_MAILBOX`) while it is held in soft reset is discarded. On Quasar, a read of a mailbox whose writer is held in soft reset is not answered by the mailbox either, but the reading RISCV's load timeout ends it, the load returning zero.
 
 When a RISCV enters [soft reset](../SoftReset.md#riscv-soft-reset), the values in the four mailboxes it writes are discarded. A blocking pop of an empty mailbox waits within the writer's side of the mailbox, not the reader's, which has these consequences:
 * If the writer enters soft reset while a pop of one of its mailboxes is waiting, the pop is forgotten, and the reader waits forever: a value the writer pushes after leaving reset stays in the mailbox for the reader's next read, but never completes the forgotten pop. A pop that is issued while the writer is held in soft reset is forgotten the same way, and so is a query: it is never answered. Only soft reset of the reader ends the wait.
