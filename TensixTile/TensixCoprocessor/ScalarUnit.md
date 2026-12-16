@@ -10,23 +10,21 @@ The Scalar Unit can accept at most one instruction per cycle, and usually takes 
 
 On Blackhole, the second point only applies to the issuing thread's subsequent Scalar Unit instructions: the thread can start its next instruction at any other unit while a Scalar Unit instruction is still executing. If that instruction consumes something written by the Scalar Unit instruction, for example [`WRCFG`](WRCFG.md) reading a GPR written by [`SETDMAREG`](SETDMAREG.md) or [`ADDDMAREG`](ADDDMAREG.md), then software must place a [`STALLWAIT`](STALLWAIT.md) between the two, specifying condition C0 and a block mask which covers the consuming instruction (e.g. B7 for `WRCFG`). Inserting NOPs is not a reliable alternative, as the number required depends on how long the Scalar Unit instruction takes. The same applies when that instruction writes a GPR which the Scalar Unit instruction also writes, for example [`RDCFG`](RDCFG.md) into the result GPR of [`ADDDMAREG`](ADDDMAREG.md) or [`MULDMAREG`](MULDMAREG.md): without the `STALLWAIT` (condition C0, block mask B7 for `RDCFG`), the Scalar Unit's write can land after the other instruction's write, so the GPR is an `UnpredictableValue`: the other instruction's result or the Scalar Unit's.
 
-The instructions executed by the Scalar Unit are:
+The instructions executed by the Scalar Unit, with their names on Quasar, are:
 
-|Instruction(s)|Number of cycles required for execution|
-|---|---|
-|[`DMANOP`](DMANOP.md)|1|
-|[`SETDMAREG`](SETDMAREG.md)|1|
-|[`REG2FLOP`](REG2FLOP.md)|≥ 2|
-|[`FLUSHDMA`](FLUSHDMA.md)|≥ 2|
-|[`ADDDMAREG`](ADDDMAREG.md), [`CMPDMAREG`](CMPDMAREG.md), [`MULDMAREG`](MULDMAREG.md), [`SUBDMAREG`](SUBDMAREG.md)|3 or 4|
-|[`BITWOPDMAREG`](BITWOPDMAREG.md), [`SHIFTDMAREG`](SHIFTDMAREG.md)|3 or 4|
-|[`STOREIND`](STOREIND.md), [`STOREREG`](STOREREG.md), [`ATSWAP`](ATSWAP.md)|≥ 3|
-|[`LOADIND`](LOADIND.md), [`LOADREG`](LOADREG.md), [`ATINCGET`](ATINCGET.md)|≥ 3 (†)|
-|[`ATCAS`](ATCAS.md), [`ATINCGETPTR`](ATINCGETPTR.md)|≥ 15|
+|Instruction(s)|On Quasar|Number of cycles required for execution|
+|---|---|---|
+|[`DMANOP`](DMANOP.md)|`DMANOP`|1|
+|[`SETDMAREG`](SETDMAREG.md)|`SETGPR`|1|
+|[`REG2FLOP`](REG2FLOP.md)|Absent|≥ 2|
+|[`FLUSHDMA`](FLUSHDMA.md)|Absent|≥ 2|
+|[`ADDDMAREG`](ADDDMAREG.md), [`CMPDMAREG`](CMPDMAREG.md), [`MULDMAREG`](MULDMAREG.md), [`SUBDMAREG`](SUBDMAREG.md)|`ADDGPR`, `CMPGPR`, `MULGPR`, `SUBGPR`|3 or 4|
+|[`BITWOPDMAREG`](BITWOPDMAREG.md), [`SHIFTDMAREG`](SHIFTDMAREG.md)|`BITWOPGPR`, `SHIFTGPR`|3 or 4|
+|[`STOREIND`](STOREIND.md), [`STOREREG`](STOREREG.md), [`ATSWAP`](ATSWAP.md)|Same names|≥ 3|
+|[`LOADIND`](LOADIND.md), [`LOADREG`](LOADREG.md), [`ATINCGET`](ATINCGET.md)|Same names|≥ 3 (†)|
+|[`ATCAS`](ATCAS.md), [`ATINCGETPTR`](ATINCGETPTR.md)|Same names|≥ 15|
 
 (†) Occupies the Scalar Unit for ≥ 3 cycles, though the load result isn't delivered until some time later.
-
-On Quasar, the Scalar Unit executes `DMANOP`, `SETDMAREG`, `ADDDMAREG`, `CMPDMAREG`, `MULDMAREG`, `SUBDMAREG`, `BITWOPDMAREG`, `SHIFTDMAREG`, `STOREIND`, `STOREREG`, `ATSWAP`, `LOADIND`, `LOADREG`, `ATINCGET`, `ATCAS` and `ATINCGETPTR`; `SETDMAREG` is called `SETGPR` there, and each `xxxDMAREG` is called `xxxGPR` (`ADDGPR`, `CMPGPR`, `MULGPR`, `SUBGPR`, `BITWOPGPR`, `SHIFTGPR`). Quasar does not have `REG2FLOP` or `FLUSHDMA`.
 
 ## GPRs
 
