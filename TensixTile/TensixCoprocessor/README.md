@@ -1,6 +1,6 @@
 # Tensix Coprocessor
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 The Tensix Coprocessor is simultaneously executing instructions from three separate threads, at a rate of up to one instruction per thread per cycle. Instructions are _not_ pulled from memory - instead the Baby RISCV cores _push_ instructions to the three threads. The three threads are called Tensix T0 / Tensix T1 / Tensix T2, and in typical usage, RISCV T0 will be pushing instructions to Tensix T0, RISCV T1 will be pushing instructions to Tensix T1, and RISCV T2 will be pushing instructions to Tensix T2. Instructions are pushed by means of standard RISCV `sw` instructions to a special address in memory, though the RISCV cores also implement a custom extension allowing a store of a 32-bit immediate to that special memory address to be encoded as a single 32-bit RISCV instruction. In this way, it can appear as if Tensix instructions are mixed into the RISCV instruction stream.
 
@@ -62,3 +62,11 @@ Instructions entering the backend remember which thread they originally came fro
 * It allows synchronization mechanisms (such as [`STALLWAIT`](STALLWAIT.md) and [RISCV TTSync](../BabyRISCV/TTSync.md)) to query whether a given backend unit is busy executing instructions from a given thread.
 
 The majority of backend state exists just once, rather than existing per thread. Most notably, this is the case for [`Dst`](Dst.md) and for [`LReg`](LReg.md); software needs to carefully manage concurrent access to these memories, as otherwise threads can overwrite each other's data (conversely, with careful use, threads can deliberately share data). The setup is slightly different for [`SrcA` and `SrcB`](SrcASrcB.md): there are two copies of each of these, and at any given time, unpackers will be accessing one copy, and the Matrix Unit (FPU) will be accessing the other copy. Software merely has to manage flipping between the two copies, along with ensuring that each relevant backend execution unit is only in use by one thread at a time.
+
+## Quasar
+
+On Quasar, the coprocessor executes instructions from four threads, Tensix T0 through T3, at a rate of up to one instruction per thread per cycle, and [RISCV T<sub>i</sub>](../BabyRISCV/InstructionSet.md#quasar) pushes instructions to Tensix thread T<sub>i</sub>; no other RISCV core can push instructions into a thread (only a debugger can, in place of RISCV T<sub>i</sub>). Each thread's frontend is, in order, a [MOP Expander](MOPExpander.md), a [Replay Expander](REPLAY.md) and a [Wait Gate](WaitGate.md), and as on Wormhole and Blackhole it is strictly in order.
+
+The backend execution units are the [Sync Unit](SyncUnit.md), which also holds Quasar's [tile counters](SyncUnit.md#tile-counters); three [Unpackers](Unpackers/README.md#quasar); the [Matrix Unit (FPU)](MatrixUnit.md); two [Packers](Packers/README.md#quasar); the [Vector Unit (SFPU)](VectorUnit.md); the [Scalar Unit (ThCon)](ScalarUnit.md); and the [Configuration Unit](ConfigurationUnit.md#quasar). There is no Mover ([`XMOV`](XMOV.md)), and no [Miscellaneous Unit](MiscellaneousUnit.md#quasar).
+
+Besides [`Dst`](Dst.md), [`SrcA` and `SrcB`](SrcASrcB.md) and [`LReg`](LReg.md), the backend has [`SrcS`](SrcS.md), which Unpacker 2 writes, the Vector Unit (SFPU) reads and writes, and Packer 1 reads. Each thread has its own [GPRs](ScalarUnit.md#gprs) and [RWCs](RWCs.md). There are no ADCs: the [address counters](ADCs.md#quasars-address-counters) that the packers and unpackers use instead are shared by all threads. There is a single configuration state ([backend configuration](BackendConfiguration.md)).
