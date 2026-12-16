@@ -23,19 +23,17 @@ Note that there is no sub-resource tracking (e.g. of individual GPRs or individu
 
 ## Automatically handled scenarios
 
+In each of the scenarios below, a pushed `MOP` or `REPLAY` counts with its own resource declaration, not with those of the instructions in its expansion. Where the RISCV access comes first, the first instruction of the expansion waits at the Wait Gate using that declaration, and the rest of the expansion is immune to Auto TTSync. Where the RISCV access comes second, RISCV waits for _all_ instructions in the expansion to pass through the Wait Gate. Other types of Tensix instruction do not change between being pushed and arriving at the Wait Gate.
+
 ### Load from Tensix Backend Configuration / Tensix GPRs / TDMA-RISC followed by store to push Tensix instruction
 
 If the pushed Tensix instruction writes to a resource which RISCV loads from, then the Tensix instruction will wait at the Wait Gate until the RISCV load has determined its value, thereby maintaining the illusion of events happening in program order: the value observed by RISCV will be from _before_ the Tensix instruction executes.
-
-If the pushed Tensix instruction is `MOP`, then the first instruction resulting from the MOP expansion will wait at the Wait Gate using the resource declaration of the `MOP` instruction, and subsequent instructions from the expansion are immune to Auto TTSync. Otherwise, if the pushed Tensix instruction is `REPLAY`, then the first instruction resulting from the replay expansion will wait at the Wait Gate using the resource declaration of the `REPLAY` instruction, and subsequent instructions from the expansion are immune to Auto TTSync. Other types of Tensix instruction do not change between being pushed and arriving at the Wait Gate.
 
 ### Store to Tensix Backend Configuration / Tensix GPRs / TDMA-RISC followed by store to push Tensix instruction
 
 If the pushed Tensix instruction reads or writes a resource which RISCV stores to, then the Tensix instruction will wait at the Wait Gate until the RISCV store has happened, thereby maintaining the illusion of events happening in program order:
 * If the Tensix instruction reads the resource, it'll observe the value stored by RISCV.
 * If the Tensix instruction writes the resource, the final value of the resource will be the write from the Tensix instruction.
-
-If the pushed Tensix instruction is `MOP`, then the first instruction resulting from the MOP expansion will wait at the Wait Gate using the resource declaration of the `MOP` instruction, and subsequent instructions from the expansion are immune to Auto TTSync. Otherwise, if the pushed Tensix instruction is `REPLAY`, then the first instruction resulting from the replay expansion will wait at the Wait Gate using the resource declaration of the `REPLAY` instruction, and subsequent instructions from the expansion are immune to Auto TTSync. Other types of Tensix instruction do not change between being pushed and arriving at the Wait Gate.
 
 ### Store to push Tensix instruction followed by store to Tensix Backend Configuration / Tensix GPRs / TDMA-RISC
 
@@ -45,8 +43,6 @@ If the pushed Tensix instruction reads or writes a resource which RISCV stores t
 
 For Tensix GPRs, this does not hold for a Tensix instruction which writes them: the RISCV store is released once the instruction has passed through the Wait Gate, but the instruction writes the GPRs some cycles later (a `LOADIND` only once its L1 read has returned), and its write can land after the RISCV store. The final value of the GPRs which both write is therefore `UnpredictableValue` (in practice the RISCV store's after a `SETDMAREG`, the `LOADIND`'s after a `LOADIND`).
 
-If the pushed Tensix instruction is `MOP`, the resource declaration comes from the `MOP` instruction rather than any instruction in the expansion, and RISCV will wait for _all_ instructions in the expansion to pass through the Wait Gate. Otherwise, if the pushed Tensix instruction is `REPLAY`, the resource declaration comes from the `REPLAY` instruction rather than any instruction in the expansion, and again RISCV will wait for _all_ instructions in the expansion to pass through the Wait Gate. Other types of Tensix instruction do not change between being pushed and arriving at the Wait Gate.
-
 ### Store to push Tensix instruction followed by load from Tensix Backend Configuration / Tensix GPRs / TDMA-RISC
 
 > [!CAUTION]
@@ -55,8 +51,6 @@ If the pushed Tensix instruction is `MOP`, the resource declaration comes from t
 If the pushed Tensix instruction writes a resource which RISCV loads from, then the RISCV load will be automatically stalled until the Tensix instruction has passed through the Wait Gate, thereby maintaining the illusion of events happening in program order: the value observed by RISCV will be from _after_ the Tensix instruction executes.
 
 For Tensix GPRs, the RISCV load is likewise released once the Tensix instruction has passed through the Wait Gate, which is before the instruction has written the GPRs (for example a `SETDMAREG` or a `LOADIND`), so the value which RISCV observes is `UnpredictableValue`: in practice the value from _before_ the instruction executes. To observe the instruction's write, wait for the instruction to finish by other means, for example [Manual TTSync](TTSync.md).
-
-If the pushed Tensix instruction is `MOP`, the resource declaration comes from the `MOP` instruction rather than any instruction in the expansion, and RISCV will wait for _all_ instructions in the expansion to pass through the Wait Gate. Otherwise, if the pushed Tensix instruction is `REPLAY`, the resource declaration comes from the `REPLAY` instruction rather than any instruction in the expansion, and again RISCV will wait for _all_ instructions in the expansion to pass through the Wait Gate. Other types of Tensix instruction do not change between being pushed and arriving at the Wait Gate.
 
 
 ### Other scenarios
