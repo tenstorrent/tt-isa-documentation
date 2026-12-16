@@ -1,6 +1,6 @@
 # TTSync
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 On Blackhole, this mechanism is called Manual TTSync, to tell it apart from [Auto TTSync](AutoTTSync.md).
 
@@ -56,6 +56,14 @@ return UnpredictableValue();
 ```
 
 Note that `MOPExpanderDoneCheck` does not tell you whether the instructions resulting from expanding a [`MOP`](../TensixCoprocessor/MOP.md) instruction have finished executing (or even whether they've _started_ executing). For example, the MOP Expander could have finished the expansion process, but the entire expanded sequence (or some tail thereof) could be sitting in the FIFOs before the Replay Expander and the Wait Gate. As such, the utility of `MOPExpanderDoneCheck` is limited to determining when it is safe to change the MOP Expander configuration of Tensix thread T<sub>i</sub>.
+
+## Quasar
+
+On Quasar, RISCV T<sub>i</sub> (i from 0 to 3) has `CoprocessorDoneCheck` at `0x0081_0004` and `MOPExpanderDoneCheck` at `0x0081_0008`, in its PC buffer window, and the same store-then-load sequence as above waits for Tensix thread T<sub>i</sub>. A load of either returns zero.
+
+A load of `CoprocessorDoneCheck` returns once every instruction pushed to Tensix thread T<sub>i</sub> before it has left the thread's instruction buffer and the backend execution units have finished with it. A `STALLWAIT` or `SEMWAIT` latched at the [Wait Gate](../TensixCoprocessor/WaitGate.md) does not hold the load back by itself: with nothing pushed behind it that it holds, the load returns at once, before the wait resolves. A load of `MOPExpanderDoneCheck` waits in the same way for thread T<sub>i</sub>'s MOP Expander to finish.
+
+A load of a [semaphore](../TensixCoprocessor/SyncUnit.md#riscv-access-to-semaphores) is answered while such a load is still waiting, and the RISCV does not wait for a load's result until an instruction uses it. So, as in the sequence above, software should use the result of the load (for example with `andi t1, t1, 0`) before loading a semaphore that the instructions it waits for change; otherwise the semaphore load can return the value from before those instructions.
 
 ## Alternative synchronization mechanisms
 
