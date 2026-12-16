@@ -26,6 +26,12 @@ Finally, the minor paths between the various backend units:
 
 All three diagrams should be considered in unison to see the full scope of how the various units connect.
 
+These diagrams show Wormhole. On Quasar, the major paths for data flow between the backend units are instead:
+
+![](../../Diagrams/Out/TensixBackend_Quasar.svg)
+
+On Quasar, Unpacker 0 can also write the sparsity metadata of `SrcB`, which the diagram does not show.
+
 ## Frontend
 
 There is one copy of the frontend per thread. Each copy of the frontend has three major stages:
