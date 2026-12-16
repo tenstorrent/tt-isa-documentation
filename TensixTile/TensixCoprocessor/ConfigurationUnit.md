@@ -2,8 +2,6 @@
 
 The Configuration Unit can read or write [backend configuration](BackendConfiguration.md). Its `WRCFG` and `RDCFG` instructions access the same GPRs as the [Scalar Unit (ThCon)](ScalarUnit.md).
 
-This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
-
 ## Wormhole
 
 The instructions executed by the Configuration Unit are:
@@ -58,4 +56,17 @@ If a Tensix instruction cannot enter the pipeline (for one of the reasons outlin
 
 ## Quasar
 
-One Configuration Unit serves all four threads, and RISCV read and write requests against the configuration. The instructions it executes are [`WRCFG`](WRCFG.md), [`RDCFG`](RDCFG.md), [`RMWCIB`](RMWCIB.md), [`CFGSHIFTMASK`](CFGSHIFTMASK.md) (each in both of their forms), [`RV_WRCFG`](RV_WRCFG.md), and `COMMIT_SHADOW`, which is not described here. Quasar has no `SETC16`. One thread's Configuration Unit instructions take effect in program order: a write followed, with nothing in between, by an `RDCFG` or `CFGSHIFTMASK` of the same word reads the written value. Their latency and throughput are not described here.
+One Configuration Unit serves all four threads, and RISCV read and write requests against the configuration. The instructions it executes are:
+
+<table><thead><tr><th>Instruction</th><th>Purpose</th></tr></thead>
+<tr><td><code><a href="WRCFG.md">WRCFG</a></code></td><td>Write to <code>Config</code> using value from Tensix GPR</td></tr>
+<tr><td><code><a href="RV_WRCFG.md">RV_WRCFG</a></code></td><td>Write to <code>Config</code> using values from GPRs of the RISCV that pushed it</td></tr>
+<tr><td><code><a href="CFGSHIFTMASK.md">CFGSHIFTMASK</a></code></td><td>Mutate <code>Config</code> using value from <code>Config</code></td></tr>
+<tr><td><code><a href="RMWCIB.md">RMWCIB</a></code></td><td>Mutate <code>Config</code> using immediate</td></tr>
+<tr><td><code><a href="RDCFG.md">RDCFG</a></code></td><td>Read from <code>Config</code> to Tensix GPR</td></tr>
+<tr><td><code>COMMIT_SHADOW</code></td><td>Not described here</td></tr>
+<tr><td>RISCV&nbsp;read&nbsp;request</td><td>RISCV load from <code>Config</code></td></tr>
+<tr><td>RISCV&nbsp;write&nbsp;request</td><td>RISCV store to <code>Config</code></td></tr>
+</table>
+
+It executes `WRCFG`, `RDCFG`, `RMWCIB` and `CFGSHIFTMASK` each in both of their forms. Quasar has no `SETC16`. One thread's Configuration Unit instructions take effect in program order: a write followed, with nothing in between, by an `RDCFG` or `CFGSHIFTMASK` of the same word reads the written value. Their latency and throughput are not described here.
