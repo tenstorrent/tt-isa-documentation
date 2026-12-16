@@ -25,7 +25,7 @@ The opcode is 0x42. `PackerSel` must be 0. `SrcFaceInc` and `DstFaceInc` step th
 QuasarPackUntilize(PackerSel, SrcFaceInc, DstFaceInc, CntrResetMask, DescSel, ClrDatValid);
 ```
 
-`RV_PACR` runs `QuasarPackUntilize` too, with `RV` set and its three operands, which then replace the descriptor, the register format, the `Src` face term of the first register row, the `Dst` face term of the first L1 group and `PACK_STRIDE_OFFSET[0]`, and can make either tile counter's step 1:
+[`RV_PACR`](RV_PACR.md) runs `QuasarPackUntilize` too, with `RV` set and its three operands, which then replace the descriptor, the register format, the `Src` face term of the first register row, the `Dst` face term of the first L1 group and `PACK_STRIDE_OFFSET[0]`, and can make either tile counter's step 1:
 
 ```c
 void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceInc, uint2_t CntrResetMask,

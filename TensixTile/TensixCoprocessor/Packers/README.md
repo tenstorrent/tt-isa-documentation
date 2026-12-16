@@ -72,7 +72,7 @@ On Quasar, there are two packers, and they work differently from Wormhole's and 
 |Row|`PACR0_ROW` (0x2A)|`PACR1_ROW` (0x3B)|
 |Row, incrementing|`PACR0_ROW_INC` (0x2B)|`PACR1_ROW_INC` (0x6E)|
 
-Three more instructions name their packer in a field: [`PACR_STRIDE`](../PACR_STRIDE.md) (0x1D) writes four rows to one tile in L1, a configured stride apart, [`PACR_UNTILIZE`](../PACR_UNTILIZE.md) (0x42) writes one tile from `Dst` to L1 row-major, on packer 0 only, and `RV_PACR` (0x35) takes its buffer and addresses from GPRs. The tile, face and row forms are described on [`PACR_TILE`](../PACR_TILE.md), [`PACR_FACE`](../PACR_FACE.md) and [`PACR_ROW`](../PACR_ROW.md); `RV_PACR` is not described here yet.
+Three more instructions name their packer in a field: [`PACR_STRIDE`](../PACR_STRIDE.md) (0x1D) writes four rows to one tile in L1, a configured stride apart, [`PACR_UNTILIZE`](../PACR_UNTILIZE.md) (0x42) writes one tile from `Dst` to L1 row-major, on packer 0 only, and [`RV_PACR`](../RV_PACR.md) (0x35) takes its buffer and addresses from GPRs. The tile, face and row forms are described on [`PACR_TILE`](../PACR_TILE.md), [`PACR_FACE`](../PACR_FACE.md) and [`PACR_ROW`](../PACR_ROW.md).
 
 A pack reads its buffer descriptor, its packer's configuration and `FMT_CTRL` when it enters the packer, so a configuration write that lands while an earlier pack waits does not affect that pack. It forms its addresses and steps its packer's address counters, then waits for its rows: packer 0 for the `Dst` bank its rows are in to be the packer's ([`Dst`](../Dst.md)), packer 1 for its `SrcS` bank to be handed to it ([`SrcS`](../SrcS.md)). It reads each datum (a `Dst` row whose zero flag is set reads as zero), applies the exponent threshold, ReLU and edge mask, converts it from the packer's register format to the descriptor's format, and writes it to L1, or with `L1_ACC` adds it to what L1 holds. With `ClrDatValid` set, it then sets its packer's three `Src` address counters to zero and hands its rows back: packer 0 by marking its read as the last of its `Dst` bank, packer 1 by handing its `SrcS` bank back to the Vector Unit. The configuration fields of packer `p` (0 or 1) are named `THCON_PACKER<p>_REG0_...` through `THCON_PACKER<p>_REG3_...`; among them, `THCON_PACKER<p>_REG0_IN_DATA_FORMAT` is the register format, as an 8-bit [format code](../BufferDescriptors.md#format-codes).
 
@@ -80,16 +80,17 @@ The packers' writes to L1 are not all ordered. A packer's tile and face forms (a
 
 ### Functional model of a pack on Quasar
 
-The tile, face and row forms of both packers run `QuasarPack`, given their fields. `p` is the packer; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments.
+The tile, face and row forms of both packers run `QuasarPack`, given their fields, and so do [`RV_PACR`](../RV_PACR.md)'s tile packs. `p` is the packer; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments. `RV`, with `Operand0`, `Operand1` and `Operand2`, is `RV_PACR`, which takes its buffer, its register format and, unless `Operand0` bit 24 is set, its addresses from those operands.
 
 ```c
 void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, uint8_t DstTileIdx,
                 uint2_t SrcTileStep, uint3_t DstTileStep, uint2_t SrcFaceIdx, uint2_t DstFaceIdx,
-                uint4_t SrcRowIdx, uint4_t DstRowIdx, uint5_t BufferDescriptorTableSel, bool ClrDatValid) {
+                uint4_t SrcRowIdx, uint4_t DstRowIdx, uint5_t BufferDescriptorTableSel, bool ClrDatValid,
+                bool RV = false, uint32_t Operand0 = 0, uint32_t Operand1 = 0, uint32_t Operand2 = 0) {
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
   auto& PackerConfig = ConfigState.THCON_PACKER[p];
-  uint8_t InFormat = PackerConfig.IN_DATA_FORMAT;
+  uint8_t InFormat = RV ? (Operand1 >> 8) & 0xFF : PackerConfig.IN_DATA_FORMAT;
   uint18_t WrapTileDim = PackerConfig.WRAP_TILE_DIM;
   if (ConfigState.THCON_PACKER[0].SELF_CHECK_EN) {
     UndefinedBehavior(); // A hardware self-test
@@ -103,15 +104,33 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   // Packer 1 has no READ_MODE or DEST_REG_WRAP_MODE.
   bool Strided = p == 0 && (PackerConfig.READ_MODE & 1);
   bool WrapWide = p == 0 && (PackerConfig.DEST_REG_WRAP_MODE & 1);
+  if (RV && Strided) {
+    UnsupportedFunctionality(); // READ_MODE bit 0 with RV_PACR is not described here
+  }
 
-  // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md).
+  // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md). RV_PACR's has no FIFO, and starts at
+  // Operand0 bits 19:2, or with raw addresses (Operand0 bit 24 clear) at the tile's own address, Operand2 bits 28:11.
+  bool Raw = RV && !((Operand0 >> 24) & 1);
   BufferDescriptor Desc;
-  Desc.L1Base = BufferDescriptorTable[BufferDescriptorTableSel].L1Base;
-  Desc.Format = BufferDescriptorTable[BufferDescriptorTableSel].Format;
-  Desc.L1Limit = BufferDescriptorTable[BufferDescriptorTableSel].L1Limit;
-  Desc.TileX = BufferDescriptorTable[BufferDescriptorTableSel].TileX;
-  Desc.TileY = BufferDescriptorTable[BufferDescriptorTableSel].TileY;
-  Desc.TileZ = BufferDescriptorTable[BufferDescriptorTableSel].TileZ;
+  if (RV) {
+    uint3_t Shape = (Operand0 >> 20) & 7;
+    if (Shape >= 6) {
+      NonContractualBehavior(); // Reserved: packed as 16x1x1
+    }
+    Desc.L1Base = Raw ? (Operand2 >> 11) & 0x3FFFF : (Operand0 >> 2) & 0x3FFFF;
+    Desc.Format = Operand1 & 0xFF;
+    Desc.L1Limit = 0;
+    Desc.TileX = 16;
+    Desc.TileY = Shape <= 1 ? 16 : Shape == 2 ? 8 : Shape == 3 ? 4 : Shape == 4 ? 2 : 1;
+    Desc.TileZ = Shape == 0 ? 4 : 1;
+  } else {
+    Desc.L1Base = BufferDescriptorTable[BufferDescriptorTableSel].L1Base;
+    Desc.Format = BufferDescriptorTable[BufferDescriptorTableSel].Format;
+    Desc.L1Limit = BufferDescriptorTable[BufferDescriptorTableSel].L1Limit;
+    Desc.TileX = BufferDescriptorTable[BufferDescriptorTableSel].TileX;
+    Desc.TileY = BufferDescriptorTable[BufferDescriptorTableSel].TileY;
+    Desc.TileZ = BufferDescriptorTable[BufferDescriptorTableSel].TileZ;
+  }
   bool MX = IsMXFormat(Desc.Format);
   if (!QuasarPackPairIsLegal(InFormat, Desc.Format) || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
    || !TileShapeIsLegal(Desc) || (MX && Desc.TileY == 1)) {
@@ -124,26 +143,28 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
 
   // The register side: the first register row read, from the packer's Src address counters (ADCs.md) and the
   // instruction's indices: the tile's rows, the face's 16 rows in a tile of four faces, and the row, in 11 bits;
-  // with READ_MODE bit 0 that row transposed; then SRC_ADDR_OFFSET, and packer 1 starts two SrcS slices in.
+  // with READ_MODE bit 0 that row transposed; then SRC_ADDR_OFFSET, and packer 1 starts two SrcS slices in. RV_PACR's
+  // addresses see the face and row counters as 0, and with raw addresses start at register row Operand2 bits 10:1.
   unsigned n = DatumsPerTile(Desc);
   unsigned f = DatumsPerFace(Desc);
   uint18_t SrcTileNum = AddressCounters[3 + p].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
-  uint11_t SrcFaceNum = AddressCounters[3 + p].Src.Face + (!Tile && !Inc ? SrcFaceIdx : 0);
-  uint11_t SrcRowNum = AddressCounters[3 + p].Src.Row + (Row && !Inc ? SrcRowIdx : 0);
+  uint11_t SrcFaceNum = (RV ? 0 : AddressCounters[3 + p].Src.Face) + (!Tile && !Inc ? SrcFaceIdx : 0);
+  uint11_t SrcRowNum = (RV ? 0 : AddressCounters[3 + p].Src.Row) + (Row && !Inc ? SrcRowIdx : 0);
   uint11_t Row0 = (Desc.TileZ == 4 ? 64 * SrcTileNum + 16 * SrcFaceNum : Desc.TileY * SrcTileNum) + SrcRowNum;
   unsigned g = (Wide ? 4 : 5) + WrapWide;
   uint11_t Row1 = Strided ? 16 * (Row0 % (1 << g)) + Row0 / (1 << g) : Row0;
   unsigned SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
-  uint32_t Start = Row1 + PackerConfig.SRC_ADDR_OFFSET + SrcSOffset;
+  uint32_t Start = Raw ? ((Operand2 >> 1) & 0x3FF) + SrcSOffset : Row1 + PackerConfig.SRC_ADDR_OFFSET + SrcSOffset;
   unsigned WrapBit = (Wide ? 8 : 9) + WrapWide;
 
   // The L1 side: the first datum of the buffer written (K0), from the packer's Dst address counters and the
-  // instruction's indices, its place in its tile in 11 bits.
+  // instruction's indices, its place in its tile in 11 bits; for RV_PACR with raw addresses, the first datum of the
+  // tile at Desc.L1Base.
   uint18_t DstTileNum = AddressCounters[3 + p].Dst.Tile + (Tile && !Inc ? DstTileIdx : 0);
-  uint11_t DstFaceNum = AddressCounters[3 + p].Dst.Face + (!Tile && !Inc ? DstFaceIdx : 0);
-  uint11_t DstRowNum = AddressCounters[3 + p].Dst.Row + (Row && !Inc ? DstRowIdx : 0);
+  uint11_t DstFaceNum = (RV ? 0 : AddressCounters[3 + p].Dst.Face) + (!Tile && !Inc ? DstFaceIdx : 0);
+  uint11_t DstRowNum = (RV ? 0 : AddressCounters[3 + p].Dst.Row) + (Row && !Inc ? DstRowIdx : 0);
   uint11_t InTile = DstFaceNum * f + DstRowNum * 16;
-  uint32_t K0 = DstTileNum * n + InTile;
+  uint32_t K0 = Raw ? 0 : DstTileNum * n + InTile;
   unsigned NumRows = Tile ? n / 16 : Row ? 1 : f / 16;
   if (MX && K0 % (Tile ? n : f) != 0) {
     UnsupportedFunctionality(); // An MX pack starting partway into its tile or face
@@ -229,9 +250,10 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
 
   // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
   // by the _TILE_INC forms' indices; the face and row counters by the _FACE_INC and _ROW_INC forms' indices, each
-  // wrapped at the tile's faces or rows; the Dst tile counter at WRAP_TILE_DIM tiles, unless that is 0.
-  uint9_t SrcTileInc = !Tile ? (1 << SrcTileStep) >> 1 : Inc ? SrcTileIdx : 0;
-  uint8_t DstTileInc = !Tile ? (1 << DstTileStep) >> 1 : Inc ? DstTileIdx : 0;
+  // wrapped at the tile's faces or rows; the Dst tile counter at WRAP_TILE_DIM tiles, unless that is 0. RV_PACR's
+  // Operand0 bits 25 and 26 step the Src and Dst tile counters by one.
+  uint9_t SrcTileInc = RV && ((Operand0 >> 25) & 1) ? 1 : !Tile ? (1 << SrcTileStep) >> 1 : Inc ? SrcTileIdx : 0;
+  uint8_t DstTileInc = RV && ((Operand0 >> 26) & 1) ? 1 : !Tile ? (1 << DstTileStep) >> 1 : Inc ? DstTileIdx : 0;
   AddressCounters[3 + p].Src.Tile += SrcTileInc;
   uint19_t NewSrcFace = AddressCounters[3 + p].Src.Face + (!Tile && Inc ? SrcFaceIdx : 0);
   AddressCounters[3 + p].Src.Face = NewSrcFace >= Desc.TileZ ? NewSrcFace - Desc.TileZ : NewSrcFace;

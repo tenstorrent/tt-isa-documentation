@@ -636,6 +636,15 @@ local diagrams = {
       extra_w = 75,
     }
   end,
+  RV_PACR = function()
+    return Bits32{
+      {0, 5, "RegIdx0"},
+      {5, 5, "RegIdx1"},
+      {10, 5, "RegIdx2"},
+      {15, 9, "0"},
+      {24, 8, "Opcode"},
+    }
+  end,
   POP_TILES = function()
     return Bits32{
       {0, 5, "TileCounter", y = 1},
