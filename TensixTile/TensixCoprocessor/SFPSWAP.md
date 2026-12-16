@@ -118,8 +118,8 @@ bool SignMagIsSmaller(uint32_t C, uint32_t D) {
 
   // For purposes of exposition, remap sign-mag -0 ... -(2^31-1)
   // to two's-comp -1 ... -2^31, then perform two's-comp comparison.
-  C ^= (uint32_t)((int32_t)C >> 30) >> 1;
-  D ^= (uint32_t)((int32_t)D >> 30) >> 1;
+  if (C & 0x80000000) C ^= 0x7fffffff;
+  if (D & 0x80000000) D ^= 0x7fffffff;
   return (int32_t)C < (int32_t)D;
 }
 
