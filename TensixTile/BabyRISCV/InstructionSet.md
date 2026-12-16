@@ -96,7 +96,7 @@ It provides a superset of the functionality of `rev8` and `brev8`: `rev8` is `gr
 
 ## `V` Standard Extension for Vector Operations
 
-This section describes Blackhole.
+On Quasar, vector instructions are `UnsupportedFunctionality`, on all four cores. The rest of this section describes Blackhole.
 
 RISCV T2 has some, but not all, of `V` Standard Extension for Vector Operations, Version 1.0. See [camel-cdr's RVV benchmark](https://camel-cdr.github.io/rvv-bench-results/tt_t2/index.html) for performance measurements. Some high-level findings from that benchmark include:
 * Most vector instructions suffer from a false dependency bug on the destination register (as if the instruction was masked with undisturbed semantics). This is especially visible when LMUL is 8, as then the dependency is on the entire destination group.
@@ -123,7 +123,7 @@ On Quasar, each Tensix coprocessor has four baby RISCV cores, RISCV T0 through T
   * The rounding mode encodings `0b101` and `0b110`, which the standard reserves, and dynamic rounding with `frm` set to `0b101`, `0b110` or `0b111`, do not raise an exception. Their use is `NonContractualBehavior`: `0b110` rounds to odd, and `0b101` and `0b111` round toward zero.
 * "Zfh" Extension for Half-Precision Floating-Point, Version 1.0, with the same caveats as for `F` (for `.h` instructions as for `.s` instructions). As `fdiv.h` and `fsqrt.h` write `0x00000000`, which is not a NaN-boxed half-precision value, a subsequent `.h` instruction reading that register sees the canonical NaN.
 * "Zfbfmin" Extension for Scalar BF16 Converts, Version 1.0, with the same caveats as for `F` regarding flags
-* Vector instructions are `UnsupportedFunctionality`, on all four cores
+* Vector instructions are `UnsupportedFunctionality` (see [`V`](#v-standard-extension-for-vector-operations))
 
 The cores do not implement `D`, `Q`, `C`, "Zbs" (though [`misa`](CSRs.md) has its `B` bit set), "Zbc" or "Zifencei" (`fence.i` executes as `fence` does, which is `NonContractualBehavior`). The compressed instruction encoding space is used by `.ttinsn` instead.
 
