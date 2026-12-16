@@ -2,13 +2,11 @@
 
 **Summary:** An instruction for one of the Unpackers, sequenced after previous instructions to the same unpacker. Depending on its mode, it sets that unpacker's `SrcA` or `SrcB` bank to a constant (like a [`ZEROSRC`](ZEROSRC.md) instruction), gives that bank to the Matrix Unit (like a [`SETDVALID`](SETDVALID.md) instruction), or does nothing but occupy the unpacker; on Wormhole, two more modes write a register.
 
-This document describes Wormhole and Blackhole.
-
 **Backend execution unit:** [Unpackers](Unpackers/README.md)
 
 ## Modes
 
-Bits 1:0 of the instruction select its mode on both chips, but the rest of Wormhole's and Blackhole's encodings differ throughout.
+Bits 1:0 of the instruction select its mode on every chip, but the rest of the encoding differs from chip to chip throughout.
 
 On Wormhole, the mode is bits 2:0, but for the clear, where only bits 1:0 are the mode:
 * `0x1` (bits 1:0): [set `SrcA` or `SrcB` to zero](#clearing-srca-or-srcb).
@@ -20,6 +18,11 @@ On Wormhole, the mode is bits 2:0, but for the clear, where only bits 1:0 are th
 On Blackhole, the mode is bits 1:0, `Mode`:
 * 1: [set `SrcA` or `SrcB` to a constant](#clearing-srca-or-srcb), and optionally give the bank to the Matrix Unit.
 * 0 and 3 free buffer space in the NoC overlay, and 2 is a delay between unpacks. These are `UnsupportedFunctionality` (no known usage).
+
+On Quasar, the mode is bits 1:0, `Mode`, as described [below](#quasar):
+* 0: set `SrcA` or `SrcB` to zero or negative infinity, and optionally give the bank to the Matrix Unit.
+* 1: do nothing but take a place in the unpacker's sequence of instructions.
+* 2: give the unpacker's `SrcA` or `SrcB` bank to the Matrix Unit.
 
 ## Syntax
 
@@ -69,6 +72,17 @@ TT_UNPACR_NOP(/* u1 */ WhichUnpacker,
               /* u2 */ Mode)
 ```
 
+On Quasar, the syntax is instead:
+
+```c
+TT_UNPACR_NOP(/* u2 */ WhichUnpacker,
+              /* bool */ SetDvalid,
+              /* bool */ WaitLikeUnpacr,
+              /* bool */ BothBanks,
+              /* u2 */ ClearValue,
+              /* u2 */ Mode)
+```
+
 ## Encoding
 
 On Wormhole, by mode (set `SrcA` or `SrcB` to zero; give the bank to the Matrix Unit; MMIO register write; the two overlay message clears; occupy the unpacker):
@@ -82,7 +96,11 @@ On Wormhole, by mode (set `SrcA` or `SrcB` to zero; give the bank to the Matrix 
 
 On Blackhole, `Mode` is bits 1:0, `ClearValue` bits 3:2, `BothBanks` bit 4, `WaitLikeUnpacr` bit 5, `ClrTo1FmtCtrl` bits 7:6, `SetDvalid` bit 8 and `WhichUnpacker` bit 23; `StreamId` is placed from bit 16 and `MsgClrCnt` from bit 12, and only the other modes would read them.
 
+On Quasar, `Mode` is bits 1:0, `ClearValue` bits 3:2, `BothBanks` bit 4, `WaitLikeUnpacr` bit 5, `SetDvalid` bit 7 and `WhichUnpacker` bits 9:8; bit 6 and bits 23:10 are ignored.
+
 ## Clearing `SrcA` or `SrcB`
+
+This section describes Wormhole and Blackhole; Quasar's clear is described [below](#quasar).
 
 Similar to a [`ZEROSRC`](ZEROSRC.md) instruction, but sequenced after previous instructions to the same unpacker. On Blackhole, it can also give the bank to the Matrix Unit afterwards; on Wormhole, that is a [mode of its own](#giving-a-bank-to-the-matrix-unit).
 
@@ -351,3 +369,128 @@ Does nothing other than occupying an unpacker for one cycle.
 ```c
 // Causes no effects
 ```
+
+## Quasar
+
+On Quasar, `UNPACR_NOP` is for unpackers 0 (`SrcA`) and 1 (`SrcB`), and runs `QuasarUnpackNop` in sequence with that unpacker's other instructions. Mode 0 clears the unpacker's bank, or with `BothBanks` both banks, to zero, setting both zero flags of every datum unless `ALU_ACC_CTRL_Zero_Flag_disabled_src` is set, or with `ClearValue` 1 to negative infinity in the unpacker's register format, with the zero flags clear; with `SetDvalid` it then records that format as the implied format of both banks, and gives the bank to the Matrix Unit. Mode 2 gives the bank to the Matrix Unit without clearing it or recording a format. Either mode first waits for a bank to be the Unpackers': the unpacker's own with `WaitLikeUnpacr`, else the Matrix Unit's current bank. Giving with `BothBanks` gives both banks of `SrcB` to the Matrix Unit and leaves `Unpackers[1].SrcBank` as it was. Mode 1 changes nothing.
+
+```c
+void QuasarUnpackNop(uint2_t WhichUnpacker, bool SetDvalid, bool WaitLikeUnpacr, bool BothBanks, uint2_t ClearValue,
+                     uint2_t Mode) {
+  if (TTArchitecture != Quasar) {
+    return; // Wormhole and Blackhole: see above
+  }
+  // Quasar has a single configuration state.
+  auto& ConfigState = Config[0];
+  if (Mode == 3) {
+    UndefinedBehavior(); // Runs as an unpack of the buffer descriptor that bits 6:2 select; see below
+  }
+  if (WhichUnpacker == 3) {
+    UndefinedBehavior(); // Reaches no unpacker; see below
+  }
+  if (WhichUnpacker == 2 && Mode != 1) {
+    UndefinedBehavior(); // Unpacker 2 has no SrcS clear or hand-over; see below
+  }
+  if (WhichUnpacker == 2 || ClearValue >= 2) {
+    NonContractualBehavior(); // A reserved unpacker; ClearValue bit 1 is read by nothing, so 2 clears as 0 and 3 as 1
+  }
+
+  if (WhichUnpacker < 2 && Mode != 1) {
+    uint1_t UnpackBank = WhichUnpacker == 0 ? Unpackers[0].SrcBank : Unpackers[1].SrcBank;
+
+    // Wait for bank access.
+    if (WhichUnpacker == 0) {
+      while (SrcA[WaitLikeUnpacr ? UnpackBank : MatrixUnit.SrcABank].AllowedClient != SrcClient::Unpackers) {
+        wait;
+      }
+    } else {
+      while (SrcB[WaitLikeUnpacr ? UnpackBank : MatrixUnit.SrcBBank].AllowedClient != SrcClient::Unpackers) {
+        wait;
+      }
+    }
+
+    bool GivesBank = Mode == 2 || SetDvalid;
+    if (BothBanks && GivesBank) {
+      if (WhichUnpacker == 0) {
+        UndefinedBehavior(); // See below
+      }
+      if (SrcB[0].AllowedClient == SrcClient::MatrixUnit || SrcB[1].AllowedClient == SrcClient::MatrixUnit) {
+        UndefinedBehavior(); // See below
+      }
+    }
+
+    uint8_t OutFormat = ConfigState.THCON_UNPACKER[WhichUnpacker].OUT_DATA_FORMAT;
+    if (Mode == 0) {
+      bool NegativeInf = ClearValue & 1;
+      if (NegativeInf && QuasarNegativeInfinity(OutFormat) == 0) {
+        UnsupportedFunctionality(); // Negative infinity in another register format is not described here
+      }
+      uint20_t Val = NegativeInf ? QuasarNegativeInfinity(OutFormat) : 0;
+      bool Flag = !NegativeInf && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
+      for (unsigned Bank = 0; Bank < 2; ++Bank) {
+        for (unsigned i = 0; i < 64; ++i) {
+          for (unsigned j = 0; j < 16; ++j) {
+            if ((BothBanks || Bank == UnpackBank) && WhichUnpacker == 0) {
+              SrcA[Bank][i][j] = Val;
+              SrcA[Bank].ZeroFlag[i][j] = Flag;
+              SrcA[Bank].UpperZeroFlag[i][j] = Flag;
+            }
+            if ((BothBanks || Bank == UnpackBank) && WhichUnpacker == 1) {
+              SrcB[Bank][i][j] = Val;
+              SrcB[Bank].ZeroFlag[i][j] = Flag;
+              SrcB[Bank].UpperZeroFlag[i][j] = Flag;
+            }
+          }
+        }
+      }
+      if (SetDvalid && WhichUnpacker == 0) {
+        ImpliedSrcAFmt[0] = OutFormat;
+        ImpliedSrcAFmt[1] = OutFormat;
+      }
+      if (SetDvalid && WhichUnpacker == 1) {
+        ImpliedSrcBFmt[0] = OutFormat;
+        ImpliedSrcBFmt[1] = OutFormat;
+      }
+    }
+
+    // Give the bank (or, for SrcB, both banks) to the Matrix Unit.
+    if (GivesBank && WhichUnpacker == 0) {
+      SrcA[UnpackBank].AllowedClient = SrcClient::MatrixUnit;
+      Unpackers[0].SrcBank ^= 1;
+    }
+    if (GivesBank && WhichUnpacker == 1 && BothBanks) {
+      SrcB[0].AllowedClient = SrcClient::MatrixUnit;
+      SrcB[1].AllowedClient = SrcClient::MatrixUnit;
+    }
+    if (GivesBank && WhichUnpacker == 1 && !BothBanks) {
+      SrcB[UnpackBank].AllowedClient = SrcClient::MatrixUnit;
+      Unpackers[1].SrcBank ^= 1;
+    }
+  }
+}
+
+// The datum a clear to negative infinity writes in register format Format, or 0 for a format not described here.
+uint20_t QuasarNegativeInfinity(uint8_t Format) {
+  return Format == MXFP4_2x_A ? 0x87e1f // Both halves of a packed datum
+       : Format == MXFP4_2x_B ? 0xbfeff
+       : Format == BF16 || Format == TF32 ? 0x400ff
+       : Format == FP16 || Format == FP32 || Format == INT16 || Format == INT32 ? 0x4001f
+       : Format == INT8 || Format == UINT8 ? 0x47f10 // -127
+       : 0;
+}
+```
+
+`OUT_DATA_FORMAT` is the unpacker's register format, as for its [unpacks](Unpackers/README.md#quasar). The datums are as in [`SrcA` and `SrcB`](SrcASrcB.md): negative infinity is FP16's for the 16-bit and 32-bit formats with a 5-bit exponent, BF16's for BF16 and TF32, -127 for INT8 and UINT8, and in both halves of a packed MXFP4_2x datum.
+
+The cases above that are `UndefinedBehavior` do the following:
+* `Mode` 3 runs as an unpack of the buffer descriptor that bits 6:2 select, with its argument cleared and the format and tile shape checks skipped.
+* `WhichUnpacker` 3 reaches no unpacker, so nothing accepts the instruction and the issuing thread stalls.
+* `WhichUnpacker` 2 with `Mode` 0 or 2 reaches unpacker 2, which has no `SrcS` clear: it never completes the instruction, and runs nothing after it until reset. With `SetDvalid` (always, with `Mode` 2), [`SrcS`](SrcS.md)'s data-valid scheme takes a hand-over from unpacker 2 in every cycle from then on, so both `SrcS` banks stay valid and the Vector Unit's `SrcS` loads no longer wait. With `Mode` 1 it is an ordering no-op on unpacker 2 (`NonContractualBehavior`: a reserved select).
+* `BothBanks` while giving `SrcA`'s banks: the copy of `SrcA`'s data-valid scheme that the issue stage waits on takes it for a one-bank hand-over that moves the bank pointer, while the Matrix Unit's own copy takes both banks, so the two disagree (a later `SrcA` read can stall the thread for good).
+* `BothBanks` while giving `SrcB`'s banks when the Matrix Unit has one of them: that bank can be given over again after the Matrix Unit gives it back, so the data-valid bits and bank pointers no longer pair up.
+
+### Instruction scheduling
+
+This section describes Quasar.
+
+A bank `UNPACR_NOP` gives to the Matrix Unit is given a few cycles after the instruction executes, while the unpacker moves on to its other bank at once: see [`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank) for the releases that must wait for it. [`ZEROSRC`](ZEROSRC.md#instruction-scheduling) describes how a `ZEROSRC` must be ordered after an `UNPACR_NOP` of the same register.
