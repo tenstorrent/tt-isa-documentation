@@ -69,7 +69,7 @@ The `A` Extension for Atomic Instructions, Version 2.1, is comprised of "Zalrsc"
 
 ## Bit Manipulation
 
-This section describes Blackhole.
+Quasar's cores implement the same bit manipulation instructions as Blackhole's.
 
 "Zba" provides three instructions: `sh1add`, `sh2add`, and `sh3add`.
 
@@ -111,7 +111,7 @@ On Quasar, each Tensix coprocessor has four baby RISCV cores, RISCV T0 through T
 * `M` Extension for Integer Multiplication and Division, Version 2.0
 * "Zicsr" Extension for Control and Status Register (CSR) Instructions, Version 2.0; see [CSRs](CSRs.md)
 * "Zaamo" Extension for Atomic Memory Operations, for L1 only, without "Zalrsc" (see [Zaamo](#zaamo))
-* "Zba" and "Zbb", and the miscellaneous bit manipulation instructions `pack`, `brev8` and `grevi`, all as on Blackhole (see [bit manipulation](#bit-manipulation))
+* "Zba" and "Zbb", and the miscellaneous bit manipulation instructions `pack`, `brev8` and `grevi` (see [bit manipulation](#bit-manipulation))
 * [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension), which pushes to the core's own Tensix thread
 * Some, but not all, of "Zicntr": `cycle` and `instret` are available, but `time` is not
 * `F` Extension for Single-Precision Floating-Point, Version 2.2: IEEE 754 arithmetic, with all five rounding modes (static and dynamic), denormals, canonical NaNs and fused multiply-add as the standard specifies, except:
