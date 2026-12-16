@@ -317,6 +317,7 @@ if ((TTArchitecture == Blackhole) && !UnpackToDst) {
     InDataFormat = FP32;
   } else if ((OutDataFormat == TF32 && InDataFormat in {BF16, BFP8, BFP4, BFP2})
           || (OutDataFormat == BFP8 && InDataFormat in {BFP4, BFP2})
+          || (OutDataFormat == BFP4 && InDataFormat == BFP2)
           || (WhichUnpacker == 1 && OutDataFormat == BF16 && InDataFormat in {BFP4, BFP2})
           || (WhichUnpacker == 1 && OutDataFormat == FP16 && InDataFormat in {BFP4a, BFP2a})) {
     NonContractualBehavior();
