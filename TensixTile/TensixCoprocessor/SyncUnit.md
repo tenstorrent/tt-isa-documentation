@@ -195,6 +195,10 @@ uint16_t TileCountForWait(uint5_t i, bool Tiles) {
 }
 ```
 
+Between a thread that produces tiles and a thread that consumes them, these pieces fit together as follows:
+
+![](../../Diagrams/Out/TileCounters.svg)
+
 The following are `UndefinedBehavior`, as the outcome depends on timing:
 * A queue entry that, when it enters, has 256 or more of a waited unit's L1 accesses still outstanding (an auto-loop instruction of 256 runs is enough), or that becomes the head after more than 256 later accesses of that unit have finished. Current hardware keeps these counts in 9 bits: the first leaves at once, and the second waits for further, unrelated accesses.
 * Using a counter from both a queue and a RISCV store without ordering them: the queues are not ordered against RISCV stores to the counters (nor against each other), so a `POP_TILES` of tiles whose post is still queued, or still on its way from a RISCV core, can land first and acknowledge tiles not yet posted.
