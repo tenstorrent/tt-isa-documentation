@@ -328,7 +328,8 @@ Each of RISCV T0 through T3 sees the same memory map. Where a range reaches a un
 
 |Address range|Contents|
 |---|---|
-|`0x0000_0000` upwards|L1 (its size is not described here)|
+|`0x0000_0000` to `0x003F_FFFF`|L1 (4 MiB)|
+|`0x0040_0000` to `0x007F_FFFF`|The same L1 again: an address here reaches L1 at the address less `0x0040_0000`|
 |`0x0080_0000` to `0x0080_B3FF`|Local registers, among them `DBG_TRISC_STACK_LIMIT` at `0x0080_0254` (see [the stack limit check](InstructionSet.md#quasar)), with the local data RAM windows at `0x0080_2000` to `0x0080_9FFF`; not otherwise described here|
 |`0x0080_C000` to `0x0080_C3FF`|[Tile counters](../TensixCoprocessor/SyncUnit.md#riscv-access-to-tile-counters)|
 |`0x0080_D000` to `0x0080_DFFF`|[GPRs](../TensixCoprocessor/ScalarUnit.md#gprs) of the core's own thread|
