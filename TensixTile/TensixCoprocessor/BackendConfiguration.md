@@ -33,8 +33,8 @@ Different instructions are used to access these variables:
 ||Thread-agnostic configuration (`Config`)|Thread-specific configuration (`ThreadConfig`)|
 |---|---|---|
 |**Tensix implicit read**|Various instructions|Various instructions|
-|**Tensix explicit read**|`RDCFG`; on Blackhole also [`CFGSHIFTMASK`](CFGSHIFTMASK.md)|No explicit reads|
-|**Tensix write**|[`WRCFG`](WRCFG.md), [`RMWCIB`](RMWCIB.md), [`REG2FLOP`](REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](STREAMWRCFG.md) and [`CFGSHIFTMASK`](CFGSHIFTMASK.md)|[`SETC16`](SETC16.md)|
+|**Tensix explicit read**|`RDCFG`; on Blackhole and Quasar also [`CFGSHIFTMASK`](CFGSHIFTMASK.md)|No explicit reads|
+|**Tensix write**|[`WRCFG`](WRCFG.md), [`RMWCIB`](RMWCIB.md), [`REG2FLOP`](REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](STREAMWRCFG.md) and [`CFGSHIFTMASK`](CFGSHIFTMASK.md); on Quasar also [`CFGSHIFTMASK`](CFGSHIFTMASK.md) and [`RV_WRCFG`](RV_WRCFG.md)|[`SETC16`](SETC16.md)|
 |**RISCV read**|`lw`, `lh`, `lhu`, `lb`, `lbu`|`lw`, `lh`, `lhu`, `lb`, `lbu`|
 |**RISCV write**|`sw` only|No RISCV writes|
 

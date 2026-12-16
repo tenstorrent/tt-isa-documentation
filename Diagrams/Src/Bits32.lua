@@ -506,6 +506,16 @@ local diagrams = {
       extra_w = 75,
     }
   end,
+  RV_WRCFG = function()
+    return Bits32{
+      {0, 5, "RegIdx0"},
+      {5, 5, "RegIdx1"},
+      {10, 5, "RegIdx2"},
+      {15, 1, "Write64b", y=1},
+      {16, 8, "ByteMask"},
+      {24, 8, "0x54"},
+    }
+  end,
   RV_UNPACR = function()
     return Bits32{
       {0, 5, "RegIdx0"},
