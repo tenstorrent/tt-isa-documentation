@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True  # Leave no __pycache__ in the source tree
 import BabyRISCV
 import Bits32
 import CrossLane
+import Dst
 import EdgeTile
 import L1
 import MOPExpander
@@ -31,7 +32,7 @@ import TensixBackendMisc
 import TensixFrontend
 import UnpackerPipeline
 
-MODULES = [BabyRISCV, Bits32, CrossLane, EdgeTile, L1, MOPExpander, NoC, OverlayStream, PackerPipeline, SrcS, TensixBackend,
+MODULES = [BabyRISCV, Bits32, CrossLane, Dst, EdgeTile, L1, MOPExpander, NoC, OverlayStream, PackerPipeline, SrcS, TensixBackend,
            TensixBackendMisc, TensixFrontend, UnpackerPipeline]
 
 

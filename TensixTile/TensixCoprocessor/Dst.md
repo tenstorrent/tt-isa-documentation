@@ -80,6 +80,10 @@ uint10_t Adj32Low(uint10_t r) {
 
 On Wormhole and Quasar, `Adj16` is the identity. On Quasar, a 32-bit row's high half is 16-bit row `Adj32(Row)` and its low half the 16-bit row 256 rows on, so `Dst32b` rows 0 through 255 use 16-bit rows 0 through 511 and rows 256 through 511 use rows 512 through 1023. On Blackhole, note that `Config` in the above functions refers to Tensix backend configuration. In addition to their usage in these two functions, `Config.DEST_ACCESS_CFG_remap_addrs` and `Config.DEST_ACCESS_CFG_swizzle_32b` also affect how packers address `Dst`: a packer reads `Dst16b` and `Dst32b` rows through these functions too, `remap_addrs` sets the row spacing of [`PACR`](PACR.md#blackhole)'s strided reads, and a strided 32-bit read needs `swizzle_32b`. `Config.DEST_ACCESS_CFG_zeroacc_absolute_tile_mode` affects only [`ZEROACC`](ZEROACC.md).
 
+With (on Blackhole) `DEST_ACCESS_CFG_remap_addrs` and `DEST_ACCESS_CFG_swizzle_32b` clear, the high and low halves of the `Dst32b` rows sit in `DstBits` as follows:
+
+![](../../Diagrams/Out/Dst_Rows.svg)
+
 Each of the valid bits is indexed by physical row, as the row would be placed without (on Blackhole) `DEST_ACCESS_CFG_swizzle_32b`: an access to `Dst32b[Row]` consults `DstRowValid[Adj32NoSwizzle(Row)]` (and does not consult `Adj32NoSwizzle(Row) + 8`), whereas an access to `Dst16b[Row]` consults `DstRowValid[Adj16(Row)]`. `Adj32NoSwizzle` is `Adj32` with its `swizzle_32b` step left out:
 ```c
 uint10_t Adj32NoSwizzle(uint10_t r) {
