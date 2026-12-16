@@ -54,7 +54,7 @@ struct Unpacker {
 Unpacker Unpackers[2];
 ```
 
-When a bank is given to the Matrix Unit, by `UNPACR` with `FlipSrc`, by the set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP_SETDVALID.md) or by [`SETDVALID`](SETDVALID.md), the row pointer that goes back to `SRCA_SET_Base` or `SRCB_SET_Base` (times 16) is, on Wormhole, that of `WriteThread`, read from `WriteThread`'s `ThreadConfig`, whichever thread gives the bank. For `UNPACR` with `FlipSrc` that is the issuing thread; for `UNPACR_NOP` or `SETDVALID` issued by a thread other than the one that last unpacked, the issuing thread's own row pointer is left as it is. This matters only when a thread's `SRCA_SET_Base` or `SRCB_SET_Base` is nonzero. On Blackhole, a bank given by an [`UNPACR_NOP`](UNPACR_NOP.md#blackhole) leaves every row pointer as it is.
+When a bank is given to the Matrix Unit, by `UNPACR` with `FlipSrc`, by the set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP.md#giving-a-bank-to-the-matrix-unit) or by [`SETDVALID`](SETDVALID.md), the row pointer that goes back to `SRCA_SET_Base` or `SRCB_SET_Base` (times 16) is, on Wormhole, that of `WriteThread`, read from `WriteThread`'s `ThreadConfig`, whichever thread gives the bank. For `UNPACR` with `FlipSrc` that is the issuing thread; for `UNPACR_NOP` or `SETDVALID` issued by a thread other than the one that last unpacked, the issuing thread's own row pointer is left as it is. This matters only when a thread's `SRCA_SET_Base` or `SRCB_SET_Base` is nonzero. On Blackhole, a bank given by an [`UNPACR_NOP`](UNPACR_NOP.md#functional-model-blackhole) leaves every row pointer as it is.
 
 ### Hardware bug: `SrcB` clock gating on Blackhole
 
@@ -64,7 +64,7 @@ On Blackhole, each group of 16 rows of a `SrcB` bank is clock gated, and its clo
 
 On both Wormhole and Blackhole, while `Unpackers[0].WroteDst` is `true`, giving a `SrcA` bank to the Matrix Unit (FPU) is `UndefinedBehavior` if it is done by any of:
 * An `UNPACR` to `Dst` with `FlipSrc` set. An `UNPACR` to `SrcA` with `FlipSrc` set is fine: it sets `WroteDst` to `false` before giving the bank.
-* The set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP_SETDVALID.md). On Blackhole, the same applies to the `UNPACR_NOP` flavor that sets data valid without clearing anything (clear-to-one with clear-to-one format 3), but not to an `UNPACR_NOP` that clears the unpacker's `SrcA` bank and gives it to the Matrix Unit in one instruction.
+* The set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP.md#giving-a-bank-to-the-matrix-unit). On Blackhole, the same applies to the `UNPACR_NOP` flavor that sets data valid without clearing anything (clear-to-one with clear-to-one format 3), but not to an `UNPACR_NOP` that clears the unpacker's `SrcA` bank and gives it to the Matrix Unit in one instruction.
 * [`SETDVALID`](SETDVALID.md) with its `SrcA` bit set.
 
 The hardware keeps two copies of `Unpackers[0].SrcBank`: one picks the bank that `UNPACR` writes datums to, and the other picks the bank whose `AllowedClient` the Unpackers wait on and hand to the Matrix Unit. Giving a bank to the Matrix Unit normally flips both copies, but the cases above flip only the second one. The two copies then point at different banks: subsequent unpacks write their datums into the bank that the Matrix Unit owns (possibly while it is reading it), and the bank they give to the Matrix Unit holds stale data. A second such event flips the second copy back, and `CLEARDVALID` with its reset bit set zeroes both copies; neither changes `WroteDst`. Only `UNPACR` on unpacker 0 changes `WroteDst`, so it carries over from one kernel to the next.
@@ -98,7 +98,7 @@ Each unpacker also remembers, in `Unpackers[i].LastOutDataFormat`, the output da
 
 A bank's implied format is written when the bank is given to the Matrix Unit (FPU):
 * By `UNPACR` with `FlipSrc`: that `UNPACR`'s output data format.
-* By an [`UNPACR_NOP`](UNPACR_NOP.md#blackhole) that clears the bank and gives it: the unpacker's configured output data format at that `UNPACR_NOP`, or its configured input data format when that is BFP4, BFP4a, BFP2 or BFP2a.
+* By an [`UNPACR_NOP`](UNPACR_NOP.md#functional-model-blackhole) that clears the bank and gives it: the unpacker's configured output data format at that `UNPACR_NOP`, or its configured input data format when that is BFP4, BFP4a, BFP2 or BFP2a.
 * By the `UNPACR_NOP` flavor that only gives the bank (clear-to-one with clear-to-one format 3): `LastOutDataFormat` of that unpacker.
 * By [`SETDVALID`](SETDVALID.md) (`NonContractualBehavior` on Blackhole): `LastOutDataFormat` of that unpacker, as for the `UNPACR_NOP` flavor above. `SETDVALID` does not wait for an `UNPACR` already sent to the unpacker to finish, though, and if one is still running the format is an `UnpredictableValue()`: that `UNPACR`'s or the previous one's.
 

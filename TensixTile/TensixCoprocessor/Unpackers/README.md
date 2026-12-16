@@ -20,11 +20,7 @@ The primary instruction for using an unpacker is:
 Several secondary instructions also exist:
 * [`UNPACR` (Increment context counter)](../UNPACR_IncrementContextCounter.md)
 * [`UNPACR` (Flush unpacker decompression row start cache)](../UNPACR_FlushCache.md)
-* [`UNPACR_NOP` (Set `SrcA` or `SrcB` to zero, sequenced with UNPACR)](../UNPACR_NOP_ZEROSRC.md)
-* [`UNPACR_NOP` (Give `SrcA` or `SrcB` banks to Matrix Unit, sequenced with UNPACR)](../UNPACR_NOP_SETDVALID.md)
-* [`UNPACR_NOP` (MMIO register write sequenced with UNPACR)](../UNPACR_NOP_SETREG.md)
-* [`UNPACR_NOP` (MMIO register write to Overlay `STREAM_MSG_DATA_CLEAR_REG_INDEX`, sequenced with UNPACR)](../UNPACR_NOP_OverlayClear.md)
-* [`UNPACR_NOP` (Occupy Unpacker for one cycle)](../UNPACR_NOP_Nop.md)
+* [`UNPACR_NOP` (Set `SrcA` or `SrcB` to a constant, give a bank to the Matrix Unit, and other modes, sequenced with UNPACR)](../UNPACR_NOP.md)
 
 ## Decompression
 

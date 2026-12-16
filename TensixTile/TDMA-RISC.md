@@ -289,7 +289,7 @@ void SetPackRegAddr(uint32_t new_val) {
 }
 
 void SetUnpackRegAddr(uint32_t new_val) {
-  // Bits 7:0 of new_val enable clock gaters; the rest place UNPACR_NOP's register writes (UNPACR_NOP_SETREG.md).
+  // Bits 7:0 of new_val enable clock gaters; the rest place UNPACR_NOP's register writes (the MMIO register write mode of UNPACR_NOP.md).
   for (unsigned i = 0; i < 2; ++i) {
     uint32_t mid = (new_val >> (8 + 10 * i)) & 0x3ff;
     uint32_t hi = (new_val >> (28 + 2 * i)) & 3;
