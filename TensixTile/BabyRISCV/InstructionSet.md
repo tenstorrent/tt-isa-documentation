@@ -1,8 +1,8 @@
 # Instruction Set
 
-This document describes Blackhole, but for its [Quasar](#quasar) section and its [summary for compilers](#summary-for-compilers), which covers Wormhole, Blackhole and Quasar.
+This document describes Blackhole and Quasar, but for its [summary for compilers](#summary-for-compilers), which covers Wormhole, Blackhole and Quasar. Sections and lists that describe one chip say so.
 
-The "baby" RISCV cores implement 32-bit RISCV with some extensions:
+On Blackhole, the "baby" RISCV cores implement 32-bit RISCV with some extensions:
 * RV32I Base Integer Instruction Set, Version 2.1, with three minor caveats:
   * `ebreak` triggers a debug pause, in the same fashion as a hardware breakpoint
   * `ecall` does nothing
@@ -47,13 +47,15 @@ The majority of base instructions do not require any commentary, as they conform
 
 `ebreak` triggers a debug pause, in the same fashion as a hardware breakpoint. This will pause the RISCV core, and requires some other entity (for example a debugger running on the host) to resume it.
 
-`fence` instructions are specified as having eight mode bits: `PI`, `PO`, `PR`, `PW`, `SI`, `SO`, `SR`, `SW`. The babies ignore these bits, and instead execute all `fence` instructions in the strongest possible manner supported by the hardware:
+`fence` instructions are specified as having eight mode bits: `PI`, `PO`, `PR`, `PW`, `SI`, `SO`, `SR`, `SW`. The babies ignore these bits, and instead execute all `fence` instructions in the strongest possible manner supported by the hardware. On Blackhole:
 * Once a `fence` instruction leaves the frontend, the next instruction will not leave the frontend until the `fence` instruction has retired (though the `DisCsrSync` CSR configuration bit can disable this).
 * A `fence` instruction will not enter the Load/Store Unit until the store queue has been drained and all in-flight loads have determined their result value (even if that value hasn't yet been committed to the register file).
 * When a `fence` instruction enters the Load/Store Unit, the entire L0 data cache will be flushed.
 * As is the case for all memory instructions, `fence` instructions leave the frontend in program order, enter the Load/Store Unit in program order, and retire in program order.
 
-The gap in `fence` semantics is stores: ensuring that the store queue has been drained merely ensures that the write requests have been sent on their way to their final destination - it doesn't ensure that the write requests have actually reached their final destination and been processed. In particular, reordering can still occur between two requests if they target two different memory regions.
+On Quasar, a `fence` instruction waits until the store queue has been drained and all in-flight loads have completed, and invalidates the L0 data cache.
+
+On both, the gap in `fence` semantics is stores: ensuring that the store queue has been drained merely ensures that the write requests have been sent on their way to their final destination - it doesn't ensure that the write requests have actually reached their final destination and been processed. In particular, reordering can still occur between two requests if they target two different memory regions.
 
 ## Zicsr
 
@@ -61,11 +63,15 @@ See [CSRs](CSRs.md) for details of the implemented CSRs.
 
 ## Zaamo
 
+This section describes Blackhole.
+
 "Zaamo" provides `amoadd.w`, `amoswap.w`, `amoxor.w`, `amoor.w`, `amoand.w`, `amomin.w`, `amomax.w`, `amominu.w`, and `amomaxu.w` instructions. These instructions can only target the local L1; they cannot be used against MMIO memory locations, nor against the local data RAM (an atomic instruction there is never answered and the core hangs, which is `UndefinedBehavior`), nor against the address space of other tiles (though note that the NoC can be instructed to perform atomic operations on the L1 of remote tiles within the same ASIC). These instructions have `aq` and `rl` bits, but the exact value of these bits has no effect: the babies always execute these instructions as if both bits were set (which is conformant with the specification, though comes with a slight performance cost).
 
 The `A` Extension for Atomic Instructions, Version 2.1, is comprised of "Zalrsc" and "Zaamo". The babies only implement "Zaamo"; they do _not_ implement "Zalrsc" (i.e. there is no support for load-reserved `lr.w` nor store-conditional `sc.w`).
 
 ## Bit Manipulation
+
+This section describes Blackhole.
 
 "Zba" provides three instructions: `sh1add`, `sh2add`, and `sh3add`.
 
@@ -92,6 +98,8 @@ It provides a superset of the functionality of `rev8` and `brev8`: `rev8` is `gr
 
 ## `V` Standard Extension for Vector Operations
 
+This section describes Blackhole.
+
 RISCV T2 has some, but not all, of `V` Standard Extension for Vector Operations, Version 1.0. See [camel-cdr's RVV benchmark](https://camel-cdr.github.io/rvv-bench-results/tt_t2/index.html) for performance measurements. Some high-level findings from that benchmark include:
 * Most vector instructions suffer from a false dependency bug on the destination register (as if the instruction was masked with undisturbed semantics). This is especially visible when LMUL is 8, as then the dependency is on the entire destination group.
 * Fractional LMUL suffers from a false dependency bug (as if LMUL was greater than one), meaning that careful register assignment is required to avoid poor performance when using fractional LMUL.
@@ -101,10 +109,7 @@ RISCV T2 has some, but not all, of `V` Standard Extension for Vector Operations,
 ## Quasar
 
 On Quasar, each Tensix coprocessor has four baby RISCV cores, RISCV T0 through T3, and RISCV T<sub>i</sub> pushes instructions to Tensix thread T<sub>i</sub>. They implement 32-bit RISCV with these extensions:
-* RV32I Base Integer Instruction Set, Version 2.1, with these caveats:
-  * `ebreak` triggers a debug pause, as on Blackhole
-  * `ecall` does nothing
-  * `fence` ignores its mode bits: it waits until the store queue has been drained and all in-flight loads have completed, and invalidates the L0 data cache. As on Blackhole, this does not wait for write requests to reach their final destination and be processed, so reordering can still occur between two requests that target two different memory regions.
+* RV32I Base Integer Instruction Set, Version 2.1, with the caveats for `ebreak`, `ecall` and `fence` in [base instruction set](#base-instruction-set)
 * `M` Extension for Integer Multiplication and Division, Version 2.0
 * "Zicsr" Extension for Control and Status Register (CSR) Instructions, Version 2.0; see [CSRs](CSRs.md)
 * "Zaamo" Extension for Atomic Memory Operations, for L1 only: an atomic instruction against any other address is `UndefinedBehavior` (against the local data RAM, it is never answered and the core hangs). As on Blackhole, "Zalrsc" is not implemented: `lr.w` and `sc.w` are `UndefinedBehavior`.
@@ -151,7 +156,7 @@ What a compiler or other toolchain needs to know about each architecture's baby 
 |**Compressed instructions (`C`)**|Not implemented: `.ttinsn` uses their encoding space|As Wormhole|As Wormhole|
 |**Exceptions and traps**|None: an instruction the cores do not implement is `UndefinedBehavior`, rather than something a trap handler could emulate|As Wormhole|As Wormhole|
 |**`ecall` and `ebreak`**|Both trigger a debug pause|`ebreak` triggers a debug pause, and `ecall` does nothing|As Blackhole|
-|**`fence`**|Executes as if it were `nop`|Mode bits ignored; ordering as strong as the hardware can give, though not for all device output ([details](#base-instruction-set))|As Blackhole ([details](#quasar))|
+|**`fence`**|Executes as if it were `nop`|Mode bits ignored; ordering as strong as the hardware can give, though not for all device output ([details](#base-instruction-set))|As Blackhole ([details](#base-instruction-set))|
 |**`fence.i`**|Not implemented|Executes as `fence` does (`NonContractualBehavior`)|As Blackhole|
 |**Misaligned loads and stores**|No fault: rounded down to an aligned address (`NonContractualBehavior`)|No fault: loads rounded down, stores written within an aligned block (`NonContractualBehavior`; [details](README.md#loadstore-unit-1))|As Blackhole ([details](#quasar))|
 |**Atomics**|None|"Zaamo", against L1 only; no `lr.w` or `sc.w`|As Blackhole|
