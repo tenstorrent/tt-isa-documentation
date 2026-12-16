@@ -622,6 +622,20 @@ local diagrams = {
       extra_w = 75,
     }
   end,
+  PACR_UNTILIZE = function()
+    return Bits32{
+      {0, 1, "0"},
+      {1, 1, "ClrDatValid", y = 1, edge = "left"},
+      {2, 5, "DescSel"},
+      {7, 1, "PackerSel", y = 2, edge = "left"},
+      {8, 2, "SrcFaceInc", y = 3, edge = "left"},
+      {10, 2, "DstFaceInc", y = 4, edge = "left"},
+      {12, 2, "CntrResetMask", y = 5, edge = "left"},
+      {14, 10, "0"},
+      {24, 8, "Opcode"},
+      extra_w = 75,
+    }
+  end,
   POP_TILES = function()
     return Bits32{
       {0, 5, "TileCounter", y = 1},
