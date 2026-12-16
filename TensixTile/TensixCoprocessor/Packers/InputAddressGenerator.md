@@ -1,6 +1,6 @@
 # Input Address Generator
 
-This document describes Wormhole and Blackhole.
+This page describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 ## Functional model
 
@@ -126,3 +126,7 @@ The X, Y, Z, and W counters of _some_ ADC are used to compute `Addr`.
 After the address has been computed, the Y and Z counters are updated based on `CurrentInstruction.AddrMod`. The X, Y, Z, and W counters can also be updated using `SETADC`, `SETADCXX`, `SETADCXY`, `INCADCXY`, `ADDRCRXY`, `SETADCZW`, `INCADCZW`, `ADDRCRZW`, and [`REG2FLOP`](../REG2FLOP_ADC.md).
 
 Note that `Channel[1].X` is used as part of the `InputNumDatums` computation (along with `Channel[0].X`), whereas all other places within the input address generator exclusively use `Channel[0]`. Meanwhile, the output address generator uses all of `Channel[1]` _except_ `Channel[1].X`.
+
+## Quasar
+
+Quasar's packers have no input address generator of this form. A Quasar pack's first register row comes from its packer's `Src` [address counters](../ADCs.md#quasars-address-counters) and the instruction's indices (or, for [`RV_PACR`](../RV_PACR.md), from its operands), `SRC_ADDR_OFFSET` and `READ_MODE`, and the order in which it reads its rows from its `Dst` read requests: for the tile, face and row forms, as the register side of [`QuasarPack`](README.md#functional-model-of-a-pack-on-quasar) describes, and for [`PACR_STRIDE`](../PACR_STRIDE.md) and [`PACR_UNTILIZE`](../PACR_UNTILIZE.md), on their pages.

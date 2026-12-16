@@ -1,6 +1,6 @@
 # Output Address Generator
 
-This document describes Wormhole and Blackhole.
+This page describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 ## Functional model
 
@@ -148,3 +148,7 @@ Software that changes a packer's output address while a tile is open should issu
 The Y, Z, and W counters of _some_ ADC are used to compute `YZW_Addr`, which is then incorporated into the output address. The masking in `YZW_Addr &= ~15` on Wormhole makes this feature less useful than it might otherwise be, as it means that these counters can only be used to adjust the output address in units of 256 bytes. Blackhole improves the usability of this feature by allowing the output address to be adjusted in units of 16 bytes.
 
 After `YZW_Addr` has been computed, the Y and Z counters are updated based on `CurrentInstruction.AddrMod`. The Y, Z, and W counters can also be updated using `SETADC`, `SETADCXY`, `INCADCXY`, `ADDRCRXY`, `SETADCZW`, `INCADCZW`, `ADDRCRZW`, and `REG2FLOP`.
+
+## Quasar
+
+Quasar's packers have no output address generator of this form. A Quasar pack's L1 address comes from the [buffer descriptor](../BufferDescriptors.md) it names (or, for [`RV_PACR`](../RV_PACR.md), from its operands) and its packer's `Dst` [address counters](../ADCs.md#quasars-address-counters): for the tile, face and row forms, as the L1 side of [`QuasarPack`](README.md#functional-model-of-a-pack-on-quasar) describes, and for [`PACR_STRIDE`](../PACR_STRIDE.md) and [`PACR_UNTILIZE`](../PACR_UNTILIZE.md), on their pages. Each gives the index of a datum in the buffer, whose byte address, past its tile's MX scale section or padding, is `L1DatumAddress` of the buffer descriptors, wrapped in a FIFO buffer as [described there](../BufferDescriptors.md#fifo-buffers).
