@@ -63,11 +63,9 @@ See [CSRs](CSRs.md) for details of the implemented CSRs.
 
 ## Zaamo
 
-This section describes Blackhole.
+"Zaamo" provides `amoadd.w`, `amoswap.w`, `amoxor.w`, `amoor.w`, `amoand.w`, `amomin.w`, `amomax.w`, `amominu.w`, and `amomaxu.w` instructions. These instructions can only target the local L1; they cannot be used against MMIO memory locations, nor against the local data RAM (an atomic instruction there is never answered and the core hangs, which is `UndefinedBehavior`), nor against the address space of other tiles (though note that the NoC can be instructed to perform atomic operations on the L1 of remote tiles within the same ASIC). On Quasar, an atomic instruction against any address other than L1 is `UndefinedBehavior`. These instructions have `aq` and `rl` bits; on Blackhole, the exact value of these bits has no effect: the babies always execute these instructions as if both bits were set (which is conformant with the specification, though comes with a slight performance cost).
 
-"Zaamo" provides `amoadd.w`, `amoswap.w`, `amoxor.w`, `amoor.w`, `amoand.w`, `amomin.w`, `amomax.w`, `amominu.w`, and `amomaxu.w` instructions. These instructions can only target the local L1; they cannot be used against MMIO memory locations, nor against the local data RAM (an atomic instruction there is never answered and the core hangs, which is `UndefinedBehavior`), nor against the address space of other tiles (though note that the NoC can be instructed to perform atomic operations on the L1 of remote tiles within the same ASIC). These instructions have `aq` and `rl` bits, but the exact value of these bits has no effect: the babies always execute these instructions as if both bits were set (which is conformant with the specification, though comes with a slight performance cost).
-
-The `A` Extension for Atomic Instructions, Version 2.1, is comprised of "Zalrsc" and "Zaamo". The babies only implement "Zaamo"; they do _not_ implement "Zalrsc" (i.e. there is no support for load-reserved `lr.w` nor store-conditional `sc.w`).
+The `A` Extension for Atomic Instructions, Version 2.1, is comprised of "Zalrsc" and "Zaamo". The babies only implement "Zaamo"; they do _not_ implement "Zalrsc" (i.e. there is no support for load-reserved `lr.w` nor store-conditional `sc.w`). On Quasar, `lr.w` and `sc.w` are `UndefinedBehavior`.
 
 ## Bit Manipulation
 
@@ -112,7 +110,7 @@ On Quasar, each Tensix coprocessor has four baby RISCV cores, RISCV T0 through T
 * RV32I Base Integer Instruction Set, Version 2.1, with the caveats for `ebreak`, `ecall` and `fence` in [base instruction set](#base-instruction-set)
 * `M` Extension for Integer Multiplication and Division, Version 2.0
 * "Zicsr" Extension for Control and Status Register (CSR) Instructions, Version 2.0; see [CSRs](CSRs.md)
-* "Zaamo" Extension for Atomic Memory Operations, for L1 only: an atomic instruction against any other address is `UndefinedBehavior` (against the local data RAM, it is never answered and the core hangs). As on Blackhole, "Zalrsc" is not implemented: `lr.w` and `sc.w` are `UndefinedBehavior`.
+* "Zaamo" Extension for Atomic Memory Operations, for L1 only, without "Zalrsc" (see [Zaamo](#zaamo))
 * "Zba" and "Zbb", and the miscellaneous bit manipulation instructions `pack`, `brev8` and `grevi`, all as on Blackhole (see [bit manipulation](#bit-manipulation))
 * [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension), which pushes to the core's own Tensix thread
 * Some, but not all, of "Zicntr": `cycle` and `instret` are available, but `time` is not
