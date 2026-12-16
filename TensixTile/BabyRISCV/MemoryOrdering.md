@@ -1,6 +1,6 @@
 # Memory Ordering
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 Although the "baby" RISCV cores are typically described as being in-order cores, significant re-ordering can occur _within_ their Load/Store Units (on Blackhole, after instructions have passed through the EX1 execution stage, and notably within the Load/Store Unit). To ensure correct race-free operation, the programmer (or compiler writer) should be aware of memory ordering.
 
@@ -67,6 +67,14 @@ Most memory regions can process at most one read-request or write-request per cy
 For reference, the pipeline diagram is:
 
 ![](../../Diagrams/Out/BabyRISCV_BH.svg)
+
+### Quasar
+
+On Quasar, the rest of this page is not a description of RISCV T0 through T3, but these properties of their loads and stores are what software most needs:
+* **Loads of L1 can return cached data.** A core keeps a small read cache of L1 lines, which loads use through both L1's addresses (at `0x0000_0000` and at `0x0040_0000`). A load that hits returns the line as it was cached, so a write to L1 by another agent (the NoC, a packer, the host, another core) is invisible to the core until a `fence` invalidates the cache, or while the cache is turned off by bit 3 of [`cfg0`](CSRs.md). Put a `fence` between learning that another agent wrote L1 and loading what it wrote.
+* **A core's L1 stores can reach L1 out of order.** Two stores of one core reach L1 in program order only when both are in the same 16-byte column of a 64-byte line (address bits 7 through 4 equal); otherwise the later one can be written first, even with a `fence` between them, and a client on another L1 access port (another Tensix coprocessor's cores, the data-movement cores, the NoC, the packers and unpackers) can then see the later store's data and the earlier store's old data. To keep the order, put the later store (for example, a flag) in the core's in-order range: while bit 1 of `TRISC_PORT_CTRL` (`0x0080_A0B4`, set at reset) is set, a store whose address satisfies `(Address & IN_ORDER_MASK) == IN_ORDER_MATCH` (`0x0080_A0A4` and `0x0080_A0A8`, comparing address bits 21 through 4) waits until every earlier store of its core has reached L1; at reset the range is empty. Alternatively, before the later store, load one address in each 16-byte column the earlier stores wrote and use the loaded values.
+* **A store to a memory-mapped register can take effect after a later load.** The store waits in the core's store queue, and a later load of a different address (another register, or L1) is answered before the store takes effect. A load of the same address, or a `fence`, waits for the store. Put a `fence` (or a load of the stored address) between a register store and a load that must see its effect.
+* **A store does not wait for an earlier load.** Unless the store's value depends on the load's result, or a `fence` separates them, a store can reach memory while an earlier load is still waiting for its result.
 
 ## Instruction pairings
 
