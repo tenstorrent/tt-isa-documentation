@@ -1,16 +1,22 @@
 # Unpackers
 
-On Wormhole and Blackhole, there are two unpackers per Tensix Coprocessor. Unpacker 0 moves data from L1 to `Dst` or `SrcA`, meanwhile unpacker 1 moves data from L1 to `SrcB`. The two unpackers are mostly separate, though they have a few parts in common at the start of their pipeline. The combined pipeline diagram showing both is:
+On Wormhole and Blackhole, there are two unpackers per Tensix Coprocessor. Unpacker 0 moves data from L1 to `Dst` or `SrcA`, meanwhile unpacker 1 moves data from L1 to `SrcB`. Quasar has three unpackers, which work differently (see [Quasar](#quasar)):
+
+|Unpacker|Writes|
+|---|---|
+|0|`SrcA`, or `Dst` with the `UNPACR_DEST_` forms, or the sparsity metadata of `SrcB` with `UNPACR_TILE_MISC`|
+|1|`SrcB`|
+|2|[`SrcS`](../SrcS.md)|
+
+On Wormhole and Blackhole, the two unpackers are mostly separate, though they have a few parts in common at the start of their pipeline. The combined pipeline diagram showing both is:
 
 ![](../../../Diagrams/Out/UnpackerPipeline.svg)
 
 In its most basic configuration, with all optional features disabled, an unpacker just moves a contiguous range of datums from `L1` to a contiguous range of `Dst` or `SrcA` or `SrcB`. Various optional features can then be added on:
 * [Format conversions](FormatConversion.md), which notably includes converting BFP data to FP16 or BF16.
-* [Decompression](#decompression), to allow data containing lots of zeroes to take up less space in L1 (though attempting to compress data which _doesn't_ contain lots of zeroes will instead cause it to take up _more_ space in L1).
-* [Upsampling](#upsampling), to either insert a fixed number of zeroes after each datum, or skip a fixed number of output positions after each datum.
-* Only when writing to `SrcA`: X/Y transposition.
-
-This page describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
+* [Decompression](#decompression), to allow data containing lots of zeroes to take up less space in L1 (though attempting to compress data which _doesn't_ contain lots of zeroes will instead cause it to take up _more_ space in L1); Wormhole and Blackhole only.
+* [Upsampling](#upsampling), to either insert a fixed number of zeroes after each datum, or skip a fixed number of output positions after each datum (Wormhole and Blackhole only).
+* On Wormhole and Blackhole, only when writing to `SrcA`: X/Y transposition.
 
 ## Instructions
 
@@ -22,7 +28,11 @@ Several secondary instructions also exist:
 * [`UNPACR` (Flush unpacker decompression row start cache)](../UNPACR_FlushCache.md)
 * [`UNPACR_NOP` (Set `SrcA` or `SrcB` to a constant, give a bank to the Matrix Unit, and other modes, sequenced with UNPACR)](../UNPACR_NOP.md)
 
+On Quasar, unpacks are given by one instruction per form and target instead, listed under [Quasar](#quasar).
+
 ## Decompression
+
+This section describes Wormhole and Blackhole.
 
 If decompression is enabled, every datum is augmented with a four-bit counter specifying how many zeroes appear _before_ that datum.
 
@@ -35,6 +45,8 @@ If decompressing, then an unpacker will consume both a datum stream and an RLE s
 If decompressing, then the input address generator is also modified: it will consume either one or two row start indices from the `RSI` array produced by the packer. To aid sequential unpack instructions which consume adjacent compressed data, unpackers maintain a little cache of RSI data.
 
 ## Upsampling
+
+This section describes Wormhole and Blackhole.
 
 Upsampling functionality can be used to either insert a fixed number of zeroes after each datum, or skip a fixed number of output positions after each datum. As per the [`UNPACR` functional model](../UNPACR_Regular.md#functional-model), it is configured via `Upsample_rate` and `Upsample_and_interleave`, with the possible behaviors being:
 
@@ -50,13 +62,7 @@ Upsampling functionality can be used to either insert a fixed number of zeroes a
 
 ## Quasar
 
-On Quasar, there are three unpackers, and they work differently from Wormhole's and Blackhole's: there is no single `UNPACR` instruction, and there are no ADCs or configuration contexts. Instead, each unpack names a [buffer descriptor](../BufferDescriptors.md), which says where its tiles lie in L1 and their format and shape; finds its tile, face and row from its unpacker's [address counters](../ADCs.md#quasars-address-counters) plus the instruction's own indices; and is one of several instruction forms, each with an opcode per target:
-
-|Unpacker|Writes|
-|---|---|
-|0|`SrcA`, or `Dst` with the `UNPACR_DEST_` forms, or the sparsity metadata of `SrcB` with `UNPACR_TILE_MISC`|
-|1|`SrcB`|
-|2|[`SrcS`](../SrcS.md)|
+Quasar's three unpackers work differently from Wormhole's and Blackhole's: there is no single `UNPACR` instruction, and there are no ADCs or configuration contexts. Instead, each unpack names a [buffer descriptor](../BufferDescriptors.md), which says where its tiles lie in L1 and their format and shape; finds its tile, face and row from its unpacker's [address counters](../ADCs.md#quasars-address-counters) plus the instruction's own indices; and is one of several instruction forms, each with an opcode per target:
 
 |Form|`SrcA` (unpacker 0)|`SrcB` (unpacker 1)|`SrcS` (unpacker 2)|`Dst` (unpacker 0)|
 |---|---|---|---|---|
