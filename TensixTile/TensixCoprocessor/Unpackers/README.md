@@ -133,7 +133,7 @@ Each thread has an argument mailbox for each unpacker: up to eight 32-bit argume
 |0|9:8, 13:10|The face index of the face forms and of a row broadcast, and the row index of the row forms and of a row broadcast (the counters still added)|
 |1|19:0, 27:20|The descriptor's `L1Base` and `Format`; the source tile is then tile 0 of that buffer, from the `Src` face and row counters alone|
 
-After an unpack that took an argument, other than `UNPACR_TILE_MISC` with `TileIdxInc`, the `Src` tile counter does not step. Other unpacks take no argument. With `ARG_FIFO_MODE` set, an unpack the mailbox does not serve (an `_INC` form, a strided form, a tilize, `RV_UNPACR`), and `UNPACR_TILE_MISC`, are `UndefinedBehavior`, and mode 1 with a buffer descriptor whose `L1Limit` is nonzero (a FIFO) is `UnsupportedFunctionality`. The two fields of unpacker `u` are `THCON_UNPACKER<u>_REG0_ENABLE_ARG_FIFO` and `THCON_UNPACKER<u>_REG0_ARG_FIFO_MODE`.
+After an unpack that took an argument, other than `UNPACR_TILE_MISC` with `TileIdxInc`, the `Src` tile counter does not step. Other unpacks take no argument. The argument mailboxes have no known usage, and many of their cases are `UndefinedBehavior` (below), so software should not use them: an unpack that takes an argument, and a store to or load from a mailbox's window, is `NonContractualBehavior`. With `ARG_FIFO_MODE` set, an unpack the mailbox does not serve (an `_INC` form, a strided form, a tilize, `RV_UNPACR`), and `UNPACR_TILE_MISC`, are `UndefinedBehavior`, and mode 1 with a buffer descriptor whose `L1Limit` is nonzero (a FIFO) is `UnsupportedFunctionality`. The two fields of unpacker `u` are `THCON_UNPACKER<u>_REG0_ENABLE_ARG_FIFO` and `THCON_UNPACKER<u>_REG0_ARG_FIFO_MODE`.
 
 ```c
 struct {
@@ -154,6 +154,7 @@ uint32_t QuasarArgMailboxPop(unsigned u) {
 
 // A 32-bit store of Data by the current thread's RISCV to byte Offset of the window of its mailbox for unpacker u.
 void QuasarArgMailboxStore(unsigned u, uint10_t Offset, uint32_t Data) {
+  NonContractualBehavior(); // The argument mailboxes have no known usage
   if (CurrentThread == 0) {
     UnsupportedFunctionality(); // RISCV T0's stores push 128-bit lines of up to four arguments
   }
@@ -220,6 +221,7 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
       UndefinedBehavior(); // Mode 1 with an unpack the mailbox does not serve, or with UNPACR_TILE_MISC
     }
     if (Served) {
+      NonContractualBehavior(); // The argument mailboxes have no known usage
       Arg = QuasarArgMailboxPop(u);
       ArgMode0 = !UnpackerConfig.ARG_FIFO_MODE;
       ArgMode1 = UnpackerConfig.ARG_FIFO_MODE;
