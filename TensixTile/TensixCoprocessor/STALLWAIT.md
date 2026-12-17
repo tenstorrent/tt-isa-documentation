@@ -50,15 +50,9 @@ if (TTArchitecture == Quasar) {
   WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
   return;
 }
-WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
-WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = ConditionMask ? ConditionMask : (TTArchitecture == Blackhole ? 0x0F : 0x7F);
-WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
-WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
-
 if (ConditionMask == 0 || BlockMask == 0) {
   NonContractualBehavior(); // A mask of zero: no known usage
 }
-
 if ((TTArchitecture == Blackhole) && (ConditionMask & (1u << 6))) {
   NonContractualBehavior(); // Blackhole's C6: no known usage
 }
@@ -66,6 +60,11 @@ if ((TTArchitecture == Blackhole) && (ConditionMask & (1u << 9))) {
   UnsupportedFunctionality(); // Blackhole's C9: no known usage
   // The model continues to describe this condition
 }
+
+WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
+WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = ConditionMask ? ConditionMask : (TTArchitecture == Blackhole ? 0x0F : 0x7F);
+WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
+WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
 ```
 
 Supporting definitions:
