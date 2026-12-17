@@ -220,12 +220,12 @@ if (BroadcastSrcBRow) {
   for (unsigned i = 0; i < 8; ++i) {
     uint10_t Row = (DstRow & 0x3f8) + i;
     if (i >= 4 || Row == DstRow) {
-      DstRowValid[UseDst32b ? Adj32(Row) : Row] = true;
+      DstRowValid[UseDst32b ? Adj32NoSwizzle(Row) : Adj16(Row)] = true;
     }
   }
 } else {
   for (unsigned i = DstRowBit2 ? 4 : 0; i < NumRows; ++i) {
-    DstRowValid[UseDst32b ? Adj32(DstRow + i) : DstRow + i] = true;
+    DstRowValid[UseDst32b ? Adj32NoSwizzle(DstRow + i) : Adj16(DstRow + i)] = true;
   }
 }
 
@@ -248,8 +248,6 @@ ApplyAddrMod(AddrMod);
 ```
 
 For floating-point computation, the functional model should be taken as a rough guide rather than an exact description: operations might be performed in a different order to that shown, various operations might be fused together, and precision could be either lower or higher than what is shown. Denormals will be flushed to zero, and handling of NaN/infinity does _not_ conform to IEEE754. The exact arithmetic is given in [Matrix Unit floating-point arithmetic](MatrixUnitArithmetic.md).
-
-On Blackhole, `DstRowValid` is indexed as described in [`Dst`](Dst.md): the valid bit of `Row` is `DstRowValid[UseDst32b ? Adj32NoSwizzle(Row) : Adj16(Row)]`. This differs from the indices in the functional model only when `DEST_ACCESS_CFG_remap_addrs` or `DEST_ACCESS_CFG_swizzle_32b` is set, and it holds for every Matrix Unit instruction that reads or writes `Dst`.
 
 If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8 (and `BroadcastSrcBRow` is not used), rows 0 through 3 of the aligned 8x16 block of `Dst` are read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero). This, and the model's leaving their `DstRowValid` bits as they were, is `NonContractualBehavior`: software should keep bit 2 of `DstRow` clear.
 
