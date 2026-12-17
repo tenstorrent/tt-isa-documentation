@@ -87,8 +87,12 @@ void ConfigWrite(uint1_t i, unsigned j, uint32_t Value) {
     Config[i][j] = Value;
   }
   if (j == STATE_RESET_EN_ADDR32) {
-    for (unsigned k = 0; k < GLOBAL_CFGREG_BASE_ADDR32; ++k) {
-      Config[i][k] = 0; // instantaneous
+    if (TTArchitecture == Quasar) {
+      NonContractualBehavior(); // Clears nothing on Quasar
+    } else {
+      for (unsigned k = 0; k < GLOBAL_CFGREG_BASE_ADDR32; ++k) {
+        Config[i][k] = 0; // instantaneous
+      }
     }
   } else if (j == PRNG_SEED_Seed_Val_ADDR32) {
     SeedPRNGs(Value); // On Wormhole over the following 250 or so cycles, and only while the Vector Unit's clock runs;
@@ -102,8 +106,8 @@ void ConfigWrite(uint1_t i, unsigned j, uint32_t Value) {
 `SeedPRNGs` (re-)seeds all the PRNGs (see [the Vector Unit's PRNG](VectorUnit.md#prng)), and `InvalidateInstructionCaches` invalidates the instruction caches of the baby RISCV cores whose bits are set. Beyond that:
   * A 128-bit [`WRCFG`](WRCFG.md) that writes `STATE_RESET_EN_ADDR32` as one of its four words stores all four before clearing, so its other three words are cleared too, not left with the values it wrote.
   * On Wormhole and Blackhole, [`RMWCIB`](RMWCIB.md) only changes the stored value. Its write to `STATE_RESET_EN_ADDR32` clears nothing. Its write to `PRNG_SEED_Seed_Val_ADDR32` or `RISCV_IC_INVALIDATE_InvalidateAll_ADDR32` seeds or invalidates nothing, which software should not rely on (`NonContractualBehavior`).
-  * On Quasar, a write to `STATE_RESET_EN_ADDR32` clears nothing, whatever the writer. A write to `PRNG_SEED_Seed_Val_ADDR32` seeds the PRNGs whether it comes from a RISCV store, [`WRCFG`](WRCFG.md) or [`RMWCIB`](RMWCIB.md) (one whose mask selects at least one bit), and a write to either seed override word takes effect at once (see [the Vector Unit's PRNG](VectorUnit.md#prng)). Setting any `CFG_WATCHPOINTS_<n>_enable` is `UnsupportedFunctionality`.
-  * On Quasar, `FMT_CTRL_RESET_PACKER0_EXP_STATS` and `FMT_CTRL_RESET_PACKER1_EXP_STATS` (bits 2 and 3 of `FMT_CTRL_RESET_PACKER0_EXP_STATS_ADDR32`) were meant to reset packer 0's or packer 1's [exponent statistics](SETDMAREG_Special.md#exponent-statistics-on-quasar) when written, but due to a hardware bug a write to them resets nothing on its own: the reset happens only if the configuration write in the very next cycle sets bit 2 (packer 0) or bit 3 (packer 1) of its mask in a word `j` with `j % 4 == 2`, which software cannot arrange. So when the next configuration write after a write to `FMT_CTRL_RESET_PACKER0_EXP_STATS_ADDR32` (from any RISCV core or thread) is such a write, that packer's statistics become `UnpredictableValue()`.
+  * On Quasar, a write to `STATE_RESET_EN_ADDR32` clears nothing, whatever the writer (for `RMWCIB`, one whose mask selects at least one bit), which software should not rely on (`NonContractualBehavior`). A write to `PRNG_SEED_Seed_Val_ADDR32` seeds the PRNGs whether it comes from a RISCV store, [`WRCFG`](WRCFG.md) or [`RMWCIB`](RMWCIB.md) (one whose mask selects at least one bit), and a write to either seed override word takes effect at once (see [the Vector Unit's PRNG](VectorUnit.md#prng)). Setting any `CFG_WATCHPOINTS_<n>_enable` is `UnsupportedFunctionality`.
+  * On Quasar, `FMT_CTRL_RESET_PACKER0_EXP_STATS` and `FMT_CTRL_RESET_PACKER1_EXP_STATS` (bits 2 and 3 of `FMT_CTRL_RESET_PACKER0_EXP_STATS_ADDR32`) were meant to reset packer 0's or packer 1's [exponent statistics](SETDMAREG_Special.md#exponent-statistics-on-quasar) when written, but due to a hardware bug a write to them resets nothing on its own: the reset happens only if the configuration write in the very next cycle sets bit 2 (packer 0) or bit 3 (packer 1) of its mask in a word `j` with `j % 4 == 2`, which software cannot arrange. Software should not set either bit: a write that sets one is `NonContractualBehavior`. When the next configuration write after a write to `FMT_CTRL_RESET_PACKER0_EXP_STATS_ADDR32` (from any RISCV core or thread) is such a write, that packer's statistics become `UnpredictableValue()`.
 
 Writes to `ThreadConfig` have these immediate effects:
   * On Wormhole, writing to any of `ThreadConfig[i][CG_CTRL_EN_Regblocks_ADDR32]` or `ThreadConfig[i][CG_CTRL_EN_Hyst_ADDR32]` or `ThreadConfig[i][CG_CTRL_KICK_Regblocks_ADDR32]` (using `SETC16`) will have an immediate effect on the clock gaters.
