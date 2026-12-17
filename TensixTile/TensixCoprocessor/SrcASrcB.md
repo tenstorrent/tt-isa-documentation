@@ -180,7 +180,7 @@ So an unpack of a 32x32 MXFP4 tile from row 0 puts faces 0 and 1 in the lower ha
 
 ## Fidelity phases (floating-point)
 
-For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving floating-point types in `SrcA` / `SrcB`, software can make a performance versus precision tradeoff by varying which fidelity phases it chooses to use:
+For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving floating-point types in `SrcA` / `SrcB`, software can make a performance versus precision tradeoff by varying which fidelity phases it chooses to use. On Wormhole and Blackhole:
 
 |`SrcA` / `SrcB` data type|Phases for minimal precision|Phases for "reasonable" precision|Phases for full precision|
 |---|---|---|---|
@@ -209,9 +209,19 @@ Meanwhile, for TF32 and FP16 data types (including FP8 / BFP8a / BFP4a / BFP2a c
 
 (†) For `SrcA`, this leaves the one remaining least significant mantissa bit, which is not consumed by any fidelity phase.
 
+On Quasar, each phase multiplies the same two slices of each operand's 10-bit mantissa, whatever the data type ([`QuasarMulSlice`](MatrixUnitArithmetic.md#quasar)):
+
+<table><tr><th/><th><code>SrcA</code></th><th><code>SrcB</code></th></tr>
+<tr><th>Phase&nbsp;0</th><td>Implicit <code>1</code> bit and most significant seven mantissa bits</td><td>Implicit <code>1</code> bit and most significant seven mantissa bits</td></tr>
+<tr><th>Phase&nbsp;1</th><td>Remaining three mantissa bits</td><td>Implicit <code>1</code> bit and most significant seven mantissa bits</td></tr>
+<tr><th>Phase&nbsp;2</th><td>Implicit <code>1</code> bit and most significant seven mantissa bits</td><td>Remaining three mantissa bits</td></tr>
+<tr><th>Phase&nbsp;3</th><td>Remaining three mantissa bits</td><td>Remaining three mantissa bits</td></tr></table>
+
+So on Quasar, BF16 needs just phase 0 for full precision, and TF32 and FP16 need all four phases. The halves of `MXFP4_2x` data are multiplied whole, so they need just phase 0.
+
 ## Fidelity phases (integer)
 
-For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving integer types in `SrcA` / `SrcB`, software can get increased performance by skipping fidelity phases if it knows bounds on the magnitude of the input data in `SrcA` / `SrcB`:
+For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving integer types in `SrcA` / `SrcB`, software can get increased performance by skipping fidelity phases if it knows bounds on the magnitude of the input data in `SrcA` / `SrcB`. On Quasar, integer math reads each magnitude whole in one phase: a nonzero phase computes what phase 0 does, and is `NonContractualBehavior`. The rest of this section describes Wormhole and Blackhole.
 
 <table><tr><th/><th><code>abs(SrcB) ≤ 15</code></th><th><code>abs(SrcB) ≤ 1023</code></th></tr>
 <tr><th align="left"><code>abs(SrcA) ≤ 31</code></th><td>Just phase 3</td><td>Phases 1 and 3</td></tr>
