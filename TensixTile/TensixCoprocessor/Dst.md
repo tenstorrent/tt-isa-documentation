@@ -29,7 +29,7 @@ struct {
 } DstClients[4]; // 0: unpacks to Dst, 1: Matrix Unit (FPU), 2: Vector Unit (SFPU), 3: packers
 ```
 
-The record is the 8-bit format code of the bank's last write by an unpack, a Matrix Unit (FPU) instruction or a Vector Unit (SFPU) store; [`SFPSTORE`](../../TensixTile/TensixCoprocessor/SFPSTORE.md#quasar) says which code it writes, and which code the others write is not described here yet. The moves out of `Dst` read it ([`MOVD2B`](MOVD2B.md)).
+The record is the 8-bit format code of the bank's last write by an unpack, a Matrix Unit (FPU) instruction or a Vector Unit (SFPU) store; each one's functional model says which code it writes: `QuasarUnpackRecord` for the [unpacks](Unpackers/README.md#functional-model-of-an-unpack-on-quasar), the Quasar models of [`MVMUL`](MVMUL.md#quasar) (and so `GAPOOL`), [`ELWADD`](ELWADD.md#quasar) (and so `ELWSUB` and `ELWMUL`), [`GMPOOL`](GMPOOL.md#quasar), [`MOVA2D`](MOVA2D.md) and [`MOVB2D`](MOVB2D.md), and [`SFPSTORE`](SFPSTORE.md#quasar). The moves out of `Dst` read it ([`MOVD2B`](MOVD2B.md)).
 
 A client's `Dst` row addresses select a bank by its `Bank`, XORed into the row (bit 9, or bit 8 for a 32-bit access). Each client has a control register, `UNPACK_TO_DEST_DVALID_CTRL`, `MATH_DEST_DVALID_CTRL`, `SFPU_DEST_DVALID_CTRL` and `PACK_DEST_DVALID_CTRL` for clients 0 through 3, with fields `wait_mask`, `wait_polarity`, `toggle_mask` and `disable_auto_bank_id_toggle`. A client's access to rows in bank `b` first waits:
 
