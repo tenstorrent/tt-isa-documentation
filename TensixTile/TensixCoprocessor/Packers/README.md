@@ -73,6 +73,51 @@ A pack reads its buffer descriptor, its packer's configuration and `FMT_CTRL` wh
 
 The packers' writes to L1 are not all ordered. A packer's tile and face forms (and `RV_PACR`'s tile packs) keep the order of their instructions among themselves, and so do its row forms, but its row forms against its tile and face forms, its `PACR_STRIDE`s and `PACR_UNTILIZE`s against any of its packs, each other included, and one packer against the other, are not ordered: where two such packs write the same bytes of L1, which pack's data L1 ends up holding there depends on timing. Software wanting a defined result should use [`STALLWAIT`](../STALLWAIT.md) with block bit B2 on C4 (packer 0) or C5 (packer 1) to wait for the first pack to finish before issuing the second.
 
+### Packer 1's waiting instructions and auto-loop
+
+Packer 1 runs its instructions (the `PACR1_*` forms, `PACR_STRIDE` with `PackerSel` 1, and `RV_PACR` with packer 1) in order, each once the bank of [`SrcS`](../SrcS.md) it reads is `PackReady`, while the thread that issued it goes on: each joins the end of packer 1's queue, and runs as the instruction would alone (as issued by its thread) once it is at the head and the bank packer 1 is on is ready. Packer 1 holds as few as three waiting instructions; a further one may wait in its thread instead, holding the thread. An `RV_PACR` behind instructions waiting at packer 1, or whose bank is not yet `PackReady`, is `UnsupportedFunctionality`.
+
+With `THCON_PACKER1_REG0_INSTRN_LOOP_COUNT` nonzero, packer 1 instead captures a group of `THCON_PACKER1_REG0_INSTRN_COUNT + 1` instructions, each of which passes through with no effect (no data, no counter step, no hand-off), and then queues the group `INSTRN_LOOP_COUNT + 1` times, every run of every instruction taking the buffer descriptor of the group's last instruction. `INSTRN_COUNT` is read at the group's first instruction and `INSTRN_LOOP_COUNT` at its last. With `INSTRN_LOOP_COUNT` zero no group starts, so `INSTRN_COUNT` alone changes nothing. Address counter instructions that select packer 1 while it is capturing a group are `UndefinedBehavior` (see [`SET_SRC_TILE_FACE_ROW_IDX`](../SET_SRC_TILE_FACE_ROW_IDX.md)).
+
+```c
+struct {
+  uint2_t Captured = 0; // How many instructions of the group packer 1 holds
+  uint2_t Last;         // The index of the group's last instruction
+  uint32_t Insns[4];
+} QuasarPacker1Loop;
+
+// Adds Insn to the end of packer 1's queue, as above.
+void QuasarPacker1Queue(uint32_t Insn);
+
+// An instruction reaching packer 1; Insn is its 32-bit encoding, its opcode in bits 31 through 24.
+void QuasarPacker1Receive(uint32_t Insn) {
+  auto& PackerConfig = Config[0].THCON_PACKER[1];
+  auto& Loop = QuasarPacker1Loop;
+  if (PackerConfig.INSTRN_LOOP_COUNT == 0 && Loop.Captured == 0) {
+    QuasarPacker1Queue(Insn);
+    return;
+  }
+  if ((Insn >> 24) in {0x1D, 0x35}) {
+    UnsupportedFunctionality(); // PACR_STRIDE and RV_PACR in a group
+  }
+  if (Loop.Captured == 0) {
+    Loop.Last = PackerConfig.INSTRN_COUNT;
+  }
+  Loop.Insns[Loop.Captured] = Insn;
+  if (Loop.Captured < Loop.Last) {
+    Loop.Captured += 1;
+    return;
+  }
+  Loop.Captured = 0;
+  // Every run takes the buffer descriptor the group's last instruction selects (bits 6 through 2).
+  for (unsigned Run = 0; Run <= PackerConfig.INSTRN_LOOP_COUNT; ++Run) {
+    for (unsigned i = 0; i <= Loop.Last; ++i) {
+      QuasarPacker1Queue((Loop.Insns[i] & ~0x7c) | (Insn & 0x7c));
+    }
+  }
+}
+```
+
 ### Functional model of a pack on Quasar
 
 The tile, face and row forms of both packers run `QuasarPack`, given their fields, and so do [`RV_PACR`](../RV_PACR.md)'s tile packs. `p` is the packer; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments. `RV`, with `Operand0`, `Operand1` and `Operand2`, is `RV_PACR`, which takes its buffer, its register format and, unless `Operand0` bit 24 is set, its addresses from those operands.
@@ -306,8 +351,14 @@ uint32_t QuasarPackReadRow(unsigned p, uint32_t Start, unsigned j, bool Strided,
   return Strided ? a - a % 64 + (a % 64 + 16 * (j % 4)) % 64 : a - a % 4 + (a + j % 4) % 4;
 }
 
+// Packer 0 waits, as client 3 of Dst (Dst.md), for each bank of Dst that a flag names.
 void QuasarPackWaitDst(bool Bank0, bool Bank1) {
-  // Not described here.
+  auto& ConfigState = Config[0];
+  for (unsigned b = 0; b < 2; ++b) {
+    if (b == 0 ? Bank0 : Bank1) {
+      DstWait(b, ConfigState.PACK_DEST_DVALID_CTRL_wait_mask, ConfigState.PACK_DEST_DVALID_CTRL_wait_polarity);
+    }
+  }
 }
 
 // What the conversion reads of packer p's configuration (FormatConversion.md), with its register and L1 formats.
@@ -473,12 +524,19 @@ void QuasarPackWriteByte(unsigned p, BufferDescriptor Desc, uint32_t Address, ui
   }
 }
 
+// The rows go back: packer 0's as a "last" of client 3 on Dst bank Bank, packer 1's SrcS bank to the Vector Unit.
 void QuasarPackHandOff(unsigned p, unsigned Bank) {
-  // Not described here.
+  auto& ConfigState = Config[0];
+  if (p == 0) {
+    DstLast(3, Bank, ConfigState.PACK_DEST_DVALID_CTRL_toggle_mask,
+            ConfigState.PACK_DEST_DVALID_CTRL_disable_auto_bank_id_toggle);
+  } else {
+    SrcSPackerDone();
+  }
 }
 ```
 
-`QuasarPackWaitDst` waits for each bank of `Dst` that a flag names to be packer 0's, as [`Dst`](../Dst.md) describes for client 3. `QuasarPackWrite` reads the 32 datums of its block, from [`Dst`](../Dst.md) (packer 0) or the bank of [`SrcS`](../SrcS.md) that packer 1 holds, converts them ([format conversion](FormatConversion.md#quasar)), and writes its own datum to L1, where `ZERO_WRITE` writes 0 in its place; an MX block's scale goes to its byte the same way, and every write is wrapped in a [FIFO buffer](../BufferDescriptors.md#fifo-buffers). `QuasarPackHandOff` hands the rows back: packer 0 as a "last" of client 3 on `Dst` bank `Bank` ([`Dst`](../Dst.md)), which marks every earlier read of packer 0 done, and packer 1 by handing its `SrcS` bank back to the Vector Unit and moving to the other bank ([`SrcS`](../SrcS.md)). `QuasarPackDescale`, `QuasarPackSettings`, `QuasarPackBlockScales` and `QuasarPackDatumBits` are with the [format conversion](FormatConversion.md#quasar), `QuasarPackEdgeMasked` is with the [edge mask](EdgeMasking.md#quasar), the `L1Accumulate` functions are with [accumulation](Accumulation.md#quasar), and `Adj32` and `Adj32Low` are with [`Dst`](../Dst.md).
+`QuasarPackWrite` reads the 32 datums of its block, from [`Dst`](../Dst.md) (packer 0) or the bank of [`SrcS`](../SrcS.md) that packer 1 holds, converts them ([format conversion](FormatConversion.md#quasar)), and writes its own datum to L1, where `ZERO_WRITE` writes 0 in its place; an MX block's scale goes to its byte the same way, and every write is wrapped in a [FIFO buffer](../BufferDescriptors.md#fifo-buffers). Packer 0's "last" marks every earlier read of packer 0 done. `QuasarPackDescale`, `QuasarPackSettings`, `QuasarPackBlockScales` and `QuasarPackDatumBits` are with the [format conversion](FormatConversion.md#quasar), `QuasarPackEdgeMasked` is with the [edge mask](EdgeMasking.md#quasar), the `L1Accumulate` functions are with [accumulation](Accumulation.md#quasar), `Adj32`, `Adj32Low`, `DstWait` and `DstLast` are with [`Dst`](../Dst.md), and `SrcSPackerDone` is with [`SrcS`](../SrcS.md).
 
 Packer 0 keeps one bit of state of its own, which an MX `PACR_UNTILIZE` toggles:
 
