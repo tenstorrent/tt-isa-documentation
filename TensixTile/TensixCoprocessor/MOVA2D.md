@@ -46,7 +46,7 @@ while (SrcA[MatrixUnit.SrcABank].AllowedClient != MatrixUnit) {
 }
 ```
 
-On Quasar, it also waits for the data-valid condition of the `Dst` bank it writes, which is not described here.
+On Quasar, it also waits for the data-valid condition of the `Dst` bank it writes, as the Matrix Unit's [`Dst`](Dst.md) client: `DstWait(Bank, ConfigState.MATH_DEST_DVALID_CTRL_wait_mask, ConfigState.MATH_DEST_DVALID_CTRL_wait_polarity)`, with `Bank` and `ConfigState` as in the Quasar model below.
 
 Once dispatched to the Matrix Unit (FPU):
 ```c
