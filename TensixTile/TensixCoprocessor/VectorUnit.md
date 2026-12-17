@@ -253,3 +253,26 @@ On Blackhole, the seeding is not instantaneous: the hardware hands out the lanes
 On Wormhole, a lane takes its seed only if the Vector Unit's clock is running when the lane's turn comes, and the seeding does not start that clock. While Tensix clock gating (`CG_CTRL_EN`) is enabled and the Vector Unit is idle, the gated clock is stopped, so lanes whose turn comes then keep their old state: with the Vector Unit idle throughout, no lane is seeded at all, at any hysteresis. To seed every lane, software should either disable clock gating of the Vector Unit for the duration, or keep the Vector Unit busy with a dense stream of instructions from the write until the seeding is done (for example, writing `PRNG_SEED_Seed_Val` and then issuing 600 consecutive `SFPNOP` instructions from the same thread). Sparser streams seed only the lanes whose turn happens to come while the clock runs.
 
 The statistical properties of this PRNG are poor, so software is encouraged to build its own PRNG if high quality randomness is required.
+
+## Sticky flags
+
+This section describes Quasar.
+
+The Vector Unit has four sticky flags, which software reads in bits 0 to 3 of the local register `STICKY_BITS`, at `0x0080_0088` in each TRISC's address space (the register's other bits belong to other units and are not described here):
+
+```c
+uint4_t StickyFlags = 0; // Quasar only: bit 0 overflow, bit 1 denormal, bit 2 infinity, bit 3 NaN
+```
+
+Instructions only set flags. In each lane that is enabled as the instruction begins, it sets the flags the table below gives, whichever `LReg` it writes (one that ignores writes included). A store to `STICKY_BITS` that writes its byte 0 sets `StickyFlags` to bits 0 to 3 of the value stored, so storing 0 clears all four.
+
+|Instructions|Overflow (bit 0)|Denormal (bit 1)|Infinity (bit 2)|NaN (bit 3)|
+|---|---|---|---|---|
+|[`SFPMAD`](SFPMAD.md), [`SFPADD`](SFPADD.md), [`SFPMUL`](SFPMUL.md), [`SFPADDI`](SFPADDI.md), [`SFPMULI`](SFPMULI.md), [`SFPLUT`](SFPLUT.md), [`SFPLUTFP32`](SFPLUTFP32.md)|The result of [`MAD`](VectorUnitMAD.md) is infinite and none of its three inputs is|`MAD` flushed its result to zero from below the normal range ([details](VectorUnitMAD.md#sticky-flags))|The result of `MAD` is infinite|The result of `MAD` is NaN|
+|[`SFPIADD`](SFPIADD.md)|The addition or subtraction overflows as a signed 32-bit integer||||
+|[`SFPDIVP2`](SFPDIVP2.md), [`SFPSETEXP`](SFPSETEXP.md), [`SFPSETMAN`](SFPSETMAN.md), [`SFPSETSGN`](SFPSETSGN.md)||The result's exponent field is 0 and its mantissa nonzero|The result is infinite|The result is NaN|
+|[`SFPNONLINEAR`](SFPNONLINEAR.md)|||The result is infinite|The result is NaN|
+|[`SFPABS`](SFPABS.md) with `SFPABS_MOD1_FLOAT`, [`SFPCAST`](SFPCAST.md) with `SFPCAST_MOD1_FP32_TO_SM32_RNE` or `SFPCAST_MOD1_FP32_TO_SM32_STOCH`, [`SFPSTOCHRND`](SFPSTOCHRND.md) from FP32 ([to FP16](SFPSTOCHRND_FloatFloat.md) or [to an integer](SFPSTOCHRND_FloatInt.md))|||`VC` is infinite|`VC` is NaN|
+|[`SFPLE`](SFPLE.md), [`SFPGT`](SFPGT.md) with `Fp32`|||`VC` or `VD` is infinite, and neither is NaN|`VC` or `VD` is NaN|
+
+No other instruction sets a flag: neither `SFPSWAP` nor `SFPMUL24`, though both use the MAD sub-unit, nor `SFPABS` of -2<sup>31</sup> in integer mode, nor `SFPCAST`'s saturation with `SFPCAST_MOD1_INT32_TO_SM32`.

@@ -117,3 +117,12 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
 ```
 
 `SignOfProduct` is set only by Quasar's `SFPMULI`.
+
+## Sticky flags
+
+On Quasar, each `MAD` also reports to the Vector Unit's [sticky flags](VectorUnit.md#sticky-flags), in terms of the functional model's values:
+
+* NaN: `MadNaN`, so the result is NaN.
+* Infinity: the result is infinite (`MadInf`, or `Overflow` without `MadNaN`).
+* Overflow: the result is infinite and none of `a`, `b` and `c` is (`AInf`, `BInf` and `CInf` all `false`). This covers a product whose exponent saturated as well as a sum that overflowed.
+* Denormal: `Exp` is 0 and either `Rounded` is nonzero or the product of two nonzero operands fell just below the normal range: `!AZero && !BZero && ExpA + ExpB` between 105 and 126. Either way the result is a zero, of the sign the model gives.
