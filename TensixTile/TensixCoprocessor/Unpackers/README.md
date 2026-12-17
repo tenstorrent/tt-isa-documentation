@@ -78,6 +78,51 @@ Four more instructions name their unpacker in a field: [`UNPACR_TILIZE`](../UNPA
 
 An unpack reads its buffer descriptor and its unpacker's configuration when it enters the unpacker, so a configuration write that lands while an earlier unpack waits does not affect that unpack. It forms its addresses and steps its unpacker's address counters, waits for the bank it writes to be its unpacker's ([`SrcA` and `SrcB`](../SrcASrcB.md), [`Dst`](../Dst.md), [`SrcS`](../SrcS.md)), converts each datum from the descriptor's format to the unpacker's register format, and writes it. With `SetDatValid` set, it then hands the bank to the unit that reads it, and sets its unpacker's three `Dst` address counters to zero, so that the next bank starts at its first row. The configuration fields of unpacker `u` (from 0 to 2), `THCON_UNPACKER<u>_REG<r>_<Field>`, are written `ConfigState.THCON_UNPACKER[u].<Field>` below, and its eight fields `UNPACK_STRIDE_ROW_MASK<j>` and `UNPACK_STRIDE_OFFSET_<j>` as the arrays `UNPACK_STRIDE_ROW_MASK[j]` and `UNPACK_STRIDE_OFFSET[j]`. Only unpacker 0 has `SELF_CHECK_EN`, and unpacker 2 has no `TRANSPOSE`, `UNPACR_STRIDE_SET_STRIDE` or `SET_STRIDE_MODE`; a field an unpacker lacks reads as 0. Among the fields, `OUT_DATA_FORMAT` is the register format, as an 8-bit [format code](../BufferDescriptors.md#format-codes).
 
+### Unpacker 2's waiting instructions and auto-loop
+
+Unpacker 2 runs its instructions (the `UNPACR2_*` forms, `UNPACR2_STRIDE`, `UNPACR_TILE_MISC` with `UnpackType` 5, and `RV_UNPACR` with unpacker 2, other than a tilize) in order, each once the bank of [`SrcS`](../SrcS.md) it writes is no longer `DataValid`, while the thread that issued it goes on: each joins the end of unpacker 2's queue, and runs as the instruction would alone (as issued by its thread) once it is at the head and the bank unpacker 2 is on is free. Unpacker 2 holds as few as twelve waiting instructions; a further one waits in its thread instead, holding the thread. More than four instructions or groups (below) waiting at unpacker 2 at once, and an `RV_UNPACR` behind instructions waiting at unpacker 2, or whose bank is still `DataValid`, are `UnsupportedFunctionality`.
+
+With `THCON_UNPACKER2_REG0_INSTRN_LOOP_COUNT` nonzero, unpacker 2 instead captures a group of `THCON_UNPACKER2_REG0_INSTRN_COUNT + 1` instructions, each of which passes through with no effect (no data, no counter step, no hand-off), and then queues the group `INSTRN_LOOP_COUNT + 1` times, every run of every instruction taking the buffer descriptor of the group's last instruction. `INSTRN_COUNT` is read at the group's first instruction and `INSTRN_LOOP_COUNT` at its last. With `INSTRN_LOOP_COUNT` zero no group starts, so `INSTRN_COUNT` alone changes nothing. An `RV_UNPACR` in a group, and a group captured while unpacker 2's argument mailbox is on (`ENABLE_ARG_FIFO`), are `UnsupportedFunctionality`. Address counter instructions that select unpacker 2 while it is capturing a group are `UndefinedBehavior` (see [`SET_SRC_TILE_FACE_ROW_IDX`](../SET_SRC_TILE_FACE_ROW_IDX.md)).
+
+```c
+struct {
+  uint2_t Captured = 0; // How many instructions of the group unpacker 2 holds
+  uint2_t Last;         // The index of the group's last instruction
+  uint32_t Insns[4];
+} QuasarUnpacker2Loop;
+
+// Adds Insn to the end of unpacker 2's queue, as above.
+void QuasarUnpacker2Queue(uint32_t Insn);
+
+// An instruction reaching unpacker 2; Insn is its 32-bit encoding, its opcode in bits 31 through 24.
+void QuasarUnpacker2Receive(uint32_t Insn) {
+  auto& UnpackerConfig = Config[0].THCON_UNPACKER[2];
+  auto& Loop = QuasarUnpacker2Loop;
+  if (UnpackerConfig.INSTRN_LOOP_COUNT == 0 && Loop.Captured == 0) {
+    QuasarUnpacker2Queue(Insn);
+    return;
+  }
+  if ((Insn >> 24) == 0x39 || UnpackerConfig.ENABLE_ARG_FIFO) {
+    UnsupportedFunctionality(); // RV_UNPACR, or the argument mailbox, in a group
+  }
+  if (Loop.Captured == 0) {
+    Loop.Last = UnpackerConfig.INSTRN_COUNT;
+  }
+  Loop.Insns[Loop.Captured] = Insn;
+  if (Loop.Captured < Loop.Last) {
+    Loop.Captured += 1;
+    return;
+  }
+  Loop.Captured = 0;
+  // Every run takes the buffer descriptor the group's last instruction selects (bits 6 through 2).
+  for (unsigned Run = 0; Run <= UnpackerConfig.INSTRN_LOOP_COUNT; ++Run) {
+    for (unsigned i = 0; i <= Loop.Last; ++i) {
+      QuasarUnpacker2Queue((Loop.Insns[i] & ~0x7c) | (Insn & 0x7c));
+    }
+  }
+}
+```
+
 ### Functional model of an unpack on Quasar
 
 The tile, face and row forms of every target run `QuasarUnpack`, given their fields, and so do [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md) and [`RV_UNPACR`](../RV_UNPACR.md). `Target` is 0 for `SrcA`, 1 for `SrcB`, 2 for `Dst`, 3 for `SrcS` and 4 for the sparsity metadata of `SrcB`; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments. `Broadcast`, `BroadcastRowIdx` and `SetStride` are `UNPACR_TILE_MISC`'s row broadcasts and set stride, and `RV`, with `Operand0`, `Operand1` and `Operand2`, is `RV_UNPACR`, which takes its buffer, its register format and, unless `Operand0` bit 24 is set, its addresses from those operands.
