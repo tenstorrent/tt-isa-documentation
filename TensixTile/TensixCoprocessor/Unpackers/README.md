@@ -341,7 +341,7 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   // its 16-row box, and into Dst only the 8x8 blocks on the box's diagonal are written: the other cells keep their
   // contents.
   if (Target == 2) {
-    QuasarUnpackWaitDst(R0 / 16, (R0 + Count - 1) / 16, Desc.Format, OutFormat, !Transpose);
+    QuasarUnpackWaitDst(R0 / 16, (R0 + Count - 1) / 16, Desc.Format, OutFormat);
   }
   for (unsigned i = 0; i < Count; ++i) {
     bool ZeroScale = ScaleWordPart && (Ks % n + i) / 512 != ScaleWord;
@@ -419,19 +419,12 @@ bool QuasarUnpackIs32Bit(uint8_t InFormat, uint8_t OutFormat, bool ToDstOrSrcS) 
 
 // Unpacker 0's waits, as client 0 of Dst (Dst.md), for an unpack into Dst of the 16-datum register rows FirstRow
 // to LastRow (32-bit rows with a 32-bit register format): each write waits in the bank its row lands in, after the
-// XOR with the client's bank pointer. A transposed unpack and a tilize (Ordered false) write their rows in an order of
-// their own.
-void QuasarUnpackWaitDst(uint32_t FirstRow, uint32_t LastRow, uint8_t InFormat, uint8_t OutFormat, bool Ordered) {
+// XOR with the client's bank pointer.
+void QuasarUnpackWaitDst(uint32_t FirstRow, uint32_t LastRow, uint8_t InFormat, uint8_t OutFormat) {
   auto& ConfigState = Config[0];
   unsigned Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
   unsigned First = ((FirstRow / Half) % 2) ^ DstClients[0].Bank;
   bool Crosses = LastRow < 2 * Half && FirstRow / Half != LastRow / Half;
-  if (Crosses && !Ordered
-   && (ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_mask != 0 || ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_polarity != 0
-    || ConfigState.UNPACK_TO_DEST_DVALID_CTRL_toggle_mask != 0
-    || ConfigState.UNPACK_TO_DEST_DVALID_CTRL_disable_auto_bank_id_toggle)) {
-    UnsupportedFunctionality(); // Which bank its "last" is on, when its rows lie in both banks
-  }
   DstWait(First, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_mask, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_polarity);
   if (Crosses) {
     DstWait(First ^ 1, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_mask,

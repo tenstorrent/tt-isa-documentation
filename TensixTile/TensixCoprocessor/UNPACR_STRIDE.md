@@ -92,7 +92,7 @@ if (QuasarUnpackWriteUnitCrossed(Target, L1DatumBits(Desc.Format), R0, 128)) {
   UnsupportedFunctionality();
 }
 if (Target == 2) {
-  QuasarUnpackWaitDst(R0 / 16, R0 / 16 + 7, Desc.Format, OutFormat, !Transpose);
+  QuasarUnpackWaitDst(R0 / 16, R0 / 16 + 7, Desc.Format, OutFormat);
 }
 for (unsigned i = 0; i < 8; ++i) {
   unsigned Delta = UnpackerConfig.UNPACK_STRIDE_VAL_SOURCE ? UnpackerConfig.UNPACK_STRIDE_OFFSET[i]

@@ -107,7 +107,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
     UnsupportedFunctionality();
   }
   if (Target == 2) {
-    QuasarUnpackWaitDst(R0 / 16, (R0 + 1023) / 16, Desc.Format, OutFormat, false);
+    QuasarUnpackWaitDst(R0 / 16, (R0 + 1023) / 16, Desc.Format, OutFormat);
   }
   for (unsigned i = 0; i < 1024; ++i) {
     unsigned Face = i / 256, Row = (i / 16) % 16, Col = i % 16;
