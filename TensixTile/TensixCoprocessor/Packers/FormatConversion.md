@@ -780,3 +780,60 @@ uint5_t QuasarPackDescale(bool Enable, uint3_t Mode, uint8_t Values[64], uint8_t
   return Values[k] & 0x1f;
 }
 ```
+
+Put together, with what the conversion reads of the packer's configuration (`QuasarPackSettings`): `QuasarPackBlockScales` gives a block's exponent and scale from its 32 datums' cells, `Hi` and `Lo`, and whether the edge mask selects each (`EdgeMasked`); an MX format writes the scale to the block's byte of the scale section. `QuasarPackDatumBits` then gives each datum's L1 bits, with its integer descale shift `Descale`.
+
+```c
+struct QuasarPackSettings {
+  uint8_t InFormat;
+  uint8_t OutFormat;
+  uint2_t ReluMode;
+  uint32_t ReluThreshold;
+  bool ExpThresholdEn;
+  uint8_t ExpThreshold;
+  bool EdgeMaskMode;
+  bool FP8OverflowEn;
+  bool NegZeroInf;
+  bool RoundToInf;
+};
+
+// One datum read from its cells, through the exponent threshold, ReLU and edge mask, as the converter takes it.
+QuasarPackIn QuasarPackPrepare(QuasarPackSettings s, uint16_t Hi, uint16_t Lo, bool EdgeMasked) {
+  QuasarPackValue v = QuasarPackRead(s.InFormat, Hi, Lo);
+  v = QuasarPackOps(s.InFormat, s.ReluMode, s.ReluThreshold, s.ExpThresholdEn, s.ExpThreshold, s.EdgeMaskMode,
+                    EdgeMasked, v);
+  return QuasarPackFront(s.InFormat, s.OutFormat, v, s.EdgeMaskMode && EdgeMasked);
+}
+
+struct QuasarPackScales {
+  uint8_t BlockExp;
+  uint8_t Scale;
+};
+
+QuasarPackScales QuasarPackBlockScales(QuasarPackSettings s, uint16_t Hi[32], uint16_t Lo[32], bool EdgeMasked[32]) {
+  uint8_t Exp[32];
+  uint32_t NaN = 0;
+  uint32_t Inf = 0;
+  uint32_t ZeroOrFlushed = 0;
+  for (unsigned k = 0; k < 32; ++k) {
+    QuasarPackIn d = QuasarPackPrepare(s, Hi[k], Lo[k], EdgeMasked[k]);
+    Exp[k] = d.Exp;
+    NaN |= (uint32_t)d.NaN << k;
+    Inf |= (uint32_t)d.Inf << k;
+    ZeroOrFlushed |= (uint32_t)(d.Zero || QuasarPackFlushes(s.InFormat, s.OutFormat, d)) << k;
+  }
+  QuasarPackScales r;
+  r.BlockExp = QuasarPackBlockExp(Exp, s.RoundToInf);
+  r.Scale = QuasarPackScale(s.OutFormat, r.BlockExp, NaN, Inf, ZeroOrFlushed);
+  return r;
+}
+
+// The L1 bits of a datum of the block, given the block's exponent and scale.
+uint32_t QuasarPackDatumBits(QuasarPackSettings s, QuasarPackScales b, uint16_t Hi, uint16_t Lo, bool EdgeMasked,
+                             uint5_t Descale) {
+  QuasarPackIn d = QuasarPackPrepare(s, Hi, Lo, EdgeMasked);
+  QuasarPackParts p = QuasarPackElement(s.InFormat, s.OutFormat, s.FP8OverflowEn, s.NegZeroInf, b.BlockExp, b.Scale,
+                                        Descale, d);
+  return QuasarPackL1Bits(s.OutFormat, p);
+}
+```

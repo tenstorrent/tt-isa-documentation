@@ -210,7 +210,7 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
     }
     uint32_t Block0 = MXOdd ? r - r % 2 : QuasarPackReadRow(p, Start, j - j % 2, Strided, WrapBit);
     uint32_t Block1 = MXOdd ? r - r % 2 + 1 : j - j % 2 + 1 < NumRows ? QuasarPackReadRow(p, Start, j - j % 2 + 1, Strided, WrapBit) : 0xFFFFFFFF;
-    QuasarPackWrite(p, r, r - SrcSOffset, i % 16, Block0, Block1, K0 + i, L1DatumAddress(Desc, K0 + i));
+    QuasarPackWrite(p, InFormat, Desc, r, r - SrcSOffset, i % 16, Block0, Block1, K0 + i, L1DatumAddress(Desc, K0 + i));
   }
 
   // An MX pack's scales: each block's scale to its byte of the scale section, a block of two pack rows taking the
@@ -224,7 +224,7 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
       uint32_t r = QuasarPackReadRow(p, Start, 2 * m, Strided, WrapBit);
       uint32_t Block0 = MXOdd ? r - r % 2 : r;
       uint32_t Block1 = MXOdd ? r - r % 2 + 1 : QuasarPackReadRow(p, Start, 2 * m + 1, Strided, WrapBit);
-      QuasarPackWriteScale(p, Block0, Block1, L1ScaleAddress(Desc, K0 + 32 * m));
+      QuasarPackWriteScale(p, InFormat, Desc, Block0, Block1, L1ScaleAddress(Desc, K0 + 32 * m));
     }
     uint32_t TileAddress = 16 * Desc.L1Base + (K0 / n) * TileBytes(Desc);
     unsigned FirstBlock = K0 % n / 32;
@@ -232,13 +232,13 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
     unsigned Hi = Tile ? (Desc.TileY == 16 ? (Desc.TileZ == 4 ? 32 : 16) : Desc.TileY) : Lo + 8;
     for (unsigned b = 0; b < 32; ++b) {
       if (b >= Lo && b < Hi && (b < FirstBlock || b >= FirstBlock + NumBlocks)) {
-        QuasarPackWriteZero(TileAddress + b);
+        QuasarPackWriteZero(Desc, TileAddress + b);
       }
     }
     unsigned DataEnd = ScaleSectionBytes(Desc) + n * L1DatumBits(Desc.Format) / 8;
     for (unsigned b = 0; b < 16; ++b) {
       if (DataEnd + b < TileBytes(Desc)) {
-        QuasarPackWriteZero(TileAddress + DataEnd + b);
+        QuasarPackWriteZero(Desc, TileAddress + DataEnd + b);
       }
     }
   }
@@ -310,17 +310,167 @@ void QuasarPackWaitDst(bool Bank0, bool Bank1) {
   // Not described here.
 }
 
-void QuasarPackWrite(unsigned p, uint32_t RegRow, uint32_t MaskRow, unsigned Column, uint32_t Block0,
-                     uint32_t Block1, uint32_t L1Datum, uint32_t L1Address) {
-  // Not described here.
+// What the conversion reads of packer p's configuration (FormatConversion.md), with its register and L1 formats.
+QuasarPackSettings QuasarPackSettingsOf(unsigned p, uint8_t InFormat, uint8_t OutFormat) {
+  auto& ConfigState = Config[0];
+  auto& PackerConfig = ConfigState.THCON_PACKER[p];
+  QuasarPackSettings s;
+  s.InFormat = InFormat;
+  s.OutFormat = OutFormat;
+  s.ReluMode = PackerConfig.RELU_MODE;
+  s.ReluThreshold = PackerConfig.RELU_THRESHOLD;
+  s.ExpThresholdEn = PackerConfig.EXP_THRESHOLD_EN;
+  s.ExpThreshold = PackerConfig.EXP_THRESHOLD;
+  s.EdgeMaskMode = PackerConfig.EDGE_MASK_MODE & 1;
+  s.FP8OverflowEn = ConfigState.FMT_CTRL_FP8_OVF_EN;
+  s.NegZeroInf = ConfigState.FMT_CTRL_MXINT_NEGZERO_EQ_NEGINF;
+  s.RoundToInf = ConfigState.FMT_CTRL_MX_BLOCK_EXP_RND_TO_INF;
+  return s;
 }
 
-void QuasarPackWriteScale(unsigned p, uint32_t Block0, uint32_t Block1, uint32_t L1Address) {
-  // Not described here.
+// The 32 datums of the block of register rows Block0 and Block1 as packer p reads them (datums 0 to 15 from Block0,
+// 16 to 31 from Block1; a Block1 of 0xFFFFFFFF is zeros), and whether the edge mask selects each, from its row
+// without packer 1's SrcS offset.
+void QuasarPackReadBlock(unsigned p, uint8_t InFormat, uint32_t Block0, uint32_t Block1, uint16_t Hi[32],
+                         uint16_t Lo[32], bool EdgeMasked[32]) {
+  auto& PackerConfig = Config[0].THCON_PACKER[p];
+  bool Wide = InFormat == FP32 || InFormat == INT32;
+  unsigned SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
+  for (unsigned i = 0; i < 32; ++i) {
+    uint32_t Row = i < 16 ? Block0 : Block1;
+    unsigned Column = i % 16;
+    Hi[i] = 0;
+    Lo[i] = 0;
+    EdgeMasked[i] = false;
+    if (Row == 0xFFFFFFFF) continue;
+    if (p == 0) {
+      // Dst16b, or Dst32b for a 32-bit register format, with the packer's bank XORed into the row's top bit; a row
+      // whose zero flag is set reads as zero.
+      uint10_t r = Row ^ (DstClients[3].Bank << (Wide ? 8 : 9));
+      uint10_t HiRow = Wide ? Adj32(r) : r;
+      if (DstRowValid[HiRow]) {
+        Hi[i] = DstBits[HiRow][Column];
+        Lo[i] = Wide ? DstBits[Adj32Low(r)][Column] : 0;
+      }
+    } else {
+      // The SrcS bank packer 1 holds: a 32-bit row's high half is 16-bit row 8 * (Row / 4) + Row % 4, its low half
+      // the row four on.
+      unsigned HiRow = Wide ? 8 * (Row / 4) + Row % 4 : Row;
+      Hi[i] = SrcSBits[SrcSClients[3].Bank][HiRow][Column];
+      Lo[i] = Wide ? SrcSBits[SrcSClients[3].Bank][HiRow + 4][Column] : 0;
+    }
+    EdgeMasked[i] = QuasarPackEdgeMasked(PackerConfig.EDGE_MASK, PackerConfig.EDGE_MASK_SELECT_FACE, Row - SrcSOffset,
+                                         Column);
+  }
 }
 
-void QuasarPackWriteZero(uint32_t L1Address) {
-  // Not described here.
+// The datum in column Column of register row RegRow (one of Block0 and Block1), converted within its block, to datum
+// L1Datum of the buffer at byte L1Address; the integer descale takes row MaskRow.
+void QuasarPackWrite(unsigned p, uint8_t InFormat, BufferDescriptor Desc, uint32_t RegRow, uint32_t MaskRow,
+                     unsigned Column, uint32_t Block0, uint32_t Block1, uint32_t L1Datum, uint32_t L1Address) {
+  auto& ConfigState = Config[0];
+  auto& PackerConfig = ConfigState.THCON_PACKER[p];
+  uint16_t Hi[32];
+  uint16_t Lo[32];
+  bool EdgeMasked[32];
+  QuasarPackReadBlock(p, InFormat, Block0, Block1, Hi, Lo, EdgeMasked);
+  uint8_t Values[64];
+  for (unsigned k = 0; k < 64; ++k) {
+    Values[k] = ConfigState.INT_DESCALE_VALUES_SEC_V[k / 4] >> (8 * (k % 4));
+  }
+  uint5_t Descale = QuasarPackDescale(PackerConfig.INT_DESCALE_ENABLE, PackerConfig.INT_DESCALE_MODE, Values,
+                                      Desc.TileY, Desc.TileZ, MaskRow, Column);
+  unsigned i = (RegRow == Block0 ? 0 : 16) + Column;
+  QuasarPackSettings Settings = QuasarPackSettingsOf(p, InFormat, Desc.Format);
+  QuasarPackScales b = QuasarPackBlockScales(Settings, Hi, Lo, EdgeMasked);
+  uint32_t Bits = 0;
+  if (!PackerConfig.ZERO_WRITE) {
+    Bits = QuasarPackDatumBits(Settings, b, Hi[i], Lo[i], EdgeMasked[i], Descale);
+  }
+  QuasarPackWriteBits(p, Desc, L1Datum, L1Address, Bits);
+}
+
+// The scale of the block of register rows Block0 and Block1, to byte L1Address.
+void QuasarPackWriteScale(unsigned p, uint8_t InFormat, BufferDescriptor Desc, uint32_t Block0, uint32_t Block1,
+                          uint32_t L1Address) {
+  uint16_t Hi[32];
+  uint16_t Lo[32];
+  bool EdgeMasked[32];
+  QuasarPackReadBlock(p, InFormat, Block0, Block1, Hi, Lo, EdgeMasked);
+  uint8_t Scale = 0;
+  if (!Config[0].THCON_PACKER[p].ZERO_WRITE) {
+    Scale = QuasarPackBlockScales(QuasarPackSettingsOf(p, InFormat, Desc.Format), Hi, Lo, EdgeMasked).Scale;
+  }
+  *(uint8_t*)QuasarPackFIFO(Desc, L1Address) = Scale;
+}
+
+void QuasarPackWriteZero(BufferDescriptor Desc, uint32_t L1Address) {
+  *(uint8_t*)QuasarPackFIFO(Desc, L1Address) = 0;
+}
+
+// The byte a pack's byte address Address reaches: in a FIFO buffer (BufferDescriptors.md), a 16-byte word past
+// L1Limit moves back by the FIFO's size.
+uint32_t QuasarPackFIFO(BufferDescriptor Desc, uint32_t Address) {
+  uint32_t Word = Address / 16;
+  if (Desc.L1Limit == 0 || Word <= Desc.L1Limit) {
+    return Address;
+  }
+  uint32_t Size = Desc.L1Limit - Desc.L1Base + 1;
+  if (Word - Size > Desc.L1Limit) {
+    UnsupportedFunctionality(); // More than one FIFO size past L1Limit
+  }
+  return Address - 16 * Size;
+}
+
+// The low L1DatumBits(Desc.Format) bits of Bits as datum L1Datum of the buffer, at byte L1Address: a datum of fewer
+// than eight bits shares its byte (BufferDescriptors.md), and wider ones are written a byte at a time, low byte first.
+void QuasarPackWriteBits(unsigned p, BufferDescriptor Desc, uint32_t L1Datum, uint32_t L1Address, uint32_t Bits) {
+  unsigned w = L1DatumBits(Desc.Format);
+  if (w < 8) {
+    unsigned Shift = (L1Datum * w) % 8;
+    uint8_t Mask = ((1 << w) - 1) << Shift;
+    uint8_t* Byte = (uint8_t*)QuasarPackFIFO(Desc, L1Address);
+    *Byte = (*Byte & ~Mask) | ((Bits << Shift) & Mask);
+  } else {
+    for (unsigned k = 0; k < w / 8; ++k) {
+      QuasarPackWriteByte(p, Desc, L1Address + k, Bits >> (8 * k));
+    }
+  }
+}
+
+// With THCON_PACKER<p>_REG0_L1_ACC, a packer adds what it writes into what L1 holds, a lane at a time
+// (Accumulation.md): 2 bytes for FP16 and BF16, 1 for INT8 and UINT8, and 4 for the other formats (FP8_E5M2, FP8_E4M3
+// and INT16 included, which are added as FP32). A pack writes each lane's bytes in order; each byte waits in
+// QuasarPackLane until the last byte of its lane comes.
+uint8_t QuasarPackLane[4];
+
+void QuasarPackWriteByte(unsigned p, BufferDescriptor Desc, uint32_t Address, uint8_t Value) {
+  uint32_t a = QuasarPackFIFO(Desc, Address);
+  if (!Config[0].THCON_PACKER[p].L1_ACC) {
+    *(uint8_t*)a = Value;
+    return;
+  }
+  uint8_t f = Desc.Format;
+  unsigned LaneBytes = f in {FP16, BF16} ? 2 : f in {INT8, UINT8} ? 1 : 4;
+  QuasarPackLane[a % LaneBytes] = Value;
+  if (a % LaneBytes == LaneBytes - 1) {
+    uint32_t First = a - (LaneBytes - 1);
+    uint32_t Old = 0;
+    uint32_t New = 0;
+    for (unsigned k = 0; k < LaneBytes; ++k) {
+      Old |= (uint32_t)*(uint8_t*)(First + k) << (8 * k);
+      New |= (uint32_t)QuasarPackLane[k] << (8 * k);
+    }
+    uint32_t Sum;
+    if (f in {FP16, BF16}) Sum = QuasarL1Accumulate16(f == FP16, Old, New);
+    else if (f == INT32) Sum = QuasarL1AccumulateINT32(Old, New);
+    else if (f == INT8) Sum = QuasarL1AccumulateINT8(Old, New);
+    else if (f == UINT8) Sum = L1AccumulateUINT8(Old, New);
+    else Sum = L1AccumulateFP32(Old, New);
+    for (unsigned k = 0; k < LaneBytes; ++k) {
+      *(uint8_t*)(First + k) = Sum >> (8 * k);
+    }
+  }
 }
 
 void QuasarPackHandOff(unsigned p, unsigned Bank) {
@@ -328,7 +478,7 @@ void QuasarPackHandOff(unsigned p, unsigned Bank) {
 }
 ```
 
-`QuasarPackWaitDst` waits for each bank of `Dst` that a flag names to be packer 0's, as [`Dst`](../Dst.md) describes for client 3. `QuasarPackWrite` reads the datum in column `Column` of register row `RegRow`: for packer 0, a row of `Dst16b`, or of `Dst32b` for a 32-bit register format, with `DstClients[3].Bank` XORed into its top bit, where a row whose zero flag is set reads as zero; for packer 1, a row of the bank of [`SrcS`](../SrcS.md) that packer 1 holds. It converts the datum ([format conversion](FormatConversion.md#quasar)) within the 32-datum block of register rows `Block0` and `Block1` (`Block1` `0xFFFFFFFF`: nothing, read as zeros), the edge mask and integer descale taking row `MaskRow`, and writes its L1 bits to datum `L1Datum` of the buffer, at byte `L1Address` wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers); with `THCON_PACKER<p>_REG0_ZERO_WRITE` it writes 0, and with `THCON_PACKER<p>_REG0_L1_ACC` it adds the datum to what L1 holds, a 16-byte word at a time ([accumulation](Accumulation.md#quasar)). `QuasarPackWriteScale` writes the scale of the block of register rows `Block0` and `Block1` (0 with `ZERO_WRITE`) to byte `L1Address`, and `QuasarPackWriteZero` writes 0 to byte `L1Address`, each wrapped in a FIFO the same way. `QuasarPackHandOff` hands the rows back: packer 0 as a "last" of client 3 on `Dst` bank `Bank` ([`Dst`](../Dst.md)), which marks every earlier read of packer 0 done, and packer 1 by handing its `SrcS` bank back to the Vector Unit and moving to the other bank ([`SrcS`](../SrcS.md)). How the converted datums are laid out in each L1 write is not described here.
+`QuasarPackWaitDst` waits for each bank of `Dst` that a flag names to be packer 0's, as [`Dst`](../Dst.md) describes for client 3. `QuasarPackWrite` reads the 32 datums of its block, from [`Dst`](../Dst.md) (packer 0) or the bank of [`SrcS`](../SrcS.md) that packer 1 holds, converts them ([format conversion](FormatConversion.md#quasar)), and writes its own datum to L1, where `ZERO_WRITE` writes 0 in its place; an MX block's scale goes to its byte the same way, and every write is wrapped in a [FIFO buffer](../BufferDescriptors.md#fifo-buffers). `QuasarPackHandOff` hands the rows back: packer 0 as a "last" of client 3 on `Dst` bank `Bank` ([`Dst`](../Dst.md)), which marks every earlier read of packer 0 done, and packer 1 by handing its `SrcS` bank back to the Vector Unit and moving to the other bank ([`SrcS`](../SrcS.md)). `QuasarPackDescale`, `QuasarPackSettings`, `QuasarPackBlockScales` and `QuasarPackDatumBits` are with the [format conversion](FormatConversion.md#quasar), `QuasarPackEdgeMasked` is with the [edge mask](EdgeMasking.md#quasar), the `L1Accumulate` functions are with [accumulation](Accumulation.md#quasar), and `Adj32` and `Adj32Low` are with [`Dst`](../Dst.md).
 
 Packer 0 keeps one bit of state of its own, which an MX `PACR_UNTILIZE` toggles:
 

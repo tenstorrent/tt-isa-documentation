@@ -130,15 +130,16 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
     uint32_t G = MX && Bits == 4 ? g - g % 2 + h : g + h;
     uint32_t r = QuasarPackUntilizeRow(Start, j);
     if (!(MX && Bits == 2 && h == 1 && g % 4 == 3)) {
-      QuasarPackWrite(0, r, r, i % 16, QuasarPackUntilizeRow(Start, j - h), QuasarPackUntilizeRow(Start, j - h + 1),
-                      16 * G + i % 16, L1DatumAddress(Desc, 16 * G + i % 16));
+      QuasarPackWrite(0, InFormat, Desc, r, r, i % 16, QuasarPackUntilizeRow(Start, j - h),
+                      QuasarPackUntilizeRow(Start, j - h + 1), 16 * G + i % 16, L1DatumAddress(Desc, 16 * G + i % 16));
     }
   }
   if (MX) {
     for (unsigned m = 0; m < 32; ++m) {
       unsigned t = m / 2 + 16 * (m % 2);
       uint32_t g = UBase + t * Stride;
-      QuasarPackWriteScale(0, QuasarPackUntilizeRow(Start, 2 * m), QuasarPackUntilizeRow(Start, 2 * m + 1),
+      QuasarPackWriteScale(0, InFormat, Desc, QuasarPackUntilizeRow(Start, 2 * m),
+                           QuasarPackUntilizeRow(Start, 2 * m + 1),
                            L1ScaleAddress(Desc, 16 * (t >= 16 ? g + 1 : g)));
     }
     QuasarOddMXUntilizes = !QuasarOddMXUntilizes;

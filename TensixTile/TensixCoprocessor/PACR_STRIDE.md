@@ -127,16 +127,16 @@ for (unsigned i = 0; i < 4; ++i) {
   for (unsigned c = 0; c < 16; ++c) {
     uint32_t L1Datum = 16 * (G0 + Delta) + c;
     if (!((Masked >> c) & 1)) {
-      QuasarPackWrite(p, r, r - SrcSOffset, c, Start + i - i % 2, Start + i - i % 2 + 1, L1Datum,
+      QuasarPackWrite(p, InFormat, Desc, r, r - SrcSOffset, c, Start + i - i % 2, Start + i - i % 2 + 1, L1Datum,
                       L1DatumAddress(Desc, L1Datum));
     } else if (!NoWrite) {
-      QuasarPackWriteMaskValue(MaskValue, L1DatumAddress(Desc, L1Datum));
+      QuasarPackWriteBits(p, Desc, L1Datum, L1DatumAddress(Desc, L1Datum), MaskValue);
     } else if (PackerConfig.L1_ACC) {
       // With L1_ACC, L1 is written a 16-byte word at a time, so a masked datum is still added (as MaskValue) where
       // its word holds a datum the pack writes.
       uint16_t Word = (0xffff >> (16 - WordDatums)) << (c - c % WordDatums);
       if ((Masked & Word) != Word) {
-        QuasarPackWriteMaskValue(MaskValue, L1DatumAddress(Desc, L1Datum));
+        QuasarPackWriteBits(p, Desc, L1Datum, L1DatumAddress(Desc, L1Datum), MaskValue);
       }
     }
   }
@@ -163,14 +163,6 @@ if (ClrDatValid) {
 }
 ```
 
-Supporting definitions:
-
-```c
-void QuasarPackWriteMaskValue(uint32_t Value, uint32_t L1Address) {
-  // Not described here.
-}
-```
-
-`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile`, `DatumsPerFace`, `L1DatumBits` and `L1DatumAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). `QuasarPackWriteMaskValue` writes the low `L1DatumBits(Desc.Format)` bits of `Value` as the datum at byte `L1Address`, wrapped in a FIFO as for `QuasarPackWrite`, and with `L1_ACC` adds them to what L1 holds; how the bits are laid out is not described here. A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile. With `PACK_STRIDE_NO_WRITE` and masks that cover every datum, the pack writes nothing to L1, so it is defined for an MX format too: it still waits for its rows, steps the counters and hands its rows back.
+`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile`, `DatumsPerFace`, `L1DatumBits` and `L1DatumAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteBits`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile. With `PACK_STRIDE_NO_WRITE` and masks that cover every datum, the pack writes nothing to L1, so it is defined for an MX format too: it still waits for its rows, steps the counters and hands its rows back.
 
 The configuration fields are `PACK_STRIDE_ROW_MASK`, `PACK_STRIDE_COL_MASK`, `PACK_STRIDE_NO_WRITE`, `PACK_STRIDE_VAL_SOURCE`, `PACK_STRIDE_MASK_VAL` and the four `PACK_STRIDE_OFFSET_<i>`, written `PACK_STRIDE_OFFSET[i]` above (in 16-datum groups); with `PACK_STRIDE_VAL_SOURCE`, row `i` is `PACK_STRIDE_OFFSET[i]` groups from `G0`, and without it, `i * PACK_STRIDE_OFFSET[0]` groups. `Src.Face`, `Dst.Face` and `Dst.Row` are left as they were. `Src.Tile` steps even though `PACR_STRIDE` has no `Src` tile field: `L1RowIdx`'s low two bits sit where the face and row forms have `SrcTileStep`, so software using the `Src` tile counter after a `PACR_STRIDE` whose `L1RowIdx` is not a multiple of four should set it again first.
