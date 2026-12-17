@@ -43,8 +43,11 @@ uint8_t OutFormat = UnpackerConfig.OUT_DATA_FORMAT;
 if (UnpackerConfig.SELF_CHECK_EN) {
   UndefinedBehavior(); // A hardware self-test
 }
-if (UnpackerConfig.ENABLE_ARG_FIFO || (Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE)) {
-  UnsupportedFunctionality(); // The argument mailbox and set stride are not described here
+if (UnpackerConfig.ENABLE_ARG_FIFO && UnpackerConfig.ARG_FIFO_MODE) {
+  UndefinedBehavior(); // Mode 1 of the argument mailbox, which does not serve this unpack
+}
+if (Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE) {
+  UnsupportedFunctionality(); // Set stride is not described here
 }
 bool Transpose = UnpackerConfig.TRANSPOSE;
 

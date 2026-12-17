@@ -123,6 +123,36 @@ void QuasarUnpacker2Receive(uint32_t Insn) {
 }
 ```
 
+### Argument mailboxes
+
+Each thread has an argument mailbox for each unpacker: up to eight 32-bit arguments, oldest first, empty at reset. The thread's RISCV fills its own mailboxes through a window of its address space (see the [memory map](../../BabyRISCV/README.md#quasar)). With `ENABLE_ARG_FIFO` set, each unpack of the unpacker that the mailbox serves (the tile, face and row forms other than `_INC`, and [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md)) waits until its thread's mailbox holds an argument, and takes the oldest one, which replaces fields of the instruction or of the buffer descriptor:
+
+|`ARG_FIFO_MODE`|Argument bits|Replace|
+|---|---|---|
+|0|7:0|The source tile: the `Src` tile counter plus the tile index (with `UNPACR_TILE_MISC`'s `TileIdxInc`, the counter as usual)|
+|0|9:8, 13:10|The face index of the face forms and of a row broadcast, and the row index of the row forms and of a row broadcast (the counters still added)|
+|1|19:0, 27:20|The descriptor's `L1Base` and `Format`; the source tile is then tile 0 of that buffer, from the `Src` face and row counters alone|
+
+After an unpack that took an argument, other than `UNPACR_TILE_MISC` with `TileIdxInc`, the `Src` tile counter does not step. Other unpacks take no argument. With `ARG_FIFO_MODE` set, an unpack the mailbox does not serve (an `_INC` form, a strided form, a tilize, `RV_UNPACR`), and `UNPACR_TILE_MISC`, are `UndefinedBehavior`, and mode 1 with a buffer descriptor whose `L1Limit` is nonzero (a FIFO) is `UnsupportedFunctionality`. The two fields of unpacker `u` are `THCON_UNPACKER<u>_REG0_ENABLE_ARG_FIFO` and `THCON_UNPACKER<u>_REG0_ARG_FIFO_MODE`.
+
+```c
+struct {
+  uint32_t Args[8];
+  uint4_t Count = 0;
+} QuasarArgMailboxes[4][3]; // [Thread][Unpacker]
+
+// The oldest argument of the current thread's mailbox for unpacker u, taken once the mailbox holds one (the
+// unpack waits until then).
+uint32_t QuasarArgMailboxPop(unsigned u) {
+  uint32_t Arg = QuasarArgMailboxes[CurrentThread][u].Args[0];
+  for (unsigned k = 0; k < 7; ++k) {
+    QuasarArgMailboxes[CurrentThread][u].Args[k] = QuasarArgMailboxes[CurrentThread][u].Args[k + 1];
+  }
+  QuasarArgMailboxes[CurrentThread][u].Count -= 1;
+  return Arg;
+}
+```
+
 ### Functional model of an unpack on Quasar
 
 The tile, face and row forms of every target run `QuasarUnpack`, given their fields, and so do [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md) and [`RV_UNPACR`](../RV_UNPACR.md). `Target` is 0 for `SrcA`, 1 for `SrcB`, 2 for `Dst`, 3 for `SrcS` and 4 for the sparsity metadata of `SrcB`; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments. `Broadcast`, `BroadcastRowIdx` and `SetStride` are `UNPACR_TILE_MISC`'s row broadcasts and set stride, and `RV`, with `Operand0`, `Operand1` and `Operand2`, is `RV_UNPACR`, which takes its buffer, its register format and, unless `Operand0` bit 24 is set, its addresses from those operands.
@@ -148,8 +178,25 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   if (UnpackerConfig.SELF_CHECK_EN) {
     UndefinedBehavior(); // A hardware self-test
   }
-  if (UnpackerConfig.ENABLE_ARG_FIFO || (SetStride && (OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B))) {
-    UnsupportedFunctionality(); // The argument mailbox and set stride into MXFP4_2x are not described here
+  // The argument mailbox (see above) serves the non-_INC tile, face and row forms and UNPACR_TILE_MISC: each takes
+  // an argument from it, its source tile, face and row (ARG_FIFO_MODE 0) or its tile's L1 address and format (1).
+  bool TileMisc = Broadcast || SetStride || Target == 4;
+  bool Served = !RV && (TileMisc || !Inc);
+  bool ArgMode0 = false;
+  bool ArgMode1 = false;
+  uint32_t Arg = 0;
+  if (UnpackerConfig.ENABLE_ARG_FIFO) {
+    if (UnpackerConfig.ARG_FIFO_MODE && (!Served || TileMisc)) {
+      UndefinedBehavior(); // Mode 1 with an unpack the mailbox does not serve, or with UNPACR_TILE_MISC
+    }
+    if (Served) {
+      Arg = QuasarArgMailboxPop(u);
+      ArgMode0 = !UnpackerConfig.ARG_FIFO_MODE;
+      ArgMode1 = UnpackerConfig.ARG_FIFO_MODE;
+    }
+  }
+  if (SetStride && (OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B)) {
+    UnsupportedFunctionality(); // Set stride into MXFP4_2x is not described here
   }
   bool Transpose = UnpackerConfig.TRANSPOSE;
   if (Transpose && (Target == 4 || SetStride)) {
@@ -179,6 +226,14 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
     Desc.TileY = BufferDescriptorTable[BufferDescriptorTableSel].TileY;
     Desc.TileZ = BufferDescriptorTable[BufferDescriptorTableSel].TileZ;
   }
+  if (ArgMode1) {
+    // The argument's tile, in its format; the shape is still the descriptor's.
+    if (Desc.L1Limit != 0) {
+      UnsupportedFunctionality(); // A FIFO buffer
+    }
+    Desc.L1Base = Arg & 0xFFFFF;
+    Desc.Format = (Arg >> 20) & 0xFF;
+  }
   if (!QuasarUnpackPairIsLegal(Desc.Format, OutFormat, Target == 2 || Target == 3)
    || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
    || !TileShapeIsLegal(Desc) || (IsMXFormat(Desc.Format) && Desc.TileY == 1)) {
@@ -195,11 +250,19 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   // from the unpacker's address counters (ADCs.md) and the instruction's indices; a row broadcast reads face
   // BroadcastRowIdx % 4, row BroadcastRowIdx / 4 on from the counters. RV_UNPACR's addresses see the face and row
   // counters as 0, and with raw addresses read from the buffer's first datum into register row Operand2 bits 10:1.
-  uint18_t SrcTileNum = AddressCounters[u].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
-  uint11_t SrcFaceNum = (RV ? 0 : AddressCounters[u].Src.Face) + (!Tile && !Inc ? SrcFaceIdx : 0)
-                      + (Broadcast ? BroadcastRowIdx % 4 : 0);
-  uint11_t SrcRowNum = (RV ? 0 : AddressCounters[u].Src.Row) + (Row && !Inc ? SrcRowIdx : 0)
-                     + (Broadcast ? BroadcastRowIdx / 4 : 0);
+  // A mailbox argument in mode 0 gives the source tile (bits 7:0, the counter not added) of a non-_INC form, and
+  // replaces the face and row indices (bits 9:8 and 13:10), a row broadcast's included; in mode 1 the source tile is
+  // the argument's, tile 0, and the instruction's face and row indices take no part.
+  uint18_t SrcTileNum = ArgMode1 ? 0 : ArgMode0 && !Inc ? Arg & 0xFF
+                      : AddressCounters[u].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
+  uint2_t FaceIdx = ArgMode0 ? (Arg >> 8) & 3 : SrcFaceIdx;
+  uint4_t RowIdx = ArgMode0 ? (Arg >> 10) & 15 : SrcRowIdx;
+  uint2_t BroadcastFace = ArgMode0 ? (Arg >> 8) & 3 : BroadcastRowIdx % 4;
+  uint4_t BroadcastRow = ArgMode0 ? (Arg >> 10) & 15 : BroadcastRowIdx / 4;
+  uint11_t SrcFaceNum = (RV ? 0 : AddressCounters[u].Src.Face) + (!Tile && !Inc && !ArgMode1 ? FaceIdx : 0)
+                      + (Broadcast ? BroadcastFace : 0);
+  uint11_t SrcRowNum = (RV ? 0 : AddressCounters[u].Src.Row) + (Row && !Inc && !ArgMode1 ? RowIdx : 0)
+                     + (Broadcast ? BroadcastRow : 0);
   uint18_t DstTileNum = AddressCounters[u].Dst.Tile + (Tile && !Inc ? DstTileIdx : 0);
   uint11_t DstFaceNum = (RV ? 0 : AddressCounters[u].Dst.Face) + (!Tile && !Inc ? DstFaceIdx : 0);
   uint11_t DstRowNum = (RV ? 0 : AddressCounters[u].Dst.Row) + (Row && !Inc ? DstRowIdx : 0);
@@ -282,8 +345,9 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
 
   // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
   // by the _TILE_INC forms' indices; the face and row counters by the _FACE_INC and _ROW_INC forms' indices, each
-  // wrapped at the tile's faces or rows; the Src tile counter at WRAP_TILE_DIM tiles, unless that is 0.
-  uint9_t SrcTileInc = !Tile ? (1 << SrcTileStep) >> 1 : Inc ? SrcTileIdx : 0;
+  // wrapped at the tile's faces or rows; the Src tile counter at WRAP_TILE_DIM tiles, unless that is 0, and not at all
+  // after a mailbox argument.
+  uint9_t SrcTileInc = (ArgMode0 || ArgMode1) && !Inc ? 0 : !Tile ? (1 << SrcTileStep) >> 1 : Inc ? SrcTileIdx : 0;
   uint9_t DstTileInc = !Tile ? (1 << DstTileStep) >> 1 : Inc ? DstTileIdx : 0;
   uint18_t NewSrcTile = AddressCounters[u].Src.Tile + SrcTileInc;
   if (WrapTileDim != 0 && NewSrcTile >= WrapTileDim) {

@@ -73,10 +73,12 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
    || Desc.TileX != 16 || Desc.TileY != 16 || Desc.TileZ != 4) {
     UndefinedBehavior();
   }
-  if (UnpackerConfig.ENABLE_ARG_FIFO
-   || (Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE && L1DatumBits(Desc.Format) != 16)
+  if (UnpackerConfig.ENABLE_ARG_FIFO && UnpackerConfig.ARG_FIFO_MODE) {
+    UndefinedBehavior(); // Mode 1 of the argument mailbox, which does not serve this unpack
+  }
+  if ((Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE && L1DatumBits(Desc.Format) != 16)
    || OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B) {
-    UnsupportedFunctionality(); // The argument mailbox, set stride and MXFP4_2x are not described here
+    UnsupportedFunctionality(); // Set stride and MXFP4_2x are not described here
   }
   bool Transpose = UnpackerConfig.TRANSPOSE;
   if (Transpose && Target == 2) {
