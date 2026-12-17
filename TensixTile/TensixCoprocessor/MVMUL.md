@@ -69,7 +69,7 @@ while (SrcA[MatrixUnit.SrcABank].AllowedClient != MatrixUnit
 }
 ```
 
-On Quasar, it also waits for the data-valid condition of the `Dst` bank it writes, as the Matrix Unit's [`Dst`](Dst.md) client: `DstWait(Bank, ConfigState.MATH_DEST_DVALID_CTRL_wait_mask, ConfigState.MATH_DEST_DVALID_CTRL_wait_polarity)`, with `Bank` and `ConfigState` as in its [Quasar model](#quasar).
+On Quasar, it also waits for the data-valid condition of the `Dst` bank it writes, as the Matrix Unit's [`Dst`](Dst.md) client: `DstWait(Bank, ConfigState.MATH_DEST_DVALID_CTRL_wait_mask, ConfigState.MATH_DEST_DVALID_CTRL_wait_polarity)`, with `Bank` and `ConfigState` as in its [Quasar model](#quasar). In sparse mode (`Sparse`) it also waits for the sparsity metadata of its `SrcB` bank, until `SrcB[MatrixUnit.SrcBBank].MetadataValid` (see [`SrcA` and `SrcB`](SrcASrcB.md)).
 
 Once dispatched to the Matrix Unit (FPU):
 ```c
@@ -371,7 +371,6 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
    || INT8MathEnabled != (SrcAFmt in {INT8, UINT8})
    || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})
    || (INT8MathEnabled && SrcA[MatrixUnit.SrcABank].Packed)
-   || (Sparse && !SrcB[MatrixUnit.SrcBBank].MetadataValid) // A wait not described here
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
    || (DstRow >> 10)) {
