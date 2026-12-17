@@ -5,6 +5,7 @@ Instruction descriptions assume the presence of the global variables `Config` an
 ```c
 uint32_t Config[2][CFG_STATE_SIZE * 4];
 uint32_t ConfigDualWrite[CFG_STATE_SIZE * 4]; // Blackhole only
+uint32_t ShadowConfig[80]; // Quasar only: see RISCV access on Quasar
 struct {uint16_t Value, Padding[7];} ThreadConfig[3][THD_STATE_SIZE]; // On Blackhole, Padding[1]: 4 bytes per entry
 ```
 
@@ -34,7 +35,7 @@ Different instructions are used to access these variables:
 |---|---|---|
 |**Tensix implicit read**|Various instructions|Various instructions|
 |**Tensix explicit read**|`RDCFG`; on Blackhole and Quasar also [`CFGSHIFTMASK`](CFGSHIFTMASK.md)|No explicit reads|
-|**Tensix write**|[`WRCFG`](WRCFG.md), [`RMWCIB`](RMWCIB.md), [`REG2FLOP`](REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](STREAMWRCFG.md) and [`CFGSHIFTMASK`](CFGSHIFTMASK.md); on Quasar also [`CFGSHIFTMASK`](CFGSHIFTMASK.md) and [`RV_WRCFG`](RV_WRCFG.md)|[`SETC16`](SETC16.md)|
+|**Tensix write**|[`WRCFG`](WRCFG.md), [`RMWCIB`](RMWCIB.md), [`REG2FLOP`](REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](STREAMWRCFG.md) and [`CFGSHIFTMASK`](CFGSHIFTMASK.md); on Quasar also [`CFGSHIFTMASK`](CFGSHIFTMASK.md), [`RV_WRCFG`](RV_WRCFG.md) and [`COMMIT_SHADOW`](COMMIT_SHADOW.md)|[`SETC16`](SETC16.md)|
 |**RISCV read**|`lw`, `lh`, `lhu`, `lb`, `lbu`|`lw`, `lh`, `lhu`, `lb`, `lbu`|
 |**RISCV write**|`sw` only|No RISCV writes|
 
@@ -65,7 +66,7 @@ On Quasar, each of RISCV T0 through T3 has `Config[0]` mapped into its address s
 
 A store through either window is seen by every Tensix instruction that its RISCV pushes after the store, and by none of the instructions pushed before it that read or write configuration, so neither of the dangers above arises on Quasar.
 
-Words 0 through 79 (the ALU, unpacker and packer configuration) also have a shadow copy, which a low-window access of those words can reach instead of `Config[0]`. A low-window load of one of them made while a configuration-writing instruction (`WRCFG`, `RMWCIB`, `CFGSHIFTMASK`, `RV_WRCFG`, `MOP` or `REPLAY`) that the same RISCV pushed earlier has not yet left its thread's instruction buffer reads the shadow copy, and so does every later low-window load of words 0 through 79 by that RISCV until a later instruction it pushes has left the instruction buffer. The shadow copy holds the RISCV's own store to the word if it made one in that time, and otherwise an older value (0 after reset), not what the configuration-writing instruction wrote. A load through the live window always reads `Config[0]`, the value the backend units see, so software that loads configuration it has just had a Tensix instruction write should load it through the live window.
+Words 0 through 79 (the ALU, unpacker and packer configuration) also have a shadow copy, `ShadowConfig` (0 after reset), which a low-window access of those words can reach instead of `Config[0]`. A low-window load of one of them made while a configuration-writing instruction (`WRCFG`, `RMWCIB`, `CFGSHIFTMASK`, `RV_WRCFG`, [`COMMIT_SHADOW`](COMMIT_SHADOW.md), `MOP` or `REPLAY`) that the same RISCV pushed earlier has not yet left its thread's instruction buffer reads the shadow copy, and so does every later low-window load of words 0 through 79 by that RISCV until a later instruction it pushes has left the instruction buffer. The shadow copy holds the RISCV's own store to the word if it made one in that time, and otherwise an older value (0 after reset), not what the configuration-writing instruction wrote. A load through the live window always reads `Config[0]`, the value the backend units see, so software that loads configuration it has just had a Tensix instruction write should load it through the live window.
 
 ## Special cases
 

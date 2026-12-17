@@ -416,6 +416,10 @@ DIAGRAMS = {
         (16, 8, "ByteMask"),
         (24, 8, "0x54"),
     ),
+    "COMMIT_SHADOW": diagram(
+        (0, 20, "ForceCommit"),
+        (24, 8, "0x41"),
+    ),
     "RV_UNPACR": diagram(
         (0, 5, "RegIdx0"),
         (5, 5, "RegIdx1"),

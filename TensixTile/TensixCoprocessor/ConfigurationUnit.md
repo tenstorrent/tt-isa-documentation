@@ -64,7 +64,7 @@ One Configuration Unit serves all four threads, and RISCV read and write request
 <tr><td><code><a href="CFGSHIFTMASK.md">CFGSHIFTMASK</a></code></td><td>Mutate <code>Config</code> using value from <code>Config</code></td></tr>
 <tr><td><code><a href="RMWCIB.md">RMWCIB</a></code></td><td>Mutate <code>Config</code> using immediate</td></tr>
 <tr><td><code><a href="RDCFG.md">RDCFG</a></code></td><td>Read from <code>Config</code> to Tensix GPR</td></tr>
-<tr><td><code>COMMIT_SHADOW</code></td><td>Not described here</td></tr>
+<tr><td><code><a href="COMMIT_SHADOW.md">COMMIT_SHADOW</a></code></td><td>Copy words of the shadow copy of <code>Config</code> into <code>Config</code></td></tr>
 <tr><td>RISCV&nbsp;read&nbsp;request</td><td>RISCV load from <code>Config</code></td></tr>
 <tr><td>RISCV&nbsp;write&nbsp;request</td><td>RISCV store to <code>Config</code></td></tr>
 </table>
