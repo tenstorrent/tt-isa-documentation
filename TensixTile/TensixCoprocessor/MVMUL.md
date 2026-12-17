@@ -290,7 +290,7 @@ void ExecuteMVMULDI(bool FlipSrcA, bool FlipSrcB, uint3_t Mode, uint4_t SrcBAddr
 
 Each offset is added before the row is aligned, as `MVMUL`'s `DstRow` is: the eight-row forms use aligned 8-row blocks of `SrcB` and `Dst`, and every form reads `SrcA` in aligned 16-row blocks, so the low bits of the sums are dropped there; `Mode` 1 or 3 uses the `SrcB` row and the `Dst` row as they are.
 
-When `SrcAAddr` is 2, 3, 10 or 11, the eight-row forms read `SrcB` with the two 4-row halves of its aligned 8-row block swapped whenever the `Dst` row is even and bit 2 of it differs from bit 2 of the `SrcB` row: output row `i` of the block takes row `i ^ 4` of `SrcB`'s block (`SwapSrcBHalves` in `QuasarMatrixMultiply`). This is a hardware erratum: software that wants the plain product keeps the `SrcB` and `Dst` rows in the same 4-row half, or avoids those `SrcAAddr` values.
+When `SrcAAddr` is 2, 3, 10 or 11, the eight-row forms read `SrcB` with the two 4-row halves of its aligned 8-row block swapped whenever the `Dst` row is even and bit 2 of it differs from bit 2 of the `SrcB` row: output row `i` of the block takes row `i ^ 4` of `SrcB`'s block (`SwapSrcBHalves` in `QuasarMatrixMultiply`). This is a hardware erratum, and relying on it is `NonContractualBehavior`: software that wants the plain product keeps the `SrcB` and `Dst` rows in the same 4-row half, or avoids those `SrcAAddr` values.
 
 ## Quasar
 
@@ -413,6 +413,9 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   uint6_t SrcBRow = (SrcBOffset + RWCs[CurrentThread].SrcB) & 0x3f;
   // With SwapSrcBHalves, an even Dst row whose bit 2 differs from SrcBRow's reads SrcB's 4-row halves swapped.
   bool SwapHalves = SwapSrcBHalves && !(Row & 1) && ((SrcBRow ^ Row) & 4);
+  if (SwapHalves && !OneRow) {
+    NonContractualBehavior(); // A hardware erratum (see above)
+  }
 
   // Compute each datum from its old value: a Dst row that DstRowValid marks undefined reads as zero
   // unless Zero_Flag_disabled_dst is set. Each row is read whole before any of it is written.
