@@ -10,9 +10,7 @@ In all cases, the counter reads (and the increment, if any) are performed as a s
 
 (†) It is usually easier for software to let FIFO counters be free-running 32-bit integers, regardless of the FIFO capacity. Unfortunately, free-running counters are not compatible with this instruction - this instruction expects a counter in the low <code>N+1</code> bits, with the remaining bits of the 32-bit integer set to zero.
 
-This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
-
-On Quasar, use of this instruction is `UnsupportedFunctionality`.
+On Wormhole and Blackhole, this instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
@@ -28,14 +26,23 @@ TT_ATINCGETPTR(0,
                /* u6 */ AddrReg)
 ```
 
+On Quasar, the syntax is the same without the leading `0`.
+
 ## Encoding
 
 ![](../../Diagrams/Out/Bits32_ATINCGETPTR.svg)
 
+On Quasar, setting bit 23 is `UnsupportedFunctionality`.
+
 ## Functional model
 
 ```c
-UnsupportedFunctionality(); // No known usage
+if (TTArchitecture <= Blackhole) {
+  UnsupportedFunctionality(); // No known usage
+}
+if (TTArchitecture == Quasar && IntWidth == 0) {
+  UndefinedBehavior(); // On Quasar, the FIFO never reports full and no counter moves
+}
 union FIFOControl {
   uint32_t Words[4];
   struct {
@@ -50,7 +57,8 @@ uint32_t OriginalValue;
 
 retry:
 uint32_t Addr = GPRs[CurrentThread][AddrReg] * 16;
-if (Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+if (Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1 (4 MiB on Quasar)
+if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) UndefinedBehavior();
 FIFOControl* L1Address = (FIFOControl*)Addr;
 
 atomic {
@@ -81,6 +89,10 @@ atomic {
 GPRs[CurrentThread][ResultReg] = OriginalValue;
 ```
 
+On Quasar, an instruction of the same thread that reads or writes `GPRs[CurrentThread][ResultReg]` before the thread has waited for the atomic (with [`STALLWAIT`](STALLWAIT.md) on condition bit C0, or by a RISCV T<sub>i</sub> learning that its pushed instructions have drained) is `UndefinedBehavior`.
+
 ## Performance
+
+This section describes Wormhole and Blackhole.
 
 This instruction takes at least 15 cycles to execute, possibly longer if there is L1 access port or bank contention. If the FIFO empty/full test fails, each subsequent attempt takes another 15 (or more) cycles, until the test eventually succeeds.
