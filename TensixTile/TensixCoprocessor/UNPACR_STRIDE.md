@@ -88,6 +88,9 @@ uint32_t R0 = AddressCounters[u].Dst.Row * 16;
 if (QuasarUnpackWriteUnitCrossed(Target, L1DatumBits(Desc.Format), R0, 128)) {
   UnsupportedFunctionality();
 }
+if (Target == 2) {
+  QuasarUnpackWaitDst(R0 / 16, R0 / 16 + 7, Desc.Format, OutFormat, !Transpose);
+}
 for (unsigned i = 0; i < 8; ++i) {
   unsigned Delta = UnpackerConfig.UNPACK_STRIDE_VAL_SOURCE ? UnpackerConfig.UNPACK_STRIDE_OFFSET[i]
                                                            : i * UnpackerConfig.UNPACK_STRIDE_OFFSET[0];
@@ -105,13 +108,14 @@ for (unsigned i = 0; i < 8; ++i) {
     }
     if ((RowMask >> i) & (ColMask >> c) & 1) {
       if (!UnpackerConfig.UNPACK_STRIDE_NO_WRITE) {
-        QuasarUnpackWriteMaskValue(Target, 16 * RegRow + RegCol);
+        QuasarUnpackWriteMaskValue(Target, Desc, OutFormat, 16 * RegRow + RegCol);
       }
     } else {
-      QuasarUnpackWrite(Target, 16 * RegRow + RegCol, L1Datum, L1Datum, false);
+      QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, L1Datum, L1Datum, false);
     }
   }
 }
+QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, R0 / 16 + 7, false);
 
 // The address counters (ADCs.md): Src.Tile steps by 1 << TileIdx with TileIdxInc, wrapped at WRAP_TILE_DIM tiles
 // unless that is 0; Dst.Tile by Pow2Inc of RowIdx's bits 3 and 4; Dst.Row by DstRowInc, or to 0 if DstRowInc is 0,
@@ -126,17 +130,36 @@ if (SetDatValid) {
   AddressCounters[u].Dst.Tile = 0;
   AddressCounters[u].Dst.Face = 0;
   AddressCounters[u].Dst.Row = 0;
-  QuasarUnpackHandOff(Target);
+  QuasarUnpackHandOff(Target, Desc.Format, OutFormat, R0 / 16, R0 / 16 + 7);
 } else {
   AddressCounters[u].Dst.Tile += (1 << ((RowIdx >> 3) & 3)) >> 1;
   AddressCounters[u].Dst.Row = DstRowInc == 0 ? 0 : AddressCounters[u].Dst.Row + DstRowInc;
 }
 
-void QuasarUnpackWriteMaskValue(unsigned Target, uint32_t RegDatum) {
-  // Not described here.
+// UNPACK_STRIDE_MASK_VAL in place of a masked datum, at datum RegDatum of the target's bank: with a 32-bit register
+// format the word itself, else its bits as a value of the register format.
+void QuasarUnpackWriteMaskValue(unsigned Target, BufferDescriptor Desc, uint8_t OutFormat, uint32_t RegDatum) {
+  unsigned u = Target == 1 ? 1 : Target == 3 ? 2 : 0;
+  uint32_t m = Config[0].THCON_UNPACKER[u].UNPACK_STRIDE_MASK_VAL;
+  bool Wide = QuasarUnpackIs32Bit(Desc.Format, OutFormat, Target >= 2);
+  QuasarUnpackStore(Target, RegDatum, OutFormat, Wide, Wide ? 0 : QuasarUnpackMaskValue(OutFormat, m), m);
+}
+
+// The mask value m as a converted datum (sign, 10-bit mantissa, 8-bit exponent) of register format OutFormat: FP16
+// from bits 15:0 as an FP16 value, BF16 from bits 15:0 as a BF16 value, TF32 from bits 18:0 as a sign, an 8-bit
+// exponent and a 10-bit mantissa, INT16 from bits 15:0, INT8 and UINT8 from bits 7:0.
+uint19_t QuasarUnpackMaskValue(uint8_t OutFormat, uint32_t m) {
+  switch (OutFormat) {
+  case FP16:  return (((m >> 15) & 1) << 18) | ((m & 0x3ff) << 8) | ((m >> 10) & 0x1f);
+  case BF16:  return (((m >> 15) & 1) << 18) | ((m & 0x7f) << 11) | ((m >> 7) & 0xff);
+  case TF32:  return (((m >> 18) & 1) << 18) | ((m & 0x3ff) << 8) | ((m >> 10) & 0xff);
+  case INT16: return (((m >> 15) & 1) << 18) | (((m >> 8) & 0x7f) << 11) | (m & 0xff);
+  case INT8:  return (((m >> 7) & 1) << 18) | ((m & 0x7f) << 8) | ((m & 0x7f) == 0 ? 0 : 16);
+  default:    return ((m & 0xff) << 8) | ((m & 0xff) == 0 ? 0 : 16); // UINT8
+  }
 }
 ```
 
-`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile; its address is as `L1DatumAddress` gives, past that tile's MX scale section or padding, and in a FIFO buffer it is read as the [FIFO rules](BufferDescriptors.md#fifo-buffers) say for a strided read. Every datum of the eight rows is read, masked or not, and with `TRANSPOSE` a masked datum moves as an unmasked one does. `QuasarUnpackWriteMaskValue` writes `UNPACK_STRIDE_MASK_VAL` as a value of the register format in place of the masked datum; how is not described here.
+`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile; its address is as `L1DatumAddress` gives, past that tile's MX scale section or padding, and in a FIFO buffer it is read as the [FIFO rules](BufferDescriptors.md#fifo-buffers) say for a strided read. Every datum of the eight rows is read, masked or not, and with `TRANSPOSE` a masked datum moves as an unmasked one does. `QuasarUnpackStore` and `QuasarUnpackRecord` are with the unpackers too, and so is `QuasarUnpackWaitDst`. A masked datum's value lands in its cell as a converted datum does, zero flags included.
 
 `UNPACR_DEST_STRIDE` writes `Dst` through unpacker 0, with its bank, waits and hand-off as for `UNPACR_DEST_ROW`. `UNPACK_STRIDE_OFFSET[i]` counts 16-datum groups. `Src.Face`, `Src.Row` and `Dst.Face` are left as they were.

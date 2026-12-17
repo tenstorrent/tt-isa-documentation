@@ -104,6 +104,9 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   if (QuasarUnpackWriteUnitCrossed(Target, L1DatumBits(Desc.Format), R0, 1024)) {
     UnsupportedFunctionality();
   }
+  if (Target == 2) {
+    QuasarUnpackWaitDst(R0 / 16, (R0 + 1023) / 16, Desc.Format, OutFormat, false);
+  }
   for (unsigned i = 0; i < 1024; ++i) {
     unsigned Face = i / 256, Row = (i / 16) % 16, Col = i % 16;
     uint32_t L1Datum = 16 * (G0 + (16 * (Face / 2) + Row) * Stride + Face % 2) + Col;
@@ -125,8 +128,9 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
       RegCol = RegRow % 16;
       RegRow = 16 * (RegRow / 16) + Col;
     }
-    QuasarUnpackWrite(Target, 16 * RegRow + RegCol, L1Datum, L1Datum, false);
+    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, L1Datum, L1Datum, false);
   }
+  QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + 1023) / 16, Transpose16 && Target == 1);
 
   // The address counters (ADCs.md): the tile counters step by Pow2Inc of the bits where the face forms keep their tile
   // steps, or by 1 with Operand0 bits 26 and 25, Src.Tile wrapped at WRAP_TILE_DIM tiles unless that is 0; the face
@@ -144,7 +148,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
     AddressCounters[u].Dst.Tile = 0;
     AddressCounters[u].Dst.Face = 0;
     AddressCounters[u].Dst.Row = 0;
-    QuasarUnpackHandOff(Target);
+    QuasarUnpackHandOff(Target, Desc.Format, OutFormat, R0 / 16, (R0 + 1023) / 16);
   } else {
     AddressCounters[u].Dst.Tile += RV && ((Operand0 >> 25) & 1) ? 1 : (1 << DstTileStep) >> 1;
     AddressCounters[u].Dst.Face = (CntrResetMask & 2) ? 0 : AddressCounters[u].Dst.Face + DstFaceInc;
@@ -153,6 +157,6 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
 }
 ```
 
-`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `L1DatumBits` is with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). Register datum `i` is column `i % 16` of row `(i / 16) % 16` of face `i / 256`, which is datum `i % 16` of half `Face % 2` of tensor row `16 * (Face / 2) + Row`. A 16-datum group is a datum index into the buffer as a tile buffer's datums are, so an MX buffer's scale sections sit between each 64 groups ([`L1DatumAddress`](BufferDescriptors.md#layout-in-l1)); in a FIFO buffer the groups are read as the [FIFO rules](BufferDescriptors.md#fifo-buffers) say for a tilize. The order in which the datums are written is not described here. With `TRANSPOSE`, a tilize from a 16-bit L1 format (`FP16`, `BF16`, `INT16`) does not transpose its tile: into `SrcA` each datum goes to a position of its own, as in the model, and into `SrcB` no datum is written (the bank keeps its contents, and is still handed on with `SetDatValid`); into `Dst`, and from every other L1 format, it transposes as every unpack does. The unpacker's tile and row counters take no part in the addresses, and the strided masks do not act on a tilize.
+`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `L1DatumBits` is with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWaitDst`, `QuasarUnpackWrite`, `QuasarUnpackRecord`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). Register datum `i` is column `i % 16` of row `(i / 16) % 16` of face `i / 256`, which is datum `i % 16` of half `Face % 2` of tensor row `16 * (Face / 2) + Row`. A 16-datum group is a datum index into the buffer as a tile buffer's datums are, so an MX buffer's scale sections sit between each 64 groups ([`L1DatumAddress`](BufferDescriptors.md#layout-in-l1)); in a FIFO buffer the groups are read as the [FIFO rules](BufferDescriptors.md#fifo-buffers) say for a tilize. The order in which the datums are written is not described here. With `TRANSPOSE`, a tilize from a 16-bit L1 format (`FP16`, `BF16`, `INT16`) does not transpose its tile: into `SrcA` each datum goes to a position of its own, as in the model, and into `SrcB` no datum is written (the bank keeps its contents, and is still handed on with `SetDatValid`); into `Dst`, and from every other L1 format, it transposes as every unpack does. The unpacker's tile and row counters take no part in the addresses, and the strided masks do not act on a tilize.
 
 The configuration fields are `TILIZE_SRC_ADDR_OFFSET` (in 16-datum groups), `UNPACK_TILIZE_SRC_Z_STRIDE` and `UNPACK_TILIZE_DST_Z_STRIDE` of unpackers 0 and 1, with `UNPACK_STRIDE_OFFSET[0]` as the tensor row stride, also in 16-datum groups.

@@ -329,4 +329,4 @@ uint19_t QuasarUnpackDatum(uint8_t InFormat, uint8_t OutFormat, uint8_t d, uint8
 }
 ```
 
-An `MXFP4_2x_A` or `MXFP4_2x_B` result fills one half of a packed `SrcA` or `SrcB` cell, which is not described here.
+An `MXFP4_2x_A` or `MXFP4_2x_B` result fills one half of a packed `SrcA` or `SrcB` cell: its sign, the high bit of its mantissa and its exponent, as [`QuasarUnpackStore`](README.md#functional-model-of-an-unpack-on-quasar) writes them.

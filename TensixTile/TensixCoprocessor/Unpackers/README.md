@@ -242,10 +242,13 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
     UnsupportedFunctionality(); // Metadata other than whole 8-row units of SrcA's first 16 rows
   }
 
-  // The unpack then waits for its bank (SrcASrcB.md, Dst.md, SrcS.md; the metadata's own bank for Target 4),
-  // and moves its datums: a row broadcast writes its one L1 row to every row of the register tile. With TRANSPOSE,
-  // each datum's row and column swap within its 16-row box, and into Dst only the 8x8 blocks on the box's diagonal
-  // are written: the other cells keep their contents.
+  // The unpack then waits for its bank (SrcASrcB.md, SrcS.md; the metadata's own bank for Target 4; into Dst,
+  // QuasarUnpackWaitDst), and moves its datums: a row broadcast writes its one L1 row to every row of the register
+  // tile. With TRANSPOSE, each datum's row and column swap within its 16-row box, and into Dst only the 8x8 blocks on
+  // the box's diagonal are written: the other cells keep their contents.
+  if (Target == 2) {
+    QuasarUnpackWaitDst(R0 / 16, (R0 + Count - 1) / 16, Desc.Format, OutFormat, !Transpose);
+  }
   for (unsigned i = 0; i < Count; ++i) {
     bool ZeroScale = ScaleWordPart && (Ks % n + i) / 512 != ScaleWord;
     unsigned j = Broadcast ? i % 16 : i;
@@ -271,8 +274,11 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
         continue;
       }
     }
-    QuasarUnpackWrite(Target, 16 * RegRow + RegCol, K1 + j, Ks + j, ZeroScale);
+    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, K1 + j, Ks + j, ZeroScale);
   }
+  // The format records; a four-set write into SrcB writes no row.
+  QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + Count - 1) / 16,
+                     SetStride && Target == 1 && !UnpackerConfig.SET_STRIDE_MODE);
 
   // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
   // by the _TILE_INC forms' indices; the face and row counters by the _FACE_INC and _ROW_INC forms' indices, each
@@ -293,7 +299,7 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
     AddressCounters[u].Dst.Tile = 0;
     AddressCounters[u].Dst.Face = 0;
     AddressCounters[u].Dst.Row = 0;
-    QuasarUnpackHandOff(Target);
+    QuasarUnpackHandOff(Target, Desc.Format, OutFormat, R0 / 16, (R0 + Count - 1) / 16);
   } else {
     AddressCounters[u].Dst.Tile += DstTileInc;
     uint19_t NewDstFace = AddressCounters[u].Dst.Face + (!Tile && Inc ? DstFaceIdx : 0);
@@ -316,13 +322,210 @@ bool QuasarUnpackIs32Bit(uint8_t InFormat, uint8_t OutFormat, bool ToDstOrSrcS) 
   return OutFormat == FP32 || OutFormat == INT32 || (ToDstOrSrcS && OutFormat == TF32 && (InFormat in {FP32, TF32}));
 }
 
-void QuasarUnpackWrite(unsigned Target, uint32_t RegDatum, uint32_t L1Datum, uint32_t ScaleDatum, bool ZeroScale) {
-  // Not described here.
+// Unpacker 0's waits, as client 0 of Dst (Dst.md), for an unpack into Dst of the 16-datum register rows FirstRow
+// to LastRow (32-bit rows with a 32-bit register format): each write waits in the bank its row lands in, after the
+// XOR with the client's bank pointer. A transposed unpack and a tilize (Ordered false) write their rows in an order of
+// their own.
+void QuasarUnpackWaitDst(uint32_t FirstRow, uint32_t LastRow, uint8_t InFormat, uint8_t OutFormat, bool Ordered) {
+  auto& ConfigState = Config[0];
+  unsigned Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
+  unsigned First = ((FirstRow / Half) % 2) ^ DstClients[0].Bank;
+  bool Crosses = LastRow < 2 * Half && FirstRow / Half != LastRow / Half;
+  if (Crosses && !Ordered
+   && (ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_mask != 0 || ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_polarity != 0
+    || ConfigState.UNPACK_TO_DEST_DVALID_CTRL_toggle_mask != 0
+    || ConfigState.UNPACK_TO_DEST_DVALID_CTRL_disable_auto_bank_id_toggle)) {
+    UnsupportedFunctionality(); // Which bank its "last" is on, when its rows lie in both banks
+  }
+  DstWait(First, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_mask, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_polarity);
+  if (Crosses) {
+    DstWait(First ^ 1, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_mask,
+            ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_polarity);
+  }
 }
 
-void QuasarUnpackHandOff(unsigned Target) {
-  // Not described here.
+// A datum as the unpacker reads it from L1 (described below): d is its byte (an element of fewer than eight bits in
+// its high bits, INT4 and UINT4 widened to a byte as FormatConversion.md says), h its 16 bits, w its 32 bits, and
+// Scale its MX block's scale.
+struct QuasarL1Datum {
+  uint8_t d;
+  uint16_t h;
+  uint32_t w;
+  uint8_t Scale;
+};
+QuasarL1Datum QuasarUnpackRead(BufferDescriptor Desc, uint32_t L1Datum, uint32_t ScaleDatum);
+
+// Datum L1Datum of the buffer, with the scale of datum ScaleDatum (0 with ZeroScale), converted to the register
+// format OutFormat and written to datum RegDatum of the target's bank.
+void QuasarUnpackWrite(unsigned Target, BufferDescriptor Desc, uint8_t OutFormat, uint32_t RegDatum, uint32_t L1Datum,
+                       uint32_t ScaleDatum, bool ZeroScale) {
+  QuasarL1Datum x = QuasarUnpackRead(Desc, L1Datum, ScaleDatum);
+  if (ZeroScale) {
+    x.Scale = 0;
+  }
+  if (Target == 4) {
+    QuasarUnpackWriteMetadata(RegDatum, x.d);
+    return;
+  }
+  // A 32-bit register format takes the L1 word; INT4 and UINT4, already widened, convert as the register format.
+  bool Wide = QuasarUnpackIs32Bit(Desc.Format, OutFormat, Target == 2 || Target == 3);
+  uint8_t InFormat = (Desc.Format in {INT4, UINT4}) ? OutFormat : Desc.Format;
+  uint19_t v = 0;
+  if (!Wide) {
+    v = QuasarUnpackDatum(InFormat, OutFormat, x.d, x.Scale, x.h, x.w, Config[0].FMT_CTRL_MXINT_NEGZERO_EQ_NEGINF);
+  }
+  QuasarUnpackStore(Target, RegDatum, OutFormat, Wide, v, x.w);
 }
+
+// Byte RegDatum of the sparsity metadata that unpacker 0 writes (described below).
+void QuasarUnpackWriteMetadata(uint32_t RegDatum, uint8_t Byte);
+
+// One converted datum v (QuasarUnpackDatum's layout: sign, 10-bit mantissa, 8-bit exponent), or the 32-bit word w
+// with a 32-bit register format (Wide), into row RegDatum / 16, column RegDatum % 16 of the target's bank.
+void QuasarUnpackStore(unsigned Target, uint32_t RegDatum, uint8_t OutFormat, bool Wide, uint19_t v, uint32_t w) {
+  if (TTArchitecture != Quasar) {
+    return; // Quasar only
+  }
+  auto& ConfigState = Config[0];
+  uint32_t Row = RegDatum / 16;
+  unsigned Col = RegDatum % 16;
+  if (Target == 2) {
+    // Dst16b, or Dst32b for a 32-bit register format, with unpacker 0's bank pointer XORed into the row's top bit.
+    if (Row >= (Wide ? 512 : 1024)) {
+      UndefinedBehavior(); // Past the end of Dst
+    }
+    uint10_t r = Row ^ (DstClients[0].Bank << (Wide ? 8 : 9));
+    uint10_t HiRow = Wide ? Adj32(r) : r;
+    if (Wide) {
+      DstBits[HiRow][Col] = DstEncodeBF16(w >> 16);
+      DstBits[Adj32Low(r)][Col] = w & 0xffff;
+    } else {
+      DstBits[HiRow][Col] = QuasarUnpackCell(OutFormat, v);
+    }
+    DstRowValid[HiRow] = true;
+  } else if (Target == 3) {
+    // The bank of SrcS that unpacker 2 is on: a 32-bit row's high half is 16-bit row 8 * (Row / 4) + Row % 4, and
+    // its low half the row four on.
+    if (Row >= (Wide ? 12 : 24)) {
+      UndefinedBehavior(); // Past the end of SrcS
+    }
+    unsigned Bank = SrcSClients[0].Bank;
+    if (Wide) {
+      SrcSBits[Bank][8 * (Row / 4) + Row % 4][Col] = DstEncodeBF16(w >> 16);
+      SrcSBits[Bank][8 * (Row / 4) + Row % 4 + 4][Col] = w & 0xffff;
+    } else {
+      SrcSBits[Bank][Row][Col] = QuasarUnpackCell(OutFormat, v);
+    }
+  } else {
+    // SrcA or SrcB, in the unpacker's bank. A datum whose sign and exponent are 0 (but in INT16) sets its zero flag
+    // and leaves the cell's bits as they were, unless ALU_ACC_CTRL_Zero_Flag_disabled_src is set; any other clears
+    // the flag and is written, with bit 19 0. An MXFP4_2x datum is one half of a packed cell (SrcASrcB.md): its
+    // sign, its mantissa's high bit and its exponent, with that half's own flag; the other half and its flag stay.
+    if (Row >= 64) {
+      UndefinedBehavior(); // Past the end of the bank
+    }
+    bool IsSrcB = Target == 1;
+    unsigned Bank = IsSrcB ? Unpackers[1].SrcBank : Unpackers[0].SrcBank;
+    bool Packed = OutFormat in {MXFP4_2x_A, MXFP4_2x_B};
+    bool Zero = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src && ((v >> 18) & 1) == 0 && (v & 0xff) == 0
+             && (Packed || OutFormat != INT16);
+    bool Upper = Packed && PackedSrcUpper(IsSrcB, Row);
+    unsigned r = Packed ? PackedSrcRow(IsSrcB, Row) : Row;
+    uint20_t Old = IsSrcB ? SrcB[Bank][r][Col] : SrcA[Bank][r][Col];
+    uint20_t Half = (((v >> 17) & 3) << 8) | (v & 0xff);
+    uint20_t New = !Packed ? v : Upper ? (Half << 10) | (Old & 0x3ff) : (Old & 0xffc00) | Half;
+    if (IsSrcB) {
+      if (Upper) {
+        SrcB[Bank].UpperZeroFlag[r][Col] = Zero;
+      } else {
+        SrcB[Bank].ZeroFlag[r][Col] = Zero;
+      }
+      if (!Zero) {
+        SrcB[Bank][r][Col] = New;
+      }
+    } else {
+      if (Upper) {
+        SrcA[Bank].UpperZeroFlag[r][Col] = Zero;
+      } else {
+        SrcA[Bank].ZeroFlag[r][Col] = Zero;
+      }
+      if (!Zero) {
+        SrcA[Bank][r][Col] = New;
+      }
+    }
+  }
+}
+
+// The 16-bit Dst or SrcS cell of a converted datum v, in Dst's layouts (Dst.md): BF16 and INT16 keep the 8-bit
+// exponent and the mantissa's high seven bits; FP16, INT8 and UINT8 the whole mantissa and the exponent's low five.
+uint16_t QuasarUnpackCell(uint8_t OutFormat, uint19_t v) {
+  uint16_t Sign = ((v >> 18) & 1) << 15;
+  if (OutFormat in {BF16, INT16}) {
+    return Sign | (((v >> 11) & 0x7f) << 8) | (v & 0xff);
+  }
+  return Sign | (((v >> 8) & 0x3ff) << 5) | (v & 0x1f);
+}
+
+// The format records an unpack's writes leave, its 16-datum register rows FirstRow to LastRow: SrcA's or SrcB's bank
+// records whether it is packed (SrcASrcB.md); each Dst bank a row lands in records the L1 format: FP32 for FP32 or
+// TF32, FP16 or BF16 for those, and 0xff, no format, for any other (Dst.md). NoRow: the unpack writes no row.
+void QuasarUnpackRecord(unsigned Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow,
+                        bool NoRow) {
+  if (TTArchitecture != Quasar) {
+    return; // Quasar only
+  }
+  bool Packed = OutFormat in {MXFP4_2x_A, MXFP4_2x_B};
+  if (NoRow) {
+    if (Target == 1 && SrcB[Unpackers[1].SrcBank].Packed) {
+      UnsupportedFunctionality(); // Its record
+    }
+  } else if (Target == 0) {
+    SrcA[Unpackers[0].SrcBank].Packed = Packed;
+  } else if (Target == 1) {
+    SrcB[Unpackers[1].SrcBank].Packed = Packed;
+  } else if (Target == 2) {
+    unsigned Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
+    uint8_t Record = (InFormat in {FP32, TF32}) ? FP32 : (InFormat in {FP16, BF16}) ? InFormat : 0xff;
+    // The rows lie in at most two banks; a row past Dst records nothing.
+    if (FirstRow < 2 * Half) {
+      DstBanks[((FirstRow / Half) % 2) ^ DstClients[0].Bank].FormatRecord = Record;
+    }
+    if (LastRow < 2 * Half) {
+      DstBanks[((LastRow / Half) % 2) ^ DstClients[0].Bank].FormatRecord = Record;
+    }
+  }
+}
+
+// With SetDatValid, the unpack hands its bank on: SrcA's and SrcB's to the Matrix Unit, with OutFormat as the bank's
+// implied format; Dst by a "last" of client 0 on the bank of its last row (of its first, if its last row is past
+// Dst); SrcS's to the Vector Unit, with OutFormat as its record; the sparsity metadata's to the Matrix Unit
+// (described below). FirstRow and LastRow are as for QuasarUnpackWaitDst.
+void QuasarUnpackHandOff(unsigned Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow) {
+  auto& ConfigState = Config[0];
+  unsigned Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
+  unsigned First = ((FirstRow / Half) % 2) ^ DstClients[0].Bank;
+  bool Crosses = LastRow < 2 * Half && FirstRow / Half != LastRow / Half;
+  if (Target == 0) {
+    SrcA[Unpackers[0].SrcBank].AllowedClient = SrcClient::MatrixUnit;
+    ImpliedSrcAFmt[Unpackers[0].SrcBank] = OutFormat;
+    Unpackers[0].SrcBank ^= 1;
+  } else if (Target == 1) {
+    SrcB[Unpackers[1].SrcBank].AllowedClient = SrcClient::MatrixUnit;
+    ImpliedSrcBFmt[Unpackers[1].SrcBank] = OutFormat;
+    Unpackers[1].SrcBank ^= 1;
+  } else if (Target == 2) {
+    DstLast(0, Crosses ? First ^ 1 : First, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_toggle_mask,
+            ConfigState.UNPACK_TO_DEST_DVALID_CTRL_disable_auto_bank_id_toggle);
+  } else if (Target == 3) {
+    SrcSBanks[SrcSClients[0].Bank].FormatRecord = OutFormat;
+    SrcSUnpackerDone();
+  } else {
+    QuasarUnpackMetadataDone();
+  }
+}
+
+// The sparsity metadata's bank goes to the Matrix Unit (described below).
+void QuasarUnpackMetadataDone();
 ```
 
-`QuasarUnpackWrite` reads datum `L1Datum` of the buffer, with the scale of datum `ScaleDatum` for an MX format (0 with `ZeroScale`), at the L1 address [`L1DatumAddress` and `L1ScaleAddress`](../BufferDescriptors.md#layout-in-l1) give, wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers); converts it (`QuasarUnpackDatum`, [format conversion](FormatConversion.md#quasar)); and writes it to datum `RegDatum` of the target's bank, row `RegDatum / 16` and column `RegDatum % 16`; for `Target` 4, to byte `RegDatum` of the bank of `SrcB`'s sparsity metadata that unpacker 0 writes, in place of `SrcA`, which it leaves as it was. How the datum lands in the register's cells, its zero flags, and the format records the write leaves are not described here. `QuasarUnpackHandOff` hands the bank on: `SrcA` and `SrcB` to the Matrix Unit ([`SrcA` and `SrcB`](../SrcASrcB.md)), `Dst` by a "last" of its unpack client on the bank of the last row written ([`Dst`](../Dst.md)), `SrcS` by `SrcSUnpackerDone` ([`SrcS`](../SrcS.md)), and the sparsity metadata's bank to the Matrix Unit, the next such unpack writing the other bank; its details are not described here. A transposed unpack into `Dst`, and any [tilize](../UNPACR_TILIZE.md) into `Dst`, writes its rows in an order of its own: where those rows lie in both banks of `Dst` while any field of `UNPACK_TO_DEST_DVALID_CTRL` is nonzero, which bank its "last" is on is not described here.
+`QuasarUnpackRead` reads datum `L1Datum` of the buffer, with the scale of datum `ScaleDatum` for an MX format, at the L1 addresses [`L1DatumAddress` and `L1ScaleAddress`](../BufferDescriptors.md#layout-in-l1) give, wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers). `QuasarUnpackDatum` and the widening of `INT4` and `UINT4` are with the [format conversion](FormatConversion.md#quasar), `PackedSrcRow` and `PackedSrcUpper` with [`SrcA` and `SrcB`](../SrcASrcB.md), `Adj32`, `Adj32Low`, `DstEncodeBF16`, `DstWait` and `DstLast` with [`Dst`](../Dst.md), and `SrcSUnpackerDone` with [`SrcS`](../SrcS.md). For `Target` 4, `QuasarUnpackWriteMetadata` writes the byte to byte `RegDatum` of the bank of `SrcB`'s sparsity metadata that unpacker 0 writes, marking it written, in place of `SrcA`, which it leaves as it was; and `QuasarUnpackMetadataDone` hands that bank's metadata to the Matrix Unit, the next such unpack writing the other bank. Unlike `SrcA` and `SrcB`, `Dst` and `SrcS` have no per-datum zero flags: an unpack into `Dst` marks each row it writes as valid (`DstRowValid`), the row holding the high halves of a `Dst32b` row. The format records are written whether or not the unpack hands its bank on, and an unpack into `Dst` whose rows lie in both banks records in both.
