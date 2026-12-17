@@ -135,7 +135,7 @@ uint32_t L1ScaleAddress(BufferDescriptor d, uint32_t k) {
 }
 ```
 
-Which datums an instruction reads or writes, and any layout of its own, is described with the instruction. An address past the end of L1 is `UndefinedBehavior`.
+Which datums an instruction reads or writes, and any layout of its own, is described with the instruction. An unpack reading past the end of L1 is `UndefinedBehavior`, and a pack writing past it is `UnsupportedFunctionality`.
 
 ## FIFO buffers
 
