@@ -305,10 +305,11 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
     UnsupportedFunctionality(); // Metadata other than whole 8-row units of SrcA's first 16 rows
   }
 
-  // The unpack then waits for its bank (SrcASrcB.md, SrcS.md; the metadata's own bank for Target 4; into Dst,
-  // QuasarUnpackWaitDst), and moves its datums: a row broadcast writes its one L1 row to every row of the register
-  // tile. With TRANSPOSE, each datum's row and column swap within its 16-row box, and into Dst only the 8x8 blocks on
-  // the box's diagonal are written: the other cells keep their contents.
+  // The unpack then waits for its bank (SrcASrcB.md, SrcS.md; for Target 4, for the Matrix Unit to give back the
+  // metadata of bank Unpackers[0].MetadataBank; into Dst, QuasarUnpackWaitDst), and moves its datums: a row broadcast
+  // writes its one L1 row to every row of the register tile. With TRANSPOSE, each datum's row and column swap within
+  // its 16-row box, and into Dst only the 8x8 blocks on the box's diagonal are written: the other cells keep their
+  // contents.
   if (Target == 2) {
     QuasarUnpackWaitDst(R0 / 16, (R0 + Count - 1) / 16, Desc.Format, OutFormat, !Transpose);
   }
@@ -441,8 +442,14 @@ void QuasarUnpackWrite(unsigned Target, BufferDescriptor Desc, uint8_t OutFormat
   QuasarUnpackStore(Target, RegDatum, OutFormat, Wide, v, x.w);
 }
 
-// Byte RegDatum of the sparsity metadata that unpacker 0 writes (described below).
-void QuasarUnpackWriteMetadata(uint32_t RegDatum, uint8_t Byte);
+// Byte RegDatum of the sparsity metadata, into the bank that unpacker 0 writes.
+void QuasarUnpackWriteMetadata(uint32_t RegDatum, uint8_t Byte) {
+  if (TTArchitecture != Quasar) {
+    return; // Quasar only
+  }
+  SrcB[Unpackers[0].MetadataStoreBank].Metadata[RegDatum] = Byte;
+  SrcB[Unpackers[0].MetadataStoreBank].MetadataWritten[RegDatum] = true;
+}
 
 // One converted datum v (QuasarUnpackDatum's layout: sign, 10-bit mantissa, 8-bit exponent), or the 32-bit word w
 // with a 32-bit register format (Wide), into row RegDatum / 16, column RegDatum % 16 of the target's bank.
@@ -562,8 +569,8 @@ void QuasarUnpackRecord(unsigned Target, uint8_t InFormat, uint8_t OutFormat, ui
 
 // With SetDatValid, the unpack hands its bank on: SrcA's and SrcB's to the Matrix Unit, with OutFormat as the bank's
 // implied format; Dst by a "last" of client 0 on the bank of its last row (of its first, if its last row is past
-// Dst); SrcS's to the Vector Unit, with OutFormat as its record; the sparsity metadata's to the Matrix Unit
-// (described below). FirstRow and LastRow are as for QuasarUnpackWaitDst.
+// Dst); SrcS's to the Vector Unit, with OutFormat as its record; the sparsity metadata's to the Matrix Unit.
+// FirstRow and LastRow are as for QuasarUnpackWaitDst.
 void QuasarUnpackHandOff(unsigned Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow) {
   auto& ConfigState = Config[0];
   unsigned Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
@@ -588,8 +595,16 @@ void QuasarUnpackHandOff(unsigned Target, uint8_t InFormat, uint8_t OutFormat, u
   }
 }
 
-// The sparsity metadata's bank goes to the Matrix Unit (described below).
-void QuasarUnpackMetadataDone();
+// The hand-off bank of the sparsity metadata goes to the Matrix Unit, and both of unpacker 0's metadata bank
+// numbers move to the other bank.
+void QuasarUnpackMetadataDone() {
+  if (TTArchitecture != Quasar) {
+    return; // Quasar only
+  }
+  SrcB[Unpackers[0].MetadataBank].MetadataValid = true;
+  Unpackers[0].MetadataBank ^= 1;
+  Unpackers[0].MetadataStoreBank ^= 1;
+}
 ```
 
-`QuasarUnpackRead` reads datum `L1Datum` of the buffer, with the scale of datum `ScaleDatum` for an MX format, at the L1 addresses [`L1DatumAddress` and `L1ScaleAddress`](../BufferDescriptors.md#layout-in-l1) give, wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers). `QuasarUnpackDatum` and the widening of `INT4` and `UINT4` are with the [format conversion](FormatConversion.md#quasar), `PackedSrcRow` and `PackedSrcUpper` with [`SrcA` and `SrcB`](../SrcASrcB.md), `Adj32`, `Adj32Low`, `DstEncodeBF16`, `DstWait` and `DstLast` with [`Dst`](../Dst.md), and `SrcSUnpackerDone` with [`SrcS`](../SrcS.md). For `Target` 4, `QuasarUnpackWriteMetadata` writes the byte to byte `RegDatum` of the bank of `SrcB`'s sparsity metadata that unpacker 0 writes, marking it written, in place of `SrcA`, which it leaves as it was; and `QuasarUnpackMetadataDone` hands that bank's metadata to the Matrix Unit, the next such unpack writing the other bank. Unlike `SrcA` and `SrcB`, `Dst` and `SrcS` have no per-datum zero flags: an unpack into `Dst` marks each row it writes as valid (`DstRowValid`), the row holding the high halves of a `Dst32b` row. The format records are written whether or not the unpack hands its bank on, and an unpack into `Dst` whose rows lie in both banks records in both.
+`QuasarUnpackRead` reads datum `L1Datum` of the buffer, with the scale of datum `ScaleDatum` for an MX format, at the L1 addresses [`L1DatumAddress` and `L1ScaleAddress`](../BufferDescriptors.md#layout-in-l1) give, wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers). `QuasarUnpackDatum` and the widening of `INT4` and `UINT4` are with the [format conversion](FormatConversion.md#quasar), `PackedSrcRow` and `PackedSrcUpper` with [`SrcA` and `SrcB`](../SrcASrcB.md), `Adj32`, `Adj32Low`, `DstEncodeBF16`, `DstWait` and `DstLast` with [`Dst`](../Dst.md), and `SrcSUnpackerDone` with [`SrcS`](../SrcS.md). For `Target` 4, `QuasarUnpackWriteMetadata` writes the byte to byte `RegDatum` of the bank of `SrcB`'s sparsity metadata that unpacker 0 writes (`MetadataStoreBank`), marking it written, in place of `SrcA`, which it leaves as it was; and `QuasarUnpackMetadataDone` hands the metadata of bank `MetadataBank` to the Matrix Unit and moves both bank numbers (see [`SrcA` and `SrcB`](../SrcASrcB.md)). [`SETDVALID`](../SETDVALID.md#quasar) moves `MetadataBank` alone, so after it the two can name different banks. Unlike `SrcA` and `SrcB`, `Dst` and `SrcS` have no per-datum zero flags: an unpack into `Dst` marks each row it writes as valid (`DstRowValid`), the row holding the high halves of a `Dst32b` row. The format records are written whether or not the unpack hands its bank on, and an unpack into `Dst` whose rows lie in both banks records in both.
