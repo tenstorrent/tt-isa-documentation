@@ -9,6 +9,7 @@ In its most basic configuration, with all optional features disabled, each packe
 * [Edge masking](EdgeMasking.md), to replace some datums with zero or with -∞.
 * [ReLU](ReLU.md), to replace negative datums with zero, and optionally also either clamp large datums or replace small datums with zero.
 * [Exponent histogramming](ExponentHistogram.md), to determine the maximum exponent and exponent distribution of datums (Wormhole and Blackhole only).
+* [Exponent statistics](../SETDMAREG_Special.md#exponent-statistics-on-quasar), the largest and smallest exponents of the datums read, which `SETDMAREG` reads (Quasar only).
 * [Exponent thresholding](ExponentThresholding.md), to replace values close to zero with zero.
 * [Downsampling](Downsampling.md), to select a non-contiguous range of datums from `Dst` (Wormhole and Blackhole only).
 * [Compression](Compression.md), to allow data containing lots of zeroes to take up less space in L1 (though attempting to compress data which _doesn't_ contain lots of zeroes will instead cause it to take up _more_ space in L1); Wormhole and Blackhole only.
