@@ -23,7 +23,7 @@ struct {
 
 Instruction descriptions use the shorthand `SrcA[Bank][Row][Column]` to mean `SrcA[Bank].Rows[Row][Column]`, and similarly for `SrcB`.
 
-On Quasar, each datum is held in a 20-bit cell with zero flags beside it. Bits 18 through 0 of a cell hold a datum as on Wormhole and Blackhole, and bit 19 is 0. A datum whose `ZeroFlag` is set reads as +0 to the moves out of `SrcA` and `SrcB`, whatever its bits (to [`MOVA2D`](MOVA2D.md) only while `ALU_ACC_CTRL_Zero_Flag_disabled_src` is clear). `Packed` says whether the bank holds packed MXFP4_2x data: it records whether the format of the bank's last data write (an unpack or a move) was MXFP4_2x_A or MXFP4_2x_B. A packed cell holds two half datums, the lower in bits 9 through 0 with `ZeroFlag` as its flag and the upper in bits 19 through 10 with `UpperZeroFlag`, each a sign bit, one mantissa bit and an 8-bit exponent, from the most significant bit down. Each `SrcB` bank also has 256 bytes of sparsity metadata, which sparse [`MVMUL`](MVMUL.md#quasar) reads and an unpack of sparsity metadata writes (not described here). `MetadataWritten` says which bytes have been written since reset (the store itself has no reset), and `MetadataValid` whether the bank's metadata has been handed to the Matrix Unit; the Matrix Unit giving the bank back to the Unpackers clears it. Unpacker 0 also keeps two values that moves into `SrcA` read, `MoveStride` and `MoveHalf` (fields of `Unpacker`, below). `MoveStride` is 1 while unpacker 0's last write of `SrcA` or `Dst` was a tilizing unpack of a 16-bit format into `SrcA`, 2 while it was another write into `SrcA` that sets the row stride, and 0 otherwise. `MoveHalf` is 0 while unpacker 0's last such write was an ordinary unpack into `SrcA` whose last row was in rows 0 through 31 of the bank, 1 when that row was in rows 32 through 63, and 2 when it is not either of those (after reset, or after a write to `Dst`, a strided, tilizing or row-stride-setting write, or a write of sparsity metadata).
+On Quasar, each datum is held in a 20-bit cell with zero flags beside it. Bits 18 through 0 of a cell hold a datum as on Wormhole and Blackhole, and bit 19 is 0. A datum whose `ZeroFlag` is set reads as +0 to the moves out of `SrcA` and `SrcB`, whatever its bits (to [`MOVA2D`](MOVA2D.md) only while `ALU_ACC_CTRL_Zero_Flag_disabled_src` is clear). `Packed` says whether the bank holds packed MXFP4_2x data: it records whether the format of the bank's last data write (an unpack or a move) was MXFP4_2x_A or MXFP4_2x_B. A packed cell holds two half datums, the lower in bits 9 through 0 with `ZeroFlag` as its flag and the upper in bits 19 through 10 with `UpperZeroFlag` (see [the bit layout](#data-type-bit-layout) below). Each `SrcB` bank also has 256 bytes of sparsity metadata, which sparse [`MVMUL`](MVMUL.md#quasar) reads and an unpack of sparsity metadata writes (not described here). `MetadataWritten` says which bytes have been written since reset (the store itself has no reset), and `MetadataValid` whether the bank's metadata has been handed to the Matrix Unit; the Matrix Unit giving the bank back to the Unpackers clears it. Unpacker 0 also keeps two values that moves into `SrcA` read, `MoveStride` and `MoveHalf` (fields of `Unpacker`, below). `MoveStride` is 1 while unpacker 0's last write of `SrcA` or `Dst` was a tilizing unpack of a 16-bit format into `SrcA`, 2 while it was another write into `SrcA` that sets the row stride, and 0 otherwise. `MoveHalf` is 0 while unpacker 0's last such write was an ordinary unpack into `SrcA` whose last row was in rows 0 through 31 of the bank, 1 when that row was in rows 32 through 63, and 2 when it is not either of those (after reset, or after a write to `Dst`, a strided, tilizing or row-stride-setting write, or a write of sparsity metadata).
 
 The functional units capable of accessing `SrcA` and `SrcB` all keep one bit of state for tracking which bank they're currently using (`SrcBank` below, for the Unpackers). Unpacker 0 also remembers whether the most recent [`UNPACR`](UNPACR_Regular.md) it executed wrote to `Dst` rather than `SrcA`. Each Unpacker has a row pointer per thread, which [`UNPACR`](UNPACR_Regular.md) adds to the row it writes in `SrcB` (and in `SrcA` when `SRCA_SET_SetOvrdWithAddr` is clear), and on Wormhole it remembers which thread's `UNPACR` most recently wrote datums through it:
 ```c
@@ -113,6 +113,9 @@ Each datum in `SrcA` or `SrcB` is up to 19 bits wide, holding one of:
 * **Integer "8" (1 sign bit, 10 bit magnitude)**. The range of this type is -1023 through +1023, albeit the majority of hardware conversions to/from this type involve a range of -127 through +127 or 0 through 255. Internally, this type is overlaid onto FP16, using a fixed raw exponent of 16 (or sometimes a raw exponent of 0 when the magnitude is zero).
 * **Integer "16" (1 sign bit, 15 bit magnitude)**. This type is intended only for opaque data transfer of 16 bits; there are no computation instructions involving this type. If used for opaque data transfer, this type can be used to contain _any_ 16 bits, including unsigned 16-bit data.
 
+On Quasar, a cell of a packed bank instead holds two half datums of:
+* **MXFP4_2x (1 sign bit, 8 bit exponent, 1 bit mantissa)**. Unpackers can convert MXFP4 to it, with the block's scale folded into each half's exponent. As `MXFP4_2x_A`, the exponent field holds the value of a 5-bit exponent, with a bias of 15; as `MXFP4_2x_B`, it is an 8-bit exponent with a bias of 127. [`MVMUL`](MVMUL.md#quasar) multiplies the halves of `SrcA` and `SrcB` cells pairwise, lower by lower and upper by upper.
+
 Note that the coprocessor does not entirely conform to IEEE 754 for TF32 / BF16 / FP16. See [floating-point bit patterns](FloatBitPatterns.md) for details.
 
 For matrix multiplication operations (`Dst += SrcB @ SrcA`), the supported data type _combinations_ are:
@@ -156,6 +159,24 @@ The low five bits usually contain the value `16`, but unpackers will instead set
 ![](../../Diagrams/Out/Bits32_Src_INT16.svg)
 
 If using [`MOVA2D`](MOVA2D.md) or [`MOVB2D`](MOVB2D.md) with this type, `ALU_ACC_CTRL_Zero_Flag_disabled_src` should be set, as otherwise the high 11 bits will be treated as zero when the low 8 bits are zero.
+
+**MXFP4_2x (Quasar only):**
+
+![](../../Diagrams/Out/Bits32_Src_MXFP4_2x.svg)
+
+A write into a packed bank writes one half of a cell for each row and column it addresses. In `SrcA`, rows 32 through 63 are the upper halves of rows 0 through 31; in `SrcB`, each group of 32 rows is folded onto 16, the second 16 rows of the group being the upper halves of the first:
+
+```c
+// Quasar only. The cell row, and whether the upper half, that row n (0 through 63) of a packed bank is.
+uint6_t PackedSrcRow(bool IsSrcB, uint6_t n) {
+  return IsSrcB ? ((n >> 5) << 4) | (n & 15) : n & 31;
+}
+bool PackedSrcUpper(bool IsSrcB, uint6_t n) {
+  return IsSrcB ? (n >> 4) & 1 : n >= 32;
+}
+```
+
+So an unpack of a 32x32 MXFP4 tile from row 0 puts faces 0 and 1 in the lower halves of `SrcA` rows 0 through 31 and faces 2 and 3 in their upper halves, and puts faces 0 and 2 in the lower halves of `SrcB` rows 0 through 15 and 16 through 31 and faces 1 and 3 in their upper halves; these are the halves that `MVMUL` multiplies together. Writing one half of a cell leaves the other half, and its zero flag, as they were.
 
 ## Fidelity phases (floating-point)
 

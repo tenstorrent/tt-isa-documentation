@@ -1569,6 +1569,15 @@ DIAGRAMS = {
         (18, 1, "Sign", dict(y=1, edge="left")),
         nbits=19,
     ),
+    "Src_MXFP4_2x": diagram(
+        (0, 8, "Exponent"),
+        (8, 1, "Mantissa", dict(y=1, edge="left")),
+        (9, 1, "Sign", dict(y=2, edge="left")),
+        (10, 8, "Exponent"),
+        (18, 1, "Mantissa", dict(y=1, edge="left")),
+        (19, 1, "Sign", dict(y=2, edge="left")),
+        nbits=20,
+    ),
     "Dst16_BF16": diagram(
         (0, 8, "Exponent"),
         (8, 7, "Mantissa"),
