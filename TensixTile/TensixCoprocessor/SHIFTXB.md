@@ -4,8 +4,6 @@
 
 This instruction is `NonContractualBehavior`; its only known usage is debug code that dumps `SrcB`.
 
-On Quasar, use of this instruction is `UnsupportedFunctionality`.
-
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
 ## Syntax
@@ -23,6 +21,8 @@ TT_SHIFTXB(/* u2 */ AddrMod,
 On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_SHIFTXB_BH.svg)
+
+On Quasar, the encoding is Blackhole's, except that `SrcRow` is bits 6 through 0. Bits 9 through 7, 13 through 11 and 23 through 17 are reserved; setting any of them is `UnsupportedFunctionality`.
 
 ## Cross-lane data movement pattern
 
@@ -47,6 +47,28 @@ while (SrcB[MatrixUnit.SrcBBank].AllowedClient != MatrixUnit) {
 Once dispatched to the Matrix Unit (FPU):
 ```c
 NonContractualBehavior(); // Only known usage is debug dumps of SrcB
+if (TTArchitecture == Quasar) {
+  if (Config[0].SRC_ACCESS_CFG_math_view_srcb_as_one_bank) {
+    UnsupportedFunctionality();
+  }
+  if (SrcB[MatrixUnit.SrcBBank].Packed) {
+    UnsupportedFunctionality(); // A bank of packed MXFP4_2x data
+  }
+  SrcRow = (SrcRow + RWCs[CurrentThread].SrcB) & 0x3f;
+
+  // Each cell moves whole, a zero-flagged one as +0, and no datum of the row is zero-flagged afterwards.
+  uint20_t Old[16];
+  for (unsigned Column = 0; Column < 16; ++Column) {
+    Old[Column] = SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcRow][Column] ? 0 : SrcB[MatrixUnit.SrcBBank][SrcRow][Column];
+  }
+  for (unsigned Column = 0; Column < 16; ++Column) {
+    SrcB[MatrixUnit.SrcBBank][SrcRow][Column] = Column < 15 ? Old[Column + 1] : ShiftInZero ? 0 : Old[0];
+    SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcRow][Column] = false;
+  }
+
+  ApplyAddrMod(AddrMod);
+  return;
+}
 SrcRow = (SrcRow + RWCs[CurrentThread].SrcB) & 0x3f;
 
 uint19_t Column0 = SrcB[MatrixUnit.SrcBBank][SrcRow][0];
@@ -58,6 +80,10 @@ SrcB[MatrixUnit.SrcBBank][SrcRow][15] = ShiftInZero ? 0 : Column0;
 ApplyAddrMod(AddrMod);
 ```
 
+On Quasar, as for [`MOVB2A`](MOVB2A.md), software uses [`STALLWAIT`](STALLWAIT.md) on the `SrcB`-valid condition with block bit B6 before a `SHIFTXB` that is the first read of a `SrcB` bank that an unpack has just filled (erratum TEN-4367).
+
 ## Instruction scheduling
+
+This section describes Wormhole and Blackhole.
 
 If `SHIFTXB` is used, then on the next cycle, the Matrix Unit (FPU) is not able to accept any instruction. If a thread presents any Matrix Unit (FPU) instruction, then hardware will automatically stall the thread for one cycle.
