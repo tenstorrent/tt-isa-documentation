@@ -49,8 +49,9 @@ uint32_t IntMask = (1u << IntWidth) - 1;
 uint32_t OriginalValue;
 
 retry:
-FIFOControl* L1Address = GPRs[CurrentThread][AddrReg] * 16;
-if (L1Address >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+uint32_t Addr = GPRs[CurrentThread][AddrReg] * 16;
+if (Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+FIFOControl* L1Address = (FIFOControl*)Addr;
 
 atomic {
   uint32_t FIFOSize = L1Address->Wr - L1Address->Rd;

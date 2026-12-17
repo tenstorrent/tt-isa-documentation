@@ -25,8 +25,9 @@ There is no syntax to specify `/* u1 */ SingleDataReg`; if a non-zero value is d
 The instruction is considered complete once the following happens:
 ```c
 UnsupportedFunctionality(); // No known usage
-uint16_t *L1Address = GPRs[CurrentThread][AddrReg] * 16;
-if (L1Address >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+uint32_t Addr = GPRs[CurrentThread][AddrReg] * 16;
+if (Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+uint16_t* L1Address = (uint16_t*)Addr;
 
 uint16_t ToWrite[8];
 if (SingleDataReg) {

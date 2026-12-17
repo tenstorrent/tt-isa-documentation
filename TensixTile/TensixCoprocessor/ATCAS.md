@@ -24,8 +24,9 @@ TT_ATCAS(0, /* u4 */ SetVal, /* u4 */ CmpVal, /* u2 */ Ofs, 0, /* u6 */ AddrReg)
 UnsupportedFunctionality(); // No known usage
 retry:
 
-uint32_t* L1Address = GPRs[CurrentThread][AddrReg] * 16 + Ofs * 4;
-if (L1Address >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+uint32_t Addr = GPRs[CurrentThread][AddrReg] * 16 + Ofs * 4;
+if (Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+uint32_t* L1Address = (uint32_t*)Addr;
 
 atomic {
   if (*L1Address != CmpVal) {

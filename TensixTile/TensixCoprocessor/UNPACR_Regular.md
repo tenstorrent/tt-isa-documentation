@@ -129,7 +129,7 @@ InAddr = (InAddr + 1 + ConfigDescriptor.DigestSize) * 16;
 
 uint16_t* InAddr_RowStart = nullptr; // Used only when !IsUncompressed
 if (!IsUncompressed) {
-  InAddr_RowStart = InAddr;
+  InAddr_RowStart = (uint16_t*)InAddr;
   if (ConfigDescriptor.BlobsPerXYPlane) {
     auto NumBlobs = ConfigDescriptor.BlobsPerXYPlane * ZDim * WDim;
     InAddr += ((NumBlobs + 1) * sizeof(uint16_t) + 15) / 16 * 16;

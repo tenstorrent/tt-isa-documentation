@@ -25,8 +25,8 @@ The instruction is considered complete once the following happens:
 ```c
 UnsupportedFunctionality(); // No known usage
 uint32_t* GPR = &GPRs[CurrentThread][ResultReg];
-uint32_t* Addr = 0xFFB00000 + (AddrLo << 2);
-if (uintptr_t(Addr) < 0xFFB11000) {
+uint32_t Addr = 0xFFB00000 + (AddrLo << 2);
+if (Addr < 0xFFB11000) {
   UndefinedBehavior();
 }
 ```
@@ -34,7 +34,7 @@ if (uintptr_t(Addr) < 0xFFB11000) {
 See the [memory map](../BabyRISCV/README.md#memory-map) for details of what exists within the `0xFFB_____` range. The values from the above are captured, and then at some later point in time, the following happens:
 
 ```c
-*GPR = *Addr;
+*GPR = *(uint32_t*)Addr;
 ```
 
 ## Instruction scheduling
