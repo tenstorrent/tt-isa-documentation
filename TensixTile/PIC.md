@@ -158,7 +158,7 @@ The four hardware IRQs are:
 
 |Index|Raised by|
 |--:|---|
-|0|NoC Overlay when [`STREAM_BLOB_AUTO_CFG_DONE_REG_INDEX`](../BlackholeA0/NoC/Overlay/LoadConfigurationFromL1.md) non-zero|
+|0|NoC Overlay when [`STREAM_BLOB_AUTO_CFG_DONE_REG_INDEX`](../WormholeB0/NoC/Overlay/LoadConfigurationFromL1.md) non-zero|
 |1|NoC #0 NIU when any `NIU_MST_REQS_OUTSTANDING_ID(i)` counter changes from positive to zero ([subject to appropriate NIU configuration](../BlackholeA0/NoC/Interrupts.md))|
 |2|NoC #1 NIU when any `NIU_MST_REQS_OUTSTANDING_ID(i)` counter changes from positive to zero ([subject to appropriate NIU configuration](../BlackholeA0/NoC/Interrupts.md))|
 |3|The watchdog timer (`RISCV_DEBUG_REG_WDT` and its [control bits](../WormholeB0/EthernetTile/CycleCounters.md#the-32-bit-counter)), while bit 2 of `RISCV_DEBUG_REG_WDT_CNTL` is set, or while bit 1 of `RISCV_DEBUG_REG_WDT_CNTL` is set and `RISCV_DEBUG_REG_WDT_STATUS` reads `1`, or the tile's ECC and parity checking, when it detects an error: a single-bit or double-bit error on any L1 access that reads the stored data (a read, partial write or atomic by a RISCV core, the Tensix coprocessor or the NoC, or the ECC scrubber's own accesses), a parity error in a RISCV core's local data memory or instruction memory, or a parity or ECC error in a NoC NIU (in all cases subject to appropriate configuration)|

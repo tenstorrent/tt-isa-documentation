@@ -15,6 +15,10 @@ After loading configuration from L1, if the `PHASE_AUTO_ADVANCE` field within `S
 
 At the end of a phase (at "Has pointer to configuration for next phase?" on the [state machine diagram](README.md#stream-state-machine)), if the `PHASE_AUTO_CONFIG` field within `STREAM_MISC_CFG_REG_INDEX` is set, then the stream will load configuration for the next phase from L1.
 
+## Hardware bug (Blackhole)
+
+:warning: Due to a hardware bug in Blackhole (BH-38), a stream that loads its next phase's configuration from L1 can hang if the receiving stream's handshake response (see [transferring between tiles](TransferBetweenTiles.md)) already carries the new phase number before the stream has fetched the configuration blob for that phase: the stream then sees a phase number mismatch and never proceeds. Software can avoid this by having the first configuration blob write the phase number to `STREAM_CURR_PHASE_REG_INDEX`.
+
 ## Register reference
 
 ### `STREAM_PHASE_AUTO_CFG_HEADER_REG_INDEX`
