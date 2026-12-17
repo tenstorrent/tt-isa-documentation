@@ -21,4 +21,4 @@ The instructions which live in the Miscellaneous Unit because they don't fit any
 
 ## Quasar
 
-Quasar has none of the ADC instructions above: its packers and unpackers use the [address counters](ADCs.md#quasars-address-counters) instead, which their own instructions set and step. A [`NOP`](NOP.md) leaves its thread's instruction buffer without going to any unit.
+Quasar has none of the ADC instructions above: its packers and unpackers use the [address counters](ADCs.md#quasars-address-counters) instead, which their own instructions set and step. A [`NOP`](NOP.md) leaves its thread's instruction buffer without going to any unit. Quasar also has a `HALT` instruction (opcode `0x23`), a debug feature: issuing it is `UndefinedBehavior`.
