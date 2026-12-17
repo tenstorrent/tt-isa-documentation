@@ -31,11 +31,13 @@ import SrcS
 import TensixBackend
 import TensixBackendMisc
 import TensixFrontend
+import TensixTile
 import TileCounters
 import UnpackerPipeline
 
 MODULES = [BabyRISCV, Bits32, BufferDescriptors, CrossLane, Dst, EdgeTile, L1, MOPExpander, NoC, OverlayStream,
-           PackerPipeline, SrcS, TensixBackend, TensixBackendMisc, TensixFrontend, TileCounters, UnpackerPipeline]
+           PackerPipeline, SrcS, TensixBackend, TensixBackendMisc, TensixFrontend, TensixTile,
+           TileCounters, UnpackerPipeline]
 
 
 def main(argv):
