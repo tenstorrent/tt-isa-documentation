@@ -103,9 +103,12 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   if (UnpackerConfig.SELF_CHECK_EN) {
     UndefinedBehavior(); // A hardware self-test
   }
-  if (UnpackerConfig.ENABLE_ARG_FIFO || UnpackerConfig.TRANSPOSE
-   || (SetStride && (OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B))) {
-    UnsupportedFunctionality(); // The argument mailbox, transposes and set stride into MXFP4_2x are not described here
+  if (UnpackerConfig.ENABLE_ARG_FIFO || (SetStride && (OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B))) {
+    UnsupportedFunctionality(); // The argument mailbox and set stride into MXFP4_2x are not described here
+  }
+  bool Transpose = UnpackerConfig.TRANSPOSE;
+  if (Transpose && (Target == 4 || SetStride)) {
+    UnsupportedFunctionality(); // A transpose of the sparsity metadata, or with set stride
   }
 
   // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md). RV_UNPACR's has no FIFO, and starts
@@ -135,6 +138,12 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
    || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
    || !TileShapeIsLegal(Desc) || (IsMXFormat(Desc.Format) && Desc.TileY == 1)) {
     UndefinedBehavior();
+  }
+  if (Transpose && Target == 2) {
+    if (QuasarUnpackIs32Bit(Desc.Format, OutFormat, true)) {
+      UnsupportedFunctionality(); // The low 16 bits of the cells written
+    }
+    NonContractualBehavior(); // Only the 8x8 blocks on the diagonal of each 16-row box are written
   }
 
   // The first datum read (K0, a datum of the buffer) and written (R0, a datum of the register, 16 a row),
@@ -189,11 +198,22 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   }
 
   // The unpack then waits for its bank (SrcASrcB.md, Dst.md, SrcS.md; the metadata's own bank for Target 4),
-  // and moves its datums: a row broadcast writes its one L1 row to every row of the register tile.
+  // and moves its datums: a row broadcast writes its one L1 row to every row of the register tile. With TRANSPOSE,
+  // each datum's row and column swap within its 16-row box, and into Dst only the 8x8 blocks on the box's diagonal
+  // are written: the other cells keep their contents.
   for (unsigned i = 0; i < Count; ++i) {
     bool ZeroScale = ScaleWordPart && (Ks % n + i) / 512 != ScaleWord;
     unsigned j = Broadcast ? i % 16 : i;
     unsigned RegRow = (R0 + i) / 16;
+    unsigned RegCol = (R0 + i) % 16;
+    if (Transpose) {
+      if (Target == 2 && RegCol / 8 != RegRow % 16 / 8) {
+        continue;
+      }
+      unsigned BoxRow = RegRow % 16;
+      RegRow = 16 * (RegRow / 16) + RegCol;
+      RegCol = BoxRow;
+    }
     if (SetStride && RegRow < 64) {
       // Set stride: the row goes to the next row of the next 16-row set of the bank (four sets), or with
       // SET_STRIDE_MODE of the next set in its half of the bank (two sets); SrcB has no four-set form, and such
@@ -206,7 +226,7 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
         continue;
       }
     }
-    QuasarUnpackWrite(Target, 16 * RegRow + (R0 + i) % 16, K1 + j, Ks + j, ZeroScale);
+    QuasarUnpackWrite(Target, 16 * RegRow + RegCol, K1 + j, Ks + j, ZeroScale);
   }
 
   // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
@@ -246,6 +266,11 @@ bool QuasarUnpackWriteUnitCrossed(unsigned Target, unsigned Bits, uint32_t R0, u
   return (R0 / 16) % Unit != 0 && (R0 / 16) / Span != ((R0 + Count - 1) / 16) / Span;
 }
 
+// Whether the register format is a 32-bit one, which takes the L1 word unchanged (FormatConversion.md).
+bool QuasarUnpackIs32Bit(uint8_t InFormat, uint8_t OutFormat, bool ToDstOrSrcS) {
+  return OutFormat == FP32 || OutFormat == INT32 || (ToDstOrSrcS && OutFormat == TF32 && (InFormat in {FP32, TF32}));
+}
+
 void QuasarUnpackWrite(unsigned Target, uint32_t RegDatum, uint32_t L1Datum, uint32_t ScaleDatum, bool ZeroScale) {
   // Not described here.
 }
@@ -255,4 +280,4 @@ void QuasarUnpackHandOff(unsigned Target) {
 }
 ```
 
-`QuasarUnpackWrite` reads datum `L1Datum` of the buffer, with the scale of datum `ScaleDatum` for an MX format (0 with `ZeroScale`), at the L1 address [`L1DatumAddress` and `L1ScaleAddress`](../BufferDescriptors.md#layout-in-l1) give, wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers); converts it (`QuasarUnpackDatum`, [format conversion](FormatConversion.md#quasar)); and writes it to datum `RegDatum` of the target's bank, row `RegDatum / 16` and column `RegDatum % 16`; for `Target` 4, to byte `RegDatum` of the bank of `SrcB`'s sparsity metadata that unpacker 0 writes, in place of `SrcA`, which it leaves as it was. How the datum lands in the register's cells, its zero flags, and the format records the write leaves are not described here. `QuasarUnpackHandOff` hands the bank on: `SrcA` and `SrcB` to the Matrix Unit ([`SrcA` and `SrcB`](../SrcASrcB.md)), `Dst` by a "last" of its unpack client on the bank of the last row written ([`Dst`](../Dst.md)), `SrcS` by `SrcSUnpackerDone` ([`SrcS`](../SrcS.md)), and the sparsity metadata's bank to the Matrix Unit, the next such unpack writing the other bank; its details are not described here.
+`QuasarUnpackWrite` reads datum `L1Datum` of the buffer, with the scale of datum `ScaleDatum` for an MX format (0 with `ZeroScale`), at the L1 address [`L1DatumAddress` and `L1ScaleAddress`](../BufferDescriptors.md#layout-in-l1) give, wrapped in a FIFO as described [there](../BufferDescriptors.md#fifo-buffers); converts it (`QuasarUnpackDatum`, [format conversion](FormatConversion.md#quasar)); and writes it to datum `RegDatum` of the target's bank, row `RegDatum / 16` and column `RegDatum % 16`; for `Target` 4, to byte `RegDatum` of the bank of `SrcB`'s sparsity metadata that unpacker 0 writes, in place of `SrcA`, which it leaves as it was. How the datum lands in the register's cells, its zero flags, and the format records the write leaves are not described here. `QuasarUnpackHandOff` hands the bank on: `SrcA` and `SrcB` to the Matrix Unit ([`SrcA` and `SrcB`](../SrcASrcB.md)), `Dst` by a "last" of its unpack client on the bank of the last row written ([`Dst`](../Dst.md)), `SrcS` by `SrcSUnpackerDone` ([`SrcS`](../SrcS.md)), and the sparsity metadata's bank to the Matrix Unit, the next such unpack writing the other bank; its details are not described here. A transposed unpack into `Dst`, and any [tilize](../UNPACR_TILIZE.md) into `Dst`, writes its rows in an order of its own: where those rows lie in both banks of `Dst` while any field of `UNPACK_TO_DEST_DVALID_CTRL` is nonzero, which bank its "last" is on is not described here.
