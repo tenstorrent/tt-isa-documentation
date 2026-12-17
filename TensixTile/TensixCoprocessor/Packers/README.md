@@ -144,9 +144,6 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   // Packer 1 has no READ_MODE or DEST_REG_WRAP_MODE.
   bool Strided = p == 0 && (PackerConfig.READ_MODE & 1);
   bool WrapWide = p == 0 && (PackerConfig.DEST_REG_WRAP_MODE & 1);
-  if (RV && Strided) {
-    UnsupportedFunctionality(); // READ_MODE bit 0 with RV_PACR is not described here
-  }
 
   // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md). RV_PACR's has no FIFO, and starts at
   // Operand0 bits 19:2, or with raw addresses (Operand0 bit 24 clear) at the tile's own address, Operand2 bits 28:11.
@@ -176,15 +173,19 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
    || !TileShapeIsLegal(Desc) || (MX && Desc.TileY == 1)) {
     UndefinedBehavior();
   }
-  if (MX && (PackerConfig.L1_ACC || Row || Strided)) {
-    UnsupportedFunctionality(); // L1 accumulation, row forms and READ_MODE bit 0 with an MX format
+  if (MX && (PackerConfig.L1_ACC || Row)) {
+    UnsupportedFunctionality(); // L1 accumulation and row forms with an MX format
+  }
+  if (Strided && (RV || MX)) {
+    NonContractualBehavior(); // READ_MODE bit 0 with RV_PACR or an MX format, described below
   }
   bool Wide = InFormat == FP32 || InFormat == INT32; // 32-bit register rows
 
   // The register side: the first register row read, from the packer's Src address counters (ADCs.md) and the
   // instruction's indices: the tile's rows, the face's 16 rows in a tile of four faces, and the row, in 11 bits;
   // with READ_MODE bit 0 that row transposed; then SRC_ADDR_OFFSET, and packer 1 starts two SrcS slices in. RV_PACR's
-  // addresses see the face and row counters as 0, and with raw addresses start at register row Operand2 bits 10:1.
+  // addresses see the face and row counters as 0, and with raw addresses start at register row Operand2 bits 10:1,
+  // not transposed.
   unsigned n = DatumsPerTile(Desc);
   unsigned f = DatumsPerFace(Desc);
   uint18_t SrcTileNum = AddressCounters[3 + p].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
@@ -210,8 +211,10 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
     UnsupportedFunctionality(); // An MX pack starting partway into its tile or face
   }
   // An MX pack converts aligned pairs of register rows (2i and 2i + 1): from an odd start, each block of two L1
-  // rows takes its rows from two such pairs (below).
-  bool MXOdd = MX && Start % 2 != 0;
+  // rows takes its rows from two such pairs (below). With READ_MODE bit 0, a request's four rows are 16 apart, and
+  // the pairs are its first two and its last two in their aligned 64; each block of two L1 rows is such a pair when
+  // every request's row is in the first or third 16 rows of its aligned 64.
+  bool MXOdd = MX && !Strided && Start % 2 != 0;
   if (MXOdd && p == 1) {
     UnsupportedFunctionality();
   }
@@ -232,6 +235,9 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
       uint32_t a = QuasarPackRequestRow(Start, k, Strided, WrapBit);
       if (a >= 2 * Half) {
         UndefinedBehavior(); // A row past Dst
+      }
+      if (MX && Strided && a % 32 >= 16) {
+        UnsupportedFunctionality(); // Blocks of two L1 rows from two pairs of register rows
       }
       Bank = (a >= Half) ^ DstClients[3].Bank;
       if (Bank == 0) {

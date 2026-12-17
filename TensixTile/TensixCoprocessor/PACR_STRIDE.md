@@ -31,8 +31,8 @@ uint18_t WrapTileDim = PackerConfig.WRAP_TILE_DIM;
 if (ConfigState.THCON_PACKER[0].SELF_CHECK_EN) {
   UndefinedBehavior(); // A hardware self-test
 }
-if (PackerConfig.STOCH_RND_EN || (p == 0 && PackerConfig.READ_MODE != 0)) {
-  UnsupportedFunctionality(); // Stochastic rounding and READ_MODE are not described here
+if (PackerConfig.STOCH_RND_EN || (p == 0 && (PackerConfig.READ_MODE & 2))) {
+  UnsupportedFunctionality(); // Stochastic rounding and READ_MODE bit 1 are not described here
 }
 if (p == 0 && QuasarOddMXUntilizes) {
   UndefinedBehavior(); // Behind an odd number of MX PACR_UNTILIZEs (Packers/README.md)
@@ -55,7 +55,8 @@ bool Wide = InFormat == FP32 || InFormat == INT32; // 32-bit register rows
 
 // The masks: a datum is masked when the bit of its row (of the four) and the bit of its column are both set; an
 // all-zero mask counts as all ones when the other is nonzero. A masked datum is not written with
-// PACK_STRIDE_NO_WRITE, and PACK_STRIDE_MASK_VAL is written in its place without it.
+// PACK_STRIDE_NO_WRITE, and PACK_STRIDE_MASK_VAL is written in its place without it (with READ_MODE bit 0, by
+// another row's bit: below).
 uint4_t RowMask = PackerConfig.PACK_STRIDE_ROW_MASK;
 uint16_t ColMask = PackerConfig.PACK_STRIDE_COL_MASK;
 if (RowMask != 0 && ColMask == 0) {
@@ -82,14 +83,26 @@ if (PackerConfig.PACK_STRIDE_VAL_SOURCE && !Nothing) {
 }
 
 // The register side: the first register row read, from the packer's Src address counters (ADCs.md) and SrcRowIdx,
-// as for the tile, face and row forms (Packers/README.md); then SRC_ADDR_OFFSET, and packer 1 starts two SrcS slices
-// in. The four rows are Start to Start + 3.
+// as for the tile, face and row forms (Packers/README.md): with READ_MODE bit 0 (packer 0 only) that row transposed
+// in 11 bits; then SRC_ADDR_OFFSET, and packer 1 starts two SrcS slices in. The four rows are Start to Start + 3, or
+// with READ_MODE bit 0 the four rows 16 apart in the aligned 64 holding Start, from Start on, wrapping in the 64.
+bool Strided = p == 0 && (PackerConfig.READ_MODE & 1);
+bool WrapWide = p == 0 && (PackerConfig.DEST_REG_WRAP_MODE & 1);
+if (Strided) {
+  NonContractualBehavior(); // A strided read, below: its masks split between two rows
+}
+if (Strided && !PackerConfig.PACK_STRIDE_VAL_SOURCE && PackerConfig.PACK_STRIDE_OFFSET[0] == 0 && !Nothing) {
+  UnsupportedFunctionality(); // The order of writes of the four rows to the same L1 bytes is not described here
+}
 uint18_t SrcTileNum = AddressCounters[3 + p].Src.Tile;
 uint11_t SrcFaceNum = AddressCounters[3 + p].Src.Face;
 uint11_t SrcRowNum = AddressCounters[3 + p].Src.Row + (SrcRowInc ? 0 : 4 * SrcRowIdx);
 uint11_t Row0 = (Desc.TileZ == 4 ? 64 * SrcTileNum + 16 * SrcFaceNum : Desc.TileY * SrcTileNum) + SrcRowNum;
+unsigned g = (Wide ? 4 : 5) + WrapWide;
+uint11_t Row1 = Strided ? 16 * (Row0 % (1 << g)) + Row0 / (1 << g) : Row0;
 unsigned SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
-uint32_t Start = Row0 + PackerConfig.SRC_ADDR_OFFSET + SrcSOffset;
+uint32_t Start = Row1 + PackerConfig.SRC_ADDR_OFFSET + SrcSOffset;
+unsigned WrapBit = (Wide ? 8 : 9) + WrapWide;
 if (Start % 4 != 0) {
   UndefinedBehavior(); // The rows read then depend on the hardware's address arithmetic
 }
@@ -113,31 +126,38 @@ if (p == 0) {
   QuasarPackWaitDst(Bank == 0, Bank == 1);
 }
 
-// Row i of the four is register row Start + i, converted in blocks of two rows (Start and Start + 1, Start + 2 and
-// Start + 3), and goes to 16-datum group G0 + Delta of the buffer.
+// Row i of the four is register row QuasarPackReadRow(p, Start, i, Strided, WrapBit) (above), converted in blocks of
+// two rows (rows 0 and 1, rows 2 and 3), and goes to 16-datum group G0 + Delta of the buffer.
 unsigned WordDatums = 128 / L1DatumBits(Desc.Format); // Datums per 16-byte word
 for (unsigned i = 0; i < 4; ++i) {
-  uint32_t r = Start + i;
+  uint32_t r = QuasarPackReadRow(p, Start, i, Strided, WrapBit);
   if (p == 1 && r >= (Wide ? 12 : 24)) {
     UndefinedBehavior(); // A row past SrcS
   }
   unsigned Delta = PackerConfig.PACK_STRIDE_VAL_SOURCE ? PackerConfig.PACK_STRIDE_OFFSET[i]
                                                        : i * PackerConfig.PACK_STRIDE_OFFSET[0];
-  uint16_t Masked = (RowMask >> i) & 1 ? ColMask : 0;
+  // MaskValue replaces the datums ValueMasked selects, which take the row bit of the read port the row came in on:
+  // with READ_MODE bit 0 that is row i's place rotated by Start's 16 rows in the aligned 64 (Start / 16 % 4);
+  // PACK_STRIDE_NO_WRITE skips the datums Skipped selects, which take row i's own bit.
+  unsigned Rot = Strided ? Start / 16 % 4 : 0;
+  uint16_t ValueMasked = (RowMask >> ((Rot + i) % 4)) & 1 ? ColMask : 0;
+  uint16_t Skipped = NoWrite && ((RowMask >> i) & 1) ? ColMask : 0;
   for (unsigned c = 0; c < 16; ++c) {
     uint32_t L1Datum = 16 * (G0 + Delta) + c;
-    if (!((Masked >> c) & 1)) {
-      QuasarPackWrite(p, InFormat, Desc, r, r - SrcSOffset, c, Start + i - i % 2, Start + i - i % 2 + 1, L1Datum,
-                      L1DatumAddress(Desc, L1Datum));
-    } else if (!NoWrite) {
-      QuasarPackWriteBits(p, Desc, L1Datum, L1DatumAddress(Desc, L1Datum), MaskValue);
-    } else if (PackerConfig.L1_ACC) {
-      // With L1_ACC, L1 is written a 16-byte word at a time, so a masked datum is still added (as MaskValue) where
-      // its word holds a datum the pack writes.
+    bool Written = !((Skipped >> c) & 1);
+    if (!Written && PackerConfig.L1_ACC) {
+      // With L1_ACC, L1 is written a 16-byte word at a time, so a skipped datum is still added where its word holds
+      // a datum the pack writes.
       uint16_t Word = (0xffff >> (16 - WordDatums)) << (c - c % WordDatums);
-      if ((Masked & Word) != Word) {
-        QuasarPackWriteBits(p, Desc, L1Datum, L1DatumAddress(Desc, L1Datum), MaskValue);
-      }
+      Written = (Skipped & Word) != Word;
+    }
+    if (Written && ((ValueMasked >> c) & 1)) {
+      QuasarPackWriteBits(p, Desc, L1Datum, L1DatumAddress(Desc, L1Datum), MaskValue);
+    } else if (Written) {
+      QuasarPackWrite(p, InFormat, Desc, r, r - SrcSOffset, c,
+                      QuasarPackReadRow(p, Start, i - i % 2, Strided, WrapBit),
+                      QuasarPackReadRow(p, Start, i - i % 2 + 1, Strided, WrapBit), L1Datum,
+                      L1DatumAddress(Desc, L1Datum));
     }
   }
 }
@@ -163,6 +183,6 @@ if (ClrDatValid) {
 }
 ```
 
-`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile`, `DatumsPerFace`, `L1DatumBits` and `L1DatumAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteBits`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile. With `PACK_STRIDE_NO_WRITE` and masks that cover every datum, the pack writes nothing to L1, so it is defined for an MX format too: it still waits for its rows, steps the counters and hands its rows back.
+`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile`, `DatumsPerFace`, `L1DatumBits` and `L1DatumAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackReadRow`, `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteBits`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile. With `PACK_STRIDE_NO_WRITE` and masks that cover every datum, the pack writes nothing to L1, so it is defined for an MX format too: it still waits for its rows, steps the counters and hands its rows back.
 
 The configuration fields are `PACK_STRIDE_ROW_MASK`, `PACK_STRIDE_COL_MASK`, `PACK_STRIDE_NO_WRITE`, `PACK_STRIDE_VAL_SOURCE`, `PACK_STRIDE_MASK_VAL` and the four `PACK_STRIDE_OFFSET_<i>`, written `PACK_STRIDE_OFFSET[i]` above (in 16-datum groups); with `PACK_STRIDE_VAL_SOURCE`, row `i` is `PACK_STRIDE_OFFSET[i]` groups from `G0`, and without it, `i * PACK_STRIDE_OFFSET[0]` groups. `Src.Face`, `Dst.Face` and `Dst.Row` are left as they were. `Src.Tile` steps even though `PACR_STRIDE` has no `Src` tile field: `L1RowIdx`'s low two bits sit where the face and row forms have `SrcTileStep`, so software using the `Src` tile counter after a `PACR_STRIDE` whose `L1RowIdx` is not a multiple of four should set it again first.
