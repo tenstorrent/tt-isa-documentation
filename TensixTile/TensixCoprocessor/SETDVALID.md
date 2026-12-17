@@ -37,27 +37,28 @@ On Quasar, `UnpackerSrcS` is bit 2, `SrcBMetadata` bit 3 and `PackerSrcS` bit 4.
 
 ```c
 if (TTArchitecture == Quasar) {
-  // As an unpack with SetDatValid hands its bank over, without writing data or recording a format.
+  // As an unpack with SetDatValid hands its bank over, without writing data or recording a format, and without
+  // waiting for the bank: one its reader already has stays so, and the unpacker still moves to its other bank.
   if (FlipSrcA) {
     if (Unpackers[0].WroteDst) {
       UndefinedBehavior(); // See below
     }
     if (SrcA[Unpackers[0].SrcBank].AllowedClient != SrcClient::Unpackers) {
-      UnsupportedFunctionality(); // A bank the Matrix Unit already has is not described here
+      NonContractualBehavior(); // See below
     }
     SrcA[Unpackers[0].SrcBank].AllowedClient = SrcClient::MatrixUnit;
     Unpackers[0].SrcBank ^= 1;
   }
   if (FlipSrcB) {
     if (SrcB[Unpackers[1].SrcBank].AllowedClient != SrcClient::Unpackers) {
-      UnsupportedFunctionality(); // A bank the Matrix Unit already has is not described here
+      NonContractualBehavior(); // See below
     }
     SrcB[Unpackers[1].SrcBank].AllowedClient = SrcClient::MatrixUnit;
     Unpackers[1].SrcBank ^= 1;
   }
   if (UnpackerSrcS) {
     if (SrcSBanks[SrcSClients[0].Bank].DataValid) {
-      UnsupportedFunctionality(); // A bank the Vector Unit has not read yet is not described here
+      NonContractualBehavior(); // See below
     }
     SrcSUnpackerDone();
   }
@@ -113,7 +114,7 @@ This section describes Wormhole and Blackhole.
 
 ## Quasar
 
-On Quasar, each bit hands a bank on as an unpack with `SetDatValid` would ([`SrcA` and `SrcB`](SrcASrcB.md), [`SrcS`](SrcS.md)), writing no data and recording no format; `PackerSrcS` gives Packer 1 its bank. `SrcSUnpackerDone` is with [`SrcS`](SrcS.md#hand-off). `UnpackerSrcS` or `PackerSrcS` while Unpacker 2 or Packer 1 holds instructions waiting for a `SrcS` bank is `UnsupportedFunctionality`, as for every instruction acting on the `SrcS` scheme directly.
+On Quasar, each bit hands a bank on as an unpack with `SetDatValid` would ([`SrcA` and `SrcB`](SrcASrcB.md), [`SrcS`](SrcS.md)), writing no data and recording no format; `PackerSrcS` gives Packer 1 its bank. Unlike an unpack, `SETDVALID` does not wait for the bank: if the Matrix Unit (for `SrcS`, the Vector Unit) already has it, it keeps it, and the unpacker still moves to its other bank, so the unpacker's next unpack waits for that other bank, and the reader can then receive later unpacks' banks in a different order from the one they were written in. Software should not rely on this: it is `NonContractualBehavior`. `SrcSUnpackerDone` is with [`SrcS`](SrcS.md#hand-off). `UnpackerSrcS` or `PackerSrcS` while Unpacker 2 or Packer 1 holds instructions waiting for a `SrcS` bank is `UnsupportedFunctionality`, as for every instruction acting on the `SrcS` scheme directly.
 
 On Quasar, `SrcBMetadata` hands over the bank of `SrcB`'s sparsity metadata as an [`UNPACR_TILE_MISC`](UNPACR_TILE_MISC.md) that writes sparsity metadata with `SetDatValid` does, without waiting, even if the Matrix Unit already has that bank's metadata. It is a hardware bug that it moves only `Unpackers[0].MetadataBank` and not `Unpackers[0].MetadataStoreBank` (see [`SrcA` and `SrcB`](SrcASrcB.md)): after it, each such unpack writes one bank and hands over the other, so sparse [`MVMUL`](MVMUL.md#quasar) reads metadata that unpack did not write, until another `SrcBMetadata` brings the two back together. Software should hand the metadata over with the unpack's own `SetDatValid` instead. A `SrcBMetadata` while such an unpack may still be running is `UndefinedBehavior`: it can hand over a bank the unpack is still writing, and when it meets the unpack's own hand-over, one of the two is lost. A [`STALLWAIT`](STALLWAIT.md) with block bit B0 and condition C1, in the thread that issued the unpack, orders them.
 
