@@ -6,9 +6,7 @@ If reading 8 bits, then the high 24 bits of the result GPR are left unchanged. I
 
 The L1 address is formed using a pair of GPRs, one of which can be incremented as part of the instruction.
 
-This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
-
-On Quasar, use of this instruction is `UnsupportedFunctionality`.
+On Wormhole and Blackhole, this instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
@@ -22,22 +20,34 @@ TT_LOADIND(/* u2 */ Size, /* u7 */ OffsetHalfReg, /* u2 */ OffsetIncrement, /* u
 
 ![](../../Diagrams/Out/Bits32_LOADIND.svg)
 
+On Quasar, bit 21 is reserved: setting it is `NonContractualBehavior`, and current hardware ignores it.
+
 ## Functional model
 
 The instruction is considered complete once the following happens:
 
 ```c
-UnsupportedFunctionality(); // No known usage
+if (TTArchitecture <= Blackhole) {
+  UnsupportedFunctionality(); // No known usage
+}
 uint32_t* GPR = &GPRs[CurrentThread][ResultReg & (Size ? 0x3f : 0x3c)];
 uint16_t* Offset = (uint16_t*)&GPRs[CurrentThread][0] + OffsetHalfReg;
-uint32_t L1Address = (GPRs[CurrentThread][AddrReg] * 16) + *Offset;
-if (L1Address >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+uint16_t OffsetVal = *Offset;
+if (TTArchitecture == Quasar && OffsetHalfReg == 0) {
+  OffsetVal = 0; // On Quasar, OffsetHalfReg 0 means no offset
+  if (OffsetIncrement != 0) {
+    NonContractualBehavior(); // The increment is still written to *Offset, as below
+  }
+}
+uint32_t L1Address = (GPRs[CurrentThread][AddrReg] * 16) + OffsetVal;
+if (L1Address >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1 (4 MiB on Quasar)
+if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) UndefinedBehavior();
 
 switch (OffsetIncrement) {
-case 0: *Offset += 0; break;
-case 1: *Offset += 2; break;
-case 2: *Offset += 4; break;
-case 3: *Offset += 16; break;
+case 0: *Offset = OffsetVal + 0; break;
+case 1: *Offset = OffsetVal + 2; break;
+case 2: *Offset = OffsetVal + 4; break;
+case 3: *Offset = OffsetVal + 16; break;
 }
 ```
 
@@ -56,6 +66,10 @@ case 3: *(uint8_t*)GPR = *(uint8_t*)L1Address; break; // Low 8 bits of GPR
 
 Various mechanisms exist to wait for the read to have completed, including [`STALLWAIT`](STALLWAIT.md) (with condition bit C0), [`FLUSHDMA`](FLUSHDMA.md) (with condition bit C0), and [RISCV TTSync](../BabyRISCV/TTSync.md). In _most_ cases it also suffices to just let some cycles elapse, for example by issuing seven [`DMANOP`](DMANOP.md) instructions after `LOADIND`, though such an approach is inherently racy.
 
+On Quasar, which has no `FLUSHDMA`, an instruction of the same thread that reads or writes a GPR the read writes, before the thread has waited for it (with `STALLWAIT` on condition bit C0, or by a RISCV T<sub>i</sub> learning that its pushed instructions have drained), is `UndefinedBehavior`.
+
 ## Performance
+
+This section describes Wormhole and Blackhole.
 
 The instruction occupies the Scalar Unit (ThCon) for at least three cycles, possibly longer if the memory subsystem is busy.
