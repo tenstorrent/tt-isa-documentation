@@ -241,7 +241,9 @@ uint32_t SignMagToTwosComp(uint32_t x) {
 
 ## Quasar
 
-On Quasar, `SFPLOAD` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It does not consult `DstRowValid`: a row that [`ZEROACC`](ZEROACC.md) marked undefined loads its stored bits. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names. The modes otherwise differ from Wormhole and Blackhole: `MOD0_FMT_FP16` flushes denormals to signed zero and, with `ENABLE_FP16A_INF` clear, reads exponent 31 as infinity or NaN; mode 10 is a stack mode, which is not described here; mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT32_SM` and `MOD0_FMT_INT8_COMP` load 0.
+On Quasar, `SFPLOAD` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It does not consult `DstRowValid`: a row that [`ZEROACC`](ZEROACC.md) marked undefined loads its stored bits. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names. The modes otherwise differ from Wormhole and Blackhole: `MOD0_FMT_FP16` flushes denormals to signed zero and, with `ENABLE_FP16A_INF` clear, reads exponent 31 as infinity or NaN; `MOD0_FMT_INT32_ALL` pops from a stack in `Dst` (below); mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT32_SM` and `MOD0_FMT_INT8_COMP` load 0.
+
+`MOD0_FMT_INT32_ALL` pops an `LReg` from a stack in `Dst` (for spilling `LReg`s; [`SFPSTORE`](SFPSTORE.md) with the same mode pushes), whatever the lane predication, moving data as `MOD0_FMT_INT32` does. The thread's stack pointer `RWCs[CurrentThread].Sp` (set by [`SETRWC`](SETRWC.md)) plus `DEST_SP_BASE_Base` is added to the row in full, and the `Dst` RWC's part only in its low two bits. A pop reads `SFPU_STACK_SEC[CurrentThread].Incr` rows below the stack pointer, unless the stack pointer is 0, and then moves the stack pointer down by as much, unless it is 0; popping more than was pushed, from a stack pointer between 0 and the increment, is `NonContractualBehavior` (the stack pointer wraps). A `DEST_SP_BASE_Base` of 1024 or more makes a pop read below the stack pointer even when it is 0.
 
 With bit 10 of `Imm11` set, `SFPLOAD` reads [`SrcS`](SrcS.md) instead of `Dst`: the bank the Vector Unit reads, once that bank holds data, with the same lanes, columns and conversions as a load of `Dst`. It takes no part in `Dst`'s data-valid scheme: with `Done` set it hands its `SrcS` bank on. `MOD0_FMT_SRCB` takes its format from the bank's format record alone. The row is six bits wide and adds only the low two bits of the `Dst` RWC's part (`QuasarLoadSrcS`).
 
@@ -275,18 +277,25 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
       case INT16: Mode = MOD0_FMT_INT16; break;
       case UINT8: Mode = MOD0_FMT_UINT8; break;
       }
-    } else if (Mode == MOD0_FMT_INT32_ALL) {
-      UnsupportedFunctionality(); // A stack mode, not described here
     }
 
     // Form the Dst row, in the Vector Unit's Dst bank.
-    bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_SM};
+    bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM};
     if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
       NonContractualBehavior(); // Past the end of Dst: the offset wraps
     }
-    uint10_t Addr = (Imm11 & 0x3ff) + RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
-    Addr += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
-    Addr += (RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base) & 3;
+    uint10_t Addr = (Imm11 & 0x3ff) + ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
+    uint10_t DstOffset = RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
+    uint10_t SpOffset = RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base;
+    if (Mode == MOD0_FMT_INT32_ALL) {
+      // A pop reads below the stack pointer, unless it is at its base.
+      if (SpOffset != ConfigState.DEST_SP_BASE_Base) {
+        SpOffset -= ConfigState.SFPU_STACK_SEC[CurrentThread].Incr;
+      }
+      Addr += SpOffset + (DstOffset & 3);
+    } else {
+      Addr += DstOffset + (SpOffset & 3);
+    }
     Addr ^= Is32b ? (DstClients[2].Bank << 8) : (DstClients[2].Bank << 9);
     if (Is32b && Addr >= 512) {
       UndefinedBehavior(); // Not a Dst32b row
@@ -294,7 +303,7 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
 
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
-      if (LaneEnabled[Lane] && VD < 8) {
+      if ((LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL) && VD < 8) {
         uint10_t Row = (Addr & ~3) + (Lane / 8);
         uint4_t Column = (Lane & 7) * 2;
         if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
@@ -311,6 +320,14 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
 
     // Advance Dst / SrcA / SrcB RWCs (but _not_ Fidelity RWC).
     ApplyPartialAddrMod(AddrMod);
+
+    // A pop moves the stack pointer down, unless it is 0.
+    if (Mode == MOD0_FMT_INT32_ALL && RWCs[CurrentThread].Sp != 0) {
+      if (RWCs[CurrentThread].Sp < ConfigState.SFPU_STACK_SEC[CurrentThread].Incr) {
+        NonContractualBehavior(); // Popping more than was pushed: Sp wraps
+      }
+      RWCs[CurrentThread].Sp -= ConfigState.SFPU_STACK_SEC[CurrentThread].Incr;
+    }
 
     // With Done, a "last" of the Vector Unit's Dst client on the bank the row is in.
     if (Done) {
@@ -411,6 +428,7 @@ uint32_t QuasarLoadDatum(uint4_t Mode, uint16_t Hi, uint16_t Lo, bool ENABLE_FP1
   case MOD0_FMT_BF16:      Datum = uint32_t(DstDecodeBF16(Hi)) << 16; break;
   case MOD0_FMT_FP32:      Datum = (uint32_t(DstDecodeBF16(Hi)) << 16) | Lo; break;
   case MOD0_FMT_INT32:     Datum = (uint32_t(DstDecodeBF16(Hi)) << 16) | Lo; break;
+  case MOD0_FMT_INT32_ALL: Datum = (uint32_t(DstDecodeBF16(Hi)) << 16) | Lo; break;
   case MOD0_FMT_INT8:      Datum = SignMag8ToSignMag32(Hi); break;
   case MOD0_FMT_UINT8:     Datum = (Hi >> 5) & 0xff; break;
   case MOD0_FMT_LO16_ONLY: Datum = (Old & 0xffff0000) | Hi; break;
