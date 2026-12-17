@@ -42,8 +42,11 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   if (PackerConfig.SELF_CHECK_EN) {
     UndefinedBehavior(); // A hardware self-test
   }
-  if (PackerConfig.STOCH_RND_EN || (PackerConfig.READ_MODE & 1) || PackerConfig.L1_ACC) {
-    UnsupportedFunctionality(); // Stochastic rounding, READ_MODE bit 0 and L1 accumulation are not described here
+  if (PackerConfig.STOCH_RND_EN) {
+    NonContractualBehavior(); // Stochastic rounding (Packers/FormatConversion.md)
+  }
+  if ((PackerConfig.READ_MODE & 1) || PackerConfig.L1_ACC) {
+    UnsupportedFunctionality(); // READ_MODE bit 0 and L1 accumulation are not described here
   }
 
   // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md). RV_PACR's has no FIFO, and starts at
@@ -130,9 +133,15 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
     uint32_t G = MX && Bits == 4 ? g - g % 2 + h : g + h;
     uint32_t r = QuasarPackUntilizeRow(Start, j);
     if (!(MX && Bits == 2 && h == 1 && g % 4 == 3)) {
+      unsigned Steps = (Bits == 32 ? 2 * (j / 4) + i % 16 / 8 : j / 4) + 1;
+      uint32_t RoundCount = QuasarPackRoundCount(QuasarPackRounders[QuasarPackRounder(r, true, i % 16)], Steps);
       QuasarPackWrite(0, InFormat, Desc, r, r, i % 16, QuasarPackUntilizeRow(Start, j - h),
-                      QuasarPackUntilizeRow(Start, j - h + 1), 16 * G + i % 16, L1DatumAddress(Desc, 16 * G + i % 16));
+                      QuasarPackUntilizeRow(Start, j - h + 1), 16 * G + i % 16, L1DatumAddress(Desc, 16 * G + i % 16),
+                      RoundCount);
     }
+  }
+  if (PackerConfig.STOCH_RND_EN) {
+    QuasarPackStepRounders((Bits == 32 ? 2 : 1) * 16);
   }
   if (MX) {
     for (unsigned m = 0; m < 32; ++m) {
@@ -175,6 +184,6 @@ uint32_t QuasarPackUntilizeRow(uint32_t Start, unsigned j) {
 }
 ```
 
-`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `IsMXFormat`, `L1DatumBits`, `L1DatumAddress` and `L1ScaleAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteScale`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A 16-datum group is a datum index into the buffer, so a tensor row can lie in a later 1024-datum tile; an MX buffer's 1024-datum tiles each start with their scale section, as `L1DatumAddress` and `L1ScaleAddress` say, so each tensor row's scale is byte `(G % 64) / 2` of its tile's section, shared with the group beside it. With an MX format, `UBase` and `Stride` should be even, so that each tensor row is a block of its own.
+`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `QuasarPackRounders`, `QuasarPackRounder`, `QuasarPackRoundCount` and `QuasarPackStepRounders` with its [stochastic rounding](Packers/FormatConversion.md#stochastic-rounding), `IsMXFormat`, `L1DatumBits`, `L1DatumAddress` and `L1ScaleAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteScale`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A 16-datum group is a datum index into the buffer, so a tensor row can lie in a later 1024-datum tile; an MX buffer's 1024-datum tiles each start with their scale section, as `L1DatumAddress` and `L1ScaleAddress` say, so each tensor row's scale is byte `(G % 64) / 2` of its tile's section, shared with the group beside it. With an MX format, `UBase` and `Stride` should be even, so that each tensor row is a block of its own.
 
 The configuration fields are `UNTILIZE_DST_ADDR_OFFSET`, `PACK_UNTILIZE_SRC_Z_STRIDE` and `PACK_UNTILIZE_DST_Z_STRIDE` of packer 0, all in 16-datum groups but the `Src` stride, which is in register rows, with `PACK_STRIDE_OFFSET[0]` as the tensor row stride, also in 16-datum groups. `SRC_ADDR_OFFSET`, `READ_MODE` bit 1 and `DEST_REG_WRAP_MODE` are not read. The row counters are left as they were. An MX `PACR_UNTILIZE` right behind another whose block scales land on any of the same bytes of L1 is `UnsupportedFunctionality`: the order of the two's scale writes is not described here.

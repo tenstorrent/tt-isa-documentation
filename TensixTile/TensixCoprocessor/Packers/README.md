@@ -136,8 +136,14 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   if (ConfigState.THCON_PACKER[0].SELF_CHECK_EN) {
     UndefinedBehavior(); // A hardware self-test
   }
-  if (PackerConfig.STOCH_RND_EN || (p == 0 && (PackerConfig.READ_MODE & 2))) {
-    UnsupportedFunctionality(); // Stochastic rounding and READ_MODE bit 1 are not described here
+  if (PackerConfig.STOCH_RND_EN) {
+    if (p == 1) {
+      UnsupportedFunctionality(); // Packer 1's stochastic rounding is not described here
+    }
+    NonContractualBehavior(); // Stochastic rounding (FormatConversion.md)
+  }
+  if (p == 0 && (PackerConfig.READ_MODE & 2)) {
+    UnsupportedFunctionality(); // READ_MODE bit 1 is not described here
   }
   if (p == 0 && QuasarOddMXUntilizes) {
     UndefinedBehavior(); // Behind an odd number of MX PACR_UNTILIZEs, below
@@ -177,8 +183,8 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   if (MX && (PackerConfig.L1_ACC || Row)) {
     UnsupportedFunctionality(); // L1 accumulation and row forms with an MX format
   }
-  if (Strided && (RV || MX)) {
-    NonContractualBehavior(); // READ_MODE bit 0 with RV_PACR or an MX format, described below
+  if (Strided) {
+    NonContractualBehavior(); // READ_MODE bit 0, described below
   }
   bool Wide = InFormat == FP32 || InFormat == INT32; // 32-bit register rows
 
@@ -262,7 +268,13 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
     }
     uint32_t Block0 = MXOdd ? r - r % 2 : QuasarPackReadRow(p, Start, j - j % 2, Strided, WrapBit);
     uint32_t Block1 = MXOdd ? r - r % 2 + 1 : j - j % 2 + 1 < NumRows ? QuasarPackReadRow(p, Start, j - j % 2 + 1, Strided, WrapBit) : 0xFFFFFFFF;
-    QuasarPackWrite(p, InFormat, Desc, r, r - SrcSOffset, i % 16, Block0, Block1, K0 + i, L1DatumAddress(Desc, K0 + i));
+    unsigned Steps = (L1DatumBits(Desc.Format) == 32 ? 2 * (j / 4) + i % 16 / 8 : j / 4) + 1;
+    uint32_t RoundCount = QuasarPackRoundCount(QuasarPackRounders[QuasarPackRounder(r, Strided, i % 16)], Steps);
+    QuasarPackWrite(p, InFormat, Desc, r, r - SrcSOffset, i % 16, Block0, Block1, K0 + i, L1DatumAddress(Desc, K0 + i),
+                    RoundCount);
+  }
+  if (PackerConfig.STOCH_RND_EN) {
+    QuasarPackStepRounders((L1DatumBits(Desc.Format) == 32 ? 2 : 1) * NumRequests);
   }
 
   // An MX pack's scales: each block's scale to its byte of the scale section, a block of two pack rows taking the
@@ -423,9 +435,10 @@ void QuasarPackReadBlock(unsigned p, uint8_t InFormat, uint32_t Block0, uint32_t
 }
 
 // The datum in column Column of register row RegRow (one of Block0 and Block1), converted within its block, to datum
-// L1Datum of the buffer at byte L1Address; the integer descale takes row MaskRow.
+// L1Datum of the buffer at byte L1Address; the integer descale takes row MaskRow, and stochastic rounding Count.
 void QuasarPackWrite(unsigned p, uint8_t InFormat, BufferDescriptor Desc, uint32_t RegRow, uint32_t MaskRow,
-                     unsigned Column, uint32_t Block0, uint32_t Block1, uint32_t L1Datum, uint32_t L1Address) {
+                     unsigned Column, uint32_t Block0, uint32_t Block1, uint32_t L1Datum, uint32_t L1Address,
+                     uint32_t Count) {
   auto& ConfigState = Config[0];
   auto& PackerConfig = ConfigState.THCON_PACKER[p];
   uint16_t Hi[32];
@@ -443,7 +456,7 @@ void QuasarPackWrite(unsigned p, uint8_t InFormat, BufferDescriptor Desc, uint32
   QuasarPackScales b = QuasarPackBlockScales(Settings, Hi, Lo, EdgeMasked);
   uint32_t Bits = 0;
   if (!PackerConfig.ZERO_WRITE) {
-    Bits = QuasarPackDatumBits(Settings, b, Hi[i], Lo[i], EdgeMasked[i], Descale);
+    Bits = QuasarPackDatumBits(Settings, b, Hi[i], Lo[i], EdgeMasked[i], Descale, PackerConfig.STOCH_RND_EN, Count);
   }
   QuasarPackWriteBits(p, Desc, L1Datum, L1Address, Bits);
 }
@@ -543,7 +556,7 @@ void QuasarPackHandOff(unsigned p, unsigned Bank) {
 }
 ```
 
-`QuasarPackWrite` reads the 32 datums of its block, from [`Dst`](../Dst.md) (packer 0) or the bank of [`SrcS`](../SrcS.md) that packer 1 holds, converts them ([format conversion](FormatConversion.md#quasar)), and writes its own datum to L1, where `ZERO_WRITE` writes 0 in its place; an MX block's scale goes to its byte the same way, and every write is wrapped in a [FIFO buffer](../BufferDescriptors.md#fifo-buffers). Packer 0's "last" marks every earlier read of packer 0 done. `QuasarPackDescale`, `QuasarPackSettings`, `QuasarPackBlockScales` and `QuasarPackDatumBits` are with the [format conversion](FormatConversion.md#quasar), `QuasarPackEdgeMasked` is with the [edge mask](EdgeMasking.md#quasar), the `L1Accumulate` functions are with [accumulation](Accumulation.md#quasar), `Adj32`, `Adj32Low`, `DstWait` and `DstLast` are with [`Dst`](../Dst.md), and `SrcSPackerDone` is with [`SrcS`](../SrcS.md).
+`QuasarPackWrite` reads the 32 datums of its block, from [`Dst`](../Dst.md) (packer 0) or the bank of [`SrcS`](../SrcS.md) that packer 1 holds, converts them ([format conversion](FormatConversion.md#quasar)), and writes its own datum to L1, where `ZERO_WRITE` writes 0 in its place; an MX block's scale goes to its byte the same way, and every write is wrapped in a [FIFO buffer](../BufferDescriptors.md#fifo-buffers). Packer 0's "last" marks every earlier read of packer 0 done. `QuasarPackDescale`, `QuasarPackSettings`, `QuasarPackBlockScales` and `QuasarPackDatumBits` are with the [format conversion](FormatConversion.md#quasar), with `QuasarPackRounders`, `QuasarPackRounder`, `QuasarPackRoundCount` and `QuasarPackStepRounders` (which `QuasarPack` calls) under its [stochastic rounding](FormatConversion.md#stochastic-rounding), `QuasarPackEdgeMasked` is with the [edge mask](EdgeMasking.md#quasar), the `L1Accumulate` functions are with [accumulation](Accumulation.md#quasar), `Adj32`, `Adj32Low`, `DstWait` and `DstLast` are with [`Dst`](../Dst.md), and `SrcSPackerDone` is with [`SrcS`](../SrcS.md).
 
 Packer 0 keeps one bit of state of its own, which an MX `PACR_UNTILIZE` toggles:
 

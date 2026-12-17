@@ -420,7 +420,7 @@ bool QuasarPackPairIsLegal(uint8_t InFormat, uint8_t OutFormat) {
 }
 ```
 
-A pack converts its datums in blocks of 32, two 16-datum rows at a time, as an MX format shares one scale among them. Each datum is read from its two cells, `Hi` and `Lo` (`Lo` only for a 32-bit register format), by `QuasarPackRead`; goes through the exponent threshold, ReLU and edge mask ([`QuasarPackOps`](ReLU.md#quasar)); and is taken apart by `QuasarPackFront`, where `Masked` is true for a datum the edge mask replaced in edge mask mode 1. The block's exponent and scale come from all 32 datums (`QuasarPackBlockExp`, `QuasarPackScale`), and then each datum becomes its L1 bits (`QuasarPackElement`, `QuasarPackL1Bits`), which the pack writes as [its layout in L1](../BufferDescriptors.md#layout-in-l1) says; an MX block's scale goes to its byte of the tile's scale section. `FP8OverflowEn` is `FMT_CTRL_FP8_OVF_EN`, `NegZeroInf` is `FMT_CTRL_MXINT_NEGZERO_EQ_NEGINF` and `RoundToInf` is `FMT_CTRL_MX_BLOCK_EXP_RND_TO_INF`. `Descale` is the datum's integer descale shift (`QuasarPackDescale`, below). Rounding is to nearest, ties to even, and for a datum below the normal range of an MX float element it follows the shift to the subnormal place, which drops the bits shifted out: a value just above a tie there rounds as the tie. Stochastic rounding (`THCON_PACKER<p>_REG0_STOCH_RND_EN`) is not described here.
+A pack converts its datums in blocks of 32, two 16-datum rows at a time, as an MX format shares one scale among them. Each datum is read from its two cells, `Hi` and `Lo` (`Lo` only for a 32-bit register format), by `QuasarPackRead`; goes through the exponent threshold, ReLU and edge mask ([`QuasarPackOps`](ReLU.md#quasar)); and is taken apart by `QuasarPackFront`, where `Masked` is true for a datum the edge mask replaced in edge mask mode 1. The block's exponent and scale come from all 32 datums (`QuasarPackBlockExp`, `QuasarPackScale`), and then each datum becomes its L1 bits (`QuasarPackElement`, `QuasarPackL1Bits`), which the pack writes as [its layout in L1](../BufferDescriptors.md#layout-in-l1) says; an MX block's scale goes to its byte of the tile's scale section. `FP8OverflowEn` is `FMT_CTRL_FP8_OVF_EN`, `NegZeroInf` is `FMT_CTRL_MXINT_NEGZERO_EQ_NEGINF` and `RoundToInf` is `FMT_CTRL_MX_BLOCK_EXP_RND_TO_INF`. `Descale` is the datum's integer descale shift (`QuasarPackDescale`, below). Rounding is to nearest, ties to even, and for a datum below the normal range of an MX float element it follows the shift to the subnormal place, which drops the bits shifted out: a value just above a tie there rounds as the tie. With `Stochastic`, rounding is instead [stochastic](#stochastic-rounding), against `Count`.
 
 ```c
 // A datum as read: its sign, its exponent field (FP16's 5 bits in the low bits), its mantissa field left-aligned
@@ -594,9 +594,11 @@ struct QuasarPackParts {
 };
 
 // Rounds mantissa Man (its leading one at bit 23, or an MX integer's magnitude from bit 23 down) with exponent Exp
-// (bit 8 set for an exponent below zero) to the format's precision, to nearest, ties to even. A carry out of a
-// subnormal gives exponent 128, the mark of a datum rounded up to the smallest normal.
-QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, uint24_t Man) {
+// (bit 8 set for an exponent below zero) to the format's precision, to nearest, ties to even, or with Stochastic up
+// when the bits below those kept, left-aligned, exceed Count's top bits as many (two fewer for MXINT4 and MXINT2). A
+// carry out of a subnormal gives exponent 128, the mark of a datum rounded up to the smallest normal.
+QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, uint24_t Man, bool Stochastic,
+                                uint32_t Count) {
   QuasarPackParts r;
   unsigned Keep = f.MXInt ? f.Prec : f.Prec + 1;
   unsigned Trunc = 24 - Keep;
@@ -604,7 +606,13 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
   bool Guard = (Man >> (Trunc - 1)) & 1;
   bool Sticky = (Man & ((1u << (Trunc - 1)) - 1)) != 0;
   uint64_t x = ((uint64_t)Exp << 24) | (Man & (0xffffff << Trunc) & 0xffffff);
-  uint64_t y = Guard && (Lsb || Sticky) ? x + (1u << Trunc) : x;
+  bool Up = Guard && (Lsb || Sticky);
+  if (Stochastic) {
+    unsigned Width = f.MXInt && f.Prec != 7 ? Trunc - 2 : Trunc;
+    uint32_t Below = (Man & ((1u << Trunc) - 1)) << (32 - Trunc);
+    Up = Below > (Count & (0xffffffff << (32 - Width)));
+  }
+  uint64_t y = Up ? x + (1u << Trunc) : x;
   bool ToNormal = ((x >> 23) & 1) == 0 && ((y >> 23) & 1) == 1 && !f.MXInt;
   uint32_t p = (Man == 0 || (y >> 33) != 0) ? 0 : (y >> 32) != 0 ? 0xffffffff : (uint32_t)y;
   r.Exp = ToNormal ? 128 : p >> 24;
@@ -616,14 +624,19 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
 }
 
 // An INT32 datum (sign and magnitude) to INT8 or UINT8: the magnitude shifted right by Descale, rounded to
-// nearest with ties to even, saturated at 127 or 255; the sign kept, also on a zero result.
-QuasarPackParts QuasarPackRoundInt(bool Signed8, uint32_t Word, uint5_t Descale) {
+// nearest with ties to even (with Stochastic, up when the bits shifted out, left-aligned, exceed Count with its low
+// nine bits clear), saturated at 127 or 255; the sign kept, also on a zero result.
+QuasarPackParts QuasarPackRoundInt(bool Signed8, uint32_t Word, uint5_t Descale, bool Stochastic, uint32_t Count) {
   QuasarPackParts r;
   bool Lsb = (Word >> Descale) & 1;
   bool Guard = Descale > 0 && ((Word >> (Descale - 1)) & 1);
   bool Sticky = Descale > 1 && (Word & ((1u << (Descale - 1)) - 1)) != 0;
   uint31_t q = (Word & 0x7fffffff) >> Descale;
-  uint9_t q9 = (q & 0xff) + (Guard && (Lsb || Sticky) ? 1 : 0);
+  bool Up = Guard && (Lsb || Sticky);
+  if (Stochastic) {
+    Up = Descale > 0 && ((Word & ((1u << Descale) - 1)) << (32 - Descale)) > (Count & 0xfffffe00);
+  }
+  uint9_t q9 = (q & 0xff) + (Up ? 1 : 0);
   bool Overflow = (q >> 8) != 0 || (q9 >> 8) != 0 || (Signed8 && ((q9 >> 7) & 1));
   uint8_t u = Word == 0 ? 0 : Overflow ? (Signed8 ? 0x7f : 0xff) : q9 & 0xff;
   r.Sign = Word >> 31;
@@ -639,7 +652,8 @@ QuasarPackParts QuasarPackRoundInt(bool Signed8, uint32_t Word, uint5_t Descale)
 // FP8OverflowEn, and the largest finite value otherwise; a subnormal to zero where the format has none; and an MX
 // integer in two's complement. Equal formats are not rounded.
 QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8OverflowEn, bool NegZeroInf,
-                                  uint8_t BlockExp, uint8_t Scale, uint5_t Descale, QuasarPackIn d) {
+                                  uint8_t BlockExp, uint8_t Scale, uint5_t Descale, QuasarPackIn d,
+                                  bool Stochastic, uint32_t Count) {
   QuasarPackFormat fi = QuasarPackFormatOf(InFormat);
   QuasarPackFormat fo = QuasarPackFormatOf(OutFormat);
   bool Same = InFormat == OutFormat;
@@ -666,9 +680,9 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
     r.Exp = IntPath ? Exp0 : Rescaled;
     r.Man = Man0 & 0x7fffff;
   } else if (IntPath) {
-    r = QuasarPackRoundInt(fo.Signed8, d.Word, Descale);
+    r = QuasarPackRoundInt(fo.Signed8, d.Word, Descale, Stochastic, Count);
   } else {
-    r = QuasarPackRound(fo, Sign0, Rescaled, Man0);
+    r = QuasarPackRound(fo, Sign0, Rescaled, Man0, Stochastic, Count);
   }
   int9_t Exp9 = IntPath ? r.Exp : (fo.MXInt || r.Exp == 0) ? 0 : Rescaled == 0 ? r.Exp - 127 : r.Exp - 127 + fo.Bias;
   bool FP8 = OutFormat in {FP8_E5M2, MXFP8_E5M2, FP8_E4M3, MXFP8_E4M3};
@@ -781,7 +795,7 @@ uint5_t QuasarPackDescale(bool Enable, uint3_t Mode, uint8_t Values[64], uint8_t
 }
 ```
 
-Put together, with what the conversion reads of the packer's configuration (`QuasarPackSettings`): `QuasarPackBlockScales` gives a block's exponent and scale from its 32 datums' cells, `Hi` and `Lo`, and whether the edge mask selects each (`EdgeMasked`); an MX format writes the scale to the block's byte of the scale section. `QuasarPackDatumBits` then gives each datum's L1 bits, with its integer descale shift `Descale`.
+Put together, with what the conversion reads of the packer's configuration (`QuasarPackSettings`): `QuasarPackBlockScales` gives a block's exponent and scale from its 32 datums' cells, `Hi` and `Lo`, and whether the edge mask selects each (`EdgeMasked`); an MX format writes the scale to the block's byte of the scale section. `QuasarPackDatumBits` then gives each datum's L1 bits, with its integer descale shift `Descale` and its [stochastic rounding](#stochastic-rounding) (`Stochastic`, `Count`).
 
 ```c
 struct QuasarPackSettings {
@@ -830,10 +844,39 @@ QuasarPackScales QuasarPackBlockScales(QuasarPackSettings s, uint16_t Hi[32], ui
 
 // The L1 bits of a datum of the block, given the block's exponent and scale.
 uint32_t QuasarPackDatumBits(QuasarPackSettings s, QuasarPackScales b, uint16_t Hi, uint16_t Lo, bool EdgeMasked,
-                             uint5_t Descale) {
+                             uint5_t Descale, bool Stochastic, uint32_t Count) {
   QuasarPackIn d = QuasarPackPrepare(s, Hi, Lo, EdgeMasked);
   QuasarPackParts p = QuasarPackElement(s.InFormat, s.OutFormat, s.FP8OverflowEn, s.NegZeroInf, b.BlockExp, b.Scale,
-                                        Descale, d);
+                                        Descale, d, Stochastic, Count);
   return QuasarPackL1Bits(s.OutFormat, p);
+}
+```
+
+### Stochastic rounding
+
+With `THCON_PACKER0_REG0_STOCH_RND_EN` set, packer 0 rounds each datum stochastically (`Stochastic` true), against a `Count` from one of 64 generators, one per datum its converter takes at once. Each generator is a 32-bit LFSR that steps as the [Vector Unit's PRNG](../VectorUnit.md#prng) does on Quasar (`StepPRNG`). A pack reads `Dst` in requests of four rows (see [Packers](README.md#functional-model-of-a-pack-on-quasar)), and each request's four rows go to the converter together, the row on read port `q` to generators `32 * (q / 2) + 16 * (q % 2) + Col` for its columns `Col`: `q` is the register row's place in its aligned group of four, or for a strided read (`READ_MODE` bit 0, and [`PACR_UNTILIZE`](../PACR_UNTILIZE.md)) the place of its group of 16 rows in their aligned 64 (`QuasarPackRounder`). Every generator steps each time the converter takes a request, whether or not its row is one the pack writes, and a datum's `Count` is its generator's new state: request `k` of a pack (from 0) rounds with the state `k + 1` steps on from where the pack found it, and the pack steps every generator once per request at its end (`QuasarPackStepRounders`). With a 32-bit L1 format (`FP32`, `TF32`, `INT32`) the converter takes each request twice, columns 0 through 7 then 8 through 15, so request `k`'s columns 0 through 7 round with the state `2 * k + 1` steps on, columns 8 through 15 with `2 * k + 2`, and the pack steps every generator twice per request. The generators are 0 at reset. Writing `PRNG_SEED_Seed_Val` (see [the Vector Unit's PRNG](../VectorUnit.md#prng)) seeds generator `g` with the seed stepped `128 - g` times by `StepSeederPRNG`. A pack after the seed override has named one of them (`prng_id` from 192 to 255 with `override_en` set), before the next seeding, is `UnsupportedFunctionality`. Stochastic rounding is `NonContractualBehavior`; packer 1's (`THCON_PACKER1_REG0_STOCH_RND_EN`) is `UnsupportedFunctionality`.
+
+```c
+uint32_t QuasarPackRounders[64]; // Packer 0's generators
+
+// The generator that column Col of register row Row takes, from a strided read or not
+unsigned QuasarPackRounder(uint32_t Row, bool Strided, unsigned Col) {
+  unsigned q = Strided ? Row % 64 / 16 : Row % 4;
+  return 32 * (q / 2) + 16 * (q % 2) + Col;
+}
+
+// A generator's state stepped n times
+uint32_t QuasarPackRoundCount(uint32_t State, unsigned n) {
+  for (unsigned s = 0; s < n; ++s) {
+    State = StepPRNG(State);
+  }
+  return State;
+}
+
+// Every generator stepped n times
+void QuasarPackStepRounders(unsigned n) {
+  for (unsigned g = 0; g < 64; ++g) {
+    QuasarPackRounders[g] = QuasarPackRoundCount(QuasarPackRounders[g], n);
+  }
 }
 ```
