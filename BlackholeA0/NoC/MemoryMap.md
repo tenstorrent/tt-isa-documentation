@@ -109,7 +109,7 @@ Expressed differently:
 |Write request with `NOC_CMD_WR_INLINE=true`|`NOC_AT_DATA`|Memory address and [X/Y coordinates](Coordinates.md) of `NOC_TARG_ADDR`|[X/Y coordinates](Coordinates.md) of initiating NIU (when `NOC_CMD_RESP_MARKED` is set)|
 |Write request with `NOC_CMD_WR_INLINE=false`|Memory address of `NOC_TARG_ADDR` (at the initiating NIU)|Memory address and [X/Y coordinates](Coordinates.md) of `NOC_RET_ADDR`|[X/Y coordinates](Coordinates.md) of `NOC_TARG_ADDR_HI` (when `NOC_CMD_RESP_MARKED` is set)|
 
-Some [alignment requirements](Alignment.md) apply to the `LO` bits.
+Some [alignment requirements](../../WormholeB0/NoC/Alignment.md) apply to the `LO` bits.
 
 For unicast request packets, and all types of response packet, the `HI` bits contain:
 

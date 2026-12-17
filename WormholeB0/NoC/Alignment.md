@@ -15,7 +15,7 @@ This applies to all kinds of read request, and also to write requests which have
 |---|---|---|---|---|
 |**Data from MMIO address**|AL=4|AL≤4 and C4|AL≤4 and C4|AL≤4|
 |**Data from L1 address**|AL=4 and C16|C16|C16|Any|
-|**Data from other address**|AL=4 and C16|C32|C32|Any|
+|**Data from other address**|AL=4 and C16|C32/64|C32/64|Any|
 |**Data from host via PCIe**|AL=4|Any|Any|N/A|
 
 Meaning of table cells:
@@ -24,8 +24,10 @@ Meaning of table cells:
 * **AL≤4:** Combination of address and length must not cross an aligned 4-byte boundary, i.e. `Length ≤ 4 - (Address % 4)`.
 * **C4:** The two addresses must be congruent mod 4, i.e. `SrcAddress % 4 == DstAddress % 4`.
 * **C16:** The two addresses must be congruent mod 16, i.e. `SrcAddress % 16 == DstAddress % 16`.
-* **C32:** The two addresses must be congruent mod 32, i.e. `SrcAddress % 32 == DstAddress % 32`.
+* **C32/64:** On Wormhole, the two addresses must be congruent mod 32, i.e. `SrcAddress % 32 == DstAddress % 32`. On Blackhole, they must be congruent mod 64, i.e. `SrcAddress % 64 == DstAddress % 64`.
 * **N/A:** Not possible.
+
+The **C32/64** cells follow from the NoC's flit size: data read from an other address is carried in a flit at its source address's offset within the flit, which is 32 bytes on Wormhole and 64 bytes on Blackhole. For example, on Blackhole, a read from DRAM into L1 needs the DRAM address and the L1 address congruent mod 64, whereas a write from L1 to DRAM needs them congruent mod 16 on both chips.
 
 In Tensix tiles and Ethernet tiles, addresses are a mixture of MMIO and L1. L1 addresses are those `< 0xFF00_0000`, and MMIO addresses are those `≥ 0xFF00_0000`.
 
