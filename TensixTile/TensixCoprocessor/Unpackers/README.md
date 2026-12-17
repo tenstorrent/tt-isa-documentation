@@ -125,7 +125,7 @@ void QuasarUnpacker2Receive(uint32_t Insn) {
 
 ### Argument mailboxes
 
-Each thread has an argument mailbox for each unpacker: up to eight 32-bit arguments, oldest first, empty at reset. The thread's RISCV fills its own mailboxes through a window of its address space (see the [memory map](../../BabyRISCV/README.md#quasar)). With `ENABLE_ARG_FIFO` set, each unpack of the unpacker that the mailbox serves (the tile, face and row forms other than `_INC`, and [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md)) waits until its thread's mailbox holds an argument, and takes the oldest one, which replaces fields of the instruction or of the buffer descriptor:
+Each thread has an argument mailbox for each unpacker: up to eight 32-bit arguments, oldest first, empty at reset. The thread's RISCV fills its own mailboxes through windows of its address space (described below; see also the [memory map](../../BabyRISCV/README.md#memory-map-2)). With `ENABLE_ARG_FIFO` set, each unpack of the unpacker that the mailbox serves (the tile, face and row forms other than `_INC`, and [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md)) waits until its thread's mailbox holds an argument, and takes the oldest one, which replaces fields of the instruction or of the buffer descriptor:
 
 |`ARG_FIFO_MODE`|Argument bits|Replace|
 |---|---|---|
@@ -151,7 +151,37 @@ uint32_t QuasarArgMailboxPop(unsigned u) {
   QuasarArgMailboxes[CurrentThread][u].Count -= 1;
   return Arg;
 }
+
+// A 32-bit store of Data by the current thread's RISCV to byte Offset of the window of its mailbox for unpacker u.
+void QuasarArgMailboxStore(unsigned u, uint10_t Offset, uint32_t Data) {
+  if (CurrentThread == 0) {
+    UnsupportedFunctionality(); // RISCV T0's stores push 128-bit lines of up to four arguments
+  }
+  if (QuasarArgMailboxes[CurrentThread][u].Count == 8) {
+    UndefinedBehavior(); // The RISCV waits until an unpack takes an argument, and none will
+  }
+  if (Offset <= 0x40) {
+    if (Offset >= 0x10) {
+      NonContractualBehavior(); // Offsets 0x000 through 0x00F are the ones meant for appending
+    }
+    QuasarArgMailboxes[CurrentThread][u].Args[QuasarArgMailboxes[CurrentThread][u].Count] = Data;
+    QuasarArgMailboxes[CurrentThread][u].Count += 1;
+  } else {
+    QuasarArgMailboxes[CurrentThread][u].Count = 0;
+  }
+}
+
+// A load by the current thread's RISCV from any offset of the window of its mailbox for unpacker u.
+uint32_t QuasarArgMailboxLoad(unsigned u) {
+  if (QuasarArgMailboxes[CurrentThread][u].Count == 8) {
+    UndefinedBehavior(); // The RISCV waits until an unpack takes an argument, and none will
+  }
+  NonContractualBehavior(); // The RISCV also reports the load as a memory hang
+  return QuasarArgMailboxes[CurrentThread][u].Count == 0 ? 1 : 0;
+}
 ```
+
+RISCV T<sub>i</sub> reaches thread i's three mailboxes through 1 KiB windows at `0x0081_2000`, `0x0081_2400` and `0x0081_2800`, for unpackers 0, 1 and 2. A 32-bit store to offsets `0x000` through `0x00F` of a window appends the word stored (and so does one to offsets `0x010` through `0x040`, which is `NonContractualBehavior`), and one to offsets `0x041` through `0x3FF` empties the mailbox, whatever it stores (`QuasarArgMailboxStore`). A load from the window returns 1 while the mailbox is empty and 0 otherwise (`QuasarArgMailboxLoad`); the RISCV also records it as a hung memory access, which makes the load `NonContractualBehavior`. Every access waits while the mailbox holds eight arguments, until an unpack takes one: an access that no queued unpack will satisfy waits for good, which is `UndefinedBehavior`. Emptying or polling a mailbox is ordered after the thread's earlier unpacks only once they have taken their arguments: software waits for the unpacker (a [`STALLWAIT`](../STALLWAIT.md)) first. Stores narrower than 32 bits, and every store by RISCV T0, whose stores push 128-bit lines, are `UnsupportedFunctionality`.
 
 ### Functional model of an unpack on Quasar
 

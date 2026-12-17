@@ -338,7 +338,7 @@ Each of RISCV T0 through T3 sees the same memory map. Where a range reaches a un
 |`0x0080_F400` to `0x0080_F5FF`|[Replay buffer and mutexes](../TensixCoprocessor/REPLAY.md#riscv-access-on-quasar) of the core's own thread|
 |`0x0081_0080` to `0x0081_00FF`|[Tensix semaphores](../TensixCoprocessor/SyncUnit.md#riscv-access-to-semaphores)|
 |`0x0081_1000` to `0x0081_1FFF`|Mailboxes between the four cores (not described here)|
-|`0x0081_2000` to `0x0081_2BFF`|Argument mailboxes of unpackers 0, 1 and 2 (not described here)|
+|`0x0081_2000` to `0x0081_2BFF`|[Argument mailboxes](../TensixCoprocessor/Unpackers/README.md#argument-mailboxes) of unpackers 0, 1 and 2, for the core's own thread|
 |`0x0081_8000` to `0x0081_FFFF`|[Tensix `Dst`](../TensixCoprocessor/Dst.md#quasar)|
 |`0x0082_0000` to `0x0082_0DDF`|Tensix backend configuration (not described here)|
 |`0x0184_0000` to `0x0184_2203`|Global registers, among them the global semaphores (not described here)|
