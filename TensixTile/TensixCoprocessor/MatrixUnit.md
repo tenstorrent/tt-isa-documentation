@@ -24,6 +24,8 @@ The remaining Matrix Unit (FPU) instructions which cannot be organized in this w
 
 (‡) Quasar only.
 
+Quasar also has `MOVDBGB2D` (opcode `0x0C`, encoded as [`MOVB2D`](MOVB2D.md)), the `SrcB` counterpart of [`MOVDBGA2D`](MOVDBGA2D.md); as for `MOVDBGA2D`, use of it is `UnsupportedFunctionality`.
+
 Instruction latency and throughput:
 
 |Instruction(s)|Throughput (instructions per cycle)|Latency (cycles)|
