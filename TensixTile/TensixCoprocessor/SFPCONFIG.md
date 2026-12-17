@@ -33,6 +33,9 @@ if (TTArchitecture == Quasar) {
     // Changes nothing: these cases ignore MOD1_BITWISE_OR and the like.
     NonContractualBehavior();
   }
+} else if (VD == 9 || VD == 10) {
+  // Changes nothing: these are not configuration registers.
+  NonContractualBehavior();
 }
 for (unsigned Lane = 0; Lane < 32; ++Lane) {
   if (Mod1 & MOD1_IMM16_IS_LANE_MASK) {
@@ -75,9 +78,6 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
       // Write to LutCoefficients. Not enough Imm16 bits to specify a
       // 32-bit value, so these cases completely ignore MOD1_IMM16_IS_VALUE.
       LutCoefficients[Lane][VD - 9] = LReg[0][Lane & 7].u32;
-    } else {
-      // Current silicon is seen to do nothing, but this is not verified
-      UnsupportedFunctionality();
     }
     break;
   case 11: case 12: case 13: case 14: {
