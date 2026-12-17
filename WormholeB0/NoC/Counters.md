@@ -45,7 +45,20 @@ Various counters are incremented (or occasionally decremented) at various points
 > [!NOTE]
 > On Blackhole, when the [NIU request FIFOs](../../BlackholeA0/NoC/MemoryMap.md#niu-request-fifos) are enabled, the increments described below as happening "as software writes to `NOC_CMD_CTRL`" instead happen as the request leaves its FIFO and is initiated, which can be much later. Requests still waiting in a FIFO are not included in any counter.
 
-The counters described below as incremented "by the number of data flits" count the blocks of `FlitBytes` (32 on Wormhole, 64 on Blackhole) spanned by the packet's data at its destination, aligned to `FlitBytes`: a packet of `n` bytes destined for address `a` (its `NOC_RET_ADDR`, for both reads and writes) has `ceil(((a % FlitBytes) + n) / (double)FlitBytes)` data flits, so on Wormhole a 64-byte packet has 2 or 3 data flits depending on `a`, and on Blackhole a 100-byte packet does. Requests longer than `MaxPacketBytes`, the largest packet payload (8192 bytes on Wormhole, 16384 on Blackhole), are split into several packets (see [automatic request splitting](#automatic-request-splitting)).
+The counters described below as incremented "by the number of data flits" count the blocks of `FlitBytes` spanned by the packet's data at its destination, aligned to `FlitBytes`: a packet of `n` bytes destined for address `a` (its `NOC_RET_ADDR`, for both reads and writes) has `DataFlits(a, n)` data flits, so on Wormhole a 64-byte packet has 2 or 3 data flits depending on `a`, and on Blackhole a 100-byte packet does. Requests longer than `MaxPacketBytes`, the largest packet payload, are split into `NumPackets(NOC_AT_LEN_BE)` packets (see [automatic request splitting](#automatic-request-splitting)):
+
+```c
+unsigned FlitBytes = TTArchitecture == Wormhole ? 32 : 64;
+unsigned MaxPacketBytes = 256 * FlitBytes; // 8192 bytes on Wormhole, 16384 on Blackhole
+
+unsigned DataFlits(uint64_t a, uint64_t n) {
+  return ((a % FlitBytes) + n + FlitBytes - 1) / FlitBytes;
+}
+
+unsigned NumPackets(uint64_t Length) {
+  return Length == 0 ? 1 : (Length + MaxPacketBytes - 1) / MaxPacketBytes;
+}
+```
 
 ## Atomic requests
 
@@ -76,7 +89,7 @@ At the `NOC_RET_ADDR` NIU, for each response packet, after the write to L1 has c
 ## Read requests
 
 At the initiating NIU, as software writes to `NOC_CMD_CTRL`:
-* Increment `NIU_MST_REQS_OUTSTANDING_ID(NOC_PACKET_TRANSACTION_ID)` by `max(1, ceil(NOC_AT_LEN_BE / (double)MaxPacketBytes))`.
+* Increment `NIU_MST_REQS_OUTSTANDING_ID(NOC_PACKET_TRANSACTION_ID)` by `NumPackets(NOC_AT_LEN_BE)`.
 
 At the initiating NIU, as the virtual channel number for the first hop from the NIU to the router is assigned:
 * Increment `NIU_MST_CMD_ACCEPTED`.
@@ -125,8 +138,8 @@ At the initiating NIU, for each received write acknowledgement, as the packet ar
 ## Write requests with `NOC_CMD_WR_INLINE=false`
 
 At the initiating NIU, as software writes to `NOC_CMD_CTRL`:
-* If `NOC_CMD_RESP_MARKED` is set, increment `NIU_MST_REQS_OUTSTANDING_ID(NOC_PACKET_TRANSACTION_ID)` by `NOC_CMD_WR_BE ? 1 : max(1, ceil(NOC_AT_LEN_BE / (double)MaxPacketBytes))`.
-* Increment `NIU_MST_WRITE_REQS_OUTGOING_ID(NOC_PACKET_TRANSACTION_ID)` by `NOC_CMD_WR_BE ? 1 : max(1, ceil(NOC_AT_LEN_BE / (double)MaxPacketBytes))`.
+* If `NOC_CMD_RESP_MARKED` is set, increment `NIU_MST_REQS_OUTSTANDING_ID(NOC_PACKET_TRANSACTION_ID)` by `NOC_CMD_WR_BE ? 1 : NumPackets(NOC_AT_LEN_BE)`.
+* Increment `NIU_MST_WRITE_REQS_OUTGOING_ID(NOC_PACKET_TRANSACTION_ID)` by `NOC_CMD_WR_BE ? 1 : NumPackets(NOC_AT_LEN_BE)`.
 
 At the initiating NIU, as the virtual channel number for the first hop from the NIU to the router is assigned:
 * Increment `NIU_MST_CMD_ACCEPTED`.
@@ -158,7 +171,7 @@ At `NOC_TARG_ADDR` NIU, for each received write acknowledgement, as the packet a
 
 ## Broadcast write requests
 
-On Blackhole, a broadcast write request (`NOC_CMD_BRCST_PACKET`) counts at the initiating NIU as a write request does (above): the increments made as software writes to `NOC_CMD_CTRL`, as the virtual channel is assigned, and as the request leaves are made once per request packet, not once per recipient. The steps at each `NOC_RET_ADDR` NIU happen at each tile in the rectangle that [receives the broadcast](README.md#broadcast-receivers) (the initiating tile excluded unless `NOC_CMD_BRCST_SRC_INCLUDE` is set), and nowhere else; so if `NOC_CMD_RESP_MARKED` is set, each receiving tile sends one write acknowledgement per request packet, and for each of them the initiating NIU increments `NIU_MST_WR_ACK_RECEIVED` and decrements `NIU_MST_REQS_OUTSTANDING_ID(NOC_PACKET_TRANSACTION_ID)`. For a non-posted broadcast of `NOC_AT_LEN_BE` bytes to `N` receiving tiles, with `P = max(1, ceil(NOC_AT_LEN_BE / (double)MaxPacketBytes))` request packets:
+On Blackhole, a broadcast write request (`NOC_CMD_BRCST_PACKET`) counts at the initiating NIU as a write request does (above): the increments made as software writes to `NOC_CMD_CTRL`, as the virtual channel is assigned, and as the request leaves are made once per request packet, not once per recipient. The steps at each `NOC_RET_ADDR` NIU happen at each tile in the rectangle that [receives the broadcast](README.md#broadcast-receivers) (the initiating tile excluded unless `NOC_CMD_BRCST_SRC_INCLUDE` is set), and nowhere else; so if `NOC_CMD_RESP_MARKED` is set, each receiving tile sends one write acknowledgement per request packet, and for each of them the initiating NIU increments `NIU_MST_WR_ACK_RECEIVED` and decrements `NIU_MST_REQS_OUTSTANDING_ID(NOC_PACKET_TRANSACTION_ID)`. For a non-posted broadcast of `NOC_AT_LEN_BE` bytes to `N` receiving tiles, with `P = NumPackets(NOC_AT_LEN_BE)` request packets:
 * `NIU_MST_WR_ACK_RECEIVED` increases by `P × N` in all.
 * `NIU_MST_REQS_OUTSTANDING_ID(NOC_PACKET_TRANSACTION_ID)` increases by `P` as software writes to `NOC_CMD_CTRL` and decreases by `P × N` as the acknowledgements arrive, so with more than one receiving tile it ends below where it started, wrapping modulo 256.
 
