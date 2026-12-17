@@ -372,10 +372,13 @@ if ((OutAddr & 15) && WhichUnpacker == 0 && !UnpackToDst && InputNumDatums != UI
   if (((FirstRow + 60) % 64) / 16 != ((LastRow + 60) % 64) / 16) UndefinedBehavior();
 }
 
+// The datums' starting offset within a 16 byte word of L1 (a fraction of a byte for BFP4 and BFP2 datums).
+double Misalignment = InAddr_Datums - floor(InAddr_Datums / 16.) * 16.;
+
 // Check that various settings are compatible with each other:
 if (Transpose || DiscontiguousInputRows) {
   // These modes require that InAddr_Datums start at an aligned 16 byte boundary.
-  if (InAddr_Datums != floor(InAddr_Datums / 16.) * 16.) {
+  if (Misalignment != 0) {
     UnsupportedFunctionality();
   }
 }
@@ -383,7 +386,6 @@ if (BfpExpStream) {
   // InAddr_Datums must start at an aligned 16 byte boundary, except that BFP4 and BFP2 datums can
   // start partway into a 16 byte word if they start a new exponent and also end within that word.
   // Otherwise, hardware can pair datums with the wrong exponents, or drop them.
-  double Misalignment = InAddr_Datums - floor(InAddr_Datums / 16.) * 16.;
   if (Misalignment != 0 && ((FirstDatum % 16) != 0 || Misalignment + InputNumDatums * DatumSizeBytes > 16)) {
     UnsupportedFunctionality();
   }
@@ -396,7 +398,6 @@ if (BfpExpStream) {
   // With REG2_Force_shared_exp there is no exponent stream, but BFP4 and BFP2 datums still arrive in 16 byte
   // words: a run that starts partway into a word must also end within that word. Otherwise, hardware garbles
   // or drops some of the datums.
-  double Misalignment = InAddr_Datums - floor(InAddr_Datums / 16.) * 16.;
   if (Misalignment != 0 && Misalignment + InputNumDatums * DatumSizeBytes > 16) {
     UnsupportedFunctionality();
   }
@@ -462,7 +463,7 @@ if (BfpExpStream && (DatumSizeBytes == 0.5) && (DiscontiguousInputRows || (TTArc
 uint32_t BurstDropRows = 0, BurstDropStartRow = 0; // The SrcA burst drop, if any (see the SrcA write below)
 bool X8BurstDrop = false; // Blackhole at x8: its own bursts (see the main loop)
 uint32_t SrcBBurstRows = 1, SrcBBurstStartRow = 0; // SrcB's bursts, for its rows past 63 (see the SrcB write)
-bool SrcBMisaligned = InAddr_Datums != floor(InAddr_Datums / 16.) * 16.;
+bool SrcBMisaligned = Misalignment != 0;
 if (TTArchitecture == Wormhole && WhichUnpacker == 1) {
   uint32_t ThrottleBytes = 16u << (DatumSizeBytes == 0.25 ? 0 : ThrottleMode);
   SrcBBurstRows = std::min(std::max(uint32_t(ThrottleBytes / (16 * DatumSizeBytes)), 1u), 8u);
@@ -471,7 +472,7 @@ if (TTArchitecture == Wormhole && WhichUnpacker == 1) {
 uint32_t DstBurstRows = 0, DstBurstStartRow = 0; // Unpack to Dst with SetOvrdWithAddr (see the Dst write)
 if (UnpackToDst && ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
   DstBurstStartRow = OutAddr / 16 - 4;
-  if (InAddr_Datums != floor(InAddr_Datums / 16.) * 16. && (InputNumDatums == UINT32_MAX ||
+  if (Misalignment != 0 && (InputNumDatums == UINT32_MAX ||
       DstBurstStartRow / 16 != ((OutAddr + (InputNumDatums + ExtraDatum) * (UpsampleZeroes + 1) - 1) / 16 - 4) / 16)) {
     UnsupportedFunctionality(); // The datums reach Dst in groups that straddle rows, starting where is not described
   }
@@ -534,11 +535,11 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
   // boundary, at every throttle mode (e.g. Int16 at x1 from 2 bytes into a 16 byte word, written to SrcA rows
   // 16 to 37, leaves the first 7 datums of row 32 unwritten).
   uint32_t EndRow = (OutAddr + InputNumDatums - 1) / 16 - RowOffset;
-  if (InAddr_Datums != floor(InAddr_Datums / 16.) * 16. && (StartRow / 16) != (EndRow / 16)) {
+  if (Misalignment != 0 && (StartRow / 16) != (EndRow / 16)) {
     UndefinedBehavior();
   }
 }
-if (FlipSrc && !UnpackToDst && DatumSizeBytes >= 1 && InAddr_Datums != floor(InAddr_Datums / 16.) * 16.) {
+if (FlipSrc && !UnpackToDst && DatumSizeBytes >= 1 && Misalignment != 0) {
   // When the datums don't start at an aligned 16 byte boundary, they reach SrcA or SrcB shifted, and whatever
   // the last group read from L1 doesn't fit in that group's write to SrcA or SrcB is written once more after
   // the unpack is done. With FlipSrc, that write comes after the bank is handed to the Matrix Unit: those
@@ -556,7 +557,7 @@ if (FlipSrc && !UnpackToDst && DatumSizeBytes >= 1 && InAddr_Datums != floor(InA
     GroupBytes = (DatumSizeBytes == 1) ? 64 : 128;
   }
   double OutPerInBytes = (InDataFormat == FP32 && (OutDataFormat == FP16 || OutDataFormat == BF16)) ? 0.5 : 1;
-  uint32_t StartByte = InAddr_Datums - floor(InAddr_Datums / 16.) * 16.;
+  uint32_t StartByte = Misalignment; // A whole number of bytes here
   uint32_t EndByte = StartByte + InputNumDatums * DatumSizeBytes;
   if (GroupBytes && EndByte > GroupBytes) {
     uint32_t LastGroupBytes = (EndByte - 1) % GroupBytes + 1;
@@ -573,7 +574,7 @@ if ((TTArchitecture == Blackhole) && DatumSizeBytes == 1) {
   // the values in L1 (for BFP formats, only the exponents), whether to SrcA, SrcB or Dst. To Dst it can also write
   // a datum to the wrong row. It can also shift where a later UNPACR, on the other unpacker, writes its datums.
   uint32_t GroupThrottle = ConfigState.THCON_SEC[0].REG1_ovrd_default_throttle_mode ? ConfigState.THCON_SEC[WhichUnpacker].REG2_Throttle_mode : 3;
-  uint32_t StartByte = InAddr_Datums - floor(InAddr_Datums / 16.) * 16.;
+  uint32_t StartByte = Misalignment; // A whole number of bytes here
   if (GroupThrottle >= 2 && StartByte != 0 && StartByte + InputNumDatums > 128) {
     UndefinedBehavior();
   }
