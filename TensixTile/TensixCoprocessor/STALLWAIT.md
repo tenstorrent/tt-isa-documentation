@@ -246,7 +246,7 @@ On Quasar, the exact set of instructions blocked from starting by each bit is:
 
 On Quasar, also:
 * B4 blocks nothing, as Quasar has no mover.
-* `MOP` and `REPLAY` are processed by the MOP Expander and the Replay Expander, so never reach the Wait Gate. Which block bits hold `RESOURCEDECL` is not yet described.
+* `MOP` and `REPLAY` are processed by the MOP Expander and the Replay Expander, so never reach the Wait Gate. Neither does a `RESOURCEDECL` that RISCV pushes: its Tensix-TRISC sync unit takes it, so no wait holds it back.
 * `PUSH_TILES` and `POP_TILES` leave the thread for their own queues without passing the Wait Gate, so they pass any latched wait: only an earlier instruction of the same thread that is still held keeps them back.
 * An `UNPACR_NOP` with bits 9 and 8 both set, and an `UNPACR_TILE_MISC` with bits 23 through 21 all set, reach no unpacker: only B0 holds them.
 * `RV_PACR` and `RV_UNPACR` pass the Wait Gate on B0 alone, and then wait at instruction issue while B2 (`RV_PACR`) or B3 (`RV_UNPACR`) is latched.
