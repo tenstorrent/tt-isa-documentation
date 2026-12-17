@@ -160,11 +160,7 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
 bool Is32b = Mod0 in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM, MOD0_FMT_LO16, MOD0_FMT_HI16};
 for (unsigned i = 0; i < 4; ++i) {
   uint10_t Row = (Addr & ~3) + i;
-  if (TTArchitecture == Blackhole) {
-    DstRowValid[Is32b ? Adj32NoSwizzle(Row) : Adj16(Row)] = true; // See Dst.md in the Blackhole tree
-  } else {
-    DstRowValid[Is32b ? Adj32(Row) : Row] = true;
-  }
+  DstRowValid[Is32b ? Adj32NoSwizzle(Row) : Adj16(Row)] = true; // Indexed as described in Dst.md
 }
 
 // Advance Dst / SrcA / SrcB RWCs (but _not_ Fidelity RWC).

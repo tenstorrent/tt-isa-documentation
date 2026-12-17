@@ -221,10 +221,4 @@ Supporting definitions:
 #define ZEROACC_MODE_ALL_OF_DST  3
 ```
 
-On Blackhole, `Adj16` is as described in [`Dst`](Dst.md), and `Adj32NoSwizzle` is `Adj32` from there with its `DEST_ACCESS_CFG_swizzle_32b` step left out:
-```c
-uint10_t Adj32NoSwizzle(uint10_t r) {
-  r = Adj16(r);
-  return ((r & 0x1f8) << 1) | (r & 0x207);
-}
-```
+`Adj16` and `Adj32NoSwizzle` are as described in [`Dst`](Dst.md): `Adj32NoSwizzle` is `Adj32` with its `DEST_ACCESS_CFG_swizzle_32b` step left out.
