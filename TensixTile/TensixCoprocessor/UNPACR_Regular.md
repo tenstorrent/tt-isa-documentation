@@ -132,10 +132,10 @@ if (!IsUncompressed) {
   InAddr_RowStart = InAddr;
   if (ConfigDescriptor.BlobsPerXYPlane) {
     auto NumBlobs = ConfigDescriptor.BlobsPerXYPlane * ZDim * WDim;
-    InAddr += ceil((NumBlobs + 1) * sizeof(uint16_t) / 16.) * 16;
+    InAddr += ((NumBlobs + 1) * sizeof(uint16_t) + 15) / 16 * 16;
   } else {
     auto NumRows = YDim * ZDim * WDim;
-    InAddr += ceil((NumRows + 1) * sizeof(uint16_t) / 16.) * 16;
+    InAddr += ((NumRows + 1) * sizeof(uint16_t) + 15) / 16 * 16;
   }
 }
 
@@ -149,7 +149,7 @@ if (BfpExpStream) {
   if (InDataFormat == BFP8 || InDataFormat == BFP8a || !ConfigDescriptor.NoBFPExpSection) {
     // The hardware counts the rows and the 16-byte units of exponents in 16 bits each, wrapping.
     uint16_t NumRows = YDim * ZDim * WDim;
-    uint16_t NumExponentUnits = ceil(XDim * NumRows / 256.);
+    uint16_t NumExponentUnits = ((uint32_t)XDim * NumRows + 255) / 256;
     InAddr += NumExponentUnits * 16;
   }
 }
