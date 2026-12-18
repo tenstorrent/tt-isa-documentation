@@ -29,9 +29,12 @@ if (TTArchitecture == Quasar) {
     // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
     UndefinedBehavior();
   }
-  // Releases the mutex if the current thread holds it, else changes nothing
+  // Releases the mutex if the current thread holds it
   if (Mutex[Index].Held && Mutex[Index].HeldBy == CurrentThread) {
     Mutex[Index].Held = false;
+  } else {
+    NonContractualBehavior();
+    // Current silicon completes the instruction and changes no state (not architecturally guaranteed)
   }
   return;
 }

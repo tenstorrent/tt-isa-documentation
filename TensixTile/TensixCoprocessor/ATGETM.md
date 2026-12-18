@@ -33,7 +33,12 @@ if (TTArchitecture == Quasar) {
   while (Mutex[Index].Held && Mutex[Index].HeldBy != CurrentThread) {
     wait;
   }
-  // Then acquire it (if the current thread already holds it, it keeps it: one ATRELM still releases it)
+  if (Mutex[Index].Held && Mutex[Index].HeldBy == CurrentThread) {
+    NonContractualBehavior();
+    // Current silicon lets the thread through, still holding the mutex: one ATRELM still releases it
+    // (not architecturally guaranteed)
+  }
+  // Then acquire it
   Mutex[Index].Held = true;
   Mutex[Index].HeldBy = CurrentThread;
   return;
