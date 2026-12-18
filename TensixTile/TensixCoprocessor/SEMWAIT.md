@@ -29,6 +29,9 @@ The instruction is considered complete once the following happens:
 if (TTArchitecture == Quasar) {
   // First waits at the Wait Gate while the thread has a latched wait instruction
   uint32_t Selected = SemaphoreMask << (8 * SemaphoreBank);
+  if (Selected == 0) {
+    NonContractualBehavior(); // Selects no semaphore: changes nothing
+  }
   uint32_t Uninitialized = 0;
   for (unsigned i = 0; i < 32; ++i) {
     if (((Selected >> i) & 1) && !Semaphores[i].Initialized) {
@@ -36,6 +39,7 @@ if (TTArchitecture == Quasar) {
     }
   }
   if (Uninitialized != 0) {
+    NonContractualBehavior(); // Used before SEMINIT; current silicon reports it and goes on
     SemaphoreError.Valid = true;
     SemaphoreError.Kind = 1;
     SemaphoreError.Which = Uninitialized;

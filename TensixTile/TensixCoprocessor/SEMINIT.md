@@ -27,6 +27,9 @@ On Quasar, `SemaphoreMask` is bits 7 through 0, `SemaphoreBank` bits 9 and 8, `N
 ```c
 if (TTArchitecture == Quasar) {
   uint32_t Selected = SemaphoreMask << (8 * SemaphoreBank);
+  if (Selected == 0) {
+    NonContractualBehavior(); // Selects no semaphore: changes nothing
+  }
   if (NewValue > NewMax) {
     NonContractualBehavior();
     // Current silicon stores both as given, as below (not architecturally guaranteed)

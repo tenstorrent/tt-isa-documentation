@@ -28,6 +28,9 @@ On Quasar, `SemaphoreMask` is bits 7 through 0 and `SemaphoreBank` bits 9 and 8.
 if (TTArchitecture == Quasar) {
   // First waits at the Wait Gate while any selected semaphore is at or above its Max (see the Sync Unit)
   uint32_t Selected = SemaphoreMask << (8 * SemaphoreBank);
+  if (Selected == 0) {
+    NonContractualBehavior(); // Selects no semaphore: changes nothing
+  }
   uint32_t Uninitialized = 0;
   for (unsigned i = 0; i < 32; ++i) {
     if (((Selected >> i) & 1) && !Semaphores[i].Initialized) {
@@ -35,6 +38,7 @@ if (TTArchitecture == Quasar) {
     }
   }
   if (Uninitialized != 0) {
+    NonContractualBehavior(); // Used before SEMINIT; current silicon reports it and goes on
     SemaphoreError.Valid = true;
     SemaphoreError.Kind = 2;
     SemaphoreError.Which = Uninitialized;
