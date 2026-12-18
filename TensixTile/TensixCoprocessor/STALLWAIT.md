@@ -2,7 +2,7 @@
 
 **Summary:** One or more assorted conditions are selected using a bitmask, and one or more blocked instructions are selected using another bitmask. The issuing thread can continue execution until one of the blocked instructions is reached, at which point execution of the thread is paused until all of the selected conditions are simultaneously met.
 
-On Wormhole and Blackhole, a `BlockMask` or `ConditionMask` of zero is `NonContractualBehavior`; it has no known usage.
+A `BlockMask` of zero, or no condition selected (a `ConditionMask` of zero on Wormhole and Blackhole), is `NonContractualBehavior`; it has no known usage.
 
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
@@ -44,6 +44,9 @@ if (TTArchitecture == Quasar) {
     NonContractualBehavior(); // A reserved index selects nothing, as 0 does
   }
   uint21_t Selected = QuasarConditionOfIndex(ConditionIndex0) | QuasarConditionOfIndex(ConditionIndex1) | QuasarConditionOfIndex(ConditionIndex2);
+  if (Selected == 0 || BlockMask == 0) {
+    NonContractualBehavior(); // No condition selected, or a block mask of zero: no known usage
+  }
   WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = STALLWAIT;
   WaitGate[CurrentThread].LatchedWaitInstruction.ConditionMask = Selected ? Selected : 0x3F;
   WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
