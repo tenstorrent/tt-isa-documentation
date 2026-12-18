@@ -255,7 +255,7 @@ On Quasar, `SFPSTORE` is an access of the Vector Unit's `Dst` client (client 2, 
 
 `MOD0_FMT_INT32_ALL` pushes an `LReg` onto a stack in `Dst` (for spilling `LReg`s; [`SFPLOAD`](SFPLOAD.md) with the same mode pops), whatever the lane predication, moving data as `MOD0_FMT_INT32` does. The thread's stack pointer `RWCs[CurrentThread].Sp` (set by [`SETRWC`](SETRWC.md)) plus `DEST_SP_BASE_Base` is added to the row in full, and the `Dst` RWC's part only in its low two bits. A push writes at the stack pointer, then moves it up by `SFPU_STACK_SEC[CurrentThread].Incr`.
 
-With bit 10 of `Imm11` set, `SFPSTORE` writes [`SrcS`](SrcS.md) instead of `Dst`: the bank the Vector Unit writes, once Packer 1 has finished reading that bank, with the same lanes, columns and conversions as a store to `Dst`. It takes no part in `Dst`'s data-valid scheme, sets no format record and marks no rows: with `Done` set it hands its `SrcS` bank on to Packer 1. `MOD0_FMT_SRCB` takes its format from the format record of the bank the Vector Unit reads, not the bank it writes; while the two are different banks, this is `NonContractualBehavior`. A `MOD0_FMT_SRCB` store issued before any load of that bank has waited for the unpack that last wrote the bank can take its format from the record the bank had before that unpack. The row is formed as for a load of `SrcS` (`QuasarStoreSrcS`).
+With bit 10 of `Imm11` set, `SFPSTORE` writes [`SrcS`](SrcS.md) instead of `Dst`: the bank the Vector Unit writes, once Packer 1 has finished reading that bank, with the same lanes, columns and conversions as a store to `Dst`. It takes no part in `Dst`'s data-valid scheme, sets no format record and marks no rows: with `Done` set it hands its `SrcS` bank on to Packer 1. `MOD0_FMT_SRCB` takes its format from the format record of the bank the Vector Unit reads, not the bank it writes; while the two are different banks, this is `NonContractualBehavior`. A `MOD0_FMT_SRCB` store issued before any load of that bank has waited for the unpack that last wrote the bank can take its format from the record the bank had before that unpack. The row is formed as for a load of `SrcS` (`QuasarStoreSrcS`). `MOD0_FMT_INT32_ALL` is no stack on `SrcS`: it stores as `MOD0_FMT_INT32` does, whatever the lane predication, at the row an ordinary store of `SrcS` forms, and leaves the stack pointer where it is. This is `NonContractualBehavior`.
 
 ```c
 void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
@@ -377,12 +377,14 @@ void QuasarStoreSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint1
     if (SrcSClients[1].Bank != Bank) {
       NonContractualBehavior(); // The record of the bank the Vector Unit reads, not the one it writes
     }
-  } else if (Mode == MOD0_FMT_INT32_ALL || Mode == MOD0_FMT_INT32_SM) {
+  } else if (Mode == MOD0_FMT_INT32_ALL) {
+    NonContractualBehavior(); // No stack on SrcS: the stack pointer stays where it is
+  } else if (Mode == MOD0_FMT_INT32_SM) {
     UnsupportedFunctionality(); // Not described here
   }
 
   // Form the SrcS row: six bits wide, with only the low two bits of the Dst RWC's part.
-  bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_LO16, MOD0_FMT_HI16};
+  bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_LO16, MOD0_FMT_HI16};
   if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
     NonContractualBehavior(); // Past the end of Dst: the offset wraps
   }
@@ -396,7 +398,7 @@ void QuasarStoreSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint1
 
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
     if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) continue;
-    if ((VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) && LaneEnabled[Lane]) {
+    if ((VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) && (LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL)) {
       // A 32-bit row's high half and, four 16-bit rows on, its low half (SrcS.md).
       uint5_t Row = Is32b ? 8 * (Addr >> 2) + (Lane / 8) : (Addr & ~3) + (Lane / 8);
       uint4_t Column = (Lane & 7) * 2;
