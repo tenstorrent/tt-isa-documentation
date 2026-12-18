@@ -420,6 +420,12 @@ DIAGRAMS = {
         (0, 20, "ForceCommit"),
         (24, 8, "0x41"),
     ),
+    "RESOURCEDECL": diagram(
+        (0, 5, "OpClass"),
+        (5, 10, "Resources"),
+        (15, 4, "LingerTime"),
+        (24, 8, "0x05"),
+    ),
     "RV_UNPACR": diagram(
         (0, 5, "RegIdx0"),
         (5, 5, "RegIdx1"),
