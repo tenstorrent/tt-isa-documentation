@@ -222,3 +222,5 @@ Each RISCV T<sub>i</sub> (i from 0 to 3) has the tile counters mapped into its a
 |5|Nothing|`Posted`|
 |6|Nothing|`Acked`|
 |7|Nothing|The counter's error bit: 0 unless an update was `UndefinedBehavior`|
+
+A store to register 0, 5, 6 or 7, or a load from register 0 or 1, is `NonContractualBehavior`; current hardware does what the table says.
