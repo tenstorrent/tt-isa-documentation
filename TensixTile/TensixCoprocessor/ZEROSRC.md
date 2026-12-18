@@ -44,6 +44,9 @@ if (TTArchitecture == Quasar) {
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
 
+  if (!ClearSrcA && !ClearSrcB) NonContractualBehavior(); // Clears nothing: most likely a software bug
+  if (BothBanks && SingleBankMatrixUnit) NonContractualBehavior(); // Contradictory: both banks are cleared
+
   // The value written: zero, or negative infinity in the format PackedFmt, IntFmt and ExpBias name.
   uint20_t Val = 0;
   if (NegativeInf) {
