@@ -93,14 +93,21 @@ if (TTArchitecture == Quasar) {
   }
 
   // Give SrcA and/or SrcB banks back to the Unpackers, as on Wormhole and Blackhole, a SrcB bank with
-  // its sparsity metadata. Giving back a bank the Matrix Unit does not hold is not described here.
+  // its sparsity metadata. A bank the Matrix Unit does not hold stays the Unpackers', and the Matrix
+  // Unit still moves past it (see below).
   if (FlipSrcA) {
+    if (SrcA[MatrixUnit.SrcABank].AllowedClient != SrcClient::MatrixUnit) {
+      NonContractualBehavior();
+    }
     SrcA[MatrixUnit.SrcABank].AllowedClient = SrcClient::Unpackers;
     if (!KeepReadingSameSrc) {
       MatrixUnit.SrcABank ^= 1;
     }
   }
   if (FlipSrcB) {
+    if (SrcB[MatrixUnit.SrcBBank].AllowedClient != SrcClient::MatrixUnit) {
+      NonContractualBehavior();
+    }
     SrcB[MatrixUnit.SrcBBank].AllowedClient = SrcClient::Unpackers;
     SrcB[MatrixUnit.SrcBBank].MetadataValid = false;
     if (!KeepReadingSameSrc) {
@@ -147,3 +154,9 @@ This section describes Wormhole, Blackhole and Quasar.
 To order them, put a [`STALLWAIT`](STALLWAIT.md) between the two whose block mask includes B6 (Matrix Unit instructions) and whose condition mask includes the Unpacker that gives the bank (C1 for `SrcA`, C2 for `SrcB`), or a Matrix Unit (FPU) instruction that reads the bank, such as [`MOVA2D`](MOVA2D.md) or [`MOVB2D`](MOVB2D.md), which waits until the bank has been given to it.
 
 On Quasar, an [`UNPACR_NOP`](UNPACR_NOP.md) that gives a bank to the Matrix Unit (FPU) does so a few cycles after it executes, while the Unpacker moves on to its other bank at once. A `CLEARDVALID` that gives that bank back before any wait has seen it given over is `UndefinedBehavior`, and so are the flip bits of [`SETRWC`](SETRWC.md): if the release runs first, the bank is not yet the Matrix Unit's, so the release gives nothing back but still moves `MatrixUnit.SrcABank` / `MatrixUnit.SrcBBank` past it, and the hand-over then lands on a bank the Matrix Unit (FPU) has passed. A later Matrix Unit (FPU) instruction can then read that bank without waiting for its own unpack, or later Unpacker instructions and releases can wait for it forever. To order them, put a [`STALLWAIT`](STALLWAIT.md) between the two whose block mask includes B6 and whose conditions include C13 (for `SrcA`) or C14 (for `SrcB`), or a Matrix Unit (FPU) instruction that reads the bank.
+
+On Quasar, a release can also race an unpack with `SetDatValid`: a `CLEARDVALID`, or the flip bits of [`SETRWC`](SETRWC.md), giving back the bank that an unpack into the same `Src` is filling, with no wait on that Unpacker between them, is `UndefinedBehavior`. Which of the two lands first depends on timing: if the release runs first, it acts as in [giving back a bank the Matrix Unit does not hold](#giving-back-a-bank-the-matrix-unit-does-not-hold); if the hand-over lands first, the release gives back the bank just filled, and a later Matrix Unit (FPU) instruction can wait for it forever. To order them, put a [`STALLWAIT`](STALLWAIT.md) between the two whose block mask includes B6 and whose conditions include the Unpacker (C1 for `SrcA`, C2 for `SrcB`).
+
+## Giving back a bank the Matrix Unit does not hold
+
+On Quasar, giving back a `SrcA` or `SrcB` bank that the Matrix Unit (FPU) does not hold, with no unpack into that `Src` still running, does not wait: the bank stays the Unpackers' (for `SrcB`, its `MetadataValid` is still cleared), and `MatrixUnit.SrcABank` / `MatrixUnit.SrcBBank` still moves past it unless `KeepReadingSameSrc` is set. The Unpackers' next hand-over then lands on the bank the Matrix Unit (FPU) has passed, so the Matrix Unit (FPU) receives the next two banks in swapped order. The flip bits of [`SETRWC`](SETRWC.md) behave the same way. This is `NonContractualBehavior`.
