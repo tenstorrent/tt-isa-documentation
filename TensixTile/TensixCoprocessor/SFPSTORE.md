@@ -251,7 +251,7 @@ uint16_t SignMag11ToFP16(uint32_t x) {
 
 ## Quasar
 
-On Quasar, `SFPSTORE` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It sets the format record of the bank it writes, and marks all four rows of its group as defined, as on Wormhole and Blackhole. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names, or where that record names none of the formats below, from `SFPU_DEST_FMT` or the `Dstacc` format. The modes otherwise differ from Wormhole and Blackhole: the FP32, BF16 and FP16 conversions give a NaN a canonical mantissa, and `MOD0_FMT_FP16` gives exponent 31 to infinities and to magnitudes of 2<sup>17</sup> or more (with `ENABLE_FP16A_INF` clear, 2<sup>16</sup> or more), with a zero mantissa except for NaN; `MOD0_FMT_INT8` stores a 7-bit magnitude, with exponent field 16 only when it is nonzero; `MOD0_FMT_INT32_ALL` pushes onto a stack in `Dst` (below); `MOD0_FMT_INT32_SM` (which writes one cell of a 32-bit row) is not described here; mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude, like `MOD0_FMT_INT8`) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT8_COMP` stores 0.
+On Quasar, `SFPSTORE` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It sets the format record of the bank it writes, and marks all four rows of its group as defined, as on Wormhole and Blackhole. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names, or where that record names none of the formats below, from `SFPU_DEST_FMT` or the `Dstacc` format. The modes otherwise differ from Wormhole and Blackhole: the FP32, BF16 and FP16 conversions give a NaN a canonical mantissa, and `MOD0_FMT_FP16` gives exponent 31 to infinities and to magnitudes of 2<sup>17</sup> or more (with `ENABLE_FP16A_INF` clear, 2<sup>16</sup> or more), with a zero mantissa except for NaN; `MOD0_FMT_INT8` stores a 7-bit magnitude, with exponent field 16 only when it is nonzero; `MOD0_FMT_INT32_ALL` pushes onto a stack in `Dst` (below); `MOD0_FMT_INT32_SM` addresses, waits for and marks a 32-bit row as the 32-bit modes do, but writes 0 into one cell for each lane, in the 16-bit row numbered as that 32-bit row is (in bank 0's low halves when the 32-bit row is in bank 1), and records no format (`NonContractualBehavior`); mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude, like `MOD0_FMT_INT8`) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT8_COMP` stores 0.
 
 `MOD0_FMT_INT32_ALL` pushes an `LReg` onto a stack in `Dst` (for spilling `LReg`s; [`SFPLOAD`](SFPLOAD.md) with the same mode pops), whatever the lane predication, moving data as `MOD0_FMT_INT32` does. The thread's stack pointer `RWCs[CurrentThread].Sp` (set by [`SETRWC`](SETRWC.md)) plus `DEST_SP_BASE_Base` is added to the row in full, and the `Dst` RWC's part only in its low two bits. A push writes at the stack pointer, then moves it up by `SFPU_STACK_SEC[CurrentThread].Incr`.
 
@@ -289,11 +289,12 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
       case UINT8: Mode = MOD0_FMT_UINT8; break;
       }
     } else if (Mode == MOD0_FMT_INT32_SM) {
-      UnsupportedFunctionality(); // Not described here
+      NonContractualBehavior(); // A 32-bit row's address, but only one cell, written with 0
     }
 
     // Form the Dst row, in the Vector Unit's Dst bank.
-    bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_LO16, MOD0_FMT_HI16};
+    bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM, MOD0_FMT_LO16, MOD0_FMT_HI16};
+    bool TwoCells = Is32b && Mode != MOD0_FMT_INT32_SM;
     if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
       NonContractualBehavior(); // Past the end of Dst: the offset wraps
     }
@@ -323,8 +324,8 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
           Column += 1;
         }
         uint32_t Cells = QuasarStoreDatum(Mode, LReg[VD][Lane].u32, LaneConfig[Lane].ENABLE_FP16A_INF);
-        DstBits[Is32b ? Adj32(Row) : Row][Column] = Cells >> 16;
-        if (Is32b) {
+        DstBits[TwoCells ? Adj32(Row) : Row][Column] = Cells >> 16;
+        if (TwoCells) {
           DstBits[Adj32Low(Row)][Column] = Cells & 0xffff;
         }
       }
@@ -470,7 +471,7 @@ uint16_t QuasarToFP16(uint32_t x, bool ENABLE_FP16A_INF) {
 
 uint32_t QuasarStoreDatum(uint4_t Mode, uint32_t Datum, bool ENABLE_FP16A_INF) {
   // The Dst cell written (high 16 bits) and, for a 32-bit mode, the low cell (low 16 bits).
-  uint16_t Hi = 0; // Also MOD0_FMT_INT8_COMP
+  uint16_t Hi = 0; // Also MOD0_FMT_INT32_SM and MOD0_FMT_INT8_COMP
   uint16_t Lo = 0;
   switch (Mode) {
   case MOD0_FMT_FP16:      Hi = QuasarToFP16(Datum, ENABLE_FP16A_INF); break;
