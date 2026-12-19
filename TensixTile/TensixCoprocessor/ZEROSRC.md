@@ -61,8 +61,14 @@ if (TTArchitecture == Quasar) {
       Val = ExpBias ? 0x400ff : 0x4001f; // BF16 or FP16
     }
   }
-  // Clearing to zero sets the datums' zero flags (both halves), unless zero flags are disabled.
-  bool Flag = !NegativeInf && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
+  // Clearing to zero sets the datums' zero flags (both halves), unless zero flags are disabled: for SrcA, as
+  // ALU_ACC_CTRL_Zero_Flag_disabled_src was at unpacker 0's last UNPACR_NOP clear or hand-over.
+  if (ClearSrcA && !NegativeInf
+      && Unpackers[0].ClearZeroFlagsDisabled != ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src) {
+    NonContractualBehavior(); // SrcA's zero flags follow the old setting
+  }
+  bool FlagA = !NegativeInf && !Unpackers[0].ClearZeroFlagsDisabled;
+  bool FlagB = !NegativeInf && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
 
   // Determine what to clear: both banks, or the Matrix Unit's bank, or the Unpackers' bank.
   uint1_t SrcABank = SingleBankMatrixUnit ? MatrixUnit.SrcABank : Unpackers[0].SrcBank;
@@ -74,13 +80,13 @@ if (TTArchitecture == Quasar) {
       for (unsigned j = 0; j < 16; ++j) {
         if (ClearSrcA && (BothBanks || Bank == SrcABank)) {
           SrcA[Bank][i][j] = Val;
-          SrcA[Bank].ZeroFlag[i][j] = Flag;
-          SrcA[Bank].UpperZeroFlag[i][j] = Flag;
+          SrcA[Bank].ZeroFlag[i][j] = FlagA;
+          SrcA[Bank].UpperZeroFlag[i][j] = FlagA;
         }
         if (ClearSrcB && (BothBanks || Bank == SrcBBank)) {
           SrcB[Bank][i][j] = Val;
-          SrcB[Bank].ZeroFlag[i][j] = Flag;
-          SrcB[Bank].UpperZeroFlag[i][j] = Flag;
+          SrcB[Bank].ZeroFlag[i][j] = FlagB;
+          SrcB[Bank].UpperZeroFlag[i][j] = FlagB;
         }
       }
     }
@@ -113,7 +119,7 @@ for (unsigned Bank = 0; Bank < 2; ++Bank) {
 
 ## Instruction scheduling
 
-On Quasar, `ZEROSRC` takes effect in order with the thread's Matrix Unit (FPU) instructions: a read before it gets the old data, a read after it the cleared data. A `ZEROSRC` of `SrcA` (`SrcB`) while an [`UNPACR`](UNPACR_Regular.md) or [`UNPACR_NOP`](UNPACR_NOP.md#clearing-srca-or-srcb) clear or hand-over that the same thread issued to unpacker 0 (1) may still be in progress is `UndefinedBehavior`, unless the thread first waits for that Unpacker to finish (with [`STALLWAIT`](STALLWAIT.md) blocking B6 on its condition). A `ZEROSRC` with `NegativeInf` set is also `UndefinedBehavior` when the last `UNPACR_NOP` of the same Unpacker that cleared or gave a bank gave it to the Matrix Unit: the `ZEROSRC` gives the Unpackers' bank to the Matrix Unit again. If `ALU_ACC_CTRL_Zero_Flag_disabled_src` has changed since unpacker 0's last `UNPACR_NOP` clear or hand-over, whether a zero `ZEROSRC` sets `SrcA`'s zero flags is not described here. The rest of this section describes Wormhole and Blackhole.
+On Quasar, `ZEROSRC` takes effect in order with the thread's Matrix Unit (FPU) instructions: a read before it gets the old data, a read after it the cleared data. A `ZEROSRC` of `SrcA` (`SrcB`) while an [`UNPACR`](UNPACR_Regular.md) or [`UNPACR_NOP`](UNPACR_NOP.md#clearing-srca-or-srcb) clear or hand-over that the same thread issued to unpacker 0 (1) may still be in progress is `UndefinedBehavior`, unless the thread first waits for that Unpacker to finish (with [`STALLWAIT`](STALLWAIT.md) blocking B6 on its condition). A `ZEROSRC` with `NegativeInf` set is also `UndefinedBehavior` when the last `UNPACR_NOP` of the same Unpacker that cleared or gave a bank gave it to the Matrix Unit: the `ZEROSRC` gives the Unpackers' bank to the Matrix Unit again. A zero `ZEROSRC` sets `SrcA`'s zero flags according to `ALU_ACC_CTRL_Zero_Flag_disabled_src` as it was at unpacker 0's last [`UNPACR_NOP`](UNPACR_NOP.md#quasar) clear or hand-over, and `SrcB`'s according to its current value; if the configuration has changed since that `UNPACR_NOP`, the `SrcA` case is `NonContractualBehavior`. The rest of this section describes Wormhole and Blackhole.
 
 If clearing just a single bank, software may wish to use [`STALLWAIT`](STALLWAIT.md) (with block bit B6 and some of condition codes C8 through C11) prior to using `ZEROSRC`.
 

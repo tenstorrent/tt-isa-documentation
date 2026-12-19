@@ -372,7 +372,7 @@ Does nothing other than occupying an unpacker for one cycle.
 
 ## Quasar
 
-On Quasar, `UNPACR_NOP` is for unpackers 0 (`SrcA`) and 1 (`SrcB`), and runs `QuasarUnpackNop` in sequence with that unpacker's other instructions. Mode 0 clears the unpacker's bank, or with `BothBanks` both banks, to zero, setting both zero flags of every datum unless `ALU_ACC_CTRL_Zero_Flag_disabled_src` is set, or with `ClearValue` 1 to negative infinity in the unpacker's register format, with the zero flags clear; with `SetDvalid` it then records that format as the implied format of both banks, and gives the bank to the Matrix Unit. Mode 2 gives the bank to the Matrix Unit without clearing it or recording a format. Either mode first waits for a bank to be the Unpackers': the unpacker's own with `WaitLikeUnpacr`, else the Matrix Unit's current bank. Giving with `BothBanks` gives both banks of `SrcB` to the Matrix Unit and leaves `Unpackers[1].SrcBank` as it was. Mode 1 changes nothing.
+On Quasar, `UNPACR_NOP` is for unpackers 0 (`SrcA`) and 1 (`SrcB`), and runs `QuasarUnpackNop` in sequence with that unpacker's other instructions. Mode 0 clears the unpacker's bank, or with `BothBanks` both banks, to zero, setting both zero flags of every datum unless `ALU_ACC_CTRL_Zero_Flag_disabled_src` is set, or with `ClearValue` 1 to negative infinity in the unpacker's register format, with the zero flags clear; with `SetDvalid` it then records that format as the implied format of both banks, and gives the bank to the Matrix Unit. Mode 2 gives the bank to the Matrix Unit without clearing it or recording a format. Either mode first waits for a bank to be the Unpackers': the unpacker's own with `WaitLikeUnpacr`, else the Matrix Unit's current bank. Giving with `BothBanks` gives both banks of `SrcB` to the Matrix Unit and leaves `Unpackers[1].SrcBank` as it was. Modes 0 and 2 of unpacker 0 also record `ALU_ACC_CTRL_Zero_Flag_disabled_src`, which a later [`ZEROSRC`](ZEROSRC.md) of `SrcA` reads. Mode 1 changes nothing.
 
 ```c
 void QuasarUnpackNop(uint2_t WhichUnpacker, bool SetDvalid, bool WaitLikeUnpacr, bool BothBanks, uint2_t ClearValue,
@@ -465,6 +465,11 @@ void QuasarUnpackNop(uint2_t WhichUnpacker, bool SetDvalid, bool WaitLikeUnpacr,
     if (GivesBank && WhichUnpacker == 1 && !BothBanks) {
       SrcB[UnpackBank].AllowedClient = SrcClient::MatrixUnit;
       Unpackers[1].SrcBank ^= 1;
+    }
+
+    // What a later ZEROSRC of SrcA reads for its zero flags.
+    if (WhichUnpacker == 0) {
+      Unpackers[0].ClearZeroFlagsDisabled = ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
     }
   }
 }

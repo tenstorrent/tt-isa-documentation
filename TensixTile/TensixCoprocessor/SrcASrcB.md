@@ -51,6 +51,7 @@ struct Unpacker {
     uint2_t MoveHalf = 2;           // Used by Unpackers[0] only; see above
     uint1_t MetadataBank = 0;       // Used by Unpackers[0] only; see above
     uint1_t MetadataStoreBank = 0;  // Used by Unpackers[0] only; see above
+    bool ClearZeroFlagsDisabled = false; // Used by Unpackers[0] only; see ZEROSRC
   }
 };
 Unpacker Unpackers[2];
