@@ -251,7 +251,7 @@ uint16_t SignMag11ToFP16(uint32_t x) {
 
 ## Quasar
 
-On Quasar, `SFPSTORE` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It sets the format record of the bank it writes, and marks all four rows of its group as defined, as on Wormhole and Blackhole. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names, or where that record names none of the formats below, from `SFPU_DEST_FMT` or the `Dstacc` format. The modes otherwise differ from Wormhole and Blackhole: the FP32, BF16 and FP16 conversions give a NaN a canonical mantissa, and `MOD0_FMT_FP16` gives exponent 31 to infinities and to magnitudes of 2<sup>17</sup> or more (with `ENABLE_FP16A_INF` clear, 2<sup>16</sup> or more), with a zero mantissa except for NaN; `MOD0_FMT_INT8` stores a 7-bit magnitude, with exponent field 16 only when it is nonzero; `MOD0_FMT_INT32_ALL` pushes onto a stack in `Dst` (below); `MOD0_FMT_INT32_SM` addresses, waits for and marks a 32-bit row as the 32-bit modes do, but writes 0 into one cell for each lane, in the 16-bit row numbered as that 32-bit row is (in bank 0's low halves when the 32-bit row is in bank 1), and records no format (`NonContractualBehavior`); mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude, like `MOD0_FMT_INT8`) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT8_COMP` stores 0.
+On Quasar, `SFPSTORE` is an access of the Vector Unit's `Dst` client (client 2, see [`Dst`](Dst.md)): it first waits until the data-valid condition of the bank it addresses holds (`SFPU_DEST_DVALID_CTRL`), and with `Done` set it is then that client's "last" on that bank. It sets the format record of the bank it writes, and marks all four rows of its group as defined, as on Wormhole and Blackhole. `MOD0_FMT_SRCB` takes its format from the format record of the bank `DstClients[2].Bank` names, or where that record names none of the formats below, from `SFPU_DEST_FMT` or the `Dstacc` format. With `ALU_FORMAT_SPEC_REG_Dstacc_override` set, `MOD0_FMT_SRCB` on `Dst` does not read the record: it is `MOD0_FMT_FP32` with `ALU_ACC_CTRL_SFPU_Fp32_enabled`, else `MOD0_FMT_BF16` or `MOD0_FMT_FP16` by bit 2 of `SFPU_DEST_FMT_Base` (with `SFPU_DEST_FMT_Enable`) or else of `ALU_FORMAT_SPEC_REG_Dstacc_val`, and the store records that format (with `ALU_ACC_CTRL_SFPU_Fp32_enabled` set, the format recorded is not described here). The modes otherwise differ from Wormhole and Blackhole: the FP32, BF16 and FP16 conversions give a NaN a canonical mantissa, and `MOD0_FMT_FP16` gives exponent 31 to infinities and to magnitudes of 2<sup>17</sup> or more (with `ENABLE_FP16A_INF` clear, 2<sup>16</sup> or more), with a zero mantissa except for NaN; `MOD0_FMT_INT8` stores a 7-bit magnitude, with exponent field 16 only when it is nonzero; `MOD0_FMT_INT32_ALL` pushes onto a stack in `Dst` (below); `MOD0_FMT_INT32_SM` addresses, waits for and marks a 32-bit row as the 32-bit modes do, but writes 0 into one cell for each lane, in the 16-bit row numbered as that 32-bit row is (in bank 0's low halves when the 32-bit row is in bank 1), and records no format (`NonContractualBehavior`); mode 11 is `MOD0_FMT_UINT8` (an unsigned 8-bit magnitude, like `MOD0_FMT_INT8`) rather than `MOD0_FMT_ZERO`; and `MOD0_FMT_INT8_COMP` stores 0.
 
 `MOD0_FMT_INT32_ALL` pushes an `LReg` onto a stack in `Dst` (for spilling `LReg`s; [`SFPLOAD`](SFPLOAD.md) with the same mode pops), whatever the lane predication, moving data as `MOD0_FMT_INT32` does. The thread's stack pointer `RWCs[CurrentThread].Sp` (set by [`SETRWC`](SETRWC.md)) plus `DEST_SP_BASE_Base` is added to the row in full, and the `Dst` RWC's part only in its low two bits. A push writes at the stack pointer, then moves it up by `SFPU_STACK_SEC[CurrentThread].Incr`.
 
@@ -274,19 +274,23 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
     uint4_t Mode = Mod0;
     if (Mode == MOD0_FMT_SRCB) {
       if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
-        UnsupportedFunctionality(); // Not described here
-      }
-      uint8_t Rec = DstBanks[DstClients[2].Bank].FormatRecord;
-      uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base : ConfigState.ALU_FORMAT_SPEC_REG2_Dstacc;
-      Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Fmt & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
-      switch (Rec) {
-      case FP32:  Mode = MOD0_FMT_FP32; break;
-      case FP16:  Mode = MOD0_FMT_FP16; break;
-      case BF16:  Mode = MOD0_FMT_BF16; break;
-      case INT32: Mode = MOD0_FMT_INT32; break;
-      case INT8:  Mode = MOD0_FMT_INT8; break;
-      case INT16: Mode = MOD0_FMT_INT16; break;
-      case UINT8: Mode = MOD0_FMT_UINT8; break;
+        // The format record is not read; see above.
+        uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base
+                                                                       : ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
+        Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Fmt & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+      } else {
+        uint8_t Rec = DstBanks[DstClients[2].Bank].FormatRecord;
+        uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base : ConfigState.ALU_FORMAT_SPEC_REG2_Dstacc;
+        Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Fmt & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+        switch (Rec) {
+        case FP32:  Mode = MOD0_FMT_FP32; break;
+        case FP16:  Mode = MOD0_FMT_FP16; break;
+        case BF16:  Mode = MOD0_FMT_BF16; break;
+        case INT32: Mode = MOD0_FMT_INT32; break;
+        case INT8:  Mode = MOD0_FMT_INT8; break;
+        case INT16: Mode = MOD0_FMT_INT16; break;
+        case UINT8: Mode = MOD0_FMT_UINT8; break;
+        }
       }
     } else if (Mode == MOD0_FMT_INT32_SM) {
       NonContractualBehavior(); // A 32-bit row's address, but only one cell, written with 0
@@ -313,7 +317,12 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
     uint1_t Bank = Is32b ? (Addr >> 8) & 1 : Addr >> 9;
 
     // Record the format in the bank written, whatever the lane enables.
-    DstBanks[Bank].FormatRecord = QuasarStoreRecord(Mod0, DstBanks[DstClients[2].Bank].FormatRecord);
+    // Under ALU_FORMAT_SPEC_REG_Dstacc_override, MOD0_FMT_SRCB records the format it resolved to.
+    if (Mod0 == MOD0_FMT_SRCB && ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override && ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled) {
+      UnsupportedFunctionality(); // The format it then records is not described here
+    }
+    uint4_t RecordMode = ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override ? Mode : Mod0;
+    DstBanks[Bank].FormatRecord = QuasarStoreRecord(RecordMode, DstBanks[DstClients[2].Bank].FormatRecord);
 
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) continue;
