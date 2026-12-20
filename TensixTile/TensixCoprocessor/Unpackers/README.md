@@ -227,9 +227,7 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
       ArgMode1 = UnpackerConfig.ARG_FIFO_MODE;
     }
   }
-  if (SetStride && (OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B)) {
-    UnsupportedFunctionality(); // Set stride into MXFP4_2x is not described here
-  }
+  bool Packed = OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B;
   bool Transpose = UnpackerConfig.TRANSPOSE;
   if (Transpose && (Target == 4 || SetStride)) {
     UnsupportedFunctionality(); // A transpose of the sparsity metadata, or with set stride
@@ -358,23 +356,24 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
       RegRow = 16 * (RegRow / 16) + RegCol;
       RegCol = BoxRow;
     }
+    unsigned StrideSets = 0;
     if (SetStride && RegRow < 64) {
       // Set stride: the row goes to the next row of the next 16-row set of the bank (four sets), or with
       // SET_STRIDE_MODE of the next set in its half of the bank (two sets); SrcB has no four-set form, and such
-      // a datum is not written.
-      if (UnpackerConfig.SET_STRIDE_MODE) {
-        RegRow = 32 * (RegRow / 32) + 16 * (RegRow % 2) + RegRow % 32 / 2;
-      } else if (Target == 0) {
-        RegRow = 16 * (RegRow % 4) + RegRow / 4;
-      } else {
+      // a datum is not written. A packed register format moves the cell row instead (QuasarUnpackStore).
+      StrideSets = UnpackerConfig.SET_STRIDE_MODE ? 2 : 4;
+      if (Target == 1 && StrideSets == 4) {
         continue;
       }
+      if (!Packed) {
+        RegRow = QuasarSetStrideRow(RegRow, StrideSets);
+        StrideSets = 0;
+      }
     }
-    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, K1 + j, Ks + j, ZeroScale);
+    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, K1 + j, Ks + j, ZeroScale, StrideSets);
   }
-  // The format records; a four-set write into SrcB writes no row.
-  QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + Count - 1) / 16,
-                     SetStride && Target == 1 && !UnpackerConfig.SET_STRIDE_MODE);
+  // The format records; a four-set write into SrcB writes no row, but records its register format all the same.
+  QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + Count - 1) / 16);
 
   // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
   // by the _TILE_INC forms' indices; the face and row counters by the _FACE_INC and _ROW_INC forms' indices, each
@@ -414,6 +413,12 @@ bool QuasarUnpackWriteUnitCrossed(unsigned Target, unsigned Bits, uint32_t R0, u
   return (R0 / 16) % Unit != 0 && (R0 / 16) / Span != ((R0 + Count - 1) / 16) / Span;
 }
 
+// Set stride's row for register row Row (below 64) of SrcA or SrcB: the next row of the next 16-row set of the bank
+// in turn (StrideSets 4), or of the next set in its half of the bank (StrideSets 2).
+unsigned QuasarSetStrideRow(unsigned Row, unsigned StrideSets) {
+  return StrideSets == 2 ? 32 * (Row / 32) + 16 * (Row % 2) + Row % 32 / 2 : 16 * (Row % 4) + Row / 4;
+}
+
 // Whether the register format is a 32-bit one, which takes the L1 word unchanged (FormatConversion.md).
 bool QuasarUnpackIs32Bit(uint8_t InFormat, uint8_t OutFormat, bool ToDstOrSrcS) {
   return OutFormat == FP32 || OutFormat == INT32 || (ToDstOrSrcS && OutFormat == TF32 && (InFormat in {FP32, TF32}));
@@ -446,9 +451,9 @@ struct QuasarL1Datum {
 QuasarL1Datum QuasarUnpackRead(BufferDescriptor Desc, uint32_t L1Datum, uint32_t ScaleDatum);
 
 // Datum L1Datum of the buffer, with the scale of datum ScaleDatum (0 with ZeroScale), converted to the register
-// format OutFormat and written to datum RegDatum of the target's bank.
+// format OutFormat and written to datum RegDatum of the target's bank (StrideSets: see QuasarUnpackStore).
 void QuasarUnpackWrite(unsigned Target, BufferDescriptor Desc, uint8_t OutFormat, uint32_t RegDatum, uint32_t L1Datum,
-                       uint32_t ScaleDatum, bool ZeroScale) {
+                       uint32_t ScaleDatum, bool ZeroScale, unsigned StrideSets) {
   QuasarL1Datum x = QuasarUnpackRead(Desc, L1Datum, ScaleDatum);
   if (ZeroScale) {
     x.Scale = 0;
@@ -464,7 +469,7 @@ void QuasarUnpackWrite(unsigned Target, BufferDescriptor Desc, uint8_t OutFormat
   if (!Wide) {
     v = QuasarUnpackDatum(InFormat, OutFormat, x.d, x.Scale, x.h, x.w, Config[0].FMT_CTRL_MXINT_NEGZERO_EQ_NEGINF);
   }
-  QuasarUnpackStore(Target, RegDatum, OutFormat, Wide, v, x.w);
+  QuasarUnpackStore(Target, RegDatum, OutFormat, Wide, v, x.w, StrideSets);
 }
 
 // Byte RegDatum of the sparsity metadata, into the bank that unpacker 0 writes.
@@ -477,8 +482,10 @@ void QuasarUnpackWriteMetadata(uint32_t RegDatum, uint8_t Byte) {
 }
 
 // One converted datum v (QuasarUnpackDatum's layout: sign, 10-bit mantissa, 8-bit exponent), or the 32-bit word w
-// with a 32-bit register format (Wide), into row RegDatum / 16, column RegDatum % 16 of the target's bank.
-void QuasarUnpackStore(unsigned Target, uint32_t RegDatum, uint8_t OutFormat, bool Wide, uint19_t v, uint32_t w) {
+// with a 32-bit register format (Wide), into row RegDatum / 16, column RegDatum % 16 of the target's bank. StrideSets
+// 2 or 4: a write of a packed register format with set stride, whose cell row moves as QuasarSetStrideRow moves a row.
+void QuasarUnpackStore(unsigned Target, uint32_t RegDatum, uint8_t OutFormat, bool Wide, uint19_t v, uint32_t w,
+                       unsigned StrideSets) {
   if (TTArchitecture != Quasar) {
     return; // Quasar only
   }
@@ -517,6 +524,7 @@ void QuasarUnpackStore(unsigned Target, uint32_t RegDatum, uint8_t OutFormat, bo
     // and leaves the cell's bits as they were, unless ALU_ACC_CTRL_Zero_Flag_disabled_src is set; any other clears
     // the flag and is written, with bit 19 0. An MXFP4_2x datum is one half of a packed cell (SrcASrcB.md): its
     // sign, its mantissa's high bit and its exponent, with that half's own flag; the other half and its flag stay.
+    // With set stride, the row picks the half and the cell row, and then the cell row moves.
     if (Row >= 64) {
       UndefinedBehavior(); // Past the end of the bank
     }
@@ -527,6 +535,9 @@ void QuasarUnpackStore(unsigned Target, uint32_t RegDatum, uint8_t OutFormat, bo
              && (Packed || OutFormat != INT16);
     bool Upper = Packed && PackedSrcUpper(IsSrcB, Row);
     unsigned r = Packed ? PackedSrcRow(IsSrcB, Row) : Row;
+    if (StrideSets != 0) {
+      r = QuasarSetStrideRow(r, StrideSets);
+    }
     uint20_t Old = IsSrcB ? SrcB[Bank][r][Col] : SrcA[Bank][r][Col];
     uint20_t Half = (((v >> 17) & 3) << 8) | (v & 0xff);
     uint20_t New = !Packed ? v : Upper ? (Half << 10) | (Old & 0x3ff) : (Old & 0xffc00) | Half;
@@ -564,18 +575,13 @@ uint16_t QuasarUnpackCell(uint8_t OutFormat, uint19_t v) {
 
 // The format records an unpack's writes leave, its 16-datum register rows FirstRow to LastRow: SrcA's or SrcB's bank
 // records whether it is packed (SrcASrcB.md); each Dst bank a row lands in records the L1 format: FP32 for FP32 or
-// TF32, FP16 or BF16 for those, and 0xff, no format, for any other (Dst.md). NoRow: the unpack writes no row.
-void QuasarUnpackRecord(unsigned Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow,
-                        bool NoRow) {
+// TF32, FP16 or BF16 for those, and 0xff, no format, for any other (Dst.md).
+void QuasarUnpackRecord(unsigned Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow) {
   if (TTArchitecture != Quasar) {
     return; // Quasar only
   }
   bool Packed = OutFormat in {MXFP4_2x_A, MXFP4_2x_B};
-  if (NoRow) {
-    if (Target == 1 && SrcB[Unpackers[1].SrcBank].Packed) {
-      UnsupportedFunctionality(); // Its record
-    }
-  } else if (Target == 0) {
+  if (Target == 0) {
     SrcA[Unpackers[0].SrcBank].Packed = Packed;
   } else if (Target == 1) {
     SrcB[Unpackers[1].SrcBank].Packed = Packed;

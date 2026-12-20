@@ -76,11 +76,13 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   if (UnpackerConfig.ENABLE_ARG_FIFO && UnpackerConfig.ARG_FIFO_MODE) {
     UndefinedBehavior(); // Mode 1 of the argument mailbox, which does not serve this unpack
   }
-  if ((Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE && L1DatumBits(Desc.Format) != 16)
-   || OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B) {
-    UnsupportedFunctionality(); // Set stride and MXFP4_2x are not described here
-  }
+  // Set stride acts on a tilize from an L1 format other than a 16-bit one, always in its four-set form (see below).
+  bool SetStride = Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE && L1DatumBits(Desc.Format) != 16;
+  bool Packed = OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B;
   bool Transpose = UnpackerConfig.TRANSPOSE;
+  if (Transpose && SetStride) {
+    UnsupportedFunctionality(); // A transpose with set stride
+  }
   if (Transpose && Target == 2) {
     if (QuasarUnpackIs32Bit(Desc.Format, OutFormat, true)) {
       UnsupportedFunctionality(); // The low 16 bits of the cells written
@@ -130,9 +132,24 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
       RegCol = RegRow % 16;
       RegRow = 16 * (RegRow / 16) + Col;
     }
-    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, L1Datum, L1Datum, false);
+    // With set stride, the row (or, packed, its cell row) moves as in UNPACR_TILE_MISC's four-set form.
+    unsigned StrideSets = 0;
+    if (SetStride && RegRow < 64) {
+      if (Target == 1) {
+        continue; // SrcB has no four-set form
+      }
+      if (Packed) {
+        StrideSets = 4;
+      } else {
+        RegRow = QuasarSetStrideRow(RegRow, 4);
+      }
+    }
+    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, L1Datum, L1Datum, false, StrideSets);
   }
-  QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + 1023) / 16, Transpose16 && Target == 1);
+  if (Transpose16 && Target == 1 && SrcB[Unpackers[1].SrcBank].Packed) {
+    UnsupportedFunctionality(); // The record of a tilize that writes no datum over a packed bank
+  }
+  QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + 1023) / 16);
 
   // The address counters (ADCs.md): the tile counters step by Pow2Inc of the bits where the face forms keep their tile
   // steps, or by 1 with Operand0 bits 26 and 25, Src.Tile wrapped at WRAP_TILE_DIM tiles unless that is 0; the face
@@ -159,6 +176,6 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
 }
 ```
 
-`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `L1DatumBits` is with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWaitDst`, `QuasarUnpackWrite`, `QuasarUnpackRecord`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). Register datum `i` is column `i % 16` of row `(i / 16) % 16` of face `i / 256`, which is datum `i % 16` of half `Face % 2` of tensor row `16 * (Face / 2) + Row`. A 16-datum group is a datum index into the buffer as a tile buffer's datums are, so an MX buffer's scale sections sit between each 64 groups ([`L1DatumAddress`](BufferDescriptors.md#layout-in-l1)); in a FIFO buffer the groups are read as the [FIFO rules](BufferDescriptors.md#fifo-buffers) say for a tilize. The order in which the datums are written is not described here. With `TRANSPOSE`, a tilize from a 16-bit L1 format (`FP16`, `BF16`, `INT16`) does not transpose its tile: into `SrcA` each datum goes to a position of its own, as in the model, and into `SrcB` no datum is written (the bank keeps its contents, and is still handed on with `SetDatValid`); into `Dst`, and from every other L1 format, it transposes as every unpack does. The unpacker's tile and row counters take no part in the addresses, and the strided masks do not act on a tilize.
+`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `L1DatumBits` is with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWaitDst`, `QuasarUnpackWrite`, `QuasarUnpackRecord`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit`, `QuasarSetStrideRow` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). Register datum `i` is column `i % 16` of row `(i / 16) % 16` of face `i / 256`, which is datum `i % 16` of half `Face % 2` of tensor row `16 * (Face / 2) + Row`. A 16-datum group is a datum index into the buffer as a tile buffer's datums are, so an MX buffer's scale sections sit between each 64 groups ([`L1DatumAddress`](BufferDescriptors.md#layout-in-l1)); in a FIFO buffer the groups are read as the [FIFO rules](BufferDescriptors.md#fifo-buffers) say for a tilize. The order in which the datums are written is not described here. With `TRANSPOSE`, a tilize from a 16-bit L1 format (`FP16`, `BF16`, `INT16`) does not transpose its tile: into `SrcA` each datum goes to a position of its own, as in the model, and into `SrcB` no datum is written (the bank keeps its contents, and is still handed on with `SetDatValid`); into `Dst`, and from every other L1 format, it transposes as every unpack does. The unpacker's tile and row counters take no part in the addresses, and the strided masks do not act on a tilize. With `UNPACR_STRIDE_SET_STRIDE`, a tilize into `SrcA` or `SrcB` from an L1 format other than a 16-bit one writes its rows as [`UNPACR_TILE_MISC`](UNPACR_TILE_MISC.md)'s set stride does in its four-set form, whatever `SET_STRIDE_MODE` says, so into `SrcB` it writes none of them (the bank still records the register format); a 16-bit one lands as without it. With `MXFP4_2x_A` or `MXFP4_2x_B`, each datum is one half of a packed cell, as for every unpack into `SrcA` or `SrcB`.
 
 The configuration fields are `TILIZE_SRC_ADDR_OFFSET` (in 16-datum groups), `UNPACK_TILIZE_SRC_Z_STRIDE` and `UNPACK_TILIZE_DST_Z_STRIDE` of unpackers 0 and 1, with `UNPACK_STRIDE_OFFSET[0]` as the tensor row stride, also in 16-datum groups.
