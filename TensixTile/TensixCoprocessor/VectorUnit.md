@@ -164,7 +164,7 @@ struct {
 } FlagStack[32];
 ```
 
-Each lane's stack holds eight entries. Software must not push onto a full stack, pop from an empty one, or (on Blackhole and Quasar) replace the top of an empty one; the instruction descriptions mark each of these as `NonContractualBehavior`, and current hardware does what the definitions above say. While `Ptr` is above 8, everything [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), [`SFPCOMPC`](SFPCOMPC.md) and (on Blackhole and Quasar) the stack-mutating modes of [`SFPLE`](SFPLE.md) and [`SFPGT`](SFPGT.md) do with the stack is likewise `NonContractualBehavior`, as defined above.
+Software must not push onto a full stack, pop from an empty one, or (on Blackhole and Quasar) replace the top of an empty one; the instruction descriptions mark each of these as `NonContractualBehavior`, and current hardware does what the definitions above say. While `Ptr` is above 8, everything [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), [`SFPCOMPC`](SFPCOMPC.md) and (on Blackhole and Quasar) the stack-mutating modes of [`SFPLE`](SFPLE.md) and [`SFPGT`](SFPGT.md) do with the stack is likewise `NonContractualBehavior`, as defined above.
 
 Software is encouraged to set `UseLaneFlagsForLaneEnable` to `true` and then always leave it as `true`, though it doesn't have to.
 
@@ -182,7 +182,7 @@ bool IsLaneEnabled(unsigned Lane) {
 }
 ```
 
-`UseLaneFlagsForLaneEnable` is initially `false`, but once changed to `true` using [`SFPENCC`](SFPENCC.md), `LaneFlags` is used to drive `LaneEnabled` (per the definition of `IsLaneEnabled` above). In turn, `LaneFlags` can be set by the [`SFPENCC`](SFPENCC.md), [`SFPSETCC`](SFPSETCC.md), [`SFPIADD`](SFPIADD.md), [`SFPLZ`](SFPLZ.md), and [`SFPEXEXP`](SFPEXEXP.md) instructions, and on Blackhole and Quasar also by [`SFPLE`](SFPLE.md) and [`SFPGT`](SFPGT.md).
+[`SFPENCC`](SFPENCC.md) changes `UseLaneFlagsForLaneEnable`. `LaneFlags` can be set by the [`SFPENCC`](SFPENCC.md), [`SFPSETCC`](SFPSETCC.md), [`SFPIADD`](SFPIADD.md), [`SFPLZ`](SFPLZ.md), and [`SFPEXEXP`](SFPEXEXP.md) instructions, and on Blackhole and Quasar also by [`SFPLE`](SFPLE.md) and [`SFPGT`](SFPGT.md).
 
 The `FlagStack` is used by the [`SFPPUSHC`](SFPPUSHC.md), [`SFPPOPC`](SFPPOPC.md), and [`SFPCOMPC`](SFPCOMPC.md) instructions. Compilers are encouraged to map SIMT `if` / `else` onto this stack. Some kinds of non-uniform control flow can also be accommodated using the `SFPMAD_MOD1_INDIRECT_VA` and/or `SFPMAD_MOD1_INDIRECT_VD` mode flags of the [`SFPMAD`](SFPMAD.md), [`SFPMULI`](SFPMULI.md), and [`SFPADDI`](SFPADDI.md) instructions (and on Blackhole [`SFPMUL24`](SFPMUL24.md)).
 
@@ -224,7 +224,7 @@ bool IsPRNGOverridden(unsigned Lane) { // Quasar only
 }
 ```
 
-On Quasar, the seed override holds one lane's PRNG: while `Config.PRNG_SEED_OVERRIDE_CTRL_override_en` is set and the low nine bits of `Config.PRNG_SEED_OVERRIDE_CTRL_prng_id` are `128 + 2 * Lane`, that lane's state is `Config.PRNG_SEED_OVERRIDE_DATA_seed_override`, as `AdvancePRNG` shows, and a write of either override word sets it so at once. When `override_en` is cleared, the lane continues from that value. Any other value of `prng_id` holds no Vector Unit lane. Writing `PRNG_SEED_Seed_Val` while `override_en` is set is `UnsupportedFunctionality`.
+On Quasar, the seed override holds one lane's PRNG. While the override is enabled and names that lane's PRNG (`IsPRNGOverridden`), a write of either override word sets that lane's state to `Config.PRNG_SEED_OVERRIDE_DATA_seed_override` at once, as `AdvancePRNG` shows; when `override_en` is cleared, the lane continues from that value. Any other value of `prng_id` holds no Vector Unit lane. Writing `PRNG_SEED_Seed_Val` while `override_en` is set is `UnsupportedFunctionality`.
 
 Writing to `Config.PRNG_SEED_Seed_Val_ADDR32` (see [backend configuration](BackendConfiguration.md#special-cases)) seeds every lane's PRNG, though each lane ends up with a different state:
 
@@ -246,9 +246,11 @@ void SeedPRNGs(uint32_t Seed) {
 }
 ```
 
-On Wormhole, the seeding is not instantaneous: the hardware hands out the lanes' seeds one at a time, lane 31 first, almost at once, and lane 0 last, about 64 cycles after the write. Until a lane's seed arrives, `AdvancePRNG` returns values from that lane's old state, and the seed then replaces whatever state that left, so software must wait at least 100 cycles after writing `PRNG_SEED_Seed_Val` before any instruction that uses the PRNG. The same write also seeds the PRNGs used for stochastic rounding outside the Vector Unit, later in the same sweep; writing `PRNG_SEED_Seed_Val` again within about 250 cycles of the previous write leaves every PRNG's state as an `UnpredictableValue()`.
+On Wormhole and Blackhole, the seeding is not instantaneous: the hardware hands out the lanes' seeds one at a time, lane 31 first and lane 0 last. Until a lane's seed arrives, `AdvancePRNG` returns values from that lane's old state, and the seed then replaces whatever state that left, so software must wait at least the time given below for its chip after writing `PRNG_SEED_Seed_Val` before any instruction that uses the PRNG.
 
-On Blackhole, the seeding is not instantaneous: the hardware hands out the lanes' seeds one at a time, lane 31 first, about 280 cycles after the write, and lane 0 last, about 780 cycles after it. Until a lane's seed arrives, `AdvancePRNG` returns values from that lane's old state, and the seed then replaces whatever state that left, so software must wait at least 800 cycles after writing `PRNG_SEED_Seed_Val` before any instruction that uses the PRNG. The same write also seeds the PRNGs used for stochastic rounding outside the Vector Unit, the last of them about 1800 cycles after the write; writing `PRNG_SEED_Seed_Val` again before then leaves every PRNG's state as an `UnpredictableValue()`.
+On Wormhole, lane 31 takes its seed almost at once and lane 0 about 64 cycles after the write, so software must wait at least 100 cycles. The same write also seeds the PRNGs used for stochastic rounding outside the Vector Unit, later in the same sweep; writing `PRNG_SEED_Seed_Val` again within about 250 cycles of the previous write leaves every PRNG's state as an `UnpredictableValue()`.
+
+On Blackhole, lane 31 takes its seed about 280 cycles after the write and lane 0 about 780, so software must wait at least 800 cycles. The same write also seeds the PRNGs used for stochastic rounding outside the Vector Unit, the last of them about 1800 cycles after the write; writing `PRNG_SEED_Seed_Val` again before then leaves every PRNG's state as an `UnpredictableValue()`.
 
 On Wormhole, a lane takes its seed only if the Vector Unit's clock is running when the lane's turn comes, and the seeding does not start that clock. While Tensix clock gating (`CG_CTRL_EN`) is enabled and the Vector Unit is idle, the gated clock is stopped, so lanes whose turn comes then keep their old state: with the Vector Unit idle throughout, no lane is seeded at all, at any hysteresis. To seed every lane, software should either disable clock gating of the Vector Unit for the duration, or keep the Vector Unit busy with a dense stream of instructions from the write until the seeding is done (for example, writing `PRNG_SEED_Seed_Val` and then issuing 600 consecutive `SFPNOP` instructions from the same thread). Sparser streams seed only the lanes whose turn happens to come while the clock runs.
 
