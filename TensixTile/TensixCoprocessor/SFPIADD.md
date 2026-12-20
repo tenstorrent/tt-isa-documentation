@@ -1,6 +1,6 @@
 # `SFPIADD` (Vectorized integer addition or subtraction)
 
-**Summary:** Performs lanewise addition or subtraction between two vectors of 32-bit unsigned integers or 32-bit signed two's complement integers, or adds a signed 12-bit immediate to all lanes of such a vector. Lane flags can also be set based on the sign of the result.
+**Summary:** Performs lanewise addition or subtraction between two vectors of 32-bit unsigned integers or 32-bit signed two's complement integers, or adds a signed 12-bit immediate to all lanes of such a vector. On Quasar, the immediate is subtracted instead when `SFPIADD_MOD1_ARG_2SCOMP_LREG_DST` is also set. Lane flags can also be set from the sign of the result.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 

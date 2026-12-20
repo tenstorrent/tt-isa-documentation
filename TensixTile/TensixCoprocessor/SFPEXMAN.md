@@ -1,6 +1,6 @@
 # `SFPEXMAN` (Vectorized extract FP32 mantissa bits)
 
-**Summary:** Performs lanewise extraction of FP32 mantissa bits, depositing them in the low 23 bits. The next significant bit can be set to either `0` or `1`, and then the top 8 bits are always set to zero.
+**Summary:** Performs lanewise extraction of FP32 mantissa bits, depositing them in the low 23 bits. The next significant bit is `1` unless `SFPEXMAN_MOD1_PAD9` is set, and the top 8 bits are always set to zero.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 

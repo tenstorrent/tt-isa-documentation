@@ -1,6 +1,6 @@
 # `SFPEXEXP` (Vectorized extract FP32 exponent bits)
 
-**Summary:** Performs lanewise extraction of FP32 exponent bits, depositing them as an integer either in the range 0 through 255 or -127 through +128. When the latter range is used, the result is a two's complement integer. Lane flags can also be set based on the sign of the result.
+**Summary:** Performs lanewise extraction of FP32 exponent bits, depositing them as an integer either in the range 0 through 255 when `SFPEXEXP_MOD1_NODEBIAS` is set, or -127 through +128 otherwise. When the latter range is used, the result is a two's complement integer. Lane flags can also be set from the sign of the result, and can be inverted.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 

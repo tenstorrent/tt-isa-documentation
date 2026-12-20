@@ -1,6 +1,6 @@
 # `SFPABS` (Vectorized floating-point or two's complement absolute value)
 
-**Summary:** Performs lanewise absolute value on a vector of two's complement integers or a vector of FP32. In the latter case, -NaN is left as -NaN rather than becoming +NaN. To instead take the absolute value on a vector of sign-magnitude integers, or a vector of FP32 without special case handling of NaN, [`SFPSETSGN`](SFPSETSGN.md) can be used.
+**Summary:** Performs lanewise absolute value on a vector of two's complement integers or a vector of FP32. In the former case, Quasar saturates <code>-2<sup>31</sup></code> to <code>2<sup>31</sup>-1</code>, where Wormhole and Blackhole leave it unchanged. In the latter case, -NaN is left as -NaN rather than becoming +NaN. To instead take the absolute value on a vector of sign-magnitude integers, or a vector of FP32 without special case handling of NaN, [`SFPSETSGN`](SFPSETSGN.md) can be used.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
