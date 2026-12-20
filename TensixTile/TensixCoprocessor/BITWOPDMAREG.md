@@ -58,6 +58,4 @@ Supporting definitions:
 
 ## Performance
 
-This section describes Wormhole and Blackhole.
-
-The `RightImm6` variant takes three cycles. The `RightReg` variant takes three cycles if `LeftReg` and `RightReg` come from the same aligned group of four GPRs, or four cycles otherwise.
+On Wormhole and Blackhole, the cycle counts are as for [`ADDDMAREG`](ADDDMAREG.md#performance).

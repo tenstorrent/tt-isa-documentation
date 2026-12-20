@@ -56,6 +56,4 @@ Supporting definitions:
 
 ## Performance
 
-This section describes Wormhole and Blackhole.
-
-The `RightImm5` variant takes three cycles. The `RightReg` variant takes three cycles if `LeftReg` and `RightReg` come from the same aligned group of four GPRs, or four cycles otherwise.
+On Wormhole and Blackhole, the `RightImm5` variant takes three cycles; the `RightReg` variant's cycle counts are as for [`ADDDMAREG`](ADDDMAREG.md#performance).
