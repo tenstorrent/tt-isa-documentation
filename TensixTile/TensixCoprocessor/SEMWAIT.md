@@ -89,3 +89,11 @@ The condition mask consists of 2 bits, named C0 (least significant bit) and C1 (
 |---|---|
 |**C0**|Any of the semaphores selected by `SemaphoreMask` have `Value == 0`.|
 |**C1**|Any of the semaphores selected by `SemaphoreMask` have `Value >= Max`.|
+
+## Instruction scheduling
+
+If the programmer intent is for a [`SEMINIT`](SEMINIT.md), [`SEMPOST`](SEMPOST.md), or [`SEMGET`](SEMGET.md) instruction to happen after some earlier Tensix instruction has _finished_ execution, it may be necessary to insert a [`STALLWAIT`](STALLWAIT.md) instruction (with block bit B1) somewhere between that earlier instruction and the semaphore instruction.
+
+On Wormhole and Blackhole, if the issuing thread's most recent `SEMWAIT` selects a semaphore that such an instruction changes, its block mask does not include B1, and no instruction blocked by that mask has been issued by the thread since, then the `SEMWAIT` might still be latched when the semaphore instruction executes, and whether it is depends on timing, but the outcome does not, and is NonContractualBehavior: the `SEMWAIT` is evaluated against the semaphores as they were before the change, and is forgotten if that evaluation finds its conditions met, else stays latched and sees the change, as executing the two in program order would (what other threads and RISCV cores do to the semaphores in between still matters, as for any `SEMWAIT`). Software should not rely on this: include B1 in the `SEMWAIT`'s block mask.
+
+On Quasar, the paragraph above does not apply: there, a `SEMINIT`, `SEMPOST`, or `SEMGET` that changes a semaphore its thread's latched `SEMWAIT` selects, the `SEMWAIT`'s block mask not including B1, is `UndefinedBehavior`.
