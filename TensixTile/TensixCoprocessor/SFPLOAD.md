@@ -245,7 +245,7 @@ On Quasar, `SFPLOAD` is an access of the Vector Unit's `Dst` client (client 2, s
 
 `MOD0_FMT_INT32_ALL` pops an `LReg` from a stack in `Dst` (for spilling `LReg`s; [`SFPSTORE`](SFPSTORE.md) with the same mode pushes), whatever the lane predication, moving data as `MOD0_FMT_INT32` does. The thread's stack pointer `RWCs[CurrentThread].Sp` (set by [`SETRWC`](SETRWC.md)) plus `DEST_SP_BASE_Base` is added to the row in full, and the `Dst` RWC's part only in its low two bits. A pop reads `SFPU_STACK_SEC[CurrentThread].Incr` rows below the stack pointer, unless the stack pointer is 0, and then moves the stack pointer down by as much, unless it is 0; popping more than was pushed, from a stack pointer between 0 and the increment, is `NonContractualBehavior` (the stack pointer wraps). A `DEST_SP_BASE_Base` of 1024 or more makes a pop read below the stack pointer even when it is 0.
 
-With bit 10 of `Imm11` set, `SFPLOAD` reads [`SrcS`](SrcS.md) instead of `Dst`: the bank the Vector Unit reads, once that bank holds data, with the same lanes, columns and conversions as a load of `Dst`. It takes no part in `Dst`'s data-valid scheme: with `Done` set it hands its `SrcS` bank on. `MOD0_FMT_SRCB` takes its format from the bank's format record alone. The row is six bits wide and adds only the low two bits of the `Dst` RWC's part (`QuasarLoadSrcS`). `MOD0_FMT_INT32_ALL` is no stack on `SrcS`: it loads as `MOD0_FMT_INT32` does, whatever the lane predication, from the row a pop of `Dst` would read (`SFPU_STACK_SEC[CurrentThread].Incr` rows below the stack pointer, unless the stack pointer is 0), and leaves the stack pointer where it is. This is `NonContractualBehavior`.
+With bit 10 of `Imm11` set, `SFPLOAD` reads [`SrcS`](SrcS.md) instead of `Dst`: the bank the Vector Unit reads, once that bank holds data, with the same lanes, columns and conversions as a load of `Dst`. It takes no part in `Dst`'s data-valid scheme: with `Done` set it hands its `SrcS` bank on. `MOD0_FMT_SRCB` takes its format from the bank's format record alone. The row is six bits wide and adds only the low two bits of the `Dst` RWC's part (`QuasarLoadSrcS`). `MOD0_FMT_INT32_ALL` is no stack on `SrcS`: it loads as `MOD0_FMT_INT32` does, whatever the lane predication, from the row a pop of `Dst` would read (`SFPU_STACK_SEC[CurrentThread].Incr` rows below the stack pointer, unless the stack pointer is 0), and leaves the stack pointer where it is. This is `NonContractualBehavior`. With `ENABLE_DEST_INDEX` and `CAPTURE_DEFAULT_DEST_INDEX`, a load of `SrcS` into `LReg[0]` to `LReg[3]` writes `LReg[VD + 4]` with the index a 16-bit load of `Dst` would capture at the address before its cut to six bits, plus bit 14; this is `NonContractualBehavior` too.
 
 ```c
 void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
@@ -379,6 +379,7 @@ void QuasarLoadSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11
     SpOffset -= ConfigState.SFPU_STACK_SEC[CurrentThread].Incr; // The row a pop of Dst would read
   }
   Addr += SpOffset;
+  uint10_t Word = Addr; // Before the cut to a SrcS row
   Addr &= 0x3f;
   if (Addr >= (Is32b ? 12 : 24)) {
     UndefinedBehavior(); // Not a SrcS row
@@ -387,9 +388,6 @@ void QuasarLoadSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
     if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
     if ((LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL) && VD < 8) {
-      if (VD < 4 && LaneConfig[Lane].ENABLE_DEST_INDEX && LaneConfig[Lane].CAPTURE_DEFAULT_DEST_INDEX) {
-        UnsupportedFunctionality(); // Not described here
-      }
       // A 32-bit row's high half and, four 16-bit rows on, its low half (SrcS.md).
       uint5_t Row = Is32b ? 8 * (Addr >> 2) + (Lane / 8) : (Addr & ~3) + (Lane / 8);
       uint4_t Column = (Lane & 7) * 2;
@@ -399,6 +397,10 @@ void QuasarLoadSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11
       uint16_t Hi = SrcSBits[Bank][Row][Column];
       uint16_t Lo = SrcSBits[Bank][Is32b ? Row + 4 : Row][Column]; // Read only by 32-bit modes
       LReg[VD][Lane].u32 = QuasarLoadDatum(Mode, Hi, Lo, LaneConfig[Lane].ENABLE_FP16A_INF, LReg[VD][Lane].u32);
+      if (VD < 4 && LaneConfig[Lane].ENABLE_DEST_INDEX && LaneConfig[Lane].CAPTURE_DEFAULT_DEST_INDEX) {
+        NonContractualBehavior(); // The index a 16-bit load of Dst at Word would capture, with bit 14 set
+        LReg[VD + 4][Lane].u32 = 0x4000 | (((Word & ~3) + (Lane / 8)) << 4) | Column;
+      }
     }
   }
 
