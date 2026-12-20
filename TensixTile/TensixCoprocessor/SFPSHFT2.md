@@ -72,7 +72,7 @@ if (Mod1 > SFPSHFT2_MOD1_SHFT_IMM) { // Mod1 7 - 15
 }
 switch (Mod1) {
 case SFPSHFT2_MOD1_COPY4: // (Mod1 == 0)
-  // Within each lane, shuffle L0 / L1 / L2 / L3.
+  // Within each lane, move LReg[1..3] into LReg[0..2] and set LReg[3] to 0.
   lanewise {
     if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
       if (LaneEnabled) {
@@ -85,8 +85,8 @@ case SFPSHFT2_MOD1_COPY4: // (Mod1 == 0)
   }
   break;
 case SFPSHFT2_MOD1_SUBVEC_CHAINED_COPY4: {
-  // Within each lane, shuffle L0 / L1 / L2 / L3, then shift the original L0 left
-  // by eight lanes and assign it to L3.
+  // Within each lane, move LReg[1..3] into LReg[0..2], then set LReg[3] from the
+  // original LReg[0] eight lanes later, or to 0 in the last eight lanes.
   uint32_t v0[32];
   for (unsigned Lane = 0; Lane < 32; ++Lane) v0[Lane] = LReg[0][Lane].u32;
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
@@ -101,8 +101,8 @@ case SFPSHFT2_MOD1_SUBVEC_CHAINED_COPY4: {
   }
   break; }
 case SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4: {
-  // Within each lane, shuffle L0 / L1 / L2 / L3, then within each group of eight
-  // lanes of the original VC, rotate lanes right by one lane and assign to L3.
+  // Within each lane, move LReg[1..3] into LReg[0..2], then within each group of
+  // eight lanes of the original VC, rotate lanes right by one lane and assign to L3.
   if (TTArchitecture == Wormhole) {
     for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = LReg[VC][Group * 8 + 7].u32;
   }
@@ -120,7 +120,7 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4: {
   }
   break; }
 case SFPSHFT2_MOD1_SUBVEC_SHFLROR1:
-  // Within each group of eight lanes, rotate lanes right by one lane.
+  // Write LReg[VD] from LReg[VC] rotated right by one lane within each group of eight lanes.
   if (TTArchitecture == Wormhole) {
     for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = LReg[VC][Group * 8 + 7].u32;
   }
@@ -155,7 +155,7 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLSHR1:
   }
   break;
 case SFPSHFT2_MOD1_SHFT_LREG:
-  // Within each lane, shift bits left or right (on Quasar, the bits of LReg[VD]).
+  // Within each lane, shift LReg[VB] left or right by LReg[VC] (on Quasar, shift LReg[VD] by LReg[VC]).
   if (VD < 8 || VD == 16) {
     lanewise {
       if (LaneEnabled) {
@@ -166,9 +166,9 @@ case SFPSHFT2_MOD1_SHFT_LREG:
   }
   break;
 case SFPSHFT2_MOD1_SHFT_IMM:
-  // Within each lane, shift bits left or right by an immediate amount. On Wormhole this mode has limited use (see
-  // SFPSHFT for a more general alternative); on Blackhole it is only for SFPLOADMACRO (see below), and issued
-  // directly it is NonContractualBehavior; on Quasar it is an ordinary mode.
+  // Within each lane, shift LReg[Imm12 & 15] left or right by Imm12 (on Quasar, shift LReg[VD] by Imm12). On Wormhole
+  // this mode has limited use (see SFPSHFT for a more general alternative); on Blackhole it is only for SFPLOADMACRO
+  // (see below), and issued directly it is NonContractualBehavior; on Quasar it is an ordinary mode.
   if ((TTArchitecture == Wormhole) && ((Imm12 < -31) || (Imm12 > 31))) {
     NonContractualBehavior(); // Use canonical encodings in the [-31,31] range instead
   }
@@ -213,7 +213,7 @@ Supporting definitions:
 #define SFPSHFT2_MOD1_SHFT_IMM 6
 ```
 
-On Blackhole, `SFPSHFT2_MOD1_SHFT_IMM` is supported in instructions that [`SFPLOADMACRO`](SFPLOADMACRO.md) schedules (`ScheduledBySFPLOADMACRO` is `true` for those, and `false` for an instruction a thread issues), where it gives the round sub-unit a shift by an immediate amount (and `SFPLOADMACRO` can substitute its own `VD` for `VB`). Issuing it directly is `NonContractualBehavior`: current silicon does what the functional model says, but software should use [`SFPSHFT`](SFPSHFT.md) with `SFPSHFT_MOD1_ARG_IMM_USE_VC` instead. Writing it to `LoadMacroConfig.InstructionTemplate[VD - 12]` (`VD` of 12 to 15 while `LaneConfig.DISABLE_BACKDOOR_LOAD` is clear) executes nothing, as for every other instruction. On Quasar, `SFPSHFT2_MOD1_SHFT_IMM` is an ordinary mode whether issued directly or not.
+On Blackhole, `SFPSHFT2_MOD1_SHFT_IMM` is supported in instructions that [`SFPLOADMACRO`](SFPLOADMACRO.md) schedules (`ScheduledBySFPLOADMACRO` is `true` for those, and `false` for an instruction a thread issues), where it gives the round sub-unit a shift by an immediate amount (and `SFPLOADMACRO` can substitute its own `VD` for `VB`). Software should use [`SFPSHFT`](SFPSHFT.md) with `SFPSHFT_MOD1_ARG_IMM_USE_VC` instead of issuing this mode directly. Writing it to `LoadMacroConfig.InstructionTemplate[VD - 12]` (`VD` of 12 to 15 while `LaneConfig.DISABLE_BACKDOOR_LOAD` is clear) executes nothing, as for every other instruction.
 
 ## Instruction scheduling
 
