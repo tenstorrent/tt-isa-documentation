@@ -2,12 +2,9 @@
 
 The MAD sub-unit of the [Vector Unit (SFPU)](VectorUnit.md) computes FP32 `a * b + c` for [`SFPMAD`](SFPMAD.md) (and so `SFPADD` and `SFPMUL`), [`SFPADDI`](SFPADDI.md), [`SFPMULI`](SFPMULI.md), [`SFPLUT`](SFPLUT.md) and [`SFPLUTFP32`](SFPLUTFP32.md). On Blackhole, the Baby RISCV [`fmadd.s` family](../BabyRISCV/InstructionSet.md) computes the same way. Blackhole and Quasar have the same design; Wormhole has its own.
 
-The result is not `a * b + c` rounded once. The product is exact, then cut to 27 bits and a sticky bit, so a sum that cancels the product's top bits sees the bits cut from it only as that sticky bit, and a `c` far below the product is dropped rather than rounded. The two terms are aligned to the larger exponent and added once, and the sum is rounded once, to nearest with ties to even. Beyond that:
+The result is not `a * b + c` rounded once. The product is exact, then cut to 27 bits and a sticky bit, so a sum that cancels the product's top bits sees the bits cut from it only as that sticky bit, and a `c` far below the product is dropped rather than rounded. The two terms are aligned to the larger exponent and added once, and the sum is rounded once, to nearest with ties to even.
 
-* Denormal inputs are zero.
-* If `a * b` on its own would overflow, it is infinity, even if `a * b + c` would be finite. On Wormhole and Quasar, such a product added to an infinity of the opposite sign gives NaN; on Blackhole, it gives that infinity.
-* If `a * b` on its own would underflow, it is exactly zero.
-* On Blackhole and Quasar, a result below the normal range is a zero of its sign, and every NaN is `0x7fc00000`. On Wormhole, a result below the normal range is `+0`, as is every zero result, and a NaN has the least significant bit of its mantissa set. The model also gives a Wormhole NaN's other bits and sign as the hardware computes them, but software must not rely on those.
+A Wormhole NaN has the least significant bit of its mantissa set; the model gives its other bits and sign as the hardware computes them, but software must not rely on those.
 
 ## Functional model
 
