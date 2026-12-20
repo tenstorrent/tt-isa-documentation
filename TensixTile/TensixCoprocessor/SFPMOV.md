@@ -3,9 +3,8 @@
 **Summary:** Usually just moves one vector register to another, though some other modes of operation are also available:
 * Move one vector register to another.
 * Move one vector register to another, ignoring current lane-enable mask.
-* Move from a configuration vector register to a regular vector register (i.e. inverse of [`SFPCONFIG`](SFPCONFIG.md)).
+* Move from a `LoadMacroConfig` field, `LaneConfig` (the inverse of [`SFPCONFIG`](SFPCONFIG.md)), or random bits from the PRNG to a regular vector register.
 * Negate a vector of sign-magnitude integers or a vector of FP32.
-* Obtain a vector of random bits from the PRNG.
 
 **See also:** [`SFPLOAD`](SFPLOAD.md) for moving from `Dst` to `LReg`, [`SFPSTORE`](SFPSTORE.md) for moving from `LReg` to `Dst`, [`SFPCONFIG`](SFPCONFIG.md) for moving from `LReg[0]` to configuration.
 

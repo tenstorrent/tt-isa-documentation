@@ -1,6 +1,6 @@
 # `SFPPUSHC` (Push onto vector conditional execution stack)
 
-**Summary:** In its simplest mode, `SFPPUSHC` pushes a copy of the current lane predication masks (per-lane `LaneFlags` and `UseLaneFlagsForLaneEnable`) onto the vector conditional execution stack. The stack has a maximum capacity of eight elements, and the simple mode must not be used if the stack is already full. On Blackhole and Quasar, its other modes replace or mutate the top of the stack instead, and these must not be used if the stack is empty. What current hardware does in either case is a `NonContractualBehavior`; see [the flag stack](VectorUnit.md#lane-predication-masks).
+**Summary:** In its simplest mode, `SFPPUSHC` pushes a copy of the current lane predication masks (per-lane `LaneFlags` and `UseLaneFlagsForLaneEnable`) onto the vector conditional execution stack. On Blackhole and Quasar, its other modes replace or mutate the top of the stack instead. See [the flag stack](VectorUnit.md#lane-predication-masks) for the stack's size and for when software must not push or replace.
 
 > [!TIP]
 > Compared to Wormhole, the major upgrade to `SFPPUSHC` in Blackhole is `Mod1`: the value of `0` (plain push) corresponds to the Wormhole behavior, whereas all the non-zero values are new and perform replacements or modifications of the stack top rather than pushing.
