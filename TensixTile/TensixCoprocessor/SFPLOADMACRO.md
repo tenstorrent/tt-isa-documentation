@@ -79,7 +79,7 @@ struct {
   } Misc;
   uint32_t Sequence[4]; // 32 bits per macro, with that 32 consisting of 8 bits per sub-unit
   uint32_t InstructionTemplate[4]; // Each of these is an arbitrary Vector Unit (SFPU) instruction
-} LoadMacroConfig[32];
+} LoadMacroConfig[32]; // On Quasar, every field is 0 after reset
 ```
 
 With this state in mind, the remaining part of `SFPLOADMACRO` is:

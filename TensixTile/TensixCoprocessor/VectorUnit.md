@@ -201,7 +201,7 @@ uint32_t LutCoefficients[32][2] = {0}; // Quasar only
 Some modes of the [`SFPMOV`](SFPMOV.md), [`SFPCAST`](SFPCAST.md), and [`SFPSTOCHRND`](SFPSTOCHRND.md) instructions make use of a hardware PRNG, the behavior of which is:
 
 ```c
-uint32_t PRNGState[32];
+uint32_t PRNGState[32]; // On Quasar, 0 after reset
 
 uint32_t StepPRNG(uint32_t State) {
   uint32_t Taps = std::popcount(State & (TTArchitecture == Quasar ? 0xC0000401u : 0x80200003u));

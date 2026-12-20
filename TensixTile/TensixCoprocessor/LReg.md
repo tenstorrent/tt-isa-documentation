@@ -7,7 +7,7 @@ union {uint32_t u32; int32_t i32; float f32;} LReg[17][32];
 ```
 
 The `[17]` is not entirely uniform:
-<table><tr><th><code>LReg[0]</code><br/>...<br/><code>LReg[7]</code></th><td>Each of these is 32 lanes of 32b. Per the <em>lane layout</em> section below, the 32 lanes are often viewed as a 4x8 grid.</td></tr>
+<table><tr><th><code>LReg[0]</code><br/>...<br/><code>LReg[7]</code></th><td>Each of these is 32 lanes of 32b. Per the <em>lane layout</em> section below, the 32 lanes are often viewed as a 4x8 grid. On Quasar, after reset, every lane of each holds zero.</td></tr>
 <tr><th><code>LReg[8]</code></th><td>Read-only, all lanes contain the floating-point value <code>0.8373</code>.</td></tr>
 <tr><th><code>LReg[9]</code></th><td>Read-only, all lanes contain the value zero (identical bit pattern for all data types).</td></tr>
 <tr><th><code>LReg[10]</code></th><td>Read-only, all lanes contain the floating-point value <code>1.0</code>.</td></tr>
