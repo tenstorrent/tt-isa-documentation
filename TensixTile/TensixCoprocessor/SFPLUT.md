@@ -1,16 +1,6 @@
 # `SFPLUT` (Vectorized evaluate piecewise linear floating-point function)
 
-**Summary:** Operating lanewise, performs one of the FP32 multiply then add variants from the following table:
-
-|Input Range|Computation|
-|---|---|
-|0.0 ≤ `Abs(LReg[3])` < 1.0|`VD = Lut8ToFp32(LReg[0] >> 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[0])`|
-|1.0 ≤ `Abs(LReg[3])` < 2.0|`VD = Lut8ToFp32(LReg[1] >> 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[1])`|
-|2.0 ≤ `Abs(LReg[3])`      |`VD = Lut8ToFp32(LReg[2] >> 8) * Abs(LReg[3]) + Lut8ToFp32(LReg[2])`|
-
-On Quasar, the three coefficient words are instead [`LutCoefficients[Lane][0]`](VectorUnit.md#lut-coefficients), `LutCoefficients[Lane][1]` and `LReg[11]`.
-
-After this computation, the sign bit of the result can optionally be replaced with the original sign bit of `LReg[3]`. In another optional mode, the `VD` index from the instruction bits is ignored, and instead comes from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes).
+**Summary:** Operating lanewise, computes `VD = Lut8ToFp32(coefficient >> 8) * Abs(LReg[3]) + Lut8ToFp32(coefficient)`. The coefficient word is `LReg[0]` when `Abs(LReg[3])` is below 1.0, `LReg[1]` when it is from 1.0 to below 2.0, and `LReg[2]` when it is 2.0 or above; on Quasar the words are as in [the Vector Unit's coefficient note](VectorUnit.md#lut-coefficients). The sign bit of the result can optionally be replaced with the original sign bit of `LReg[3]`. In another optional mode, unless `VD` is 16, the `VD` index from the instruction bits is ignored, and instead comes from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes).
 
 On Wormhole and Blackhole, only `Mod0` equal to `SFPLUT_MOD0_SGN_RETAIN`, with `VD` below 8, is supported. Any other `Mod0` or `VD` is `NonContractualBehavior`; it has no known usage.
 

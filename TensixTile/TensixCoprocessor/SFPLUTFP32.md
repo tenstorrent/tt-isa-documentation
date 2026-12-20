@@ -1,50 +1,8 @@
 # `SFPLUTFP32` (Vectorized evaluate piecewise linear floating-point function)
 
-**Summary:** Operating lanewise, performs one of the FP32 multiply then add variants from one of the following tables. After the computation, the sign bit of the result can optionally be replaced with the original sign bit of `LReg[3]`.
+**Summary:** Operating lanewise, computes `VD = a * Abs(LReg[3]) + c`, with the coefficient words selected by `Abs(LReg[3])` and `Mod1`. `SFPLUTFP32_MOD1_FP32_3ENTRY_TABLE` uses `LReg[0]`..`LReg[2]` as `a` and `LReg[4]`..`LReg[6]` as `c`. `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE` takes `a` from the high half and `c` from the low half of `LReg[0]`..`LReg[2]`, through `Lut16ToFp32`. `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1` and `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2` take them from the halves of `LReg[0]`..`LReg[2]` and `LReg[4]`..`LReg[6]`, splitting the final input range at 3.0 and 4.0 respectively. After the computation, the sign bit of the result can optionally be replaced with the original sign bit of `LReg[3]`. On Quasar, the coefficient words are as in [the Vector Unit's coefficient note](VectorUnit.md#lut-coefficients).
 
-On Quasar, the tables read [`LutCoefficients[Lane][0]`](VectorUnit.md#lut-coefficients), `LutCoefficients[Lane][1]` and `LReg[11]` in place of `LReg[0]`, `LReg[1]` and `LReg[2]`, and `LReg[12]`, `LReg[13]` and `LReg[14]` in place of `LReg[4]`, `LReg[5]` and `LReg[6]`.
-
-### `SFPLUTFP32_MOD1_FP32_3ENTRY_TABLE`
-
-|Input Range|Computation|
-|---|---|
-|0.0 ≤ `Abs(LReg[3])` < 1.0|`VD = LReg[0] * Abs(LReg[3]) + LReg[4]`|
-|1.0 ≤ `Abs(LReg[3])` < 2.0|`VD = LReg[1] * Abs(LReg[3]) + LReg[5]`|
-|2.0 ≤ `Abs(LReg[3])`      |`VD = LReg[2] * Abs(LReg[3]) + LReg[6]`|
-
-### `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE`
-
-Due to a hardware bug, this mode writes to `LReg[LReg[7] & 15]` rather than to `LReg[VD]`. To work around this, software should ensure that the low four bits of `LReg[7]` contains the four bits which would appear as `VD`.
-
-|Input Range|Computation|
-|---|---|
-|0.0 ≤ `Abs(LReg[3])` < 1.0|`LReg[LReg[7] & 15] = Lut16ToFp32(LReg[0] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[0])`|
-|1.0 ≤ `Abs(LReg[3])` < 2.0|`LReg[LReg[7] & 15] = Lut16ToFp32(LReg[1] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[1])`|
-|2.0 ≤ `Abs(LReg[3])`      |`LReg[LReg[7] & 15] = Lut16ToFp32(LReg[2] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[2])`|
-
-### `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`
-
-|Input Range|Computation|
-|---|---|
-|0.0 ≤ `Abs(LReg[3])` < 0.5|`VD = Lut16ToFp32(LReg[0]      ) * Abs(LReg[3]) + Lut16ToFp32(LReg[4]      )`|
-|0.5 ≤ `Abs(LReg[3])` < 1.0|`VD = Lut16ToFp32(LReg[0] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[4] >> 16)`|
-|1.0 ≤ `Abs(LReg[3])` < 1.5|`VD = Lut16ToFp32(LReg[1]      ) * Abs(LReg[3]) + Lut16ToFp32(LReg[5]      )`|
-|1.5 ≤ `Abs(LReg[3])` < 2.0|`VD = Lut16ToFp32(LReg[1] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[5] >> 16)`|
-|2.0 ≤ `Abs(LReg[3])` < 3.0|`VD = Lut16ToFp32(LReg[2]      ) * Abs(LReg[3]) + Lut16ToFp32(LReg[6]      )`|
-|3.0 ≤ `Abs(LReg[3])`      |`VD = Lut16ToFp32(LReg[2] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[6] >> 16)`|
-
-### `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2`
-
-This is almost identical to `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, except that the final non-linear split happens at `4.0` rather than `3.0`.
-
-|Input Range|Computation|
-|---|---|
-|0.0 ≤ `Abs(LReg[3])` < 0.5|`VD = Lut16ToFp32(LReg[0]      ) * Abs(LReg[3]) + Lut16ToFp32(LReg[4]      )`|
-|0.5 ≤ `Abs(LReg[3])` < 1.0|`VD = Lut16ToFp32(LReg[0] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[4] >> 16)`|
-|1.0 ≤ `Abs(LReg[3])` < 1.5|`VD = Lut16ToFp32(LReg[1]      ) * Abs(LReg[3]) + Lut16ToFp32(LReg[5]      )`|
-|1.5 ≤ `Abs(LReg[3])` < 2.0|`VD = Lut16ToFp32(LReg[1] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[5] >> 16)`|
-|2.0 ≤ `Abs(LReg[3])` < 4.0|`VD = Lut16ToFp32(LReg[2]      ) * Abs(LReg[3]) + Lut16ToFp32(LReg[6]      )`|
-|4.0 ≤ `Abs(LReg[3])`      |`VD = Lut16ToFp32(LReg[2] >> 16) * Abs(LReg[3]) + Lut16ToFp32(LReg[6] >> 16)`|
+Due to a hardware bug, `SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE` writes to `LReg[LReg[7] & 15]` rather than to `LReg[VD]`, unless `VD` is 16. To work around this, software should ensure that the low four bits of `LReg[7]` contains the four bits which would appear as `VD`.
 
 On Wormhole and Blackhole, only `SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1`, with or without `SFPLUTFP32_MOD1_SGN_RETAIN` (so `Mod1` equal to 2 or 6), with `VD` below 8, is supported. Any other `Mod1` or `VD` is `NonContractualBehavior`; it has no known usage.
 
@@ -184,9 +142,7 @@ As per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
 
 ## Instruction scheduling
 
-On Wormhole, if `SFPLUTFP32` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPLUTFP32`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
-
-On Blackhole and Quasar, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
+On Wormhole, as for [`SFPLUT`](SFPLUT.md#instruction-scheduling). On Blackhole and Quasar, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
 
 On Blackhole, for the purpose of computing the result, the `Mod1` field from the instruction encoding is used. However, for the purpose of automatic instruction scheduling, the `Mod1Mirror` field from the instruction encoding is used, and furthermore only the `SFPLUTFP32_MOD1_INDIRECT_VD` bit therein is used. The implications for the automatic stalling logic are:
 * When `SFPLUTFP32_MOD1_INDIRECT_VD` is set in `Mod1Mirror`: the stalling logic conservatively assumes that `SFPLUTFP32` reads from every `LReg` and writes to every `LReg`.
