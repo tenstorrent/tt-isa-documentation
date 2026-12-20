@@ -1,10 +1,8 @@
 # `SFPCONFIG` (Manipulate Vector Unit configuration)
 
-**Summary:** In its simplest mode, `SFPCONFIG` moves values to `LReg[11]` through `LReg[14]`. In the next mode up, `SFPCONFIG` manipulates `LaneConfig`. In its most complex modes, it manipulates `LoadMacroConfig`, which is used by the `SFPLOADMACRO` instruction.
+**Summary:** Depending on `VD`, `SFPCONFIG` writes `LReg[11]` through `LReg[14]`, manipulates `LaneConfig`, or manipulates `LoadMacroConfig`, which is used by the `SFPLOADMACRO` instruction. On Quasar, `VD` 9 and 10 also set [`LutCoefficients`](VectorUnit.md#lut-coefficients), which [`SFPLUT`](SFPLUT.md) and [`SFPLUTFP32`](SFPLUTFP32.md) read.
 
 All of this state is described as having 32 lanes for the purpose of exposition, but `SFPCONFIG` always takes input from just the first 8 lanes, and vertically broadcasts 8 lanes up to 32 lanes.
-
-On Quasar, `SFPCONFIG` also sets [`LutCoefficients`](VectorUnit.md#lut-coefficients), which [`SFPLUT`](SFPLUT.md) and [`SFPLUTFP32`](SFPLUTFP32.md) read.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
 
@@ -20,7 +18,7 @@ TT_SFPCONFIG(/* u16 */ Imm16, /* u4 */ VD, /* u4 */ Mod1)
 
 ## Cross-lane data movement pattern
 
-When `MOD1_IMM16_IS_VALUE` is specified, the value (usually) comes from `Imm16`. In other cases, it comes from `LReg[0]`:
+Assuming all 32 lanes active and the value coming from `LReg[0]`:
 
 ![](../../Diagrams/Out/CrossLane_SFPCONFIG.svg)
 
@@ -132,7 +130,7 @@ Supporting definitions:
 uint18_t LaneConfig[32] = {0}; // Indexed by lane; LaneConfig[Lane].Field is the field of the table below
 ```
 
-`SFPCONFIG` writes lanes `Lane`, `Lane + 8`, `Lane + 16` and `Lane + 24` alike, so `LaneConfig[Lane]` always equals `LaneConfig[Lane & 7]`.
+`LaneConfig[Lane]` always equals `LaneConfig[Lane & 7]`.
 
 |First&nbsp;bit|#&nbsp;Bits|Name|Purpose|
 |--:|--:|---|---|
