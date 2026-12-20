@@ -248,7 +248,7 @@ The same model describes Wormhole, with these differences:
 
 ## Quasar
 
-On Quasar, the lanes work differently: each product is rounded half up as it is aligned to its lane's largest exponent, each lane's sum and the `Dst` datum are rounded to nearest even as they are aligned to the common exponent, and the final sum is rounded to nearest even once more. The functions below are the steps, as the Quasar instruction pages use them, and `QuasarMatrixDatum` at the end puts them together for one output datum; they cover `ALU_ACC_CTRL_INT8_math_enabled` and `MXFP4_2x` as well. Exponent codes 0x1FD, 0x1FE and 0x1FF stand for negative infinity, positive infinity and NaN past the 8-bit range.
+On Quasar, the lanes work differently: each product is rounded half up as it is aligned to its lane's largest exponent, each lane's sum and the `Dst` datum are rounded to nearest even as they are aligned to the common exponent, and the final sum is rounded to nearest even once more (or, with `ALU_ROUNDING_MODE_Fpu_srnd_en`, stochastically, with the low bits kept). The functions below are the steps, as the Quasar instruction pages use them, and `QuasarMatrixDatum` at the end puts them together for one output datum; they cover `ALU_ACC_CTRL_INT8_math_enabled` and `MXFP4_2x` as well. Exponent codes 0x1FD, 0x1FE and 0x1FF stand for negative infinity, positive infinity and NaN past the 8-bit range.
 
 ```c
 // The 8-bit multiplier slice of a 10-bit mantissa: the hidden bit and the top seven bits, or with Low
@@ -309,6 +309,7 @@ struct QuasarLaneControl {
   bool Mx;
   uint2_t FidelityPhase;
   bool Accum;
+  bool StochasticRounding; // ALU_ROUNDING_MODE_Fpu_srnd_en
 };
 
 // A Dst datum on its way into the lanes, in FP32 layout (a 16-bit Dst gives no low mantissa bits).
@@ -487,9 +488,9 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
 }
 
 // Dst as the lanes add it: sign, exponent and a 24-bit significand (hidden bit, ten mantissa bits and,
-// with Fp32 or Int8, the low 13). A zero Dst (exponent 0, or an elementwise instruction that does not
-// accumulate) is +0 here; its sign reaches the result only through the lanes' NegZero. Int8 reads Dst
-// as sign-magnitude, its magnitude in the exponent and mantissa fields.
+// with Fp32, Int8 or StochasticRounding, the low 13). A zero Dst (exponent 0, or an elementwise
+// instruction that does not accumulate) is +0 here; its sign reaches the result only through the lanes'
+// NegZero. Int8 reads Dst as sign-magnitude, its magnitude in the exponent and mantissa fields.
 struct QuasarDstTerm {
   uint1_t Sign;
   uint8_t Exp;
@@ -497,7 +498,7 @@ struct QuasarDstTerm {
 };
 QuasarDstTerm QuasarDstOperand(QuasarLaneControl c, QuasarDst d) {
   bool Zero = (!c.Int8 && d.Exp == 0) || (!c.SumOfProducts && !c.Accum);
-  uint13_t Lo = (c.Fp32 || c.Int8) ? d.Lo : 0;
+  uint13_t Lo = (c.Fp32 || c.Int8 || c.StochasticRounding) ? d.Lo : 0;
   QuasarDstTerm r;
   r.Sign = Zero ? 0 : d.Sign;
   r.Exp = Zero ? 0 : d.Exp;
@@ -528,13 +529,14 @@ QuasarExponents QuasarCommonExponent(QuasarLaneControl c, uint9_t E0, uint9_t E1
 
 // A lane's sum shifted to the common exponent in a 30-bit field. The bits below the result's
 // precision are cut (16-bit Dst: everything below bit 9), and only the round-to-nearest-even increment
-// is kept, to be added in the final sum. An underflowed lane gives 0; Int8 sums are not shifted.
+// is kept, to be added in the final sum; Fp32, Int8 and stochastic rounding keep the low bits. An
+// underflowed lane gives 0; Int8 sums are not shifted.
 struct QuasarAligned {
   uint30_t Sum;
   bool RoundUp;
 };
 QuasarAligned QuasarAlignLaneSum(QuasarLaneControl c, QuasarLaneFront f, uint9_t Common) {
-  bool KeepLow = c.Fp32 || c.Int8;
+  bool KeepLow = c.Fp32 || c.Int8 || c.StochasticRounding;
   uint42_t Wide = (f.Underflow || c.Int8) ? 0 : (uint42_t)f.Sum << 21;
   uint32_t n = QuasarCapShift(Common, f.Exp, false);
   uint42_t x = (Wide >> 41) ? ~(~Wide >> n) : Wide >> n; // Arithmetic shift
@@ -547,13 +549,14 @@ QuasarAligned QuasarAlignLaneSum(QuasarLaneControl c, QuasarLaneFront f, uint9_t
 }
 
 // The final sum on r0: its own sum, r1's, and Dst aligned to the common exponent (rounded to nearest
-// even on its magnitude), added once in 33 bits with the three rounding increments. r1 marks "all my
+// even on its magnitude at the precision kept: the low bit with Fp32, Int8 or stochastic rounding,
+// else the 16-bit Dst's), added once in 33 bits with the three rounding increments. r1 marks "all my
 // products are -0" by sending a sum of 1 at exponent 0, which r0 cannot tell from a real sum of 1
 // there. The top bit of the result is its sign, set for a -0.
 uint33_t QuasarAccumulate(QuasarLaneControl c, QuasarLaneFront f0, QuasarLaneFront f1, QuasarDst d,
                           uint9_t Common, uint9_t ResultExp) {
   bool Sop = c.SumOfProducts;
-  bool KeepLow = c.Fp32 || c.Int8;
+  bool KeepLow = c.Fp32 || c.Int8 || c.StochasticRounding;
   QuasarDstTerm t = QuasarDstOperand(c, d);
   QuasarAligned a0 = QuasarAlignLaneSum(c, f0, Common);
   QuasarAligned a1 = QuasarAlignLaneSum(c, f1, Common);
@@ -576,11 +579,14 @@ uint33_t QuasarAccumulate(QuasarLaneControl c, QuasarLaneFront f0, QuasarLaneFro
 }
 
 // The last step: normalize the 33-bit sum (sign at the top) and round it once to nearest even, to 23,
-// 10 (FP16) or 7 (BF16) mantissa bits; E is the result's exponent or a special code. A result exponent
+// 10 (FP16) or 7 (BF16) mantissa bits, or with Stochastic up by one unit in the last place exactly when
+// the bits it drops, left-aligned in 22 bits, are strictly greater (unsigned) than the same top bits of
+// Count, else truncate; E is the result's exponent or a special code. A result exponent
 // of 0 or below is a zero of the sum's sign, one that reaches 255 (31 for FP16) an infinity; a special
 // code becomes an infinity or the one NaN, +0x7FFFFFFF. With INT8_math_enabled the sum is instead given
 // as sign-magnitude int32, saturated. The result is in FP32 layout.
-uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, uint9_t E) {
+uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, uint9_t E, bool Stochastic,
+                         uint22_t Count) {
   bool Exp8 = Fp32 || Exp8Operands;
   uint1_t Sign = Sum >> 32;
   uint32_t Mag = Sign ? 0 - (uint32_t)Sum : (uint32_t)Sum;
@@ -595,7 +601,9 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
   int32_t Eadj = 6 - Ls - Short;
   uint32_t Pos = Fp32 ? 6 : Exp8 ? 22 : 19;
   uint30_t One = 1 << Pos;
-  bool RoundUp = ((Sm >> (Pos - 1)) & 1) && (((Sm >> Pos) & 1) || (Sm & ((One >> 1) - 1)));
+  uint22_t Dropped = (Sm & (One - 1)) << (22 - Pos);
+  bool RoundUp = Stochastic ? Dropped > (Count & ~(0x3fffff >> Pos))
+                            : ((Sm >> (Pos - 1)) & 1) && (((Sm >> Pos) & 1) || (Sm & ((One >> 1) - 1)));
   uint40_t Kept = ((uint40_t)E << 30) | (Sm & ~(One - 1));
   uint40_t R = Kept + (RoundUp ? One : 0) + ((uint40_t)Eadj << 30);
   uint10_t Top = R >> 30;
@@ -619,8 +627,9 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
 // an elementwise instruction uses r0's first two pairs only. Each lane aligns its products to its own
 // largest exponent, rounding each half up, and sums them; the lanes and Dst agree on one exponent; r0
 // adds both lanes' sums and Dst, each aligned to it and rounded to nearest even; and the sum is
-// normalized and rounded to nearest even once more. So a sum of products is rounded in three places,
-// and the result depends on how the products split between the lanes.
+// normalized and rounded to nearest even once more, or with StochasticRounding stochastically. So a sum
+// of products is rounded in three places, and the result depends on how the products split between the
+// lanes.
 uint32_t QuasarMatrixDatum(QuasarLaneControl c, QuasarPair p[16], QuasarFp4Pair q[16], QuasarDst d) {
   QuasarPair p0[8], p1[8];
   QuasarFp4Pair q0[8], q1[8];
@@ -637,6 +646,8 @@ uint32_t QuasarMatrixDatum(QuasarLaneControl c, QuasarPair p[16], QuasarFp4Pair 
   }
   QuasarExponents e = QuasarCommonExponent(c, f0.Exp, f1.Exp, d);
   uint33_t Sum = QuasarAccumulate(c, f0, f1, d, e.Common, e.Result);
-  return QuasarNormalize(c.Fp32, c.Exp8, c.Int8, Sum, e.Result);
+  // The count comes from the lane's pseudo-random generator, which this page does not describe.
+  return QuasarNormalize(c.Fp32, c.Exp8, c.Int8, Sum, e.Result, c.StochasticRounding,
+                         c.StochasticRounding ? UnpredictableValue() : 0);
 }
 ```

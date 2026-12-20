@@ -358,8 +358,11 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   bool FlushSrc = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
   bool Mx = SrcAFmt in {MXFP4_2x_A, MXFP4_2x_B};
   uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
-  if (ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en || ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
+  if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
     UnsupportedFunctionality();
+  }
+  if (ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en) {
+    NonContractualBehavior(); // Stochastic rounding
   }
   if (SrcAFmt in {6, 7, 12, 13} || SrcBFmt in {6, 7, 12, 13}) {
     UndefinedBehavior(); // Not a Quasar format
@@ -392,7 +395,8 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
     FidelityPhase = 0;
   }
   bool Exp8 = SrcAFmt in {BF16, TF32, MXFP4_2x_B};
-  QuasarLaneControl c = {true, false, Exp8, Fp32Enabled, INT8MathEnabled, Mx, FidelityPhase, false};
+  QuasarLaneControl c = {true, false, Exp8, Fp32Enabled, INT8MathEnabled, Mx, FidelityPhase, false,
+                         ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en};
   // Dst: 32-bit rows with Fp32_enabled or INT8_math_enabled, else 16-bit cells whose three shared bits
   // hold the exponent's top three bits (DstExp8), the mantissa's low three (DstMan10), or the OR of both.
   bool UseDst32b = Fp32Enabled || INT8MathEnabled;

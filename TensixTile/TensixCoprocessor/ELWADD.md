@@ -309,8 +309,11 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
   bool FlushSrcA = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
   uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
-  if (ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en || ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
+  if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
     UnsupportedFunctionality();
+  }
+  if (ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en) {
+    NonContractualBehavior(); // Stochastic rounding
   }
   if (SrcAFmt in {6, 7, 12, 13} || SrcBFmt in {6, 7, 12, 13}) {
     UndefinedBehavior(); // Not a Quasar format
@@ -340,7 +343,8 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
     NonContractualBehavior(); // Computes what phase 0 does
     FidelityPhase = 0;
   }
-  QuasarLaneControl c = {false, !Mul, SrcAFmt in {BF16, TF32}, Fp32Enabled, INT8MathEnabled, false, FidelityPhase, AddDst};
+  QuasarLaneControl c = {false, !Mul, SrcAFmt in {BF16, TF32}, Fp32Enabled, INT8MathEnabled, false, FidelityPhase,
+                         AddDst, ConfigState.ALU_ROUNDING_MODE_Fpu_srnd_en};
   // Dst: 32-bit rows with Fp32_enabled or INT8_math_enabled, else 16-bit cells whose three shared bits
   // hold the exponent's top three bits (Exp8), the mantissa's low three (Man10), or the OR of both.
   bool UseDst32b = Fp32Enabled || INT8MathEnabled;
