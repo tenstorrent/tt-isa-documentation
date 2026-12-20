@@ -93,7 +93,7 @@ void WormholeBlackholeReplay(uint32_t Bits, uint5_t Index, uint6_t CountField, b
 }
 ```
 
-On Quasar, each `REPLAY` is handled by `QuasarReplay`, which uses the thread's banks, mutexes and safety stall:
+On Quasar, each `REPLAY` is handled by `QuasarReplay`:
 
 ```c
 struct ReplayBankState {
@@ -190,7 +190,7 @@ RISCV keeps track of the Tensix instructions it pushes, so that its own accesses
 
 ## RISCV access on Quasar
 
-On Quasar, RISCV T<sub>i</sub> can access the replay buffer and mutexes of Tensix thread T<sub>i</sub> with 32-bit loads and stores at `INSTRN_BUF_BASE + 0x400 + Offset`. Offsets `0x000` through `0x0FC` address entries and `0x100` through `0x1FF` the mutexes; other offsets and accesses of other sizes are `UnsupportedFunctionality`:
+On Quasar, RISCV T<sub>i</sub> can access the replay buffer and mutexes of Tensix thread T<sub>i</sub> with 32-bit loads and stores at `INSTRN_BUF_BASE + 0x400 + Offset`. Offsets `0x000` through `0x0FC` address entries and `0x100` through `0x1FF` the mutexes; accesses of other sizes are `UnsupportedFunctionality`:
 
 ```c
 unsigned ReplayMmioEntry(uint32_t Offset) {
@@ -201,6 +201,9 @@ unsigned ReplayMmioEntry(uint32_t Offset) {
 
 void ReplayMmioStore(uint32_t Offset, uint32_t Value) {
   auto& State = ReplayBanks[CurrentThread];
+  if ((Offset & 3) || Offset >= 0x200) {
+    UnsupportedFunctionality(); // Not a word offset, or outside the entries and the mutexes
+  }
   if (Offset < 0x100) {
     ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)] = Value;
     Recorded[CurrentThread][ReplayMmioEntry(Offset)] = true;
@@ -220,6 +223,9 @@ void ReplayMmioStore(uint32_t Offset, uint32_t Value) {
 
 uint32_t ReplayMmioLoad(uint32_t Offset) {
   auto& State = ReplayBanks[CurrentThread];
+  if ((Offset & 3) || Offset >= 0x200) {
+    UnsupportedFunctionality(); // Not a word offset, or outside the entries and the mutexes
+  }
   if (Offset < 0x100) {
     if (!Recorded[CurrentThread][ReplayMmioEntry(Offset)]) {
       return UnpredictableValue();
@@ -239,8 +245,6 @@ uint32_t ReplayMmioLoad(uint32_t Offset) {
   }
 }
 ```
-
-Every store of an even value to the mutexes also ends the safety stall (sets `NoLoadYet` to `false`), as a completed `REPLAY` with `Load` set does, and in banked mode moves `MmioBank` to the other bank. A load from offset `0x104` in banked mode reads the mutex of the bank other than `MmioBank`, while a store there reaches the mutex of `MmioBank`.
 
 An access to the replay buffer or mutexes, or a change to `Banked`, while an instruction pushed before it may still reach the Replay Expander, or while a `REPLAY` is running, races the instruction stream; the one safe exception is while the thread waits behind a `REPLAY` on a mutex that is still set. Such a store, or a load from an entry, is `UndefinedBehavior` (an entry load can take the buffer's read port from a running `REPLAY`, which then emits the loaded entry in place of its own), and such a load from the mutexes returns an `UnpredictableValue`. Software waits for the thread's `REPLAY`s to drain, or holds the bank's mutex, first. Once a store clears the mutex that a `REPLAY` waits on, that `REPLAY` starts as soon as the Replay Expander sees the clear, so a later access races it.
 
