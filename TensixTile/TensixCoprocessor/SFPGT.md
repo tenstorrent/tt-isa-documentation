@@ -1,12 +1,10 @@
 # `SFPGT` (Vectorized sign-magnitude integer comparison)
 
-**Summary:** Operating lanewise on 32-bit sign-magnitude integers, performs a comparison `VD > VC`, and writes the result of the comparison to `VD` and/or `LaneFlags` and/or the top of the vector conditional execution stack. Can instead be operating on FP32 values, in which case it uses the total order where -NaN < -Inf < ... < -0 < +0 < ... < +Inf < +NaN.
+**Summary:** Operating lanewise on 32-bit integers, performs a comparison `VD > VC`, and writes the result of the comparison to `VD` and/or `LaneFlags` and/or the top of the vector conditional execution stack. On Blackhole, the integers are sign-magnitude; it can instead operate on FP32 values, using the total order where -NaN < -Inf < ... < -0 < +0 < ... < +Inf < +NaN. On Quasar, the integers are two's complement, or with `Fp32` set it compares FP32 values in which -0 equals +0 and a NaN is unordered, so that every comparison with a NaN is false.
 
 Wormhole does not have this instruction.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
-
-On Quasar, the comparison is of two's complement integers, or with `Fp32` set of FP32 values in which -0 equals +0 and a NaN is unordered, so that every comparison with a NaN is false.
 
 > [!TIP]
 > This instruction is new in Blackhole, as is its inverse, [`SFPLE`](SFPLE.md).
