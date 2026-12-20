@@ -1,6 +1,6 @@
 # Clock gating
 
-This document describes Blackhole.
+This document describes Blackhole, but for its [Quasar](#quasar) section.
 
 Most blocks in a Tensix tile have a clock gater, which stops the block's clock while the block is idle and starts it again when the block has work to do. Each gater has an enable bit: while it is `false`, the block's clock runs all the time. Each also has a hysteresis: the number of cycles the block must have been idle before its clock stops. Apart from `Dst`'s, every enable on this page is `false` after reset, so none of these blocks has its clock stopped until software or firmware sets the enables.
 
@@ -85,3 +85,55 @@ The clock gater of RISCV T<sub>i</sub> (enabled by bit 10 + i of `RISCV_DEBUG_RE
 A RISCV T core held in [soft reset](SoftReset.md#riscv-soft-reset) keeps its clock running, whatever the enables say, so that its reset takes effect. It also counts as busy for the Tensix instruction frontend's gater, so while any of the three is held in soft reset, that clock doesn't stop either. To have the clocks of unused RISCV T cores and of the frontend stop, release the cores from soft reset and park them as above.
 
 RISCV NC has no clock gater: its clock runs whenever the tile's clock runs.
+
+## Quasar
+
+On Quasar, each Tensix coprocessor has its own clock gaters, and its RISCV T cores reach their registers at the addresses below. The registers not described here (among them the `Dst` gaters' `DEST_CG_CTRL`, at `0x0080_0114`) are left as they come out of reset.
+
+### `CG_CTRL_EN`
+
+**Address:** `0x0080_0118`
+
+|Bit index|Clock gater enabled|
+|--:|---|
+|0|Tensix register blocks|
+|1|Matrix Unit (FPU)|
+|3|Packer 0|
+|4|Packer 1|
+|5|Unpacker 0|
+|6|Unpacker 1|
+|7|Unpacker 2|
+|9|Scalar Unit (ThCon)|
+|10 + i|RISCV T<sub>i</sub>, for i from 0 to 3|
+|15|Tensix instruction frontend|
+|18, 20|Matrix Unit tiles|
+|19|Vector Unit (SFPU)|
+|2, 8, 14, 16, 17, ≥21|No effect|
+
+The reset value is `0`, so no clock is stopped until software or firmware sets these enables.
+
+### `CG_CTRL_HYST0` to `CG_CTRL_HYST2`
+
+**Addresses:** `0x0080_0048`, `0x0080_004C` and `0x0080_0054`
+
+As on Blackhole, each byte holds the hysteresis, in cycles, of one gater; only the low 7 bits of each byte are used, and the reset value of every byte is 16.
+
+|Register|Bits 0-7|Bits 8-15|Bits 16-23|Bits 24-31|
+|---|---|---|---|---|
+|`CG_CTRL_HYST0`|Tensix register blocks|Matrix Unit (FPU)|Not described here|Packers|
+|`CG_CTRL_HYST1`|Unpackers|No effect|Scalar Unit (ThCon)|RISCV T0 / T1 / T2 / T3|
+|`CG_CTRL_HYST2`|No effect|Tensix instruction frontend|No effect|No effect|
+
+The Matrix Unit's gater also clocks `SrcA`'s banks. With the gaters enabled, two hysteresis values below their reset value let instructions misbehave, as the next two sections describe; the reset values, 16, avoid both.
+
+### Hardware bug: waiting for `SrcA` after an `UNPACR_NOP` gives it over
+
+With the register blocks' gater enabled (bit 0 of `CG_CTRL_EN`) and its hysteresis below 6 (bits 0-6 of `CG_CTRL_HYST0`), an [`UNPACR_NOP`](TensixCoprocessor/UNPACR_NOP.md#quasar) that gives a `SrcA` bank to the Matrix Unit can leave a [`STALLWAIT`](TensixCoprocessor/STALLWAIT.md#quasar) waiting for that bank with condition C13 (index 17, the Matrix Unit's `SrcA` bank not yet given to it) for good, in any thread, if nothing else is running at the time. The bank is given over a few cycles after the `UNPACR_NOP` executes, and those cycles count on the register blocks' clock, which nothing then keeps running: the clock stops before the bank is given over, and the waiting `STALLWAIT` does not start it again. A Matrix Unit instruction waiting for the same bank does start it, as does any other work in flight (for example an unpack into `SrcB`), and a bank given over by an unpack rather than by `UNPACR_NOP` is not affected.
+
+To avoid the bug, keep that hysteresis at 6 or more, or else don't follow an `UNPACR_NOP` that gives `SrcA` over with nothing but a `STALLWAIT` on that condition: issue the Matrix Unit instruction that needs the bank, which waits for it itself, or make sure other work is in flight. Otherwise whether the `STALLWAIT` ends is `UndefinedBehavior`.
+
+### Hardware bug: an unpack right behind an `UNPACR_NOP` clear of `SrcA`
+
+With the Matrix Unit's gater enabled (bit 1 of `CG_CTRL_EN`) and its hysteresis at 2 (bits 8-14 of `CG_CTRL_HYST0`), the first write into `SrcA` after an [`UNPACR_NOP`](TensixCoprocessor/UNPACR_NOP.md#quasar) clear of its unpacker's bank (to zero or to negative infinity) can be lost: an unpack right behind the clear loses the first 128 bytes it writes (rows 0 to 3 of a BF16 or FP16 face, rows 0 and 1 of a TF32 one, or all 8 rows of an INT8 one), and those rows keep the clear's value. The clear takes four cycles of the bank's clock, during which the bank drops writes, but the clear keeps that clock running for only two of them; at hysteresis 2 the clock stops before the clear is done, and the next write, which starts the clock again, arrives while the clear is still running. At hysteresis 3 or more the clear finishes first (4 or more leaves a cycle of margin).
+
+No instruction order dependably avoids the bug at hysteresis 2: work that clocks the Matrix Unit between the clear and the unpack (such as an `SFPNOP`) can help in some orders and not in others, and `NOP`s and `STALLWAIT`s don't clock it. So with that gater enabled, keep its hysteresis at 3 or more; at 2, the value of the rows the unpack writes first is `UndefinedBehavior`.

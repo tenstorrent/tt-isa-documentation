@@ -499,3 +499,5 @@ The cases above that are `UndefinedBehavior` do the following:
 This section describes Quasar.
 
 A bank `UNPACR_NOP` gives to the Matrix Unit is given a few cycles after the instruction executes, while the unpacker moves on to its other bank at once: see [`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank) for the releases that must wait for it. [`ZEROSRC`](ZEROSRC.md#instruction-scheduling) describes how a `ZEROSRC` must be ordered after an `UNPACR_NOP` of the same register.
+
+With clock gating enabled and a hysteresis below its reset value, a `STALLWAIT` for a `SrcA` bank an `UNPACR_NOP` gives over can wait for good, and an unpack right behind a clear of `SrcA` can lose its first rows: see [clock gating](../ClockGating.md#quasar).
