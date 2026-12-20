@@ -69,7 +69,6 @@ if (TTArchitecture == Quasar) {
     UndefinedBehavior(); // Not a Quasar format
   }
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, INT16, MXFP4_2x_A, MXFP4_2x_B})
-   || (UseDst32bLo && !Fp32Enabled)
    || (FidelityPhase != 0 && SrcAFmt in {MXFP4_2x_A, MXFP4_2x_B})
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || Rows == 3) {
@@ -86,7 +85,8 @@ if (TTArchitecture == Quasar) {
   bool Man10 = !INT8MathEnabled && (SrcAFmt in {FP16, MXFP4_2x_A, TF32, INT8, UINT8});
 
   // Determine the rows. The Dst wait and the format record are for the bank of a 32-bit access under
-  // Fp32_enabled or INT8_math_enabled; the rows written are 32-bit rows under Fp32_enabled or for TF32.
+  // Fp32_enabled or INT8_math_enabled; the rows written are 32-bit rows under Fp32_enabled, for TF32 or
+  // with UseDst32bLo.
   unsigned NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
   bool Wait32b = Fp32Enabled || INT8MathEnabled;
   bool Wide = Fp32Enabled || SrcAFmt == TF32;
@@ -105,7 +105,7 @@ if (TTArchitecture == Quasar) {
   if ((Wide ? (WRow >> 8) & 1 : WRow >> 9) != Bank) {
     UndefinedBehavior(); // The rows written leave the bank the move waits on
   }
-  if (Wide && WRow >= 512) {
+  if ((Wide || UseDst32bLo) && WRow >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
   if ((Row & (NumRows - 1)) || (SrcARow & (NumRows - 1))) {
@@ -128,7 +128,7 @@ if (TTArchitecture == Quasar) {
       uint10_t Man = (Val >> 8) & 0x3ff;
       uint8_t Exp = Val & 0xff;
       uint3_t Shared = (Exp8 ? Exp >> 5 : 0) | (Man10 ? Man & 7 : 0);
-      uint10_t HiRow = Wide ? Adj32(WRow + i) : WRow + i;
+      uint10_t HiRow = (Wide || UseDst32bLo) ? Adj32(WRow + i) : WRow + i;
       if (UseDst32bLo) {
         DstBits[Adj32Low(WRow + i)][Column] = (Sign << 15) | ((Man >> 3) << 8) | Exp;
       } else if (Fp32Enabled) {

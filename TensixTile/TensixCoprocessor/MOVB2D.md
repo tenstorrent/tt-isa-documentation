@@ -77,7 +77,6 @@ if (TTArchitecture == Quasar) {
     UndefinedBehavior(); // Not a Quasar format
   }
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, INT16, MXFP4_2x_A, MXFP4_2x_B})
-   || (UseDst32bLo && !Fp32Enabled)
    || (FidelityPhase != 0 && SrcAFmt in {MXFP4_2x_A, MXFP4_2x_B})
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
    || Rows == 3) {
@@ -112,7 +111,7 @@ if (TTArchitecture == Quasar) {
   if ((Wide ? (WRow >> 8) & 1 : WRow >> 9) != Bank) {
     UndefinedBehavior(); // The rows written leave the bank the move waits on
   }
-  if (Wide && WRow >= 512) {
+  if ((Wide || UseDst32bLo) && WRow >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
   if (!RowBroadcast && ((Row & (NumRows - 1)) || (SrcBRow & (NumRows - 1)))) {
@@ -141,7 +140,7 @@ if (TTArchitecture == Quasar) {
       uint8_t Exp = Val & 0xff;
       uint3_t Shared = (Exp8 ? Exp >> 5 : 0) | (Man10 ? Man & 7 : 0);
       uint10_t DRow = (WRow & ~(NumRows - 1)) + i;
-      uint10_t HiRow = Wide ? Adj32(DRow) : DRow;
+      uint10_t HiRow = (Wide || UseDst32bLo) ? Adj32(DRow) : DRow;
       if (UseDst32bLo) {
         DstBits[Adj32Low(DRow)][Column] = (Sign << 15) | ((Man >> 3) << 8) | Exp;
       } else if (Fp32Enabled) {

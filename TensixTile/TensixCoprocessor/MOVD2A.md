@@ -61,7 +61,6 @@ if (TTArchitecture == Quasar) {
     UndefinedBehavior(); // Not a Quasar format
   }
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, INT16, MXFP4_2x_A, MXFP4_2x_B})
-   || (UseDst32bLo && !Fp32Enabled)
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || Rows == 3
    || (!Packed && Unpackers[0].MoveStride == 2)
@@ -81,7 +80,7 @@ if (TTArchitecture == Quasar) {
   if ((Row & (NumRows - 1)) || (SrcARow & (NumRows - 1))) {
     UnsupportedFunctionality(); // Misaligned
   }
-  if (UseDst32b && Row >= 512) {
+  if ((UseDst32b || UseDst32bLo) && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
   if (SrcA[MatrixUnit.SrcABank].AllowedClient != SrcClient::MatrixUnit) {
@@ -99,7 +98,7 @@ if (TTArchitecture == Quasar) {
   if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
     Rec = Fp32Enabled ? FP32 : INT8MathEnabled ? INT32 : SrcAFmt == MXFP4_2x_A ? FP16 : SrcAFmt == MXFP4_2x_B ? BF16 : SrcAFmt;
   }
-  if (!UseDst32b && (Rec in {INT32, FP32, TF32})) {
+  if (!UseDst32b && !UseDst32bLo && (Rec in {INT32, FP32, TF32})) {
     UnsupportedFunctionality(); // 32-bit data read through a 16-bit access
   }
   SrcA[MatrixUnit.SrcABank].Packed = Packed;
@@ -108,9 +107,9 @@ if (TTArchitecture == Quasar) {
   // (Int32ToSrcInt8 and Fp32ToSrcFp16 are on the MOVD2B page).
   for (unsigned i = 0; i < NumRows; ++i) {
     for (unsigned Column = 0; Column < 16; ++Column) {
-      uint10_t HiRow = UseDst32b ? Adj32(Row + i) : Row + i;
+      uint10_t HiRow = (UseDst32b || UseDst32bLo) ? Adj32(Row + i) : Row + i;
       uint16_t Hi = DstBits[HiRow][Column];
-      uint16_t Lo = UseDst32b ? DstBits[Adj32Low(Row + i)][Column] : 0;
+      uint16_t Lo = (UseDst32b || UseDst32bLo) ? DstBits[Adj32Low(Row + i)][Column] : 0;
       if (!DstRowValid[HiRow] && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_dst) {
         Hi = 0;
         Lo = 0;
