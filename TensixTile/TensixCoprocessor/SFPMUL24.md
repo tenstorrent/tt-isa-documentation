@@ -1,12 +1,10 @@
 # `SFPMUL24` (Vectorized multiply of 23-bit integers)
 
-**Summary:** Performs lanewise multiplication of two 23-bit integers, returning either the low 23 bits or high 23 bits of their product. In some modes, the `VA` and/or `VD` indices from the instruction bits are ignored, and instead come from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes). Due to how the floating-point datapath is reused for `SFPMUL24`, an exotic shift/add-like operation (`Mul24ShiftAdd` below) follows the multiply when the exponent field of `LReg[VC]` is not zero. This is `NonContractualBehavior`, so software should turn this operation into a no-op by always setting `VC == 9` (which refers to the constant zero; see the definition of [`LReg[9]`](LReg.md)).
+**Summary:** Performs lanewise multiplication of the low 23 bits of `VA` and `VB`, returning either the low 23 bits or high 23 bits of their product. In some modes, the `VA` and/or `VD` indices from the instruction bits are ignored, and instead come from the low four bits of `LReg[7]` (which allows these bits to potentially differ between lanes). Due to how the floating-point datapath is reused for `SFPMUL24`, on Blackhole an exotic shift/add-like operation (`Mul24ShiftAdd` below) follows the multiply when the exponent field of `LReg[VC]` is not zero. This is `NonContractualBehavior`, so software should turn this operation into a no-op by always setting `VC == 9` (which refers to the constant zero; see the definition of [`LReg[9]`](LReg.md)). On Quasar, `LReg[VC]` changes nothing: no `Mul24ShiftAdd` follows the multiply.
 
 Wormhole does not have this instruction.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), MAD sub-unit
-
-On Quasar, `LReg[VC]` changes nothing: no `Mul24ShiftAdd` follows the multiply.
 
 > [!TIP]
 > This instruction is new in Blackhole. Note that the multiply is 23b * 23b, even though the opcode name suggests a 24b multiply.
