@@ -60,7 +60,7 @@ if (TTArchitecture == Quasar) {
   uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase + ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
   if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable
    || SrcBFmt in {MXFP4_2x_A, MXFP4_2x_B}
-   || FidelityPhase != 0
+   || (Packed && FidelityPhase != 0)
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
    || Rows == 3
@@ -98,7 +98,13 @@ if (TTArchitecture == Quasar) {
     for (unsigned Column = 0; Column < 16; ++Column) {
       uint19_t Val = SrcB[MatrixUnit.SrcBBank][SrcBRow + i][Column] & 0x7ffff;
       if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcBRow + i][Column]) Val = 0;
-      if (INT8MathEnabled) Val &= ~0x30000;
+      if (INT8MathEnabled) {
+        Val &= ~0x30000;
+      } else if (FidelityPhase & 2) {
+        // SrcB reaches the move through the multipliers' SrcB path, which takes the mantissa slice of the phase:
+        // mantissa bits 1 and 0 become bits 9 and 8, bits 7 to 3 become 0.
+        Val = (Val & 0x407ff) | (((Val >> 8) & 3) << 16);
+      }
       uint6_t Row = SrcARow + i;
       if (Packed) {
         // One half of a cell: sign, top mantissa bit and exponent.

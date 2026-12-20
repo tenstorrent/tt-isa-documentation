@@ -70,7 +70,7 @@ if (TTArchitecture == Quasar) {
   }
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, INT16, MXFP4_2x_A, MXFP4_2x_B})
    || (UseDst32bLo && !Fp32Enabled)
-   || FidelityPhase != 0
+   || (FidelityPhase != 0 && SrcAFmt in {MXFP4_2x_A, MXFP4_2x_B})
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || Rows == 3) {
     UnsupportedFunctionality();

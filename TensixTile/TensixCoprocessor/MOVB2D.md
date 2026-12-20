@@ -78,7 +78,7 @@ if (TTArchitecture == Quasar) {
   }
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, INT16, MXFP4_2x_A, MXFP4_2x_B})
    || (UseDst32bLo && !Fp32Enabled)
-   || FidelityPhase != 0
+   || (FidelityPhase != 0 && SrcAFmt in {MXFP4_2x_A, MXFP4_2x_B})
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
    || Rows == 3) {
     UnsupportedFunctionality();
@@ -134,6 +134,10 @@ if (TTArchitecture == Quasar) {
       if (INT8MathEnabled) Val &= ~0x30000;
       uint1_t Sign = Val >> 18;
       uint10_t Man = (Val >> 8) & 0x3ff;
+      if ((FidelityPhase & 2) && !INT8MathEnabled) {
+        // SrcB reaches the move through the multipliers' SrcB path, which takes the mantissa slice of the phase.
+        Man = ((Man & 3) << 8) | (Man & 7);
+      }
       uint8_t Exp = Val & 0xff;
       uint3_t Shared = (Exp8 ? Exp >> 5 : 0) | (Man10 ? Man & 7 : 0);
       uint10_t DRow = (WRow & ~(NumRows - 1)) + i;
