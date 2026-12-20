@@ -261,11 +261,11 @@ QuasarPair QuasarPairOf(QuasarLaneControl c, uint20_t A, bool AZero, uint20_t B,
 }
 
 // One output datum, in FP32 layout, from SrcA datum A and SrcB datum B (each with its zero flag) and
-// the Dst datum d. One is in SrcA's format: exponent 0x0F for FP16 and 0x7F otherwise, mantissa 0, or
+// the Dst datum d. One is in SrcA's format: exponent 0x0F for FP16 (0x10 with Int8) and 0x7F otherwise, mantissa 0, or
 // with Int8 a magnitude of 1. Sub flips B's sign (ELWSUB). The other pairs are zero-flagged.
 uint32_t QuasarElementwiseDatum(QuasarLaneControl c, uint8_t SrcAFmt, uint20_t A, bool AZero, uint20_t B,
                                 bool BZero, bool Sub, QuasarDst d) {
-  uint20_t One = (c.Int8 ? 0x100 : 0) | (SrcAFmt == FP16 ? 0x0f : 0x7f);
+  uint20_t One = (c.Int8 ? 0x100 : 0) | (SrcAFmt == FP16 ? (c.Int8 ? 0x10 : 0x0f) : 0x7f);
   QuasarPair NoPair = {0, 0, 0, 0, 0, 0, 0, 0, true, true, true, true};
   QuasarFp4Pair NoFp4Pair = {0, 0, 0, 0, 0, 0, true, true, true, true};
   QuasarPair p[16];
@@ -317,9 +317,7 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   }
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, FP32})
    || SrcBFmt in {MXFP4_2x_A, MXFP4_2x_B}
-   || (SrcAFmt == FP32) != (SrcBFmt == FP32)
-   || INT8MathEnabled != (SrcAFmt in {INT8, UINT8})
-   || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})
+   || (INT8MathEnabled && (SrcAFmt == FP32 || SrcBFmt == FP32))
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
    || (DstRow >> 10)) {
@@ -331,9 +329,12 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   if (FlipSrcB && SrcB[MatrixUnit.SrcBBank ^ 1].Packed) {
     UndefinedBehavior(); // Erratum TEN-4332: SrcB's signs and upper mantissas read wrong
   }
-  if (SrcAFmt == FP32) {
-    // FP32 datums are taken as they are, with 8-bit exponents but the bias of 5-bit ones.
+  if (SrcAFmt == FP32 || SrcBFmt == FP32) {
+    // FP32 datums are taken as they are, with 8-bit exponents; an FP32 SrcA has the bias of 5-bit ones.
     NonContractualBehavior();
+  }
+  if (INT8MathEnabled != (SrcAFmt in {INT8, UINT8}) || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})) {
+    NonContractualBehavior(); // The datums are taken as they are, by INT8_math_enabled
   }
   if (INT8MathEnabled && FidelityPhase != 0) {
     NonContractualBehavior(); // Computes what phase 0 does
@@ -409,9 +410,9 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   }
   MatrixUnit.Fp32LowBits = Fp32Enabled;
 
-  // Record the format the bank now holds: INT32 with INT8_math_enabled; with Fp32_enabled FP32 (none
-  // for FP32 Src formats); else FP16 or BF16 for those, none (0xff) for the rest.
-  DstBanks[Bank].FormatRecord = INT8MathEnabled ? INT32 : Fp32Enabled ? (SrcAFmt == FP32 ? 0xff : FP32) : (SrcAFmt in {FP16, BF16}) ? SrcAFmt : 0xff;
+  // Record the format the bank now holds: with INT8_math_enabled INT32 for INT8 and UINT8, none (0xff)
+  // for the rest; with Fp32_enabled FP32, none for INT8 and UINT8; else FP16 or BF16 for those, none (0xff) for the rest.
+  DstBanks[Bank].FormatRecord = INT8MathEnabled ? (SrcAFmt in {INT8, UINT8} ? INT32 : 0xff) : Fp32Enabled ? (SrcAFmt in {INT8, UINT8} ? 0xff : FP32) : (SrcAFmt in {FP16, BF16}) ? SrcAFmt : 0xff;
 
   // Possibly flip source banks.
   if (FlipSrcA) {

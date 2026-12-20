@@ -426,22 +426,27 @@ uint32_t QuasarMaxResult(QuasarLaneControl c, uint20_t k, bool NaN) {
   return v << 13;
 }
 
-// With INT8_math_enabled: the key of a pair taken is its SrcA datum's sign and ten-bit magnitude (with
-// SrcB's 1, {0, 1, 16}; a SrcB datum with a zero exponent leaves the pair out, any other acts as 1), and
-// the Dst datum's key its sign and the low 19 bits of its INT32 magnitude. The result is an INT32 of the
-// winner's sign and the low 13 bits of its magnitude.
-uint32_t QuasarMaxPoolDatumInt8(QuasarPair p[16], QuasarDst d) {
+// With INT8_math_enabled: the key of a pair taken is its SrcA datum's sign and ten-bit magnitude, or with
+// a BF16 or TF32 SrcA the floating-point key (with SrcB's 1, {0, 1, 16}; a SrcB datum whose exponent is 0
+// or all ones leaves the pair out, any other acts as 1), a SrcA datum whose exponent is all ones and
+// whose magnitude is not 0 is a NaN with the largest key, and the Dst datum's key is its sign and the low
+// 19 bits of its INT32 magnitude. The result is an INT32 of the winner's sign and the low 13 bits of its
+// key.
+uint32_t QuasarMaxPoolDatumInt8(QuasarLaneControl c, bool Tf32, QuasarPair p[16], QuasarDst d) {
+  uint8_t AllOnes = c.Exp8 ? 0xff : 0x1f;
   uint20_t Key = QuasarMaxKey(0xfffff, (d.Sign << 19) | ((d.Man & 0x3f) << 13) | d.Lo);
   for (unsigned k = 0; k < 16; ++k) {
     if (!p[k].ZeroB) {
       if (p[k].ZeroA) {
         Key = QuasarMaxKey(Key, 0);
-      } else {
-        if ((p[k].ExpA != 0 && p[k].ExpA != 16) || (p[k].ExpB != 0 && p[k].ExpB != 16)) {
-          UnsupportedFunctionality(); // Only the unpackers' and the moves' exponents are known
+      } else if (p[k].ExpB != 0 && p[k].ExpB != AllOnes) {
+        if (p[k].ExpA != 0 && p[k].ExpA != 16) {
+          NonContractualBehavior(); // The unpackers and the moves write INT8 exponents of 0 and 16 only
         }
-        if (p[k].ExpB != 0) {
-          Key = QuasarMaxKey(Key, (p[k].SignA << 19) | p[k].ManA);
+        if (p[k].ExpA == AllOnes && p[k].ManA != 0) {
+          Key = QuasarMaxKey(Key, 0x7ffff); // A NaN
+        } else {
+          Key = QuasarMaxKey(Key, c.Exp8 ? QuasarMaxKeyOfPair(c, Tf32, p[k]) : (p[k].SignA << 19) | p[k].ManA);
         }
       }
     }
@@ -456,7 +461,7 @@ uint32_t QuasarMaxPoolDatumInt8(QuasarPair p[16], QuasarDst d) {
 // (MatrixUnit.Fp32LowBits).
 uint32_t QuasarMaxPoolDatum(QuasarLaneControl c, bool Tf32, QuasarPair p[16], QuasarDst d, bool LowBits) {
   if (c.Int8) {
-    return QuasarMaxPoolDatumInt8(p, d);
+    return QuasarMaxPoolDatumInt8(c, Tf32, p, d);
   }
   uint8_t AllOnes = c.Exp8 ? 0xff : 0x1f;
   uint8_t DstAllOnes = (c.Exp8 || c.Fp32) ? 0xff : 0x1f;
@@ -501,11 +506,9 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
   if (SrcAFmt in {6, 7, 12, 13} || SrcBFmt in {6, 7, 12, 13}) {
     UndefinedBehavior(); // Not a Quasar format
   }
-  if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, FP32})
+  if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8})
    || SrcBFmt in {MXFP4_2x_A, MXFP4_2x_B}
-   || (SrcAFmt == FP32) != (SrcBFmt == FP32)
-   || INT8MathEnabled != (SrcAFmt in {INT8, UINT8})
-   || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})
+   || SrcBFmt == FP32
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
    || (DstRow >> 10)) {
@@ -517,9 +520,8 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
   if (FlipSrcB && SrcB[MatrixUnit.SrcBBank ^ 1].Packed) {
     UndefinedBehavior(); // Erratum TEN-4332: SrcB's signs and upper mantissas read wrong
   }
-  if (SrcAFmt == FP32) {
-    // FP32 datums are taken as they are, with 8-bit exponents but the bias of 5-bit ones.
-    NonContractualBehavior();
+  if (INT8MathEnabled != (SrcAFmt in {INT8, UINT8}) || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})) {
+    NonContractualBehavior(); // The datums are taken as they are, by INT8_math_enabled
   }
   if (INT8MathEnabled && FidelityPhase != 0) {
     NonContractualBehavior(); // Computes what phase 0 does
@@ -611,9 +613,9 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
     DstRowValid[UseDst32b ? Adj32(Row + i) : Row + i] = true;
   }
 
-  // Record the format the bank now holds: INT32 with INT8_math_enabled; with Fp32_enabled FP32 (none
-  // for FP32 Src formats); else FP16 or BF16 for those, none (0xff) for the rest.
-  DstBanks[Bank].FormatRecord = INT8MathEnabled ? INT32 : Fp32Enabled ? (SrcAFmt == FP32 ? 0xff : FP32) : (SrcAFmt in {FP16, BF16}) ? SrcAFmt : 0xff;
+  // Record the format the bank now holds: with INT8_math_enabled INT32 for INT8 and UINT8, none (0xff)
+  // for the rest; with Fp32_enabled FP32, none for INT8 and UINT8; else FP16 or BF16 for those, none (0xff) for the rest.
+  DstBanks[Bank].FormatRecord = INT8MathEnabled ? (SrcAFmt in {INT8, UINT8} ? INT32 : 0xff) : Fp32Enabled ? (SrcAFmt in {INT8, UINT8} ? 0xff : FP32) : (SrcAFmt in {FP16, BF16}) ? SrcAFmt : 0xff;
 
   // Possibly flip source banks.
   if (FlipSrcA) {

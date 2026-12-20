@@ -367,9 +367,7 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   if (!(SrcAFmt in {FP16, BF16, TF32, INT8, UINT8, FP32, MXFP4_2x_A, MXFP4_2x_B})
    || Mx != (SrcBFmt in {MXFP4_2x_A, MXFP4_2x_B})
    || (Mx && !SrcB[MatrixUnit.SrcBBank].Packed)
-   || (SrcAFmt == FP32) != (SrcBFmt == FP32)
-   || INT8MathEnabled != (SrcAFmt in {INT8, UINT8})
-   || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})
+   || (INT8MathEnabled && (SrcAFmt == FP32 || SrcBFmt == FP32 || Mx))
    || (INT8MathEnabled && SrcA[MatrixUnit.SrcABank].Packed)
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
@@ -382,9 +380,12 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   if (FlipSrcB && !SrcB[MatrixUnit.SrcBBank].Packed && SrcB[MatrixUnit.SrcBBank ^ 1].Packed) {
     UndefinedBehavior(); // Erratum TEN-4332: SrcB's signs and upper mantissas read wrong
   }
-  if (SrcAFmt == FP32) {
-    // FP32 datums are taken as they are, with 8-bit exponents but the bias of 5-bit ones.
+  if (SrcAFmt == FP32 || SrcBFmt == FP32) {
+    // FP32 datums are taken as they are, with 8-bit exponents; an FP32 SrcA has the bias of 5-bit ones.
     NonContractualBehavior();
+  }
+  if (INT8MathEnabled != (SrcAFmt in {INT8, UINT8}) || INT8MathEnabled != (SrcBFmt in {INT8, UINT8})) {
+    NonContractualBehavior(); // The datums are taken as they are, by INT8_math_enabled
   }
   if (INT8MathEnabled && FidelityPhase != 0) {
     NonContractualBehavior(); // Computes what phase 0 does
@@ -521,9 +522,9 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
     MatrixUnit.Fp32LowBits = Fp32Enabled;
   }
 
-  // Record the format the bank now holds: INT32 with INT8_math_enabled; with Fp32_enabled FP32 (none
-  // for FP32 Src formats); else FP16 or BF16 for those and their MXFP4_2x formats, none (0xff) for the rest.
-  DstBanks[Bank].FormatRecord = INT8MathEnabled ? INT32 : Fp32Enabled ? (SrcAFmt == FP32 ? 0xff : FP32) : (SrcAFmt in {FP16, MXFP4_2x_A}) ? FP16 : (SrcAFmt in {BF16, MXFP4_2x_B}) ? BF16 : 0xff;
+  // Record the format the bank now holds: with INT8_math_enabled INT32 for INT8 and UINT8, none (0xff)
+  // for the rest; with Fp32_enabled FP32, none for INT8 and UINT8; else FP16 or BF16 for those and their MXFP4_2x formats, none (0xff) for the rest.
+  DstBanks[Bank].FormatRecord = INT8MathEnabled ? (SrcAFmt in {INT8, UINT8} ? INT32 : 0xff) : Fp32Enabled ? (SrcAFmt in {INT8, UINT8} ? 0xff : FP32) : (SrcAFmt in {FP16, MXFP4_2x_A}) ? FP16 : (SrcAFmt in {BF16, MXFP4_2x_B}) ? BF16 : 0xff;
 
   // Possibly flip source banks; giving SrcB back also drops its sparsity metadata.
   if (FlipSrcA) {
