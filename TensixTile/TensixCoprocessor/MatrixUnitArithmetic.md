@@ -12,14 +12,7 @@ Each datum position of an 8x16 block of `Dst` is computed by a pair of lanes, `r
 * `ELWMUL`: `r0`'s first multiplier computes `SrcA * SrcB`, and its result is added to `Dst`.
 * `ELWADD` and `ELWSUB`: `SrcA` and `SrcB` bypass the multipliers (they are presented as `SrcA * 1` and `1 * SrcB`, but at full precision), and their sum is added to `Dst` (or to zero, without `AddDst`). `ELWSUB` is `ELWADD` with the sign of the `SrcB` datum flipped as it is read.
 
-Notable properties, all visible in the model below:
-
-* Products are exact, but each product is rounded as it is aligned to its lane's largest exponent, and a lane keeps only 10 fractional bits relative to that exponent. Then each lane's sum is rounded again as it is aligned to the common exponent, as is the `Dst` datum, and the final sum is rounded once more to the output format. Two `BF16` values that differ in exponent can therefore sum to a result one unit in the last place away from the correctly rounded sum.
-* Without `ALU_ACC_CTRL_Fp32_enabled`, every term is rounded to 10 fractional bits of the common exponent before the addition, whether `Dst` holds `BF16` or `FP16`; with it, or with stochastic rounding, to 23.
-* Rounding is to nearest. Ties go away from zero, except when a lane's sum is aligned to the common exponent: there, ties go towards positive infinity.
-* With stochastic rounding (`ALU_ROUNDING_MODE_Fpu_srnd_en`), the final rounding to the output format instead rounds the magnitude up when the dropped bits, as an unsigned number, are at least a pseudo-random count from the lane's generator (which this page does not describe), and down otherwise. So a result that needs rounding becomes one of its two neighbors, and, as the comparison is `>=`, a result that needs no rounding gains one unit in the last place when the count is zero.
-* There are no denormals: a `Src` datum whose exponent field is 0 is zero (but for a `SrcB` datum when `ALU_ACC_CTRL_Zero_Flag_disabled_src` is set, which takes part as a nonzero datum with exponent 0), and a result whose exponent would be 0 or less is `+0`. A zero result is always `+0`.
-* Infinities and NaNs have no special handling: an exponent field of 255 is an ordinary (large) exponent, the mantissa of a NaN takes part in the arithmetic like any other, and a result whose exponent would be 255 or more is an infinity of the result's sign. For an `FP16` result in 16-bit `Dst`, an exponent of 31 is an ordinary exponent, and a result whose exponent would be 32 through 63 becomes the largest `FP16` magnitude (exponent 31, mantissa all ones). Only an exponent field above 31 in an `FP16` `Src` datum gives a larger one, and then the hardware keeps only the exponent's low bits, as the model shows.
+Two `BF16` values that differ in exponent can sum to a result one unit in the last place away from the correctly rounded sum. With stochastic rounding (`ALU_ROUNDING_MODE_Fpu_srnd_en`), the final rounding compares the dropped bits with a pseudo-random count using `>=`, so a result that needs no rounding gains one unit in the last place when the count is zero.
 
 ## Functional model
 
