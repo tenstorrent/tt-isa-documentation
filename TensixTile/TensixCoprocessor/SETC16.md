@@ -29,16 +29,16 @@ if (CfgIndex >= THD_STATE_SIZE) {
   NonContractualBehavior();
   if (TTArchitecture == Wormhole) {
     // Current silicon behavior (not architecturally guaranteed): only the low 6 bits of CfgIndex are used. Where they
-    // are below THD_STATE_SIZE, ThreadConfig[CurrentThread][CfgIndex % 64] is written as by an in-range SETC16, except
-    // that writing the UNPACK_MISC_CFG_CfgContextCntReset fields this way does not reset the unpacker configuration
-    // context counters (see "Special cases" in BackendConfiguration.md); otherwise nothing is written.
+    // are below THD_STATE_SIZE, the word is written, but writing the UNPACK_MISC_CFG_CfgContextCntReset fields this
+    // way does not reset the unpacker configuration context counters (see "Special cases" in BackendConfiguration.md);
+    // otherwise nothing is written.
     if ((CfgIndex % 64) < THD_STATE_SIZE) {
       ThreadConfig[CurrentThread][CfgIndex % 64].Value = NewValue;
     }
   } else {
     // Current silicon behavior (not architecturally guaranteed): CfgIndex 129 through 128 + THD_STATE_SIZE - 1
     // write ThreadConfig[CurrentThread][CfgIndex - 128], but without the immediate effects that a write of that
-    // index has (see "Special cases" in Blackhole's BackendConfiguration.md); other values write nothing.
+    // index has (see "Special cases" in BackendConfiguration.md); other values write nothing.
     if (CfgIndex > 128 && CfgIndex < 128 + THD_STATE_SIZE) {
       ThreadConfig[CurrentThread][CfgIndex - 128].Value = NewValue;
     }
