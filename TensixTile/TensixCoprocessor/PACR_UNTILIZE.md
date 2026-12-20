@@ -114,7 +114,7 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
                  + (RV ? (Operand2 >> 11) & 0x3FFFF : DstFaceNum * (DstZStride == 0 ? 2 : DstZStride));
   unsigned Stride = RV ? Operand1 >> 16 : PackerConfig.PACK_STRIDE_OFFSET[0];
   if (Stride < 2) {
-    UnsupportedFunctionality(); // Tensor rows overlap in L1: the order of their writes is not described here
+    UnsupportedFunctionality(); // Tensor rows on the same L1 bytes: which one L1 ends up holding depends on timing
   }
   if (MX && (UBase % 2 != 0 || Stride % 2 != 0)) {
     NonContractualBehavior(); // An MX tensor row from an odd group: below

@@ -84,8 +84,10 @@ if (PackerConfig.PACK_STRIDE_VAL_SOURCE && !Nothing) {
   uint16_t Offset3 = PackerConfig.PACK_STRIDE_OFFSET[3];
   if (Offset0 == Offset1 || Offset0 == Offset2 || Offset0 == Offset3 || Offset1 == Offset2 || Offset1 == Offset3
    || Offset2 == Offset3) {
-    UnsupportedFunctionality(); // The order of writes of two rows to the same L1 bytes is not described here
+    UnsupportedFunctionality(); // Two rows on the same L1 bytes: which one L1 ends up holding depends on timing
   }
+} else if (PackerConfig.PACK_STRIDE_OFFSET[0] == 0 && !Nothing) {
+  UnsupportedFunctionality(); // The four rows on the same L1 bytes: which one L1 ends up holding depends on timing
 }
 
 // The register side: the first register row read, from the packer's Src address counters (ADCs.md) and SrcRowIdx,
@@ -96,9 +98,6 @@ bool Strided = p == 0 && (PackerConfig.READ_MODE & 1);
 bool WrapWide = p == 0 && (PackerConfig.DEST_REG_WRAP_MODE & 1);
 if (Strided) {
   NonContractualBehavior(); // A strided read, below: its masks split between two rows
-}
-if (Strided && !PackerConfig.PACK_STRIDE_VAL_SOURCE && PackerConfig.PACK_STRIDE_OFFSET[0] == 0 && !Nothing) {
-  UnsupportedFunctionality(); // The order of writes of the four rows to the same L1 bytes is not described here
 }
 uint18_t SrcTileNum = AddressCounters[3 + p].Src.Tile;
 uint11_t SrcFaceNum = AddressCounters[3 + p].Src.Face;
@@ -194,6 +193,6 @@ if (ClrDatValid) {
 }
 ```
 
-`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `QuasarPackRounders`, `QuasarPackRounder`, `QuasarPackRoundCount` and `QuasarPackStepRounders` with its [stochastic rounding](Packers/FormatConversion.md#stochastic-rounding), `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile`, `DatumsPerFace`, `L1DatumBits` and `L1DatumAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackReadRow`, `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteBits`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile. With `PACK_STRIDE_NO_WRITE` and masks that cover every datum, the pack writes nothing to L1, so it is defined for an MX format too: it still waits for its rows, steps the counters and hands its rows back.
+`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `QuasarPackRounders`, `QuasarPackRounder`, `QuasarPackRoundCount` and `QuasarPackStepRounders` with its [stochastic rounding](Packers/FormatConversion.md#stochastic-rounding), `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile`, `DatumsPerFace`, `L1DatumBits` and `L1DatumAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackReadRow`, `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteBits`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile. The packer sends the four rows to L1 as separate writes, through two write ports that L1 serves independently, so where two rows land on the same group, which row's data L1 ends up holding there depends on timing. With `PACK_STRIDE_NO_WRITE` and masks that cover every datum, the pack writes nothing to L1, so it is defined for an MX format too: it still waits for its rows, steps the counters and hands its rows back.
 
 The configuration fields are `PACK_STRIDE_ROW_MASK`, `PACK_STRIDE_COL_MASK`, `PACK_STRIDE_NO_WRITE`, `PACK_STRIDE_VAL_SOURCE`, `PACK_STRIDE_MASK_VAL` and the four `PACK_STRIDE_OFFSET_<i>`, written `PACK_STRIDE_OFFSET[i]` above (in 16-datum groups); with `PACK_STRIDE_VAL_SOURCE`, row `i` is `PACK_STRIDE_OFFSET[i]` groups from `G0`, and without it, `i * PACK_STRIDE_OFFSET[0]` groups. `Src.Face`, `Dst.Face` and `Dst.Row` are left as they were. `Src.Tile` steps even though `PACR_STRIDE` has no `Src` tile field: `L1RowIdx`'s low two bits sit where the face and row forms have `SrcTileStep`, so software using the `Src` tile counter after a `PACR_STRIDE` whose `L1RowIdx` is not a multiple of four should set it again first.
