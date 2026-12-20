@@ -1,10 +1,10 @@
 # `SFPCAST` (Vectorized convert sign-magnitude integer to floating-point)
 
-**Summary:** Performs lanewise conversion of 32-bit sign-magnitude integers to FP32. The conversion is exact for inputs <code>|x| ≤ 2<sup>24</sup></code>. Inputs outside this range require rounding, which can either be stochastic or round to nearest with ties to even.
+**Summary:** Performs lanewise conversion of 32-bit sign-magnitude integers to FP32. The conversion is exact for inputs <code>|x| ≤ 2<sup>24</sup></code>. Larger inputs can require rounding, which can either be stochastic or round to nearest with ties to even.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
-On Blackhole, `Mod1` values 2 and 3 select two other operations, each on a page of its own: [two's complement integer absolute value](SFPCAST_IntAbs.md) and [conversion between two's complement and sign-magnitude integers](SFPCAST_IntInt.md).
+On Wormhole, `Mod1` values above 1 are reserved, so it has neither of the two other operations. On Blackhole, `Mod1` values 2 and 3 select those two operations, each on a page of its own: [two's complement integer absolute value](SFPCAST_IntAbs.md) and [conversion between two's complement and sign-magnitude integers](SFPCAST_IntInt.md).
 
 On Quasar, `Mod1` also selects conversions between sign-magnitude and two's complement integers, and from FP32 to sign-magnitude integers (rounding to nearest with ties to even or stochastically).
 

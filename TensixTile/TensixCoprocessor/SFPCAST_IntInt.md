@@ -2,9 +2,7 @@
 
 **Summary:** Performs lanewise conversion of 32-bit signed two's complement integers to 32-bit sign-magnitude integers, or conversion of 32-bit sign-magnitude integers to 32-bit signed two's complement integers. Both formats have one value not representable in the other (two's complement <code>-2<sup>31</sup></code> and sign-magnitude `-0`), and the conversion maps these values to each other. To avoid surprises, software is encouraged to avoid input values which are not representable in the output format.
 
-Wormhole does not have this mode of `SFPCAST`.
-
-This document describes Blackhole.
+This document describes Blackhole; [`SFPCAST`](SFPCAST.md) describes the other chips and modes.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 

@@ -1,10 +1,8 @@
 # `SFPCAST` (Vectorized two's complement integer absolute value)
 
-**Summary:** Performs lanewise absolute value on a vector of two's complement integers. This encoding of `SFPCAST` was intended to do something else, but due to a hardware bug, it ends up computing the absolute value. It is documented merely so that all encodings of `SFPCAST` have defined behavior; software is strongly encouraged to use [`SFPABS`](SFPABS.md) rather than this encoding of `SFPCAST`.
+**Summary:** Performs lanewise absolute value on a vector of two's complement integers, except that <code>-2<sup>31</sup></code> is left unchanged. This encoding of `SFPCAST` was intended to do something else, but due to a hardware bug, it ends up computing the absolute value. It is documented merely so that all encodings of `SFPCAST` have defined behavior; software is strongly encouraged to use [`SFPABS`](SFPABS.md) rather than this encoding of `SFPCAST`.
 
-Wormhole does not have this mode of `SFPCAST`.
-
-This document describes Blackhole.
+This document describes Blackhole; [`SFPCAST`](SFPCAST.md) describes the other chips and modes.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
 
