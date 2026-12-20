@@ -35,8 +35,10 @@ On Quasar, `ConditionIndex0` is bits 4 through 0, `ConditionIndex1` bits 9 throu
 
 The instruction is considered complete once the following happens:
 ```c
+while (WaitGate[CurrentThread].LatchedWaitInstruction.Opcode != NOP) {
+  wait;
+}
 if (TTArchitecture == Quasar) {
-  // First waits at the Wait Gate while the thread has a latched wait instruction
   bool Reserved0 = QuasarIndexIsReserved(ConditionIndex0);
   bool Reserved1 = QuasarIndexIsReserved(ConditionIndex1);
   bool Reserved2 = QuasarIndexIsReserved(ConditionIndex2);
@@ -261,7 +263,7 @@ If multiple block bits are set in the block mask, then an instruction will be bl
 
 ## Condition mask
 
-The condition mask's bits are numbered differently on each chip.
+The condition mask's bits are numbered differently on each chip. If multiple condition bits are selected, the wait remains latched while _any_ of the selected conditions indicate "keep on waiting"; it is forgotten once _all_ of the selected conditions are simultaneously met.
 
 ### Wormhole
 
@@ -284,8 +286,6 @@ The condition mask consists of 15 bits, named C0 (least significant bit) through
 |**C12**|The mover has any memory requests still outstanding (from any thread or from TDMA-RISC).|
 |**C13**|The RISCV T core associated with the current Tensix thread has a memory read-request or write-request against Tensix GPRs or Tensix configuration or TDMA-RISC that has been emitted from the RISCV core but not yet processed.|
 |**C14**|The current thread has an instruction in any stage of the Vector Unit (SFPU) pipeline. If the Vector Unit (SFPU) is being concurrently used by multiple threads, this _might_ wait longer than strictly necessary.|
-
-If multiple condition bits are set in the condition mask, then the `STALLWAIT` instruction will remain latched if _any_ of the selected conditions indicate "keep on waiting" - the instruction will only be forgotten once _all_ of the conditions are simultaneously met.
 
 ||Notes|
 |---|---|
@@ -319,8 +319,6 @@ The condition mask consists of 13 bits, named C0 (least significant bit) through
 |**C10**|The RISCV T core associated with the current Tensix thread has a memory read-request or write-request against Tensix GPRs or Tensix configuration or TDMA-RISC that has been emitted from the RISCV core but not yet processed.|
 |**C11**|The current thread has an instruction in any stage of the Vector Unit (SFPU) pipeline. If the Vector Unit (SFPU) is being concurrently used by multiple threads, this _might_ wait longer than strictly necessary.|
 |**C12**|Any thread has an instruction in any stage of the Configuration Unit pipeline.|
-
-If multiple condition bits are set in the condition mask, then the `STALLWAIT` instruction will remain latched if _any_ of the selected conditions indicate "keep on waiting" - the instruction will only be forgotten once _all_ of the conditions are simultaneously met.
 
 Condition C6 is `NonContractualBehavior` and condition C9 is `UnsupportedFunctionality`; they have no known usage.
 

@@ -27,7 +27,9 @@ On Quasar, `SemaphoreMask` is bits 7 through 0, `SemaphoreBank` bits 9 and 8, `C
 The instruction is considered complete once the following happens:
 ```c
 if (TTArchitecture == Quasar) {
-  // First waits at the Wait Gate while the thread has a latched wait instruction
+  while (WaitGate[CurrentThread].LatchedWaitInstruction.Opcode != NOP) {
+    wait;
+  }
   uint32_t Selected = SemaphoreMask << (8 * SemaphoreBank);
   if (Selected == 0) {
     NonContractualBehavior(); // Selects no semaphore: changes nothing
@@ -56,6 +58,11 @@ if (TTArchitecture == Quasar) {
   WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = Selected;
   WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
   return;
+}
+if (TTArchitecture == Blackhole) {
+  while (WaitGate[CurrentThread].LatchedWaitInstruction.Opcode != NOP) {
+    wait;
+  }
 }
 if (ConditionMask) {
   WaitGate[CurrentThread].LatchedWaitInstruction.Opcode = SEMWAIT;
