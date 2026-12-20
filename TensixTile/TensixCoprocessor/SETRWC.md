@@ -128,7 +128,7 @@ if (FlipSrcB) {
 }
 ```
 
-On Quasar, a `FlipSrcA` or `FlipSrcB` that gives back a bank an [`UNPACR_NOP`](UNPACR_NOP.md) has given to the Matrix Unit (FPU), before any wait has seen it given over, or a bank an unpack is still filling, is `UndefinedBehavior`; see [`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank). Giving back a bank the Matrix Unit (FPU) does not hold otherwise is `NonContractualBehavior`; see [`CLEARDVALID`](CLEARDVALID.md#giving-back-a-bank-the-matrix-unit-does-not-hold).
+On Quasar, the flip bits give back a bank as [`CLEARDVALID`](CLEARDVALID.md)'s release does; see its [ordering](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank) and [giving back a bank the Matrix Unit does not hold](CLEARDVALID.md#giving-back-a-bank-the-matrix-unit-does-not-hold) sections for the `UndefinedBehavior` and `NonContractualBehavior` cases.
 
 On Blackhole, bit 4 of the last operand, `Sp`, is also meaningful. When it is set, `RWCs[CurrentThread].Sp` (the stack pointer used by [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) with `MOD0_FMT_INT32_ALL`) is set to the 10-bit value formed by the low two bits of `DstVal` followed by `SrcBVal` and `SrcAVal`, whatever the other mask bits:
 
