@@ -1,9 +1,9 @@
 # `SFPSWAP` (Vectorized swap or min+max or argmin+argmax)
 
-**Summary:** In its simplest mode, `SFPSWAP` swaps the contents of two vectors. In the next mode up, it takes two vectors of FP32 or two vectors of 32-bit sign-magnitude integers, simultaneously computes the lanewise minimum and lanewise maximum, and returns both vectors. In its most complex mode, it can be used for argmin+argmax: conditionally swap a pair of vectors (lanewise) based on the results of comparing a different pair of vectors (lanewise).
+**Summary:** In its simplest mode, `SFPSWAP` swaps the contents of two vectors. In its min+max modes, it takes two vectors of FP32 or two vectors of 32-bit integers (sign-magnitude on Wormhole and Blackhole, two's complement on Quasar), simultaneously computes the lanewise minimum and lanewise maximum, and returns both vectors. With `ENABLE_DEST_INDEX` set, it can be used for argmin+argmax: it conditionally swaps the pair of index vectors (lanewise) as well, based on the same comparison.
 
 > [!TIP]
-> Compared to Wormhole and Blackhole, `SFPSWAP` in Quasar compares two's complement integers, or with `Fp32` set FP32 values in which -0 equals +0 and a NaN is neither smaller nor larger than anything. Values that compare equal are never swapped by min lanes and always swapped by max lanes. `Mod1` of 9 or more is `UnsupportedFunctionality`.
+> On Quasar, `Mod1` of 9 or more is `UnsupportedFunctionality`, and with `Fp32` set, FP32 values compare with -0 equal to +0 and a NaN neither smaller nor larger than anything.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md)
 
@@ -60,7 +60,7 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
         // Min+max or argmin+argmax, implemented as a conditional swap. Note that
         // equal values are not always left alone: on Wormhole and Blackhole, max
         // lanes swap equal positive values, and min lanes swap equal negative
-        // values; on Quasar, max lanes swap all equal values.
+        // values; on Quasar, min lanes keep equal values and max lanes swap them.
         if (TTArchitecture == Quasar) {
           ShouldSwap = QuasarIsSmaller(VCVal, VDVal, Fp32);
         } else {
