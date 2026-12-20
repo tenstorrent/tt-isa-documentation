@@ -209,8 +209,11 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
   // The store the sequence schedules, if any, and its mode.
   bool HasStore = ((LoadMacroConfig[0].Sequence[MacroIndex] >> 24) & 7) != 0;
   uint4_t StoreMode = LoadMacroConfig[0].Misc.UsesLoadMod0ForStore.Bit[MacroIndex] ? Mode : LoadMacroConfig[0].Misc.StoreMod0;
-  if (HasStore && StoreMode in {MOD0_FMT_SRCB, MOD0_FMT_INT32_SM}) {
+  if (HasStore && StoreMode == MOD0_FMT_SRCB) {
     UnsupportedFunctionality(); // Not described here
+  }
+  if (HasStore && StoreMode == MOD0_FMT_INT32_SM) {
+    NonContractualBehavior(); // The store writes one 16-bit cell of 0 for each lane: see below
   }
   if (Mode == MOD0_FMT_INT32_ALL || (HasStore && StoreMode == MOD0_FMT_INT32_ALL)) {
     NonContractualBehavior(); // No stack access: see below
@@ -219,7 +222,8 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
     }
   }
   bool LoadIs32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_SM};
-  bool StoreIs32b = HasStore && StoreMode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_LO16, MOD0_FMT_HI16};
+  bool StoreIs32b = HasStore && StoreMode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM,
+                                              MOD0_FMT_LO16, MOD0_FMT_HI16};
 
   if (Imm11 & 0x400) {
     // Form the SrcS row as a load of SrcS does, for VD.
@@ -378,7 +382,7 @@ An entry executes as follows, with `Insn` the instruction `Sel` picks (as `Instr
 
 A MAD-column instruction that an `SFPLOADMACRO` scheduled writes its result at the end of the cycle after the one it executes in. No hardware stalls for it, so every instruction of that next cycle (issued or scheduled) reads the old value, and from the cycle after that the new one. If an instruction of that next cycle writes the same `LReg`, its write is the one that lands: the MAD column's is lost (for a write of only half of the `LReg`, `UnsupportedFunctionality`). If one writes `LReg[16]` in that cycle while the MAD column's result goes there, the behavior is `UndefinedBehavior`.
 
-The Store sub-unit stores `LReg[Ld]`, or with `Stage` `LReg[16]`, as an [`SFPSTORE`](SFPSTORE.md#quasar) in mode `Mod0` would, to row `((Addr & 0x1ff) << 1) | (Insn & 1)` of `SrcS` bank `Bank` (if bit 9 of `Addr` is set) or of `Dst` (else), with the lane enables and `LaneConfig` of the cycle it executes in. `Insn & 1` set is `UnsupportedFunctionality`, as is a `Mod0` of `MOD0_FMT_SRCB`. With a `Mod0` of `MOD0_FMT_INT32_ALL` (`NonContractualBehavior`), the store is not a push: it writes as `MOD0_FMT_INT32` does to that same row, in every lane whatever `LaneEnabled` says (`BLOCK_DEST_WR_FROM_SFPU` still applies), and leaves the stack pointer alone. It does none of the work the issue stage does for an `SFPSTORE` (no wait, no `AddrMod`, no zero flags, no format record): `QuasarLoadMacro` did that as the `SFPLOADMACRO` issued. A store to `SrcS` with bit 10 of `Addr` (`Done`) set hands bank `Bank` to Packer 1 as it executes; a `SrcS` row of 12 or more (24 or more for a 16-bit mode) is `UndefinedBehavior`. A store of `LReg[16]` that an instruction scheduled by a later `SFPLOADMACRO` wrote (before this store's own instruction did, or after) stores `UnpredictableValue`s: how far apart the hardware spaces two `SFPLOADMACRO`s decides which value it gets.
+The Store sub-unit stores `LReg[Ld]`, or with `Stage` `LReg[16]`, as an [`SFPSTORE`](SFPSTORE.md#quasar) in mode `Mod0` would, to row `((Addr & 0x1ff) << 1) | (Insn & 1)` of `SrcS` bank `Bank` (if bit 9 of `Addr` is set) or of `Dst` (else), with the lane enables and `LaneConfig` of the cycle it executes in. `Insn & 1` set is `UnsupportedFunctionality`, as is a `Mod0` of `MOD0_FMT_SRCB`. With a `Mod0` of `MOD0_FMT_INT32_ALL` (`NonContractualBehavior`), the store is not a push: it writes as `MOD0_FMT_INT32` does to that same row, in every lane whatever `LaneEnabled` says (`BLOCK_DEST_WR_FROM_SFPU` still applies), and leaves the stack pointer alone. With a `Mod0` of `MOD0_FMT_INT32_SM` (`NonContractualBehavior`), it writes 0 into one cell for each lane, in the 16-bit row of that number, though `QuasarLoadMacro` formed the row and marked the rows as for a 32-bit store. It does none of the work the issue stage does for an `SFPSTORE` (no wait, no `AddrMod`, no zero flags, no format record): `QuasarLoadMacro` did that as the `SFPLOADMACRO` issued. A store to `SrcS` with bit 10 of `Addr` (`Done`) set hands bank `Bank` to Packer 1 as it executes; a `SrcS` row of 12 or more (24 or more for a 16-bit mode or `MOD0_FMT_INT32_SM`) is `UndefinedBehavior`. A store of `LReg[16]` that an instruction scheduled by a later `SFPLOADMACRO` wrote (before this store's own instruction did, or after) stores `UnpredictableValue`s: how far apart the hardware spaces two `SFPLOADMACRO`s decides which value it gets.
 
 ## Instruction scheduling
 
