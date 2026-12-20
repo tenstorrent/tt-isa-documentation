@@ -80,7 +80,7 @@ SrcB[MatrixUnit.SrcBBank][SrcRow][15] = ShiftInZero ? 0 : Column0;
 ApplyAddrMod(AddrMod);
 ```
 
-On Quasar, as for [`MOVB2A`](MOVB2A.md), software uses [`STALLWAIT`](STALLWAIT.md) on the `SrcB`-valid condition with block bit B6 before a `SHIFTXB` that is the first read of a `SrcB` bank that an unpack has just filled (erratum TEN-4367).
+On Quasar, as for [`MOVB2A`](MOVB2A.md), software uses [`STALLWAIT`](STALLWAIT.md) on the `SrcB`-valid condition with block bit B6 before a `SHIFTXB` that is the first read of a `SrcB` bank that an unpack has just filled (a [hardware bug](SrcASrcB.md#hardware-bug-the-first-srcb-read-after-an-unpack-on-quasar)).
 
 ## Instruction scheduling
 

@@ -187,7 +187,7 @@ if (TTArchitecture == Blackhole) {
 ApplyAddrMod(AddrMod);
 ```
 
-On Quasar, the first `MOVB2A` (or other Matrix Unit (FPU) instruction reading `SrcB`) to read a `SrcB` bank that an unpack has just filled can read some of that unpack's datums with the bank's old exponents (erratum TEN-4367): software uses [`STALLWAIT`](STALLWAIT.md) on the `SrcB`-valid condition with block bit B6 before that first read.
+On Quasar, the first `MOVB2A` (or other Matrix Unit (FPU) instruction reading `SrcB`) to read a `SrcB` bank that an unpack has just filled can read some of that unpack's datums with the bank's old exponents (a [hardware bug](SrcASrcB.md#hardware-bug-the-first-srcb-read-after-an-unpack-on-quasar)): software uses [`STALLWAIT`](STALLWAIT.md#quasar) on the `SrcB`-valid condition with block bit B6 before that first read.
 
 On Blackhole, to keep SrcA rows `SrcARow + 4` through `SrcARow + 7` intact, software should issue a `MOVD2A`, `MOVD2B`, `GAPOOL` or `GMPOOL` after the last `MVMUL`, `DOTPV`, `ELWMUL`, or accumulating `ELWADD` / `ELWSUB` (or after reset, if there was none), and before the `MOVB2A`.
 

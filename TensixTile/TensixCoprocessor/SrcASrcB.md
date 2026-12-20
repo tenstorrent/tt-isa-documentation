@@ -84,6 +84,21 @@ Whether two `UNPACR`s come that close depends on how fast they reach the unpacke
 
 To avoid the bug, when consecutive `UNPACR`s on unpacker 0 differ in whether they write to `Dst`, software puts a [`STALLWAIT`](STALLWAIT.md) between them that blocks unpacker instructions (block bit B3) until the thread has no instruction left in unpacker 0 (condition C1). This includes the `UNPACR` to `SrcA` that avoids the bug in the previous section, when it comes right after the last `UNPACR` to `Dst`. `STALLWAIT` sees only the issuing thread's instructions: if the two `UNPACR`s come from different threads, the first thread waits on C1 before it lets the second go ahead.
 
+### Hardware bug: the first `SrcB` read after an unpack on Quasar
+
+On Quasar, the first Matrix Unit (FPU) instruction to read a `SrcB` bank after an unpack gives that bank to the Matrix Unit can read some of the unpack's datums with their new sign and mantissa but the exponent they had before. It happens only if that instruction was already waiting for the bank when the unpack gave it over, and only to datums the instruction reads from the unpacker's last write into the bank:
+* From a 16-bit format in L1, rows 12 to 15 of a face, or rows 60 to 63 of a tile.
+* From a 32-bit format in L1, rows 14 and 15 of a face, or rows 62 and 63 of a tile.
+* From an MX format, rows 8 to 15 of a face, or rows 56 to 63 of a tile (with `MXFP4_2x_A` or `MXFP4_2x_B`, the upper halves of rows 24 to 31).
+* After an [`UNPACR_TILIZE`](UNPACR_TILIZE.md), which gives the bank over with the last of its writes, rows 46, 47, 62 and 63 from a 16-bit format in L1, or rows 62 and 63 from a 32-bit one.
+* After an unpack that does not write its datums in L1 order (with `TRANSPOSE`, with a set stride, or a strided form), which datums are affected is not described here; any datum it wrote can be.
+
+Any instruction reading `SrcB` can be that first instruction: [`MOVB2D`](MOVB2D.md), [`MOVB2A`](MOVB2A.md), [`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`GMPOOL`](GMPOOL.md), [`ELWADD`](ELWADD.md), `ELWSUB`, [`ELWMUL`](ELWMUL.md), their `DI` forms and [`SHIFTXB`](SHIFTXB.md), from any thread. A later instruction, even the one right after it, reads the datums the unpack wrote, and so does a first instruction whose rows miss the last write. `SrcA` is not affected. Because whether the instruction was waiting is a matter of timing, the datums it reads from the last write are each an `UnpredictableValue()`: the datum the unpack wrote, or that datum with the bank's old exponent.
+
+The number of instructions between the unpack and the read does not bound the hazard: a `NOP` leaves the instruction buffer without reaching a unit, and `SFPNOP`s go by while the unpack is still writing, so 12 `NOP`s or 8 `SFPNOP`s after a face unpack, and 16 `NOP`s or 24 `SFPNOP`s after a tile unpack, have still been seen to read old exponents. What decides is whether the read reaches the bank before or after the unpack gives it over, so a reader on another thread is exposed whenever the Matrix Unit catches up with the unpacker.
+
+To avoid the bug, before the first Matrix Unit instruction that reads a `SrcB` bank an unpack has just given it, the reading thread issues a [`STALLWAIT`](STALLWAIT.md#quasar) with condition C14 (index 18, the Matrix Unit's `SrcB` bank not yet given to it) and block bit B6. Adding `NOP`s or `SFPNOP`s does not avoid it.
+
 ## Implied data format (Blackhole only)
 
 On Blackhole, each `SrcA` and `SrcB` bank can carry an "implied" data format which (when enabled) overrides the configured `SrcAFmt` / `SrcBFmt` for Matrix Unit (FPU) instructions consuming that bank. The implied format is written by the Unpackers as part of populating a bank.
