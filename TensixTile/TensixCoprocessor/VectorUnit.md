@@ -157,7 +157,27 @@ uint8_t LateWritten[32] = {0};     // Bit i set: the instruction on the previous
 uint8_t LateWrittenNext[32] = {0}; // Bit i set: the instruction on this cycle writes this lane's LReg[i] late
 ```
 
-At the start of every cycle, `LateWritten` takes the value of `LateWrittenNext`, and `LateWrittenNext` becomes 0. An instruction which writes `LReg[i]` late sets bit `i` of `LateWrittenNext` in each lane it writes, and an instruction whose read the automatic stalling misses gives an `UnpredictableValue()` result when that read meets a bit of `LateWritten`, as their functional models show.
+At the start of every cycle, `LateWritten` takes the value of `LateWrittenNext`, and `LateWrittenNext` becomes 0. An instruction which writes `LReg[i]` late sets bit `i` of `LateWrittenNext` in each lane it writes, and an instruction whose read the automatic stalling misses gives an `UnpredictableValue()` result when that read (where its functional model makes it) meets a bit of `LateWritten`, as the functional models of most of them show ([`SFPARECIP`](SFPARECIP.md), [`SFPCONFIG`](SFPCONFIG.md), [`SFPSWAP`](SFPSWAP.md) and [`SFPSHFT2`](SFPSHFT2.md) give it only in [`SFPMAD`'s table](SFPMAD.md#instruction-scheduling)).
+
+### Automatic stalling (Blackhole)
+
+On Blackhole, the thread stalls for one cycle before issuing a Vector Unit (SFPU) instruction other than [`SFPNOP`](SFPNOP.md) when the Vector Unit instruction on the previous cycle is [`SFPSWAP`](SFPSWAP.md), or [`SFPSHFT2`](SFPSHFT2.md) with `Mod1` of 2, 3 or 4, or writes late an `LReg` that this instruction reads, as the table below gives both. The stalling decides from the two instructions' fields alone: not from the contents of any `LReg`, not from which lanes are enabled, and not from whether the instruction's mode, or a `VD` of 8 or more, means that it never makes the read or the write. A field of 8 to 15 names no `LReg` in this table, as only `LReg[0]` through `LReg[7]` are written late. Only the Vector Unit instruction on the previous cycle counts, and an instruction the thread stalls before reads after the late write has landed, so none of its reads is missed: after a cycle in which the Vector Unit starts no instruction (a stall, or a cycle in which the thread issues an instruction for another unit, such as a Tensix [`NOP`](NOP.md)), `LateWritten` is 0 and the next Vector Unit instruction does not stall, even after `SFPSWAP` or `SFPSHFT2`. A read that the table leaves out, of an `LReg` the instruction on the previous cycle wrote late, is a read the automatic stalling misses.
+
+| Instruction | `LReg`s it reads, as the stalling sees them | `LReg`s it writes late |
+|---|---|---|
+| [`SFPMAD`](SFPMAD.md), [`SFPADD`](SFPADD.md), [`SFPMUL`](SFPMUL.md), [`SFPMUL24`](SFPMUL24.md) | `VA`, `VB` and `VC`; with `SFPMAD_MOD1_INDIRECT_VD`, `LReg[7]` too; with `SFPMAD_MOD1_INDIRECT_VA`, `LReg[0]` through `LReg[7]` | `VD`; with `SFPMAD_MOD1_INDIRECT_VD`, `LReg[0]` through `LReg[7]` |
+| [`SFPMULI`](SFPMULI.md), [`SFPADDI`](SFPADDI.md) | `VD`; with `SFPMAD_MOD1_INDIRECT_VD`, `LReg[7]` too | `VD`; with `SFPMAD_MOD1_INDIRECT_VD`, `LReg[0]` through `LReg[7]` |
+| [`SFPLUT`](SFPLUT.md) | `LReg[0]` through `LReg[3]`; with `SFPLUT_MOD0_INDIRECT_VD`, `LReg[7]` too | `VD`; with `SFPLUT_MOD0_INDIRECT_VD`, `LReg[0]` through `LReg[7]` |
+| [`SFPLUTFP32`](SFPLUTFP32.md) | `LReg[0]` through `LReg[6]`; with `SFPLUTFP32_MOD1_INDIRECT_VD` set in `Mod1Mirror`, `LReg[0]` through `LReg[7]` | `VD`; with `SFPLUTFP32_MOD1_INDIRECT_VD` set in `Mod1Mirror`, `LReg[0]` through `LReg[7]` |
+| [`SFPSTORE`](SFPSTORE.md) | `VD` | None |
+| [`SFPIADD`](SFPIADD.md), [`SFPSHFT`](SFPSHFT.md), [`SFPMOV`](SFPMOV.md), [`SFPABS`](SFPABS.md), [`SFPNOT`](SFPNOT.md), [`SFPLZ`](SFPLZ.md), [`SFPCAST`](SFPCAST.md), [`SFPSETCC`](SFPSETCC.md), [`SFPDIVP2`](SFPDIVP2.md), [`SFPEXEXP`](SFPEXEXP.md), [`SFPEXMAN`](SFPEXMAN.md) | `VC` | None |
+| [`SFPAND`](SFPAND.md), [`SFPOR`](SFPOR.md), [`SFPXOR`](SFPXOR.md), [`SFPLE`](SFPLE.md), [`SFPGT`](SFPGT.md) | `VC` and `VD` | None |
+| [`SFPSETEXP`](SFPSETEXP.md), [`SFPSETMAN`](SFPSETMAN.md), [`SFPSETSGN`](SFPSETSGN.md) | `VC`; with bit 0 of `Mod1` set (`_MOD1_ARG_IMM`), `VD` too | None |
+| [`SFPARECIP`](SFPARECIP.md) | `VC`; with `Mod1` of 1 (`SFPARECIP_MOD1_COND_RECIP`), `VD` too | None |
+| [`SFPSTOCHRND`](SFPSTOCHRND.md) | `VC`; unless bit 3 of the instruction (`UseImm5`, which the floating-point flavors leave 0) is set, `VB` too | None |
+| [`SFPSHFT2`](SFPSHFT2.md) | With `Mod1` of 0: `LReg[1]` through `LReg[3]`; 1: `LReg[0]` through `LReg[3]`; 5: `VC` and `VD`; 6: `VD`; any other: none | None |
+| [`SFPTRANSP`](SFPTRANSP.md) | `LReg[0]` through `LReg[7]` | None |
+| Any other, e.g. [`SFPLOAD`](SFPLOAD.md), [`SFPLOADI`](SFPLOADI.md), [`SFPSWAP`](SFPSWAP.md), [`SFPCONFIG`](SFPCONFIG.md) | None | None |
 
 ## `lanewise`
 

@@ -94,6 +94,8 @@ On Blackhole, `SFPMAD` requires two cycles to compute its result, and on Quasar 
 
 On Blackhole and Quasar, the other instructions which write their result a cycle late follow the same rules: [`SFPLUT`](SFPLUT.md), [`SFPLUTFP32`](SFPLUTFP32.md), [`SFPMULI`](SFPMULI.md), [`SFPADDI`](SFPADDI.md), [`SFPMUL24`](SFPMUL24.md), [`SFPADD`](SFPADD.md) and [`SFPMUL`](SFPMUL.md).
 
+On Blackhole, which reads and late writes of each instruction the stall logic sees is in the [Vector Unit's table](VectorUnit.md#automatic-stalling-blackhole).
+
 > [!CAUTION]
 > The reads the automatic stalling does not see:
 >
@@ -105,8 +107,8 @@ On Blackhole and Quasar, the other instructions which write their result a cycle
 > | [`SFPSHFT`](SFPSHFT.md) | The read of `VD`, unless both `SFPSHFT_MOD1_ARG_IMM` and `SFPSHFT_MOD1_ARG_IMM_USE_VC` are used | The read of `VD`, unless both `SFPSHFT_MOD1_ARG_IMM` and `SFPSHFT_MOD1_ARG_IMM_USE_VC` are used |
 > | [`SFPCONFIG`](SFPCONFIG.md) | The read of `LReg[0]` | The read of `LReg[0]` |
 > | [`SFPSETEXP`](SFPSETEXP.md), [`SFPSETMAN`](SFPSETMAN.md), [`SFPSETSGN`](SFPSETSGN.md) | The stall logic has `_MOD1_ARG_IMM` backwards: it thinks they read `VD` when it is used (they don't), and misses their read of `VD` when it isn't | Without `_MOD1_ARG_IMM`: the read of `VD` |
-> | [`SFPSWAP`](SFPSWAP.md) | Every mode _except_ `SFPSWAP_MOD1_SWAP`: these read `VC` and `VD` during their 1<sup>st</sup> cycle to compare them, and again during their 2<sup>nd</sup> cycle if they need to be swapped; the stall logic misses the 1<sup>st</sup> cycle's reads | The reads of `VC` and `VD` |
-> | [`SFPSHFT2`](SFPSHFT2.md) | With `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4`, `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`: every read. With `SFPSHFT2_MOD1_SHFT_LREG` or `SFPSHFT2_MOD1_SHFT_IMM`: the stall logic thinks it reads `VD`, whereas it reads `VB` | The reads its page lists |
+> | [`SFPSWAP`](SFPSWAP.md) | Every mode _except_ `SFPSWAP_MOD1_SWAP`: these read `VC` and `VD` during their 1<sup>st</sup> cycle to compare them, and again during their 2<sup>nd</sup> cycle if they need to be swapped; the stall logic misses the 1<sup>st</sup> cycle's reads (it misses them with `SFPSWAP_MOD1_SWAP` too, but that mode uses only the reads of its 2<sup>nd</sup> cycle, which get the late write's value) | The reads of `VC` and `VD` |
+> | [`SFPSHFT2`](SFPSHFT2.md) | With `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4`, `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`: every read. With `SFPSHFT2_MOD1_SHFT_LREG` or `SFPSHFT2_MOD1_SHFT_IMM`: the stall logic thinks it reads `VD`, whereas it reads `VB` (with `SFPSHFT2_MOD1_SHFT_IMM`, `LReg[Imm12 & 15]`) | The reads its page lists |
 > | [`SFPNONLINEAR`](SFPNONLINEAR.md) | | With `Mod1` 4, 5, 8, 9, 12 or 13: the read of `VC` |
 > | [`SFPLOADI`](SFPLOADI.md#instruction-scheduling) with `SFPLOADI_MOD0_UPPER` or `SFPLOADI_MOD0_LOWER`, [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) with `MOD0_FMT_HI16_ONLY` or `MOD0_FMT_LO16_ONLY` | These write half of `LReg[VD]` and preserve the other half, but if `SFPMAD` wrote the same `LReg`, the half that should be preserved is instead an `UnpredictableValue()` | As their pages say |
 
