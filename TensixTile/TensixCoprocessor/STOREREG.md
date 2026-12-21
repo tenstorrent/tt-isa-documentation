@@ -2,7 +2,7 @@
 
 **Summary:** Write 32 bits to a small window of the MMIO address space, with the value coming from a Tensix GPR. The instruction completes execution as soon as the write-request has been sent towards the MMIO device, at which point the thread's next instruction can execute. Note that until the write-request subsequently reaches the MMIO device, clients other than the Scalar Unit will not observe the write.
 
-See also [`STOREIND`](STOREIND_MMIO.md) for a similar instruction with a different addressing mode.
+See also [`STOREIND`](STOREIND.md#mmio-register-write) for a similar instruction with a different addressing mode.
 
 On Wormhole and Blackhole, writes to addresses outside the NoC overlay's stream registers (`0xFFB40000` through `0xFFB7FFFF`) are `UnsupportedFunctionality`, and their use is strongly discouraged: they have no known usage.
 

@@ -47,9 +47,9 @@ Note that instructions in _other units_ can also interact with `Dst`, `SrcA`, an
 | | Reads `Dst` | Reads L1 | Reads Tensix GPRs | Reads `LReg` |
 |---:|---|---|---|---|
 | **Writes to `Dst`** | Matrix Unit (FPU) | Unpacker 0 | | [`SFPSTORE`](SFPSTORE.md) |
-| **Writes to `SrcA`** | Matrix Unit (FPU) | Unpacker 0 | [`STOREIND` (`SrcA`)](STOREIND_Src.md)&nbsp;(†) | |
-| **Writes to `SrcB`** | Matrix Unit (FPU) | Unpacker 1 | [`STOREIND` (`SrcB`)](STOREIND_Src.md)&nbsp;(†) | |
-| **Writes to L1** | Packers 0-3; on Quasar, Packer 0 | Packer 0&nbsp;(†), [`XMOV`](XMOV.md)&nbsp;(†) | [`STOREIND` (L1)](STOREIND_L1.md), [`ATSWAP`](ATSWAP.md) | |
+| **Writes to `SrcA`** | Matrix Unit (FPU) | Unpacker 0 | [`STOREIND` (`SrcA`)](STOREIND.md#srca-or-srcb-write)&nbsp;(†) | |
+| **Writes to `SrcB`** | Matrix Unit (FPU) | Unpacker 1 | [`STOREIND` (`SrcB`)](STOREIND.md#srca-or-srcb-write)&nbsp;(†) | |
+| **Writes to L1** | Packers 0-3; on Quasar, Packer 0 | Packer 0&nbsp;(†), [`XMOV`](XMOV.md)&nbsp;(†) | [`STOREIND` (L1)](STOREIND.md#l1-write), [`ATSWAP`](ATSWAP.md) | |
 | **Accumulates onto L1** | Packers 0-3; on Quasar, Packer 0 | Packer 0&nbsp;(†) | [`ATINCGET`](ATINCGET.md), [`ATINCGETPTR`](ATINCGETPTR.md) | |
 | **Writes to [`SrcS`](SrcS.md)&nbsp;(‡)** | | Unpacker 2 | | [`SFPSTORE`](SFPSTORE.md) |
 | **Writes to `LReg`** | [`SFPLOAD`](SFPLOAD.md), [`SFPLOADMACRO`](SFPLOADMACRO.md) | | | Vector Unit (SFPU) |

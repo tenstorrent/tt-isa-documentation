@@ -229,7 +229,7 @@ Bits 0, 1, and 7 collectively serve as soft reset for both unpackers. If any of 
 
 **Upon entering soft reset:** Any in-flight `UNPACR` and `UNPACR_NOP` instructions will be aborted.
 
-**Whilst held in soft reset:** New `UNPACR` and `UNPACR_NOP` instructions wait, and so does every later instruction of the thread that issued them; they run once the unpackers leave soft reset. A [`STOREIND`](TensixCoprocessor/STOREIND_Src.md) writing to `SrcA` or `SrcB` is not affected: it doesn't wait for the unpackers to leave soft reset, and writes as it would with these bits clear.
+**Whilst held in soft reset:** New `UNPACR` and `UNPACR_NOP` instructions wait, and so does every later instruction of the thread that issued them; they run once the unpackers leave soft reset. A [`STOREIND`](TensixCoprocessor/STOREIND.md#srca-or-srcb-write) writing to `SrcA` or `SrcB` is not affected: it doesn't wait for the unpackers to leave soft reset, and writes as it would with these bits clear.
 
 **Upon leaving soft reset:** No additional action.
 
@@ -273,7 +273,7 @@ Part of bit 17 affects the connection between all packers and `Dst`.
 
 **Upon entering soft reset:** No particular action.
 
-**Whilst held in soft reset:** Issuing a [Scalar Unit (ThCon)](TensixCoprocessor/ScalarUnit.md), [`PACR`](TensixCoprocessor/PACR.md), [`PACR_SETREG`](TensixCoprocessor/PACR_SETREG.md), `UNPACR`, `UNPACR_NOP`, or [`XMOV`](TensixCoprocessor/XMOV.md) instruction, or having one in flight, is `UndefinedBehavior`. In practice, none of the ones tried waits for bit 8 to be released. On Wormhole, a `PACR`'s writes from packers 2 and 3 never reach L1, while its writes from packers 0 and 1, `UNPACR` to `Dst`, [`STOREIND`](TensixCoprocessor/STOREIND_Src.md) to `SrcA`, and [`SETDMAREG`](TensixCoprocessor/SETDMAREG.md) behave as they would with bit 8 clear. On Blackhole, `PACR` and `UNPACR` behave as they would with bit 8 clear, and `SETDMAREG` is discarded.
+**Whilst held in soft reset:** Issuing a [Scalar Unit (ThCon)](TensixCoprocessor/ScalarUnit.md), [`PACR`](TensixCoprocessor/PACR.md), [`PACR_SETREG`](TensixCoprocessor/PACR_SETREG.md), `UNPACR`, `UNPACR_NOP`, or [`XMOV`](TensixCoprocessor/XMOV.md) instruction, or having one in flight, is `UndefinedBehavior`. In practice, none of the ones tried waits for bit 8 to be released. On Wormhole, a `PACR`'s writes from packers 2 and 3 never reach L1, while its writes from packers 0 and 1, `UNPACR` to `Dst`, [`STOREIND`](TensixCoprocessor/STOREIND.md#srca-or-srcb-write) to `SrcA`, and [`SETDMAREG`](TensixCoprocessor/SETDMAREG.md) behave as they would with bit 8 clear. On Blackhole, `PACR` and `UNPACR` behave as they would with bit 8 clear, and `SETDMAREG` is discarded.
 
 **Upon leaving soft reset:** No additional action.
 
