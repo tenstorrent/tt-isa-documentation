@@ -260,7 +260,9 @@ Software that uses `BothBanks` anyway should order it against the other unpacker
 
 ### Instruction scheduling
 
-This section describes Wormhole.
+On Blackhole, a clear, with or without `SetDvalid`, comes after every write of the unpacker's earlier `UNPACR`s: none of their datums lands after the clear or in the other bank. That is all it orders: for the rules that need the unpacker's earlier `UNPACR`s to have finished (such as [`UNPACR`](UNPACR_Regular.md#instruction-scheduling)'s `AllDatumsAreZero` rule and the switch between `Dst` and `SrcA`), a clear between counts for nothing, and neither does a Matrix Unit instruction that waits for the bank a clear's `SetDvalid` gave. A clear and a [`ZEROSRC`](ZEROSRC.md) don't share a bank or a clear value either: each clears the bank it chooses, with its own value. But a `ZEROSRC` of the bank a clear writes can take effect before the clear does: see [`ZEROSRC`](ZEROSRC.md#instruction-scheduling).
+
+The rest of this section describes Wormhole.
 
 If this instruction does its clearing in the same cycle as the Matrix Unit executes a [`ZEROSRC`](ZEROSRC.md) with `SingleBankMatrixUnit` or `BothBanks` set, it takes that `ZEROSRC`'s choice of bank: it clears `MatrixUnit.SrcABank` / `MatrixUnit.SrcBBank` (or, for `BothBanks`, both banks) rather than `UnpackBank`, and `UnpackBank` is left as it was. This happens whichever of `SrcA` / `SrcB` the `ZEROSRC` itself clears.
 

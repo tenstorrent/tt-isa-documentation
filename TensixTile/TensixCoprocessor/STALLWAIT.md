@@ -178,6 +178,10 @@ On Quasar, also:
 
 As the blocking happens at the Wait Gate, and instructions pass through the Wait Gate in order, once the first blocked instruction reaches the Wait Gate, no instructions of any kind can pass through the Wait Gate until the `STALLWAIT`'s conditions are met.
 
+So a `STALLWAIT` orders a later instruction after the instructions issued before the `STALLWAIT` that one of its conditions waits for (e.g. C1 for the thread's instructions in Unpacker 0) only if its block mask holds that later instruction or one between the `STALLWAIT` and it. On Wormhole and Blackhole every block mask holds another `STALLWAIT` (on Blackhole, a `SEMWAIT` too), so one of those behind it is enough. A `STALLWAIT` whose block mask holds none of them orders nothing: everything behind it passes the Wait Gate before its conditions are met.
+
+An instruction issued after the `STALLWAIT` is not ordered by it, even if it comes before the instruction the `STALLWAIT` holds: the conditions can be met before that instruction's work in the unit is done. For example, on Blackhole, an `UNPACR` with `FlipSrc` between a `STALLWAIT` with B6 and C1 and the `CLEARDVALID` it holds can still be giving its bank to the Matrix Unit when the `CLEARDVALID` runs. To order such an instruction, put another `STALLWAIT` after it.
+
 If multiple block bits are set in the block mask, then an instruction will be blocked if it is blocked by _any_ of the selected block bits. In particular, if all block bits are set, then all instructions will be blocked from passing through the Wait Gate: the `STALLWAIT` will be the last instruction executed by the thread until the selected conditions are met.
 
 ## Condition mask
