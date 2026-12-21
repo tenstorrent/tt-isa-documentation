@@ -179,7 +179,7 @@ lanewise {
           bool RoundUp;
           Mag = (c & 0x7fffffffu) >> Shift;
           if (RoundingMode & 1) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
-            RoundUp = ((((uint64_t)Rem << 23) >> Shift) & 0x7fffff) > PRNGBits;
+            RoundUp = (((uint64_t(Rem) << 23) >> Shift) & 0x7fffff) > PRNGBits;
           } else if (RoundingMode == SFPSTOCHRND_RND_ZERO || Shift == 0) {
             RoundUp = false;
           } else { // To nearest, ties to even; with a Shift of 31, the "even" test reads the sign bit
@@ -244,7 +244,7 @@ lanewise {
             bool RoundUp;
             Mag = Value >> Shift;
             if (RoundingMode & 1) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
-              RoundUp = (((uint64_t)Rem << 23) >> Shift) > PRNGBits;
+              RoundUp = ((uint64_t(Rem) << 23) >> Shift) > PRNGBits;
             } else if (RoundingMode == SFPSTOCHRND_RND_ZERO) {
               RoundUp = false;
             } else { // To nearest, ties to even

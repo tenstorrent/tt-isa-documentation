@@ -121,13 +121,13 @@ uint32_t ApproxExp(uint32_t x) {
   if (x < 0x00800000) { // x < 2^-126
     return 0x3f800000; // 1.0
   } else if (x < 0x3c800000) { // x < 0.015625
-    return 0x3f810000 | (uint16_t)x;
+    return 0x3f810000 | uint16_t(x);
   } else if (x < 0x3f320000) { // x < 0.6953125
-    return 0x3f800000 | (LUT[(x >> 16) - 0x3c80] << 16) | (uint16_t)x;
+    return 0x3f800000 | (LUT[(x >> 16) - 0x3c80] << 16) | uint16_t(x);
   } else if (x < 0x40000000) { // x < 2
-    return 0x40000000 | (LUT[(x >> 16) - 0x3c80] << 16) | (uint16_t)x;
+    return 0x40000000 | (LUT[(x >> 16) - 0x3c80] << 16) | uint16_t(x);
   } else {
-    return 0x40800000 | (uint16_t)x;
+    return 0x40800000 | uint16_t(x);
   }
 }
 ```

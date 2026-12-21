@@ -111,7 +111,7 @@ uint32_t L1AccumulateINT32(uint32_t L1, uint32_t Datum) {
   int64_t Sum = SignMagnitudeToInt(L1, 31) + SignMagnitudeToInt(Datum, 31);
   if (Sum > 0x7fffffff) { return 0x7fffffff; } // Saturate to the largest magnitude
   if (Sum < -0x7fffffff) { return 0xffffffff; }
-  return Sum < 0 ? 0x80000000 | (uint32_t)-Sum : (uint32_t)Sum; // A zero result is +0
+  return Sum < 0 ? 0x80000000 | uint32_t(-Sum) : uint32_t(Sum); // A zero result is +0
 }
 
 // Blackhole only; each byte is accumulated independently of its neighbors
@@ -121,7 +121,7 @@ uint8_t L1AccumulateINT8(uint8_t L1, uint8_t Datum) {
   int64_t Sum = SignMagnitudeToInt(L1, 7) + SignMagnitudeToInt(Datum, 7);
   if (Sum > 0x7f) { return 0x7f; }
   if (Sum < -0x7f) { return 0xff; }
-  return Sum < 0 ? 0x80 | (uint8_t)-Sum : (uint8_t)Sum;
+  return Sum < 0 ? 0x80 | uint8_t(-Sum) : uint8_t(Sum);
 }
 
 uint8_t L1AccumulateUINT8(uint8_t L1, uint8_t Datum) {
@@ -180,7 +180,7 @@ uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
   }
   if (ExpA - ExpB > ManBits + 3) {
     // B is below a quarter of A's last place: the sum rounds to A
-    return ((uint16_t)SignA << 15) | (ExpA << ManBits) | (SigA & ((1u << ManBits) - 1));
+    return (uint16_t(SignA) << 15) | (ExpA << ManBits) | (SigA & ((1u << ManBits) - 1));
   }
 
   // The exact sum, in units of B's last place
@@ -204,7 +204,7 @@ uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
   for (unsigned i = 0; i < 32; ++i) {
     if ((Mag >> i) & 1) { Top = i; }
   }
-  if (Mag == 0 || ExpB + Top < ManBits + 1) { return (uint16_t)Sign << 15; } // Below the smallest normal number
+  if (Mag == 0 || ExpB + Top < ManBits + 1) { return uint16_t(Sign) << 15; } // Below the smallest normal number
 
   // Rounded to ManBits + 1 significant bits
   uint32_t Exp = ExpB + Top - ManBits;
@@ -222,22 +222,22 @@ uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
       Exp += 1;
     }
   }
-  if (Exp >= ExpOnes) { return ((uint16_t)Sign << 15) | Inf; }
-  return ((uint16_t)Sign << 15) | (Exp << ManBits) | (Sig & ((1u << ManBits) - 1));
+  if (Exp >= ExpOnes) { return (uint16_t(Sign) << 15) | Inf; }
+  return (uint16_t(Sign) << 15) | (Exp << ManBits) | (Sig & ((1u << ManBits) - 1));
 }
 
 uint32_t QuasarL1AccumulateINT32(uint32_t L1, uint32_t Datum) {
   int64_t Sum = SignMagnitudeToInt(L1, 31) + SignMagnitudeToInt(Datum, 31);
   if (Sum > 0x7fffffff) { return 0x7fffffff; }
   if (Sum < -0x7fffffff) { return 0xffffffff; }
-  return Sum < 0 ? 0x80000000 | (uint32_t)-Sum : (uint32_t)Sum;
+  return Sum < 0 ? 0x80000000 | uint32_t(-Sum) : uint32_t(Sum);
 }
 
 uint8_t QuasarL1AccumulateINT8(uint8_t L1, uint8_t Datum) {
   int64_t Sum = SignMagnitudeToInt(L1, 7) + SignMagnitudeToInt(Datum, 7);
   if (Sum > 0x7f) { return 0x7f; }
   if (Sum < -0x7f) { return 0xff; }
-  return Sum < 0 ? 0x80 | (uint8_t)-Sum : (uint8_t)Sum;
+  return Sum < 0 ? 0x80 | uint8_t(-Sum) : uint8_t(Sum);
 }
 ```
 

@@ -529,8 +529,8 @@ void QuasarPackWriteByte(uint32_t p, BufferDescriptor Desc, uint32_t Address, ui
     uint32_t Old = 0;
     uint32_t New = 0;
     for (unsigned k = 0; k < LaneBytes; ++k) {
-      Old |= (uint32_t)*(uint8_t*)(First + k) << (8 * k);
-      New |= (uint32_t)QuasarPackLane[k] << (8 * k);
+      Old |= uint32_t(*(uint8_t*)(First + k)) << (8 * k);
+      New |= uint32_t(QuasarPackLane[k]) << (8 * k);
     }
     uint32_t Sum;
     if (f in {FP16, BF16}) { Sum = QuasarL1Accumulate16(f == FP16, Old, New); }

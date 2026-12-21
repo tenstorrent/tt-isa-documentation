@@ -128,7 +128,7 @@ int32_t ReadSrcInt8(uint19_t x, bool FlushDenormals) {
   if (FlushDenormals && !(x & 0xFF)) { return 0; }
   uint1_t Sign = x >> 18;
   uint10_t Mag = (x >> 8) & 0x3ff;
-  return Sign ? -(int32_t)Mag : (int32_t)Mag;
+  return Sign ? -int32_t(Mag) : int32_t(Mag);
 }
 
 int32_t DstDecodeInt32(uint32_t x) {

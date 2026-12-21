@@ -103,7 +103,7 @@ uint32_t ZeroExtend(uint16_t x) {
 }
 
 uint32_t SignExtend(uint16_t x) {
-  return (uint32_t)(int32_t)(int16_t)x;
+  return uint32_t(int32_t(int16_t(x)));
 }
 ```
 

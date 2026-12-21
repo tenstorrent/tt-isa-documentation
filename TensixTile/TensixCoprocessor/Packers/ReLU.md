@@ -77,7 +77,7 @@ QuasarPackValue QuasarPackOps(uint8_t InFormat, uint2_t ReluMode, uint32_t ReluT
   if (InFormat == INT16) {
     // Word becomes the datum's Hi cell
     v.Man &= 0x7f0000;
-    v.Word = ((uint32_t)v.Sign << 15) | ((v.Man >> 16) << 8) | v.Exp;
+    v.Word = (uint32_t(v.Sign) << 15) | ((v.Man >> 16) << 8) | v.Exp;
     return v;
   }
   bool Float = InFormat in {FP32, FP16, BF16};
@@ -85,15 +85,15 @@ QuasarPackValue QuasarPackOps(uint8_t InFormat, uint2_t ReluMode, uint32_t ReluT
 
   // The threshold and the datum as 32-bit patterns in the register format's layout
   uint32_t T = ReluThreshold;
-  if (InFormat == FP16) { T = (uint32_t)T.Bit[15] << 31 | T.Bits[14:0] << 13; }
-  else if (InFormat == BF16) { T = (uint32_t)T.Bits[15:0] << 16; }
-  else if (InFormat == INT8) { T = (uint32_t)T.Bit[7] << 31 | T.Bits[6:0] << 13; }
+  if (InFormat == FP16) { T = uint32_t(T.Bit[15]) << 31 | T.Bits[14:0] << 13; }
+  else if (InFormat == BF16) { T = uint32_t(T.Bits[15:0]) << 16; }
+  else if (InFormat == INT8) { T = uint32_t(T.Bit[7]) << 31 | T.Bits[6:0] << 13; }
   else if (InFormat == UINT8) { T = T.Bits[7:0] << 13; }
   uint32_t x;
-  if (InFormat == FP32) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | v.Man; }
-  else if (InFormat == FP16) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp.Bits[4:0] << 23) | (v.Man & 0x7fe000); }
-  else if (InFormat == BF16) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | (v.Man & 0x7f0000); }
-  else if (InFormat == INT8) { x = ((uint32_t)v.Sign << 31) | (v.Man & 0xfe000); }
+  if (InFormat == FP32) { x = (uint32_t(v.Sign) << 31) | (uint32_t(v.Exp) << 23) | v.Man; }
+  else if (InFormat == FP16) { x = (uint32_t(v.Sign) << 31) | (uint32_t(v.Exp.Bits[4:0]) << 23) | (v.Man & 0x7fe000); }
+  else if (InFormat == BF16) { x = (uint32_t(v.Sign) << 31) | (uint32_t(v.Exp) << 23) | (v.Man & 0x7f0000); }
+  else if (InFormat == INT8) { x = (uint32_t(v.Sign) << 31) | (v.Man & 0xfe000); }
   else if (InFormat == UINT8) { x = v.Man & 0x1fe000; }
   else { x = v.Word; }
 

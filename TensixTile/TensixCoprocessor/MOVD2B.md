@@ -284,7 +284,7 @@ uint19_t Int32ToSrcInt8(uint16_t Hi, uint16_t Lo, bool Unsigned) {
   // Quasar: a sign-magnitude int32 Dst datum (Dst32b's high half Hi, low half Lo) as an integer "8"
   // SrcB datum, its magnitude saturated to 127, or for a UINT8 SrcB format to 255 without the sign.
   uint1_t Sign = Hi >> 15;
-  uint32_t Mag = ((uint32_t)(Hi & 0xff) << 23) | ((uint32_t)((Hi >> 8) & 0x7f) << 16) | Lo;
+  uint32_t Mag = (uint32_t(Hi & 0xff) << 23) | (uint32_t((Hi >> 8) & 0x7f) << 16) | Lo;
   uint19_t Result;
   if (Unsigned) {
     Result = Mag == 0 ? 0 : ((Mag >= 256 ? 0xff : Mag) << 8) | 16;

@@ -85,12 +85,12 @@ bool SignMagIsSmaller(uint32_t C, uint32_t D) {
   // to two's-comp -1 ... -2^31, then perform two's-comp comparison.
   if (C & 0x80000000) { C ^= 0x7fffffff; }
   if (D & 0x80000000) { D ^= 0x7fffffff; }
-  return (int32_t)C < (int32_t)D;
+  return int32_t(C) < int32_t(D);
 }
 
 bool QuasarIsSmaller(uint32_t C, uint32_t D, bool Fp32) {
   if (!Fp32) {
-    return (int32_t)C < (int32_t)D; // Two's complement integers
+    return int32_t(C) < int32_t(D); // Two's complement integers
   }
   // FP32, where a NaN is unordered (neither smaller nor larger than anything),
   // and -0 equals +0.

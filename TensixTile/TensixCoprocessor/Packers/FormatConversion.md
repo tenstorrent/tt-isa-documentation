@@ -446,7 +446,7 @@ QuasarPackValue QuasarPackRead(uint8_t InFormat, uint16_t Hi, uint16_t Lo) {
   } else {
     v.Man = (((Hi >> 8) & 0x7f) << 16) | (Exp8 ? 0 : ((Hi >> 5) & 7) << 13);
   }
-  v.Word = ((uint32_t)(Hi >> 15) << 31) | ((uint32_t)(Hi & 0xff) << 23) | (((Hi >> 8) & 0x7f) << 16) | Lo;
+  v.Word = (uint32_t(Hi >> 15) << 31) | (uint32_t(Hi & 0xff) << 23) | (((Hi >> 8) & 0x7f) << 16) | Lo;
   return v;
 }
 
@@ -609,7 +609,7 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
   bool Lsb = (Man >> Trunc) & 1;
   bool Guard = (Man >> (Trunc - 1)) & 1;
   bool Sticky = (Man & ((1u << (Trunc - 1)) - 1)) != 0;
-  uint64_t x = ((uint64_t)Exp << 24) | (Man & (0xffffff << Trunc) & 0xffffff);
+  uint64_t x = (uint64_t(Exp) << 24) | (Man & (0xffffff << Trunc) & 0xffffff);
   bool Up = Guard && (Lsb || Sticky);
   if (Stochastic) {
     uint32_t Width = f.MXInt && f.Prec != 7 ? Trunc - 2 : Trunc;
@@ -618,7 +618,7 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
   }
   uint64_t y = Up ? x + (1u << Trunc) : x;
   bool ToNormal = ((x >> 23) & 1) == 0 && ((y >> 23) & 1) == 1 && !f.MXInt;
-  uint32_t p = (Man == 0 || (y >> 33) != 0) ? 0 : (y >> 32) != 0 ? 0xffffffff : (uint32_t)y;
+  uint32_t p = (Man == 0 || (y >> 33) != 0) ? 0 : (y >> 32) != 0 ? 0xffffffff : uint32_t(y);
   r.Exp = ToNormal ? 128 : p >> 24;
   uint23_t m = f.MXInt ? (p >> 1) & 0x7fffff : p & 0x7fffff;
   bool Inf = !f.MXInt && r.Exp == 255;
@@ -752,7 +752,7 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
       o.Man = fo.MaxMan;
     }
     if (o.Sign) {
-      o.Man = ((uint8_t)(~(o.Man >> 15) + 1) << 15) | (o.Man & 0x7fff);
+      o.Man = (uint8_t(~(o.Man >> 15) + 1) << 15) | (o.Man & 0x7fff);
     }
   }
   return o;
@@ -761,7 +761,7 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
 // The bits the pack writes for a datum of L1 format Format, in the low bits of the result: an MXFP6 element in the
 // high six bits of its byte, INT8 as a sign and magnitude.
 uint32_t QuasarPackL1Bits(uint8_t Format, QuasarPackParts p) {
-  if (Format in {FP32, TF32, INT32}) { return ((uint32_t)p.Sign << 31) | ((uint32_t)p.Exp << 23) | p.Man; }
+  if (Format in {FP32, TF32, INT32}) { return (uint32_t(p.Sign) << 31) | (uint32_t(p.Exp) << 23) | p.Man; }
   if (Format == BF16) { return (p.Sign << 15) | (p.Exp << 7) | (p.Man >> 16); }
   if (Format == FP16) { return (p.Sign << 15) | ((p.Exp & 0x1f) << 10) | (p.Man >> 13); }
   if (Format == INT16) { return p.Man & 0xffff; }
@@ -836,9 +836,9 @@ QuasarPackScales QuasarPackBlockScales(QuasarPackSettings s, uint16_t Hi[32], ui
   for (unsigned k = 0; k < 32; ++k) {
     QuasarPackIn d = QuasarPackPrepare(s, Hi[k], Lo[k], EdgeMasked[k]);
     Exp[k] = d.Exp;
-    NaN |= (uint32_t)d.NaN << k;
-    Inf |= (uint32_t)d.Inf << k;
-    ZeroOrFlushed |= (uint32_t)(d.Zero || QuasarPackFlushes(s.InFormat, s.OutFormat, d)) << k;
+    NaN |= uint32_t(d.NaN) << k;
+    Inf |= uint32_t(d.Inf) << k;
+    ZeroOrFlushed |= uint32_t(d.Zero || QuasarPackFlushes(s.InFormat, s.OutFormat, d)) << k;
   }
   QuasarPackScales r;
   r.BlockExp = QuasarPackBlockExp(Exp, s.RoundToInf);

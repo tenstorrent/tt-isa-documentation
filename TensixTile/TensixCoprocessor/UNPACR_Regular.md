@@ -149,7 +149,7 @@ if (BfpExpStream) {
   if (InDataFormat == BFP8 || InDataFormat == BFP8a || !ConfigDescriptor.NoBFPExpSection) {
     // The hardware counts the rows and the 16-byte units of exponents in 16 bits each, wrapping.
     uint16_t NumRows = YDim * ZDim * WDim;
-    uint16_t NumExponentUnits = ((uint32_t)XDim * NumRows + 255) / 256;
+    uint16_t NumExponentUnits = (uint32_t(XDim) * NumRows + 255) / 256;
     InAddr += NumExponentUnits * 16;
   }
 }

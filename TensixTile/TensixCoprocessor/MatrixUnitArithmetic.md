@@ -430,7 +430,7 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
     } else {
       m = Zero ? 0 : SliceA * SliceB;
     }
-    uint17_t x = ((uint17_t)m << 1) >> QuasarCapShift(EMax, Code, false);
+    uint17_t x = (uint17_t(m) << 1) >> QuasarCapShift(EMax, Code, false);
     uint17_t r = (x + 1) >> 1;
     Sum = Negative ? Sum - r : Sum + r;
   }
@@ -456,7 +456,7 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
       }
       AllNegZero = AllNegZero && Zero && SignA != SignB;
       uint9_t m = Zero ? 0 : (ManA * ManB) << 5;
-      uint10_t x = ((uint10_t)m << 1) >> QuasarCapShift(EMax, Code, true);
+      uint10_t x = (uint10_t(m) << 1) >> QuasarCapShift(EMax, Code, true);
       uint10_t r = (x + 1) >> 1;
       MxSum = Negative ? MxSum - r : MxSum + r;
     }
@@ -543,7 +543,7 @@ struct QuasarAligned {
 };
 QuasarAligned QuasarAlignLaneSum(QuasarLaneControl c, QuasarLaneFront f, uint9_t Common) {
   bool KeepLow = c.Fp32 || c.Int8 || c.StochasticRounding;
-  uint42_t Wide = (f.Underflow || c.Int8) ? 0 : (uint42_t)f.Sum << 21;
+  uint42_t Wide = (f.Underflow || c.Int8) ? 0 : uint42_t(f.Sum) << 21;
   uint32_t n = QuasarCapShift(Common, f.Exp, false);
   uint42_t x = (Wide >> 41) ? ~(~Wide >> n) : Wide >> n; // Arithmetic shift
   QuasarAligned r;
@@ -569,10 +569,10 @@ uint33_t QuasarAccumulate(QuasarLaneControl c, QuasarLaneFront f0, QuasarLaneFro
   uint30_t S1 = !Sop ? 0 : f1.NegZero ? 1 : a1.Sum;
   bool S1NegZero = Sop && f1.Exp == 0 && S1 == 1;
   bool NegZero = f0.NegZero && (S1NegZero || !Sop) && ResultExp == 0;
-  uint50_t Dx = c.Int8 ? 0 : ((uint50_t)t.Man << 25) >> QuasarCapShift(Common, t.Exp, false);
+  uint50_t Dx = c.Int8 ? 0 : (uint50_t(t.Man) << 25) >> QuasarCapShift(Common, t.Exp, false);
   uint26_t Dg = ((Dx >> 25) << 1) | (((Dx >> 24) & 1) && (((Dx >> 25) & 1) || (Dx & 0xffffff)));
   bool DRound = KeepLow ? Dg & 1 : ((Dg >> 9) & 1) && (((Dg >> 10) & 1) || (Dg & 0x1ff));
-  uint33_t DMag = c.Int8 ? ((uint33_t)t.Exp << 23) | (t.Man & 0x7fffff) : (Dg >> 1) & 0xffffff;
+  uint33_t DMag = c.Int8 ? (uint33_t(t.Exp) << 23) | (t.Man & 0x7fffff) : (Dg >> 1) & 0xffffff;
   uint33_t DOnes = t.Sign ? ~DMag : DMag;
   uint33_t DTerm = KeepLow ? DOnes : DOnes & 0x1fffffe00;
   uint32_t Inc = (t.Sign != DRound) + a0.RoundUp + (Sop && a1.RoundUp);
@@ -595,7 +595,7 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
                          uint22_t Count) {
   bool Exp8 = Fp32 || Exp8Operands;
   uint1_t Sign = Sum >> 32;
-  uint32_t Mag = Sign ? 0 - (uint32_t)Sum : (uint32_t)Sum;
+  uint32_t Mag = Sign ? 0 - uint32_t(Sum) : uint32_t(Sum);
   if (Int8) {
     return (Sign << 31) | ((Mag >> 31) ? 0x7fffffff : Mag & 0x7fffffff);
   }
@@ -610,12 +610,12 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
   uint22_t Dropped = (Sm & (One - 1)) << (22 - Pos);
   bool RoundUp = Stochastic ? Dropped > (Count & ~(0x3fffff >> Pos))
                             : ((Sm >> (Pos - 1)) & 1) && (((Sm >> Pos) & 1) || (Sm & ((One >> 1) - 1)));
-  uint40_t Kept = ((uint40_t)E << 30) | (Sm & ~(One - 1));
-  uint40_t R = Kept + (RoundUp ? One : 0) + ((uint40_t)Eadj << 30);
+  uint40_t Kept = (uint40_t(E) << 30) | (Sm & ~(One - 1));
+  uint40_t R = Kept + (RoundUp ? One : 0) + (uint40_t(Eadj) << 30);
   uint10_t Top = R >> 30;
   bool Overflow = Exp8 ? ((Top >> 8) & 3) == 1 : ((Top >> 5) & 3) == 1;
   bool Nonzero = Sm != 0 && !(Top >> 9) && (Exp8 ? (Top & 0x1ff) != 0 : (Top & 0x3f) != 0);
-  uint32_t Packed = !Nonzero ? 0 : Overflow ? 0xffffffff : (uint32_t)(R >> 6);
+  uint32_t Packed = !Nonzero ? 0 : Overflow ? 0xffffffff : uint32_t(R >> 6);
   uint8_t RExp = (!((Kept >> 29) & 1) && ((R >> 29) & 1)) ? 0x80 : Packed >> 24;
   bool ToInf = Exp8 ? RExp == 0xff : RExp >= 31;
   bool IsNan = E == 0x1ff;

@@ -96,8 +96,8 @@ if (TTArchitecture != Quasar) {
 switch (Size) {
 case 0: memcpy((void*)(L1Address & ~15), Data, 16); break; // Four consecutive GPRs
 case 1: *(uint32_t*)(L1Address & ~3) = Data[0]; break;
-case 2: *(uint16_t*)(L1Address & ~1) = (uint16_t)Data[0]; break; // Low 16 bits of GPR
-case 3: *(uint8_t*)L1Address = (uint8_t)Data[0]; break; // Low 8 bits of GPR
+case 2: *(uint16_t*)(L1Address & ~1) = uint16_t(Data[0]); break; // Low 16 bits of GPR
+case 3: *(uint8_t*)L1Address = uint8_t(Data[0]); break; // Low 8 bits of GPR
 }
 ```
 
@@ -195,7 +195,7 @@ if (StoreToSrcB) {
   while (SrcA[Bank].AllowedClient != SrcClient::Unpackers) {
     wait;
   }
-  int32_t Row = (int32_t)(Addr >> 2) - 4;
+  int32_t Row = int32_t(Addr >> 2) - 4;
   if (Row >= 0) {
     if (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
       if (Row >= 64) {

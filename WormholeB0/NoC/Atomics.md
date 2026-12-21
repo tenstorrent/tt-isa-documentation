@@ -170,8 +170,8 @@ atomic {
   case 1: Operated = OriginalValue ^ NOC_AT_DATA; break; // amoxor.w
   case 2: Operated = OriginalValue | NOC_AT_DATA; break; // amoor.w
   case 3: Operated = OriginalValue & NOC_AT_DATA; break; // amoand.w
-  case 4: Operated = (int32_t)OriginalValue < (int32_t)NOC_AT_DATA ? OriginalValue : NOC_AT_DATA; break; // amomin.w
-  case 5: Operated = (int32_t)OriginalValue > (int32_t)NOC_AT_DATA ? OriginalValue : NOC_AT_DATA; break; // amomax.w
+  case 4: Operated = int32_t(OriginalValue) < int32_t(NOC_AT_DATA) ? OriginalValue : NOC_AT_DATA; break; // amomin.w
+  case 5: Operated = int32_t(OriginalValue) > int32_t(NOC_AT_DATA) ? OriginalValue : NOC_AT_DATA; break; // amomax.w
   case 6: Operated = OriginalValue < NOC_AT_DATA ? OriginalValue : NOC_AT_DATA; break; // amominu.w
   case 7: Operated = OriginalValue > NOC_AT_DATA ? OriginalValue : NOC_AT_DATA; break; // amomaxu.w
   }

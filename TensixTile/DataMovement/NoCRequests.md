@@ -85,8 +85,8 @@ struct NoCDestinationByte {
 // For every kind but NoCAtomic
 NoCDestinationByte NoCDestinationByteOf(uint32_t W[24], uint64_t a) {
   NoCRequestKind Kind = NoCRequestKindOf(W[6]);
-  uint64_t TargAddr = (uint64_t)W[1] << 32 | W[0];
-  uint64_t RetAddr = (uint64_t)W[4] << 32 | W[3];
+  uint64_t TargAddr = uint64_t(W[1]) << 32 | W[0];
+  uint64_t RetAddr = uint64_t(W[4]) << 32 | W[3];
   uint32_t Length = W[10];
   NoCDestinationByte Kept = {.Kind = NoCByteKept, .Source = 0, .Value = 0};
   if (Kind == NoCInlineWrite) {
@@ -97,7 +97,7 @@ NoCDestinationByte NoCDestinationByteOf(uint32_t W[24], uint64_t a) {
       return Kept;
     }
     uint64_t i = a - TargAddr;
-    uint64_t Data = (uint64_t)W[15] << 32 | W[14];
+    uint64_t Data = uint64_t(W[15]) << 32 | W[14];
     return {.Kind = NoCByteImmediate, .Source = 0, .Value = i < 8 ? (Data >> (8 * i)) & 0xff : 0};
   }
   if (Kind == NoCByteEnableWrite) {
@@ -105,9 +105,9 @@ NoCDestinationByte NoCDestinationByteOf(uint32_t W[24], uint64_t a) {
       UndefinedBehavior(); // Not 256 bytes between 256-byte-aligned addresses
     }
     // BYTE_ENABLE[0] bit 0 enables destination byte 0, BYTE_ENABLE[7] bit 31 byte 255
-    uint256_t Mask = (uint256_t)W[23] << 224 | (uint256_t)W[22] << 192 | (uint256_t)W[21] << 160 |
-                     (uint256_t)W[20] << 128 | (uint256_t)W[19] << 96 | (uint256_t)W[18] << 64 |
-                     (uint256_t)W[17] << 32 | W[16];
+    uint256_t Mask = uint256_t(W[23]) << 224 | uint256_t(W[22]) << 192 | uint256_t(W[21]) << 160 |
+                     uint256_t(W[20]) << 128 | uint256_t(W[19]) << 96 | uint256_t(W[18]) << 64 |
+                     uint256_t(W[17]) << 32 | W[16];
     if (a < RetAddr || a - RetAddr >= 256 || !(Mask >> (a - RetAddr)).Bit[0]) {
       return Kept;
     }
@@ -169,7 +169,7 @@ NoCMulticastTarget NoCMulticastTargetOf(uint32_t W[24], uint32_t NODE_ID) {
   NoCRequestKind Kind = NoCRequestKindOf(W[6]);
   uint32_t Rect = Kind == NoCAtomic || Kind == NoCInlineWrite ? W[2] : W[5];
   return {.StartX = (Rect >> 12) & 0x3f, .StartY = (Rect >> 18) & 0x3f, .EndX = Rect & 0x3f,
-          .EndY = (Rect >> 6) & 0x3f, .Brcst = (uint64_t)W[9] << 32 | W[8], .OwnX = NODE_ID & 0x3f,
+          .EndY = (Rect >> 6) & 0x3f, .Brcst = uint64_t(W[9]) << 32 | W[8], .OwnX = NODE_ID & 0x3f,
           .OwnY = (NODE_ID >> 6) & 0x3f};
 }
 ```

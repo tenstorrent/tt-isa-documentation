@@ -45,7 +45,7 @@ if (VD < 8 || VD == 16) {
             if (Offset >= 256) {
               Offset -= 512;
             }
-            int32_t Sum = (int32_t)Exp + Offset;
+            int32_t Sum = int32_t(Exp) + Offset;
             if (Sum < 0) {
               Exp = 0;
               Clamped = true;

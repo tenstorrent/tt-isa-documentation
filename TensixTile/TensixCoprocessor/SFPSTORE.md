@@ -193,7 +193,7 @@ Supporting definitions:
 
 uint16_t ToFP16(uint32_t x) {
   uint32_t Sign = x >> 31;
-  int32_t Exp = (int32_t)((x >> 23) & 0xff) - 112;
+  int32_t Exp = int32_t((x >> 23) & 0xff) - 112;
   uint32_t Man = x & 0x7fffff;
   if (Exp <= 0) { // Flush underflow and denormals to signed zero.
     Exp = 0;
@@ -206,7 +206,7 @@ uint16_t ToFP16(uint32_t x) {
     Man = 0x7fffff;
   }
   Man >>= 13; // Truncate toward zero.
-  return (Sign << 15) | ((uint32_t)Exp << 10) | Man;
+  return (Sign << 15) | (uint32_t(Exp) << 10) | Man;
 }
 
 uint16_t ToBF16(uint32_t x) {

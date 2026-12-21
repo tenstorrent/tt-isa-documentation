@@ -58,7 +58,7 @@ Read-only.
 
 If this is a stream for which the message metadata FIFO includes a copy of message header, the read behavior for `STREAM_MSG_GROUP_ZERO_MASK_AND_INDEX` is:
 ```c
-uint32_t result = ~(uint32_t)0;
+uint32_t result = ~uint32_t(0);
 for (unsigned i = 0; i < 4; ++i) {
   result &= NOC_STREAM_READ_REG(StreamId, STREAM_RECEIVER_ENDPOINT_MSG_INFO_REG_INDEX + i * 6 + 4);
 }

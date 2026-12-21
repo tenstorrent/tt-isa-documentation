@@ -96,14 +96,14 @@ lanewise {
           Mag = 0;
         } else {
           // The magnitude as 31.8 fixed point, rounded to an integer.
-          uint64_t Fix = ((uint64_t)(0x800000 | (c & 0x7fffff)) << (Exp - 120)) >> 22;
+          uint64_t Fix = (uint64_t(0x800000 | (c & 0x7fffff)) << (Exp - 120)) >> 22;
           bool RoundUp;
           if (Mod1 == SFPCAST_MOD1_FP32_TO_SM32_STOCH) {
             RoundUp = (Fix & 0xfe) > ((PRNGBits >> 9) & 0xfe);
           } else {
             RoundUp = (Fix & 0x80) && (Fix & 0x17f);
           }
-          Mag = (uint32_t)(Fix >> 8) + RoundUp;
+          Mag = uint32_t(Fix >> 8) + RoundUp;
         }
         d = Sign | Mag; // The sign is kept, zero included.
       }

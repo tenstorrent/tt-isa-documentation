@@ -202,7 +202,7 @@ The packer also counts the rows of each `PACR` into planes of `pack_per_xy_plane
 // interfaces (1 for ZeroWrite with a ReadIntfSel of 0):
 auto& PC = ConfigState.PACK_COUNTERS_SEC[Ctx];
 uint9_t PlaneRows = PC.pack_per_xy_plane != 0 ? PC.pack_per_xy_plane : 256;
-bool PlaneEnd = (uint9_t)(CurrentPacker.RowCount + NumRows) == PlaneRows;
+bool PlaneEnd = uint9_t(CurrentPacker.RowCount + NumRows) == PlaneRows;
 uint7_t PlaneCount = CurrentPacker.PlaneCount;
 bool Last = CurrentInstruction.Last;
 if (PC.pack_xys_per_tile != 0) {
