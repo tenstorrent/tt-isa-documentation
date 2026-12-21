@@ -74,7 +74,7 @@ The multiply and the add are _partially_ fused, but not _completely_ fused: the 
 
 On Wormhole, if the output (before rounding) is denormal or negative zero, it'll be flushed to positive zero. On Blackhole and Quasar, if the output (after rounding) is denormal, it'll be flushed to sign-preserved zero.
 
-On Quasar, a finite product whose exponent overflows counts as an infinity when added to an infinity of the opposite sign, so the result is NaN (on Blackhole, it is that infinity).
+On Blackhole and Quasar, a finite product whose exponent overflows (`ExpA + ExpB - 127` reaches 255, in [`MAD`](VectorUnitMAD.md#functional-model)) counts as an infinity, so the result is that infinity even where `VA * VB + VC` is finite. On Quasar, added to an infinity of the opposite sign, it gives NaN (on Blackhole, that infinity).
 
 [Vector Unit MAD arithmetic](VectorUnitMAD.md) gives the exact arithmetic, bit for bit.
 
