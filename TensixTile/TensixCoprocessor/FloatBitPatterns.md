@@ -96,27 +96,30 @@ Wormhole and Blackhole have BFP formats; Quasar does not (it has [MX formats](#m
 
 ### BFP8 and BFP8a
 
-<table><thead><tr><th>Sign</th><th>Exp</th><th>Mag&nbsp;(7b)</th><th>BFP8 Meaning</th><th>BFP8a Meaning</th></tr></thead>
-<tr><td>0</td><td>Any</td><td>1 - 127</td><td>Mag/2<sup>6</sup> * 2<sup>Exp-127</sup></td><td>Mag/2<sup>6</sup> * 2<sup>Exp-15</sup></td></tr>
-<tr><td>0</td><td>Any</td><td>0</td><td>+0</td><td>+0</td></tr>
-<tr><td>1</td><td>Any</td><td>1 - 127</td><td>-Mag/2<sup>6</sup> * 2<sup>Exp-127</sup></td><td>-Mag/2<sup>6</sup> * 2<sup>Exp-15</sup></td></tr>
-<tr><td>1</td><td>Any</td><td>0</td><td>-2<sup>128</sup> or -Infinity</td><td>-2<sup>16</sup></td></tr></table>
+| Sign | Exp | Mag&nbsp;(7b) | BFP8 Meaning | BFP8a Meaning |
+|---|---|---|---|---|
+| 0 | Any | 1 - 127 | Mag/2<sup>6</sup> * 2<sup>Exp-127</sup> | Mag/2<sup>6</sup> * 2<sup>Exp-15</sup> |
+| 0 | Any | 0 | +0 | +0 |
+| 1 | Any | 1 - 127 | -Mag/2<sup>6</sup> * 2<sup>Exp-127</sup> | -Mag/2<sup>6</sup> * 2<sup>Exp-15</sup> |
+| 1 | Any | 0 | -2<sup>128</sup> or -Infinity | -2<sup>16</sup> |
 
 ### BFP4 and BFP4a
 
-<table><thead><tr><th>Sign</th><th>Exp</th><th>Mag&nbsp;(3b)</th><th>BFP4 Meaning</th><th>BFP4a Meaning</th></tr></thead>
-<tr><td>0</td><td>Any</td><td>1 - 7</td><td>Mag/2<sup>2</sup> * 2<sup>Exp-127</sup></td><td>Mag/2<sup>2</sup> * 2<sup>Exp-15</sup></td></tr>
-<tr><td>0</td><td>Any</td><td>0</td><td>+0</td><td>+0</td></tr>
-<tr><td>1</td><td>Any</td><td>1 - 7</td><td>-Mag/2<sup>2</sup> * 2<sup>Exp-127</sup></td><td>-Mag/2<sup>2</sup> * 2<sup>Exp-15</sup></td></tr>
-<tr><td>1</td><td>Any</td><td>0</td><td>-2<sup>128</sup> or -Infinity</td><td>-2<sup>16</sup></td></tr></table>
+| Sign | Exp | Mag&nbsp;(3b) | BFP4 Meaning | BFP4a Meaning |
+|---|---|---|---|---|
+| 0 | Any | 1 - 7 | Mag/2<sup>2</sup> * 2<sup>Exp-127</sup> | Mag/2<sup>2</sup> * 2<sup>Exp-15</sup> |
+| 0 | Any | 0 | +0 | +0 |
+| 1 | Any | 1 - 7 | -Mag/2<sup>2</sup> * 2<sup>Exp-127</sup> | -Mag/2<sup>2</sup> * 2<sup>Exp-15</sup> |
+| 1 | Any | 0 | -2<sup>128</sup> or -Infinity | -2<sup>16</sup> |
 
 ### BFP2 and BFP2a
 
-<table><thead><tr><th>Sign</th><th>Exp</th><th>Mag&nbsp;(1b)</th><th>BFP2 Meaning</th><th>BFP2a Meaning</th></tr></thead>
-<tr><td>0</td><td>Any</td><td>1</td><td>2<sup>Exp-127</sup></td><td>2<sup>Exp-15</sup></td></tr>
-<tr><td>0</td><td>Any</td><td>0</td><td>+0</td><td>+0</td></tr>
-<tr><td>1</td><td>Any</td><td>1</td><td>-2<sup>Exp-127</sup></td><td>-2<sup>Exp-15</sup></td></tr>
-<tr><td>1</td><td>Any</td><td>0</td><td>-2<sup>128</sup> or -Infinity</td><td>-2<sup>16</sup></td></tr></table>
+| Sign | Exp | Mag&nbsp;(1b) | BFP2 Meaning | BFP2a Meaning |
+|---|---|---|---|---|
+| 0 | Any | 1 | 2<sup>Exp-127</sup> | 2<sup>Exp-15</sup> |
+| 0 | Any | 0 | +0 | +0 |
+| 1 | Any | 1 | -2<sup>Exp-127</sup> | -2<sup>Exp-15</sup> |
+| 1 | Any | 0 | -2<sup>128</sup> or -Infinity | -2<sup>16</sup> |
 
 ### Conversion routines
 
@@ -130,9 +133,10 @@ Quasar's L1 formats add two FP8 formats and the OCP microscaling (MX) formats, w
 
 ### FP8
 
-<table><thead><tr><th>Format</th><th>Sign, exponent, mantissa</th><th>Bias</th><th>All-ones exponent</th><th>Zero exponent</th></tr></thead>
-<tr><td>FP8 E5M2</td><td>1, 5, 2</td><td>15</td><td>±Infinity (mantissa 0) or NaN, as IEEE 754</td><td>denormal (0 + Mant/2<sup>2</sup>) * 2<sup>-14</sup></td></tr>
-<tr><td>FP8 E4M3</td><td>1, 4, 3</td><td>7</td><td>NaN for mantissa 7 (`S.1111.111`); other mantissas are finite, (1 + Mant/2<sup>3</sup>) * 2<sup>8</sup>; no infinity</td><td>denormal (0 + Mant/2<sup>3</sup>) * 2<sup>-6</sup></td></tr></table>
+| Format | Sign, exponent, mantissa | Bias | All-ones exponent | Zero exponent |
+|---|---|---|---|---|
+| FP8 E5M2 | 1, 5, 2 | 15 | ±Infinity (mantissa 0) or NaN, as IEEE 754 | denormal (0 + Mant/2<sup>2</sup>) * 2<sup>-14</sup> |
+| FP8 E4M3 | 1, 4, 3 | 7 | NaN for mantissa 7 (`S.1111.111`); other mantissas are finite, (1 + Mant/2<sup>3</sup>) * 2<sup>8</sup>; no infinity | denormal (0 + Mant/2<sup>3</sup>) * 2<sup>-6</sup> |
 
 The unpackers keep denormals of both formats, except that an FP8 E5M2 denormal becomes a zero of its sign when the unpacker's output format is FP16.
 
@@ -140,15 +144,16 @@ The unpackers keep denormals of both formats, except that an FP8 E5M2 denormal b
 
 An MX format stores a block of 32 datums with one shared 8-bit scale `Scale`, which multiplies each element by 2<sup>Scale-127</sup>. A `Scale` of 255 makes every datum of its block NaN.
 
-<table><thead><tr><th>Format</th><th>Element</th><th>Element meaning</th></tr></thead>
-<tr><td>MXFP8 E5M2</td><td>sign, 5-bit exponent, 2-bit mantissa</td><td>as FP8 E5M2: bias 15, ±Infinity and NaN</td></tr>
-<tr><td>MXFP8 E4M3</td><td>sign, 4-bit exponent, 3-bit mantissa</td><td>as FP8 E4M3: bias 7, NaN `S.1111.111` only</td></tr>
-<tr><td>MXFP6 E3M2</td><td>sign, 3-bit exponent, 2-bit mantissa</td><td>bias 3, no infinity or NaN</td></tr>
-<tr><td>MXFP6 E2M3</td><td>sign, 2-bit exponent, 3-bit mantissa</td><td>bias 1, no infinity or NaN</td></tr>
-<tr><td>MXFP4</td><td>sign, 2-bit exponent, 1-bit mantissa</td><td>bias 1, no infinity or NaN</td></tr>
-<tr><td>MXINT8</td><td>8-bit two's complement integer <code>k</code></td><td>k/2<sup>6</sup></td></tr>
-<tr><td>MXINT4</td><td>4-bit two's complement integer <code>k</code></td><td>k/2<sup>2</sup></td></tr>
-<tr><td>MXINT2</td><td>sign bit, magnitude bit</td><td>±1 for magnitude 1, a zero of its sign for magnitude 0</td></tr></table>
+| Format | Element | Element meaning |
+|---|---|---|
+| MXFP8 E5M2 | sign, 5-bit exponent, 2-bit mantissa | as FP8 E5M2: bias 15, ±Infinity and NaN |
+| MXFP8 E4M3 | sign, 4-bit exponent, 3-bit mantissa | as FP8 E4M3: bias 7, NaN `S.1111.111` only |
+| MXFP6 E3M2 | sign, 3-bit exponent, 2-bit mantissa | bias 3, no infinity or NaN |
+| MXFP6 E2M3 | sign, 2-bit exponent, 3-bit mantissa | bias 1, no infinity or NaN |
+| MXFP4 | sign, 2-bit exponent, 1-bit mantissa | bias 1, no infinity or NaN |
+| MXINT8 | 8-bit two's complement integer `k` | k/2<sup>6</sup> |
+| MXINT4 | 4-bit two's complement integer `k` | k/2<sup>2</sup> |
+| MXINT2 | sign bit, magnitude bit | ±1 for magnitude 1, a zero of its sign for magnitude 0 |
 
 In the float elements, a zero exponent gives a denormal, (0 + Mant/2<sup>m</sup>) * 2<sup>1-Bias</sup> for an `m`-bit mantissa. Each 6-bit element takes a byte, in its high six bits. When the unpackers convert an MX datum, a scaled value below the normal range of the output format becomes a zero of its sign, and one above its range becomes ±Infinity.
 
