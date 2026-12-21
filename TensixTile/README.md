@@ -22,7 +22,7 @@ On Wormhole and Blackhole, each Tensix tile contains:
     * [Packers](TensixCoprocessor/Packers/README.md), for moving data from the coprocessor back to L1: four on Wormhole, and on Blackhole one packer with four `Dst` read interfaces
   * A variety of little utility devices, mainly for the benefit of the RISCV cores: [the mover](Mover.md), [mailboxes](BabyRISCV/Mailboxes.md), [TDMA-RISC](TDMA-RISC.md), [the debug timestamper](DebugTimestamper.md), and the [PIC](PIC.md).
 
-On Quasar, each Tensix tile contains L1, data-movement cores with the tile's NoC interface and overlay (not described here), and four Tensix coprocessors, each with:
+On Quasar, each Tensix tile contains L1, [data-movement cores](DataMovement/README.md) with the tile's NoC interface and overlay, and four Tensix coprocessors, each with:
   * [4x "Baby" RISCV cores](BabyRISCV/README.md#quasar), RISCV T0 through T3, each pushing instructions to its own thread of the coprocessor
   * [1x Tensix coprocessor](TensixCoprocessor/README.md), itself containing:
     * [3x Unpacker](TensixCoprocessor/Unpackers/README.md#quasar)
