@@ -85,11 +85,6 @@ The next part of the stage is extracting an L3 header:
 * Otherwise, if the EtherType is IPv6, then the L3 header is an IPv6 header extracted from the Ethernet frame. Hardware only looks at the next header, source address, and destination address fields - all other fields of the IPv6 header are ignored.
 * Otherwise, the L3 header is considered absent.
 
-The stage then diverges based on the three cases:
-* L3 header present, and is IPv4.
-* L3 header present, and is IPv6.
-* L3 header absent (or present but neither of IPv4 or IPv6).
-
 The simple case is the L3 header absent (or present but neither of IPv4 or IPv6). This will cause stage 4 to consider all the enabled "Not IP" rows of the TCAM, so all that remains for stage 3 to do is provide an augmented EtherType and augmented destination MAC address. In both cases, the augmentation comes from the first matching row in the following tables:
 
 |EtherType or length|→|Augmentation for EtherType comes from|
@@ -345,7 +340,7 @@ The TCAM contains 64 rows, with each row capable of being one of the following k
 * **IPv6:** Can match on any/all of next header field, augmented next header field, IPv6 source address, IPv6 destination address, source port, augmented source port, destination port, augmented destination port.
 * **Not IP:** Can match on any/all of EtherType, augmented EtherType, source MAC address, destination MAC address, augmented destination MAC address, L2 priority (this being the PCP field from the outermost VLAN tag, or `0` if no VLAN tags present).
 
-Each matchable field is specified as a combination of a mask and value; an incoming value from an Ethernet frame matches if `incoming_value | mask == value | mask`. In other words, whenever a bit within `mask` is set, that bit position becomes a "don't care" bit. This gives the "ternary" part of the TCAM, due to the three possible states per bit position:
+Each matchable field is specified as a combination of a mask and value; an incoming value from an Ethernet frame matches if `incoming_value | mask == value | mask`. This gives the "ternary" part of the TCAM, due to the three possible states per bit position:
 
 |`mask`|`value`|Meaning|
 |--:|--:|---|
@@ -361,12 +356,6 @@ In addition to the pattern to match on, all kinds of TCAM row have:
 A disabled TCAM row never matches anything. If multiple enabled TCAM rows match, then the match priority bits are used to resolve ties, with highest priority winning. If there are still ties, then the TCAM row index is used to resolve ties, with the lowest row index winning. If no enabled TCAM rows match, then the flow table index `64` is used (whereas if there is a match, the 6-bit index will be between `0` and `63` inclusive).
 
 Due to a hardware bug (BH-113), an "IPv4" or "IPv6" row can match a frame that isn't IP: for such a frame the TCAM compares only the columns that "Not IP" rows use (MAC addresses, EtherType, L2 priority, and their augmentations), not the bit that tells the row kinds apart, so an IP row matches whenever its pattern bits in those column positions happen to match the frame's. Software that has IP rows and also receives non-IP frames should give each non-IP frame it expects a "Not IP" row with a higher match priority than any IP row, or make the IP rows' patterns specific enough that no expected non-IP frame matches them.
-
-Different parts of the TCAM row are updated in different ways:
-* The `TCAM_ROW_UPDATE` register is used to read or write "Enable/disable".
-* The array of `TCAM_ROW_MAPPING[i]` registers are used to read or write "Match priority" and "Flow table index".
-* The `TCAM_UPDATE` register is used to read or write the pattern match parts.
-* The `TCAM_FLUSH` register is used to bulk write "Enable/disable" and the pattern match parts of all TCAM rows.
 
 ### `TCAM_ROW_UPDATE`
 
@@ -442,8 +431,7 @@ To read the pattern match part of a TCAM row, software should perform a write to
 * `go` set to `true`
 
 In response, hardware will populate `TCAM_TUPLE_TYPE_READ` with the kind of the row, and then depending on the kind also populate:
-* **IPv4:** `TCAM_PROTOCOL_READ`, `TCAM_SA_READ`, `TCAM_DA_READ`, `TCAM_SRC_PORT_READ`, `TCAM_DST_PORT_READ`
-* **IPv6:** `TCAM_PROTOCOL_READ`, `TCAM_SA_READ`, `TCAM_DA_READ`, `TCAM_SRC_PORT_READ`, `TCAM_DST_PORT_READ`
+* **IPv4 or IPv6:** `TCAM_PROTOCOL_READ`, `TCAM_SA_READ`, `TCAM_DA_READ`, `TCAM_SRC_PORT_READ`, `TCAM_DST_PORT_READ`
 * **Not IP:** `TCAM_ETHERTYPE_READ`, `TCAM_SA_READ`, `TCAM_DA_READ`, `TCAM_NON_IP_ADDR_FLAGS_READ`, `TCAM_PRIORITY_READ`
 
 To write the pattern part of an IPv4 or IPv6 TCAM row, software should write to `TCAM_TUPLE_TYPE_WRITE`, `TCAM_PROTOCOL_WRITE`, `TCAM_SA_WRITE`, `TCAM_DA_WRITE`, `TCAM_SRC_PORT_WRITE`, and `TCAM_DST_PORT_WRITE`, and then perform a write to `TCAM_UPDATE` with:
@@ -703,25 +691,25 @@ To read a flow table row, software should perform a write to `FTABLE_UPDATE` wit
 
 **Address:** `0xFFB9_CE84`
 
-The bit layout of this register is the same as [`NO_MATCH_ACTIONS`](#no_match_actions). Hardware reads from or writes to this register when software writes to [`FTABLE_UPDATE`](#ftable_update) with `go` set to `true`.
+The bit layout of this register is the same as [`NO_MATCH_ACTIONS`](#no_match_actions).
 
 ### `FTABLE_VLAN`
 
 **Address:** `0xFFB9_CE88`
 
-The bit layout of this register is the same as [`NO_MATCH_VLAN`](#no_match_vlan). Hardware reads from or writes to this register when software writes to [`FTABLE_UPDATE`](#ftable_update) with `go` set to `true`.
+The bit layout of this register is the same as [`NO_MATCH_VLAN`](#no_match_vlan).
 
 ### `FTABLE_LABELS`
 
 **Address:** `0xFFB9_CE80`
 
-The bit layout of this register is the same as [`NO_MATCH_LABELS`](#no_match_labels). Hardware reads from or writes to this register when software writes to [`FTABLE_UPDATE`](#ftable_update) with `go` set to `true`.
+The bit layout of this register is the same as [`NO_MATCH_LABELS`](#no_match_labels).
 
 ### `FTABLE_SW_METADATA`
 
 **Address:** `0xFFB9_CE8C`
 
-The bit layout of this register is the same as [`NO_MATCH_SW_METADATA`](#no_match_sw_metadata). Hardware reads from or writes to this register when software writes to [`FTABLE_UPDATE`](#ftable_update) with `go` set to `true`.
+The bit layout of this register is the same as [`NO_MATCH_SW_METADATA`](#no_match_sw_metadata).
 
 ## 6. Based on the contents of the flow table row, either ...
 
