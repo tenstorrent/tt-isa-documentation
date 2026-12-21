@@ -21,7 +21,7 @@ if (Mod1 > 3) { // Reserved instruction modifiers
   NonContractualBehavior();
   Mod1 &= 3; // Current silicon behavior (not architecturally guaranteed)
 }
-unsigned VB = VD;
+uint32_t VB = VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {

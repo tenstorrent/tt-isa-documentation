@@ -69,7 +69,7 @@ if (TTArchitecture == Quasar) {
   }
 
   // Determine the rows: both aligned, Dst's in the Matrix Unit's Dst bank.
-  unsigned NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
+  uint32_t NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
   if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
     NonContractualBehavior(); // Past the end of Dst: the offset wraps
   }
@@ -186,7 +186,7 @@ if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
 }
 
 // Determine the row range.
-unsigned NumRows;
+uint32_t NumRows;
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 SrcRow += RWCs[CurrentThread].SrcA;

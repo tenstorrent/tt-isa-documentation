@@ -28,7 +28,7 @@ QuasarPackUntilize(PackerSel, SrcFaceInc, DstFaceInc, CntrResetMask, DescSel, Cl
 [`RV_PACR`](RV_PACR.md) runs `QuasarPackUntilize` too, with `RV` set and its three operands, which then replace the descriptor, the register format, the `Src` face term of the first register row, the `Dst` face term of the first L1 group and `PACK_STRIDE_OFFSET[0]`, and can make either tile counter's step 1:
 
 ```c
-void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceInc, uint2_t CntrResetMask,
+void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceInc, uint2_t CntrResetMask,
                         uint5_t DescSel, bool ClrDatValid, bool RV = false, uint32_t Operand0 = 0,
                         uint32_t Operand1 = 0, uint32_t Operand2 = 0) {
   // Quasar has a single configuration state.
@@ -80,13 +80,13 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
     UndefinedBehavior(); // It never finishes (Packers/README.md)
   }
   bool Wide = InFormat == FP32 || InFormat == INT32; // 32-bit register rows
-  unsigned Bits = L1DatumBits(Desc.Format);
+  uint32_t Bits = L1DatumBits(Desc.Format);
 
   // The register side: the first register row read is the Src face counter times PACK_UNTILIZE_SRC_Z_STRIDE (64 if
   // that is 0), or for RV_PACR, Operand2 bits 10:1 with raw addresses (Operand0 bit 24 clear) and 0 without; the rows
   // come from the aligned group of 64 holding it (QuasarPackUntilizeRow).
   bool Raw = RV && !((Operand0 >> 24) & 1);
-  unsigned SrcZStride = PackerConfig.PACK_UNTILIZE_SRC_Z_STRIDE;
+  uint32_t SrcZStride = PackerConfig.PACK_UNTILIZE_SRC_Z_STRIDE;
   uint11_t SrcFaceNum = RV ? 0 : AddressCounters[3].Src.Face;
   uint32_t Start = Raw ? (Operand2 >> 1) & 0x3FF : SrcFaceNum * (SrcZStride == 0 ? 64 : SrcZStride);
   if (Start % 64 != 0) {
@@ -97,22 +97,22 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   }
 
   // Packer 0 reads Dst in one request, and waits for the bank of its group of rows to be the packer's (Dst.md).
-  unsigned Half = Wide ? 256 : 512;
+  uint32_t Half = Wide ? 256 : 512;
   uint32_t Group = Start - Start % 64;
   if (Group >= 2 * Half) {
     UndefinedBehavior(); // A row past Dst
   }
-  unsigned Bank = (Group >= Half) ^ DstClients[3].Bank;
+  uint32_t Bank = (Group >= Half) ^ DstClients[3].Bank;
   QuasarPackWaitDst(Bank == 0, Bank == 1);
 
   // The L1 side: half h (0 or 1) of tensor row t (0 to 31) goes to 16-datum group UBase + t * Stride + h of the
   // buffer, from UNTILIZE_DST_ADDR_OFFSET plus the Dst face counter times PACK_UNTILIZE_DST_Z_STRIDE (2 if that is 0),
   // or for RV_PACR Operand2 bits 28:11; Stride is PACK_STRIDE_OFFSET[0], or for RV_PACR Operand1 bits 31:16.
-  unsigned DstZStride = PackerConfig.PACK_UNTILIZE_DST_Z_STRIDE;
+  uint32_t DstZStride = PackerConfig.PACK_UNTILIZE_DST_Z_STRIDE;
   uint11_t DstFaceNum = AddressCounters[3].Dst.Face;
   uint32_t UBase = PackerConfig.UNTILIZE_DST_ADDR_OFFSET
                  + (RV ? (Operand2 >> 11) & 0x3FFFF : DstFaceNum * (DstZStride == 0 ? 2 : DstZStride));
-  unsigned Stride = RV ? Operand1 >> 16 : PackerConfig.PACK_STRIDE_OFFSET[0];
+  uint32_t Stride = RV ? Operand1 >> 16 : PackerConfig.PACK_STRIDE_OFFSET[0];
   if (Stride < 2) {
     UnsupportedFunctionality(); // Tensor rows on the same L1 bytes: which one L1 ends up holding depends on timing
   }
@@ -126,14 +126,14 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   // 31 the next group's. A 4-bit MX row starting at an odd group goes to the group below and that group, and the second
   // half of a 2-bit MX row starting 3 past a multiple of 4 groups is not written.
   for (unsigned i = 0; i < 1024; ++i) {
-    unsigned j = i / 16;
-    unsigned t = j / 4 + 16 * ((j % 4) / 2);
-    unsigned h = j % 2;
+    uint32_t j = i / 16;
+    uint32_t t = j / 4 + 16 * ((j % 4) / 2);
+    uint32_t h = j % 2;
     uint32_t g = UBase + t * Stride;
     uint32_t G = MX && Bits == 4 ? g - g % 2 + h : g + h;
     uint32_t r = QuasarPackUntilizeRow(Start, j);
     if (!(MX && Bits == 2 && h == 1 && g % 4 == 3)) {
-      unsigned Steps = (Bits == 32 ? 2 * (j / 4) + i % 16 / 8 : j / 4) + 1;
+      uint32_t Steps = (Bits == 32 ? 2 * (j / 4) + i % 16 / 8 : j / 4) + 1;
       uint32_t RoundCount = QuasarPackRoundCount(QuasarPackRounders[QuasarPackRounder(r, true, i % 16)], Steps);
       QuasarPackWrite(0, InFormat, Desc, r, r, i % 16, QuasarPackUntilizeRow(Start, j - h),
                       QuasarPackUntilizeRow(Start, j - h + 1), 16 * G + i % 16, L1DatumAddress(Desc, 16 * G + i % 16),
@@ -145,7 +145,7 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   }
   if (MX) {
     for (unsigned m = 0; m < 32; ++m) {
-      unsigned t = m / 2 + 16 * (m % 2);
+      uint32_t t = m / 2 + 16 * (m % 2);
       uint32_t g = UBase + t * Stride;
       QuasarPackWriteScale(0, InFormat, Desc, QuasarPackUntilizeRow(Start, 2 * m),
                            QuasarPackUntilizeRow(Start, 2 * m + 1),
@@ -179,7 +179,7 @@ void QuasarPackUntilize(unsigned PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
 
 // The register row packer 0 reads for row j of an untilize from Start: row j / 4 of face j % 4, the faces 16 rows
 // apart, in the aligned group of 64 rows holding Start, wrapping inside it.
-uint32_t QuasarPackUntilizeRow(uint32_t Start, unsigned j) {
+uint32_t QuasarPackUntilizeRow(uint32_t Start, uint32_t j) {
   return Start - Start % 64 + (Start % 64 + j / 4 + 16 * (j % 4)) % 64;
 }
 ```

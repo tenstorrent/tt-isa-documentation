@@ -30,7 +30,7 @@ On Quasar, bit 12 is `Fp32`, and bits 23 through 13 are reserved.
 ## Functional model
 
 ```c
-unsigned VB = VD;
+uint32_t VB = VD;
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     bool IsVcGreaterEqual;

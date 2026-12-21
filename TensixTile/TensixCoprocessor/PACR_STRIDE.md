@@ -24,7 +24,7 @@ The opcode is 0x1D. `PackerSel` selects the packer, 0 reading `Dst` and 1 readin
 ```c
 // Quasar has a single configuration state.
 auto& ConfigState = Config[0];
-unsigned p = PackerSel;
+uint32_t p = PackerSel;
 auto& PackerConfig = ConfigState.THCON_PACKER[p];
 uint8_t InFormat = PackerConfig.IN_DATA_FORMAT;
 uint18_t WrapTileDim = PackerConfig.WRAP_TILE_DIM;
@@ -103,11 +103,11 @@ uint18_t SrcTileNum = AddressCounters[3 + p].Src.Tile;
 uint11_t SrcFaceNum = AddressCounters[3 + p].Src.Face;
 uint11_t SrcRowNum = AddressCounters[3 + p].Src.Row + (SrcRowInc ? 0 : 4 * SrcRowIdx);
 uint11_t Row0 = (Desc.TileZ == 4 ? 64 * SrcTileNum + 16 * SrcFaceNum : Desc.TileY * SrcTileNum) + SrcRowNum;
-unsigned g = (Wide ? 4 : 5) + WrapWide;
+uint32_t g = (Wide ? 4 : 5) + WrapWide;
 uint11_t Row1 = Strided ? 16 * (Row0 % (1 << g)) + Row0 / (1 << g) : Row0;
-unsigned SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
+uint32_t SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
 uint32_t Start = Row1 + PackerConfig.SRC_ADDR_OFFSET + SrcSOffset;
-unsigned WrapBit = (Wide ? 8 : 9) + WrapWide;
+uint32_t WrapBit = (Wide ? 8 : 9) + WrapWide;
 if (Start % 4 != 0) {
   UndefinedBehavior(); // The rows read then depend on the hardware's address arithmetic
 }
@@ -121,8 +121,8 @@ uint32_t G0 = DstTileNum * (DatumsPerTile(Desc) / 16) + InTile / 16;
 
 // Packer 0 reads its four Dst rows in one request, and waits for the bank they are in to be the packer's (Dst.md).
 // Packer 1 waits for its SrcS bank to be handed to it (SrcS.md).
-unsigned Half = Wide ? 256 : 512;
-unsigned Bank = 0;
+uint32_t Half = Wide ? 256 : 512;
+uint32_t Bank = 0;
 if (p == 0) {
   if (Start >= 2 * Half) {
     UndefinedBehavior(); // A row past Dst
@@ -133,18 +133,18 @@ if (p == 0) {
 
 // Row i of the four is register row QuasarPackReadRow(p, Start, i, Strided, WrapBit) (above), converted in blocks of
 // two rows (rows 0 and 1, rows 2 and 3), and goes to 16-datum group G0 + Delta of the buffer.
-unsigned WordDatums = 128 / L1DatumBits(Desc.Format); // Datums per 16-byte word
+uint32_t WordDatums = 128 / L1DatumBits(Desc.Format); // Datums per 16-byte word
 for (unsigned i = 0; i < 4; ++i) {
   uint32_t r = QuasarPackReadRow(p, Start, i, Strided, WrapBit);
   if (p == 1 && r >= (Wide ? 12 : 24)) {
     UndefinedBehavior(); // A row past SrcS
   }
-  unsigned Delta = PackerConfig.PACK_STRIDE_VAL_SOURCE ? PackerConfig.PACK_STRIDE_OFFSET[i]
+  uint32_t Delta = PackerConfig.PACK_STRIDE_VAL_SOURCE ? PackerConfig.PACK_STRIDE_OFFSET[i]
                                                        : i * PackerConfig.PACK_STRIDE_OFFSET[0];
   // MaskValue replaces the datums ValueMasked selects, which take the row bit of the read port the row came in on:
   // with READ_MODE bit 0 that is row i's place rotated by Start's 16 rows in the aligned 64 (Start / 16 % 4);
   // PACK_STRIDE_NO_WRITE skips the datums Skipped selects, which take row i's own bit.
-  unsigned Rot = Strided ? Start / 16 % 4 : 0;
+  uint32_t Rot = Strided ? Start / 16 % 4 : 0;
   uint16_t ValueMasked = (RowMask >> ((Rot + i) % 4)) & 1 ? ColMask : 0;
   uint16_t Skipped = NoWrite && ((RowMask >> i) & 1) ? ColMask : 0;
   for (unsigned c = 0; c < 16; ++c) {
@@ -159,7 +159,7 @@ for (unsigned i = 0; i < 4; ++i) {
     if (Written && ((ValueMasked >> c) & 1)) {
       QuasarPackWriteBits(p, Desc, L1Datum, L1DatumAddress(Desc, L1Datum), MaskValue);
     } else if (Written) {
-      unsigned Steps = (L1DatumBits(Desc.Format) == 32 ? c / 8 : 0) + 1;
+      uint32_t Steps = (L1DatumBits(Desc.Format) == 32 ? c / 8 : 0) + 1;
       uint32_t RoundCount = QuasarPackRoundCount(QuasarPackRounders[QuasarPackRounder(r, Strided, c)], Steps);
       QuasarPackWrite(p, InFormat, Desc, r, r - SrcSOffset, c,
                       QuasarPackReadRow(p, Start, i - i % 2, Strided, WrapBit),

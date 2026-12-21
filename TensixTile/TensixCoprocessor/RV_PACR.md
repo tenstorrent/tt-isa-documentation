@@ -42,7 +42,7 @@ uint32_t Operand2; // GPR RegIdx2
 ## Functional model
 
 ```c
-unsigned Sel = Operand0 & 3;
+uint32_t Sel = Operand0 & 3;
 if (Sel >= 2) {
   UndefinedBehavior(); // A reserved packer
 }

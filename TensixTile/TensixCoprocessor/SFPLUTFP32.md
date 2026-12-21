@@ -87,7 +87,7 @@ lanewise {
       if (Mod1 & SFPLUTFP32_MOD1_SGN_RETAIN) {
         d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }
-      unsigned vd;
+      uint32_t vd;
       if ((Mod1 & SFPLUTFP32_MOD1_INDIRECT_VD) && VD != 16) {
         vd = LReg[7].u32 & 15;
       } else {

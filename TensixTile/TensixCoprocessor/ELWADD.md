@@ -375,7 +375,7 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
       uint20_t A = SrcA[MatrixUnit.SrcABank][SrcARow + i][j];
       bool AZero = FlushSrcA && SrcA[MatrixUnit.SrcABank].ZeroFlag[SrcARow + i][j];
       uint6_t BRow = SrcBRow + (BroadcastSrcBRow ? 0 : (SwapHalves ? i ^ 4 : i));
-      unsigned BCol = BroadcastSrcBCol0 ? 0 : j;
+      uint32_t BCol = BroadcastSrcBCol0 ? 0 : j;
       uint20_t B = SrcB[MatrixUnit.SrcBBank][BRow][BCol];
       bool BZero = SrcB[MatrixUnit.SrcBBank].ZeroFlag[BRow][BCol];
       if (BZero && !FlushSrcA) {

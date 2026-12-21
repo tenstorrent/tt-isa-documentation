@@ -47,7 +47,7 @@ if (TTArchitecture == Quasar) {
     NonContractualBehavior(); // Current hardware ignores InputSource and WhichPackers, and treats ResultSize 3 as 0
   }
   if (ResultSize == 3) { ResultSize = 0; }
-  unsigned p = (InputHalfReg >> 1) & 1;
+  uint32_t p = (InputHalfReg >> 1) & 1;
   Values[0] = (InputHalfReg & 1) ? Packers[p].MinExponent : Packers[p].MaxExponent;
   // So a 16-bit result is nonzero only for InputHalfReg 0, and a 32-bit one only for InputHalfReg 0 to 3.
 } else switch (InputSource) {
@@ -64,7 +64,7 @@ case 1:
   }
   break;
 case 2: case 3: case 4: case 5: {
-  unsigned i = InputSource - 2;
+  uint32_t i = InputSource - 2;
   uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
   TileHeader* ValuesTH = (TileHeader*)&Values;
   ValuesTH->TileSize = (Packers[i].LastThread == CurrentThread ? Packers[i].LastTileSize : 0) + 1;

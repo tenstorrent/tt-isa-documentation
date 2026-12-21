@@ -110,7 +110,7 @@ struct MoverCommand {
 Fifo<MoverCommand> CommandQueue; // Holds up to four commands
 uint32_t CmdParams[4];
 uint16_t MovCmdBase[4]; // RISCV T0, T1, T2 and B each have their own
-unsigned ParameterCredits = 2;
+uint32_t ParameterCredits = 2;
 
 void EnqueueCmd(uint32_t Cmd) {
   while (CommandQueue.IsFull()) {
@@ -141,11 +141,11 @@ struct StatusBitsResult {
   bool command_queue_empty : 1;
   bool parameter_queue_full : 1;
   bool parameter_queue_empty : 1;
-  unsigned Reserved1 : 2;
-  unsigned command_queue_remaining_capacity : 8;
+  uint32_t Reserved1 : 2;
+  uint32_t command_queue_remaining_capacity : 8;
   bool packer_reg_write_fifo_full : 1;
   bool unpacker_reg_write_fifo_full : 1;
-  unsigned Reserved2 : 10;
+  uint32_t Reserved2 : 10;
 };
 
 StatusBitsResult StatusBits() {

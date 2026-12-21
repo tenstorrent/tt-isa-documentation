@@ -117,7 +117,7 @@ if (TTArchitecture == Blackhole) {
   Exponent4b = ConfigState.THCON_SEC[WhichUnpacker].REG1_Unp_LF8_4b_exp;
 }
 
-unsigned InAddr;
+uint32_t InAddr;
 if (MultiContextMode && WhichContext != 0) {
   InAddr = ConfigState.THCON_SEC[WhichUnpacker].REG3_Base_cntx[WhichContext].address
          +(ConfigState.THCON_SEC[WhichUnpacker].REG7_Offset_cntx[WhichContext & 3].address & 0xffff);
@@ -154,17 +154,17 @@ if (BfpExpStream) {
   }
 }
 
-unsigned FirstDatum;
-unsigned FirstX = 0; // The X of the first datum, without RowSearch
-unsigned InputNumDatums;
-unsigned DecompressDrop = 0;
-unsigned DecompressNumDatums = UINT32_MAX;
+uint32_t FirstDatum;
+uint32_t FirstX = 0; // The X of the first datum, without RowSearch
+uint32_t InputNumDatums;
+uint32_t DecompressDrop = 0;
+uint32_t DecompressNumDatums = UINT32_MAX;
 auto& ADC_XY = ADCs[WhichADC     ].Unpacker[WhichUnpacker].Channel[0];
 auto& ADC_ZW = ADCs[CurrentThread].Unpacker[WhichUnpacker].Channel[0];
 if (IsUncompressed) {
-  unsigned XPos;
-  unsigned YPos;
-  unsigned XEnd;
+  uint32_t XPos;
+  uint32_t YPos;
+  uint32_t XEnd;
   if (!RowSearch) {
     XPos = ADC_XY.X & 0x1fff;
     YPos = ADC_XY.Y & 0xff;
@@ -178,7 +178,7 @@ if (IsUncompressed) {
     }
     XPos = BlobsYStart[ADC_XY.Y & 7] << 4;
     YPos = 0;
-    unsigned X71 = (ADC_XY.X & 7) + 1;
+    uint32_t X71 = (ADC_XY.X & 7) + 1;
     if (X71 == ConfigDescriptor.BlobsPerXYPlane) {
       XEnd = XDim & 0x1f0;
     } else {
@@ -194,7 +194,7 @@ if (IsUncompressed) {
   }
   // X reaches the input address generator as a 13-bit value, which then gets scaled into a
   // nibble offset held in a 14-bit field, i.e. 8192 bytes of datums.
-  unsigned XLimit = 8192 / max(1., DatumSizeBytes);
+  uint32_t XLimit = 8192 / max(1., DatumSizeBytes);
   if ((XPos >= XLimit) || (XEnd > XLimit)) {
     if ((XEnd > XPos) && (XPos / XLimit != (XEnd - 1) / XLimit)) {
       UndefinedBehavior(); // Across a multiple of XLimit, which can hang the unpacker
@@ -214,12 +214,12 @@ if (IsUncompressed) {
     UndefinedBehavior(); // Decompression with blobs is not described
   }
   InAddr_RowStart += ((ADC_ZW.W & 0xff) * ZDim + (ADC_ZW.Z & 0xff)) * YDim;
-  unsigned FirstRow = ADC_XY.Y & 0xff;
-  unsigned LastRow = RowSearch ? (ADC_XY.X & 0xff) : FirstRow;
+  uint32_t FirstRow = ADC_XY.Y & 0xff;
+  uint32_t LastRow = RowSearch ? (ADC_XY.X & 0xff) : FirstRow;
   for (unsigned Row = FirstRow; Row <= LastRow; ++Row) {
     // Each row read must be laid out as a packer writes it: no zeroes before its first datum, and exactly XDim
     // datums once decompressed. Otherwise the unpacker can hang.
-    unsigned RowLength = 0;
+    uint32_t RowLength = 0;
     for (unsigned d = InAddr_RowStart[Row]; d < InAddr_RowStart[Row + 1]; ++d) {
       uint4_t Zeroes = ReadL1Bytes(InAddr + (d / 32) * (32 * DatumSizeBytes + 16) + 32 * DatumSizeBytes + (d % 32) * 0.5, 0.5);
       if (d == InAddr_RowStart[Row] && Zeroes != 0) { UndefinedBehavior(); }
@@ -229,7 +229,7 @@ if (IsUncompressed) {
   }
   FirstDatum = InAddr_RowStart[FirstRow];
   InputNumDatums = UINT32_MAX; // Using DecompressNumDatums instead.
-  unsigned XEnd = ADCs[WhichADC].Unpacker[WhichUnpacker].Channel[1].X;
+  uint32_t XEnd = ADCs[WhichADC].Unpacker[WhichUnpacker].Channel[1].X;
   if (RowSearch) {
     DecompressNumDatums = XEnd;
     if (XEnd == 0 || XEnd > (LastRow + 1 - FirstRow) * XDim) {
@@ -328,7 +328,7 @@ if ((TTArchitecture == Blackhole) && !UnpackToDst) {
 }
 
 auto& ADC_Out = ADCs[CurrentThread].Unpacker[WhichUnpacker].Channel[1];
-unsigned OutAddr = ConfigState.UNP[WhichUnpacker].ADDR_BASE_REG_1_Base
+uint32_t OutAddr = ConfigState.UNP[WhichUnpacker].ADDR_BASE_REG_1_Base
      + ADC_Out.Y * ConfigState.UNP[WhichUnpacker].ADDR_CTRL_XY_REG_1_Ystride
      + ADC_Out.Z * ConfigState.UNP[WhichUnpacker].ADDR_CTRL_ZW_REG_1_Zstride
      + ADC_Out.W * ConfigState.UNP[WhichUnpacker].ADDR_CTRL_ZW_REG_1_Wstride;
@@ -340,7 +340,7 @@ if (OutDataFormat in {FP32, TF32, INT32}) {
   OutAddr >>= 1;
 }
 if (MultiContextMode && WhichUnpacker == 0) {
-  unsigned CtxOutAddr = ConfigState.THCON_SEC[WhichUnpacker].REG5_Dest_cntx[WhichContext & 3].address;
+  uint32_t CtxOutAddr = ConfigState.THCON_SEC[WhichUnpacker].REG5_Dest_cntx[WhichContext & 3].address;
   if (UnpackToDst || ConfigState.UNP[WhichUnpacker].ADD_DEST_ADDR_CNTR_add_dest_addr_cntr) {
     OutAddr += CtxOutAddr;
   } else {
@@ -368,7 +368,7 @@ if (UpsampleZeroes || UpsampleInterleave || ColShift) {
 if ((OutAddr & 15) && WhichUnpacker == 0 && !UnpackToDst && InputNumDatums != UINT32_MAX) {
   // From partway into a row, a run whose SrcA rows reach the next group of 16 (output rows 3 and 4, 19 and 20, ...)
   // loses some of its datums past the boundary.
-  unsigned FirstRow = OutAddr / 16, LastRow = (OutAddr + InputNumDatums * (UpsampleZeroes + 1) - 1) / 16;
+  uint32_t FirstRow = OutAddr / 16, LastRow = (OutAddr + InputNumDatums * (UpsampleZeroes + 1) - 1) / 16;
   if (((FirstRow + 60) % 64) / 16 != ((LastRow + 60) % 64) / 16) { UndefinedBehavior(); }
 }
 
@@ -402,7 +402,7 @@ if (BfpExpStream) {
     UnsupportedFunctionality();
   }
 }
-unsigned ExtraDatum = 0;
+uint32_t ExtraDatum = 0;
 if (IsUncompressed && DatumSizeBytes == 0.25 && (InputNumDatums & 1)) {
   // BFP2a/BFP2 datums are unpacked in pairs, so an odd count also unpacks the next datum from L1 into the position
   // after the last one.
@@ -581,7 +581,7 @@ if ((TTArchitecture == Blackhole) && DatumSizeBytes == 1) {
 }
 
 // Main unpack loop:
-unsigned X8BurstEnd = 0, X8BurstStartRow = 0;
+uint32_t X8BurstEnd = 0, X8BurstStartRow = 0;
 for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
   if ((X8BurstDrop || SrcBX8) && i == X8BurstEnd) {
     // Blackhole at x8 writes SrcA in bursts, each of 128 datums if it starts at an X that is a multiple of 128 with
@@ -643,14 +643,14 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
     for (unsigned k = 0; k <= UpsampleZeroes; ++k, Datum = 0, ++OutAddr) {
       if (UpsampleInterleave && k != 0) { continue; }
       uint1_t Bank = CurrentUnpacker.SrcBank;
-      unsigned Row = (OutAddr / 16);
+      uint32_t Row = (OutAddr / 16);
       uint4_t Col = OutAddr & 15;
       if (WhichUnpacker == 1) {
         // Write to SrcB:
         while (SrcB[Bank].AllowedClient != SrcClient::Unpackers) {
           wait;
         }
-        unsigned BurstFirstRow = SrcBX8 ? X8BurstStartRow + 4
+        uint32_t BurstFirstRow = SrcBX8 ? X8BurstStartRow + 4
                                : SrcBBurstStartRow + (Row - SrcBBurstStartRow) / SrcBBurstRows * SrcBBurstRows;
         // Hardware bug on Blackhole: the write can be lost to SrcB's clock gating (see SrcBGateQuarter in SrcASrcB.md)
         bool MayBeLost = TTArchitecture == Blackhole && (CurrentUnpacker.SrcBGateMoved || BurstFirstRow / 16 != Row / 16
@@ -679,7 +679,7 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
           if (BurstDropRows) {
             // Rows are written in bursts of BurstDropRows rows, starting at BurstDropStartRow; a datum whose burst
             // began in a different group of 16 rows is not written.
-            unsigned BurstFirstRow = BurstDropStartRow + (Row - BurstDropStartRow) / BurstDropRows * BurstDropRows;
+            uint32_t BurstFirstRow = BurstDropStartRow + (Row - BurstDropStartRow) / BurstDropRows * BurstDropRows;
             if (BurstFirstRow / 16 != Row / 16) { continue; }
           }
           if (X8BurstDrop && X8BurstStartRow / 16 != Row / 16) { // Burst began in a different group of 16 rows
@@ -711,7 +711,7 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
           if (DstBurstRows) {
             // Rows are written in bursts of DstBurstRows rows, starting at DstBurstStartRow; each burst's rows count
             // on from its first row with bits 4 and 5 cleared, so a burst that crosses a group of 16 rows goes past it.
-            unsigned BurstFirstRow = DstBurstStartRow + (Row - DstBurstStartRow) / DstBurstRows * DstBurstRows;
+            uint32_t BurstFirstRow = DstBurstStartRow + (Row - DstBurstStartRow) / DstBurstRows * DstBurstRows;
             Row = (BurstFirstRow & 0x3cf) + (Row - BurstFirstRow);
           }
           Row &= 0x3ff;
@@ -858,7 +858,7 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
     case BFP4: DatumBits = BFP8ToBF16(DatumBits << 4, ExpBits); InDataFormat = BF16; break;
     case BFP2: DatumBits = BFP8ToBF16(DatumBits << 6, ExpBits); InDataFormat = BF16; break;
     case BFP8a: case BFP4a: case BFP2a: {
-      unsigned Shift = InDataFormat == BFP8a ? 0 : InDataFormat == BFP4a ? 4 : 6;
+      uint32_t Shift = InDataFormat == BFP8a ? 0 : InDataFormat == BFP4a ? 4 : 6;
       uint8_t Bits = DatumBits << Shift;
       if ((TTArchitecture == Blackhole) &&
           (Bits == 0x80 || ((ExpBits == 31) && ((Bits | ((1u << Shift) - 1)) & 0x7f) == 0x7f))) {
@@ -889,7 +889,7 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
       auto& ConfigState = Config[StateID];
       bool Int8MeansUnsigned = WhichUnpacker ? ConfigState.ALU_FORMAT_SPEC_REG0_SrcBUnsigned
                                              : ConfigState.ALU_FORMAT_SPEC_REG0_SrcAUnsigned;
-      unsigned Sign = Int8MeansUnsigned ? 0 : DatumBits & 0x80;
+      uint32_t Sign = Int8MeansUnsigned ? 0 : DatumBits & 0x80;
       DatumBits -= Sign;
       if (DatumBits) { DatumBits |= 16 << 10; } // Dummy exponent as part of FP16 overlay.
       DatumBits |= Sign << 8;
@@ -930,7 +930,7 @@ uint16_t BFP8ToBF16(uint8_t DatumBits, uint8_t ExpBits) {
   if (Mag == 0) {
     return Sign ? 0xff80 : 0;
   } else {
-    unsigned LZ = std::countl_zero(Mag);
+    uint32_t LZ = std::countl_zero(Mag);
     Mag <<= LZ;
     ExpBits -= LZ;
     return (Sign << 15) | (ExpBits << 7) | (Mag & 0x7e);
@@ -943,7 +943,7 @@ uint16_t BFP8aToFP16(uint8_t DatumBits, uint8_t ExpBits) {
   if (Mag == 0) {
     return Sign ? 0xfc00 : 0;
   } else {
-    unsigned LZ = std::countl_zero(Mag);
+    uint32_t LZ = std::countl_zero(Mag);
     Mag <<= LZ;
     ExpBits -= LZ;
     if (ExpBits & 0xe0) { UndefinedBehavior(); }
@@ -961,17 +961,17 @@ uint19_t BFP8aToSrcWrapped(uint8_t DatumBits, uint8_t ExpBits, bool KeepEightBit
   // BFP8aToFP16 followed by WriteSrcFP16, with the exponent's low five bits (or all eight bits) kept
   uint19_t Sign = DatumBits >> 7;
   uint8_t Mag = DatumBits << 1;
-  unsigned LZ = std::countl_zero(Mag);
+  uint32_t LZ = std::countl_zero(Mag);
   Mag <<= LZ;
   ExpBits -= LZ;
   return (Sign << 18) | (((Mag & 0x7e) << 3) << 8) | (KeepEightBits ? ExpBits : ExpBits & 31);
 }
 
-uint32_t BFP8aWrappedBH(uint8_t DatumBits, uint8_t ExpBits, unsigned Shift, bool X4, bool UnpackToDst) {
+uint32_t BFP8aWrappedBH(uint8_t DatumBits, uint8_t ExpBits, uint32_t Shift, bool X4, bool UnpackToDst) {
   // BFP8aToFP16 with the exponent wrapped, as Blackhole writes it to Src (WriteSrcFP16's layout) or Dst (DstEncodeFP16's)
   uint32_t Sign = DatumBits >> 7;
   uint8_t Mag = DatumBits << 1;
-  unsigned LZ = std::countl_zero(Mag);
+  uint32_t LZ = std::countl_zero(Mag);
   Mag <<= LZ;
   ExpBits -= LZ;
   uint32_t Man = (Mag & 0x7e) << 3;

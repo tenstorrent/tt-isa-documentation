@@ -54,7 +54,7 @@ void WormholeBlackholeReplay(uint32_t Bits, uint5_t Index, uint6_t CountField, b
     // Current silicon ignores bits 2-3, 10-13 and 19-23, and Exec without Load (not architecturally guaranteed)
     NonContractualBehavior();
   }
-  unsigned Count = CountField;
+  uint32_t Count = CountField;
   if (Count == 0) {
     // Current silicon treats a Count of 0 as 32 on Wormhole and as 64 on Blackhole (not architecturally guaranteed)
     NonContractualBehavior();
@@ -107,28 +107,28 @@ struct ReplayBankState {
 ReplayBankState ReplayBanks[4]; // [Tensix thread]; Quasar only. WriteBank, ReadBank, MmioBank and Mutex[1] stay 0 while unbanked
 // RISCV T<i>'s soft reset leaves ReplayBuffer[i], Recorded[i] and ReplayBanks[i] as they were
 
-unsigned ReplayDepth(unsigned Thread) {
+uint32_t ReplayDepth(uint32_t Thread) {
   return (Thread & 1) ? 64 : 32; // T0 and T2 have 32 entries, T1 and T3 have 64
 }
 
 void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool Exec, bool Load) {
   auto& State = ReplayBanks[CurrentThread];
-  unsigned Depth = ReplayDepth(CurrentThread);
-  unsigned Start = Index & (Depth - 1);
-  unsigned Length = Count & (2 * Depth - 1);
+  uint32_t Depth = ReplayDepth(CurrentThread);
+  uint32_t Start = Index & (Depth - 1);
+  uint32_t Length = Count & (2 * Depth - 1);
   if ((Index & ~(Depth - 1)) || (Count & ~(2 * Depth - 1)) || (Exec && !Load) || (Last && !State.Banked)) {
     NonContractualBehavior(); // Current silicon ignores these bits
   }
-  unsigned BankSize = State.Banked ? Depth / 2 : Depth;
+  uint32_t BankSize = State.Banked ? Depth / 2 : Depth;
   if (State.Banked && Start >= BankSize) {
     NonContractualBehavior(); // Current silicon ignores the top bit of Start, as the bank replaces it
   }
-  unsigned Offset = Start % BankSize;
+  uint32_t Offset = Start % BankSize;
   if (Length == 0 || Offset + Length > BankSize) {
     UndefinedBehavior(); // Current silicon continues into the next bank, or wraps around the buffer
   }
-  unsigned Bank = !State.Banked ? 0 : Load ? State.WriteBank : State.ReadBank;
-  unsigned First = Bank * BankSize + Offset;
+  uint32_t Bank = !State.Banked ? 0 : Load ? State.WriteBank : State.ReadBank;
+  uint32_t First = Bank * BankSize + Offset;
   if (!Load && State.NoLoadYet) {
     UndefinedBehavior(); // A REPLAY with Load clear before any REPLAY with Load set
   }
@@ -193,9 +193,9 @@ RISCV keeps track of the Tensix instructions it pushes, so that its own accesses
 On Quasar, RISCV T<sub>i</sub> can access the replay buffer and mutexes of Tensix thread T<sub>i</sub> with 32-bit loads and stores at `INSTRN_BUF_BASE + 0x400 + Offset`. Offsets `0x000` through `0x0FC` address entries and `0x100` through `0x1FF` the mutexes; accesses of other sizes are `UnsupportedFunctionality`:
 
 ```c
-unsigned ReplayMmioEntry(uint32_t Offset) {
+uint32_t ReplayMmioEntry(uint32_t Offset) {
   auto& State = ReplayBanks[CurrentThread];
-  unsigned BankSize = State.Banked ? ReplayDepth(CurrentThread) / 2 : ReplayDepth(CurrentThread);
+  uint32_t BankSize = State.Banked ? ReplayDepth(CurrentThread) / 2 : ReplayDepth(CurrentThread);
   return (State.Banked ? State.MmioBank * BankSize : 0) + (Offset >> 2) % BankSize;
 }
 
@@ -208,7 +208,7 @@ void ReplayMmioStore(uint32_t Offset, uint32_t Value) {
     ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)] = Value;
     Recorded[CurrentThread][ReplayMmioEntry(Offset)] = true;
   } else {
-    unsigned Which = (!State.Banked || (Offset & 8)) ? (Offset >> 2) & 1 : State.MmioBank;
+    uint32_t Which = (!State.Banked || (Offset & 8)) ? (Offset >> 2) & 1 : State.MmioBank;
     if (Which == 0 || State.Banked) {
       State.Mutex[Which] = Value & 1;
     }
@@ -232,7 +232,7 @@ uint32_t ReplayMmioLoad(uint32_t Offset) {
     }
     return ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)];
   }
-  unsigned Which = (!State.Banked || (Offset & 8)) ? (Offset >> 2) & 1 : State.MmioBank;
+  uint32_t Which = (!State.Banked || (Offset & 8)) ? (Offset >> 2) & 1 : State.MmioBank;
   switch ((Offset >> 2) & 7) {
   case 0: return State.Mutex[Which];
   case 1: return State.Mutex[1 - Which];

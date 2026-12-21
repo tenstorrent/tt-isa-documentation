@@ -124,7 +124,7 @@ void QuasarPacker1Receive(uint32_t Insn) {
 The tile, face and row forms of both packers run `QuasarPack`, given their fields, and so do [`RV_PACR`](../RV_PACR.md)'s tile packs. `p` is the packer; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments. `RV`, with `Operand0`, `Operand1` and `Operand2`, is `RV_PACR`, which takes its buffer, its register format and, unless `Operand0` bit 24 is set, its addresses from those operands.
 
 ```c
-void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, uint8_t DstTileIdx,
+void QuasarPack(uint32_t p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, uint8_t DstTileIdx,
                 uint2_t SrcTileStep, uint3_t DstTileStep, uint2_t SrcFaceIdx, uint2_t DstFaceIdx,
                 uint4_t SrcRowIdx, uint4_t DstRowIdx, uint5_t BufferDescriptorTableSel, bool ClrDatValid,
                 bool RV = false, uint32_t Operand0 = 0, uint32_t Operand1 = 0, uint32_t Operand2 = 0) {
@@ -193,17 +193,17 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   // with READ_MODE bit 0 that row transposed; then SRC_ADDR_OFFSET, and packer 1 starts two SrcS slices in. RV_PACR's
   // addresses see the face and row counters as 0, and with raw addresses start at register row Operand2 bits 10:1,
   // not transposed.
-  unsigned n = DatumsPerTile(Desc);
-  unsigned f = DatumsPerFace(Desc);
+  uint32_t n = DatumsPerTile(Desc);
+  uint32_t f = DatumsPerFace(Desc);
   uint18_t SrcTileNum = AddressCounters[3 + p].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
   uint11_t SrcFaceNum = (RV ? 0 : AddressCounters[3 + p].Src.Face) + (!Tile && !Inc ? SrcFaceIdx : 0);
   uint11_t SrcRowNum = (RV ? 0 : AddressCounters[3 + p].Src.Row) + (Row && !Inc ? SrcRowIdx : 0);
   uint11_t Row0 = (Desc.TileZ == 4 ? 64 * SrcTileNum + 16 * SrcFaceNum : Desc.TileY * SrcTileNum) + SrcRowNum;
-  unsigned g = (Wide ? 4 : 5) + WrapWide;
+  uint32_t g = (Wide ? 4 : 5) + WrapWide;
   uint11_t Row1 = Strided ? 16 * (Row0 % (1 << g)) + Row0 / (1 << g) : Row0;
-  unsigned SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
+  uint32_t SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
   uint32_t Start = Raw ? ((Operand2 >> 1) & 0x3FF) + SrcSOffset : Row1 + PackerConfig.SRC_ADDR_OFFSET + SrcSOffset;
-  unsigned WrapBit = (Wide ? 8 : 9) + WrapWide;
+  uint32_t WrapBit = (Wide ? 8 : 9) + WrapWide;
 
   // The L1 side: the first datum of the buffer written (K0), from the packer's Dst address counters and the
   // instruction's indices, its place in its tile in 11 bits; for RV_PACR with raw addresses, the first datum of the
@@ -213,7 +213,7 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   uint11_t DstRowNum = (RV ? 0 : AddressCounters[3 + p].Dst.Row) + (Row && !Inc ? DstRowIdx : 0);
   uint11_t InTile = DstFaceNum * f + DstRowNum * 16;
   uint32_t K0 = Raw ? 0 : DstTileNum * n + InTile;
-  unsigned NumRows = Tile ? n / 16 : Row ? 1 : f / 16;
+  uint32_t NumRows = Tile ? n / 16 : Row ? 1 : f / 16;
   if (MX && K0 % (Tile ? n : f) != 0) {
     UnsupportedFunctionality(); // An MX pack starting partway into its tile or face
   }
@@ -232,11 +232,11 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   // Packer 0 reads Dst in requests of four rows, and waits for the bank each request's rows are in to be the
   // packer's (Dst.md); it marks its last request as its client's "last" with ClrDatValid. Packer 1 waits for its
   // SrcS bank to be handed to it (SrcS.md).
-  unsigned Half = Wide ? 256 : 512;
+  uint32_t Half = Wide ? 256 : 512;
   bool Wait0 = false;
   bool Wait1 = false;
-  unsigned Bank = 0;
-  unsigned NumRequests = (NumRows + 3) / 4;
+  uint32_t Bank = 0;
+  uint32_t NumRequests = (NumRows + 3) / 4;
   if (p == 0) {
     for (unsigned k = 0; k < NumRequests; ++k) {
       uint32_t a = QuasarPackRequestRow(Start, k, Strided, WrapBit);
@@ -259,16 +259,16 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   // The datums: row j of the pack (16 datums) is register row QuasarPackReadRow(...j...), converted in blocks of
   // two rows, rows 2i and 2i + 1 of the pack (a pack of one row: the row and nothing), or from an odd MX start the
   // aligned register pair holding the datum's own row; it goes to datum K0 + i of the buffer.
-  unsigned Count = 16 * NumRows;
+  uint32_t Count = 16 * NumRows;
   for (unsigned i = 0; i < Count; ++i) {
-    unsigned j = i / 16;
+    uint32_t j = i / 16;
     uint32_t r = QuasarPackReadRow(p, Start, j, Strided, WrapBit);
     if (p == 1 && r >= (Wide ? 12 : 24)) {
       UndefinedBehavior(); // A row past SrcS
     }
     uint32_t Block0 = MXOdd ? r - r % 2 : QuasarPackReadRow(p, Start, j - j % 2, Strided, WrapBit);
     uint32_t Block1 = MXOdd ? r - r % 2 + 1 : j - j % 2 + 1 < NumRows ? QuasarPackReadRow(p, Start, j - j % 2 + 1, Strided, WrapBit) : 0xFFFFFFFF;
-    unsigned Steps = (L1DatumBits(Desc.Format) == 32 ? 2 * (j / 4) + i % 16 / 8 : j / 4) + 1;
+    uint32_t Steps = (L1DatumBits(Desc.Format) == 32 ? 2 * (j / 4) + i % 16 / 8 : j / 4) + 1;
     uint32_t RoundCount = QuasarPackRoundCount(QuasarPackRounders[QuasarPackRounder(r, Strided, i % 16)], Steps);
     QuasarPackWrite(p, InFormat, Desc, r, r - SrcSOffset, i % 16, Block0, Block1, K0 + i, L1DatumAddress(Desc, K0 + i),
                     RoundCount);
@@ -283,7 +283,7 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
   // a tile form covers the first 32, 16, 8, 4 or 2 bytes of the section, by the shape, and a face form the 8 bytes of
   // its face's eight blocks.
   if (MX) {
-    unsigned NumBlocks = NumRows / 2;
+    uint32_t NumBlocks = NumRows / 2;
     for (unsigned m = 0; m < NumBlocks; ++m) {
       uint32_t r = QuasarPackReadRow(p, Start, 2 * m, Strided, WrapBit);
       uint32_t Block0 = MXOdd ? r - r % 2 : r;
@@ -291,15 +291,15 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
       QuasarPackWriteScale(p, InFormat, Desc, Block0, Block1, L1ScaleAddress(Desc, K0 + 32 * m));
     }
     uint32_t TileAddress = 16 * Desc.L1Base + (K0 / n) * TileBytes(Desc);
-    unsigned FirstBlock = K0 % n / 32;
-    unsigned Lo = Tile ? 0 : FirstBlock - FirstBlock % 8;
-    unsigned Hi = Tile ? (Desc.TileY == 16 ? (Desc.TileZ == 4 ? 32 : 16) : Desc.TileY) : Lo + 8;
+    uint32_t FirstBlock = K0 % n / 32;
+    uint32_t Lo = Tile ? 0 : FirstBlock - FirstBlock % 8;
+    uint32_t Hi = Tile ? (Desc.TileY == 16 ? (Desc.TileZ == 4 ? 32 : 16) : Desc.TileY) : Lo + 8;
     for (unsigned b = 0; b < 32; ++b) {
       if (b >= Lo && b < Hi && (b < FirstBlock || b >= FirstBlock + NumBlocks)) {
         QuasarPackWriteZero(Desc, TileAddress + b);
       }
     }
-    unsigned DataEnd = ScaleSectionBytes(Desc) + n * L1DatumBits(Desc.Format) / 8;
+    uint32_t DataEnd = ScaleSectionBytes(Desc) + n * L1DatumBits(Desc.Format) / 8;
     for (unsigned b = 0; b < 16; ++b) {
       if (DataEnd + b < TileBytes(Desc)) {
         QuasarPackWriteZero(Desc, TileAddress + DataEnd + b);
@@ -340,8 +340,8 @@ void QuasarPack(unsigned p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
 // READ_MODE bit 0 (a strided read); each later one steps the same from the one before, unless that step changes
 // address bit WrapBit (a half of Dst, or with DEST_REG_WRAP_MODE bit 0 the next bit up): then it names w + 1 instead,
 // w starting at Start and counting such wraps.
-uint32_t QuasarPackRequestRow(uint32_t Start, unsigned k, bool Strided, unsigned WrapBit) {
-  unsigned Step = Strided ? 64 : 4;
+uint32_t QuasarPackRequestRow(uint32_t Start, uint32_t k, bool Strided, uint32_t WrapBit) {
+  uint32_t Step = Strided ? 64 : 4;
   uint32_t a = Start;
   uint32_t w = Start;
   if (k >= 1) {
@@ -365,7 +365,7 @@ uint32_t QuasarPackRequestRow(uint32_t Start, unsigned k, bool Strided, unsigned
 // aligned group of four holding its address, and they come out starting at the address's own row, wrapping inside
 // the group; with READ_MODE bit 0, the four rows 16 apart in the address's aligned 64, likewise. Packer 1's requests
 // step by four.
-uint32_t QuasarPackReadRow(unsigned p, uint32_t Start, unsigned j, bool Strided, unsigned WrapBit) {
+uint32_t QuasarPackReadRow(uint32_t p, uint32_t Start, uint32_t j, bool Strided, uint32_t WrapBit) {
   uint32_t a = p == 0 ? QuasarPackRequestRow(Start, j / 4, Strided, WrapBit) : Start + 4 * (j / 4);
   return Strided ? a - a % 64 + (a % 64 + 16 * (j % 4)) % 64 : a - a % 4 + (a + j % 4) % 4;
 }
@@ -381,7 +381,7 @@ void QuasarPackWaitDst(bool Bank0, bool Bank1) {
 }
 
 // What the conversion reads of packer p's configuration (FormatConversion.md), with its register and L1 formats.
-QuasarPackSettings QuasarPackSettingsOf(unsigned p, uint8_t InFormat, uint8_t OutFormat) {
+QuasarPackSettings QuasarPackSettingsOf(uint32_t p, uint8_t InFormat, uint8_t OutFormat) {
   auto& ConfigState = Config[0];
   auto& PackerConfig = ConfigState.THCON_PACKER[p];
   QuasarPackSettings s;
@@ -401,14 +401,14 @@ QuasarPackSettings QuasarPackSettingsOf(unsigned p, uint8_t InFormat, uint8_t Ou
 // The 32 datums of the block of register rows Block0 and Block1 as packer p reads them (datums 0 to 15 from Block0,
 // 16 to 31 from Block1; a Block1 of 0xFFFFFFFF is zeros), and whether the edge mask selects each, from its row
 // without packer 1's SrcS offset.
-void QuasarPackReadBlock(unsigned p, uint8_t InFormat, uint32_t Block0, uint32_t Block1, uint16_t Hi[32],
+void QuasarPackReadBlock(uint32_t p, uint8_t InFormat, uint32_t Block0, uint32_t Block1, uint16_t Hi[32],
                          uint16_t Lo[32], bool EdgeMasked[32]) {
   auto& PackerConfig = Config[0].THCON_PACKER[p];
   bool Wide = InFormat == FP32 || InFormat == INT32;
-  unsigned SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
+  uint32_t SrcSOffset = p == 1 && !PackerConfig.DISABLE_SRCS_OFFSET ? (Wide ? 8 : 16) : 0;
   for (unsigned i = 0; i < 32; ++i) {
     uint32_t Row = i < 16 ? Block0 : Block1;
-    unsigned Column = i % 16;
+    uint32_t Column = i % 16;
     Hi[i] = 0;
     Lo[i] = 0;
     EdgeMasked[i] = false;
@@ -425,7 +425,7 @@ void QuasarPackReadBlock(unsigned p, uint8_t InFormat, uint32_t Block0, uint32_t
     } else {
       // The SrcS bank packer 1 holds: a 32-bit row's high half is 16-bit row 8 * (Row / 4) + Row % 4, its low half
       // the row four on.
-      unsigned HiRow = Wide ? 8 * (Row / 4) + Row % 4 : Row;
+      uint32_t HiRow = Wide ? 8 * (Row / 4) + Row % 4 : Row;
       Hi[i] = SrcSBits[SrcSClients[3].Bank][HiRow][Column];
       Lo[i] = Wide ? SrcSBits[SrcSClients[3].Bank][HiRow + 4][Column] : 0;
     }
@@ -436,8 +436,8 @@ void QuasarPackReadBlock(unsigned p, uint8_t InFormat, uint32_t Block0, uint32_t
 
 // The datum in column Column of register row RegRow (one of Block0 and Block1), converted within its block, to datum
 // L1Datum of the buffer at byte L1Address; the integer descale takes row MaskRow, and stochastic rounding Count.
-void QuasarPackWrite(unsigned p, uint8_t InFormat, BufferDescriptor Desc, uint32_t RegRow, uint32_t MaskRow,
-                     unsigned Column, uint32_t Block0, uint32_t Block1, uint32_t L1Datum, uint32_t L1Address,
+void QuasarPackWrite(uint32_t p, uint8_t InFormat, BufferDescriptor Desc, uint32_t RegRow, uint32_t MaskRow,
+                     uint32_t Column, uint32_t Block0, uint32_t Block1, uint32_t L1Datum, uint32_t L1Address,
                      uint32_t Count) {
   auto& ConfigState = Config[0];
   auto& PackerConfig = ConfigState.THCON_PACKER[p];
@@ -451,7 +451,7 @@ void QuasarPackWrite(unsigned p, uint8_t InFormat, BufferDescriptor Desc, uint32
   }
   uint5_t Descale = QuasarPackDescale(PackerConfig.INT_DESCALE_ENABLE, PackerConfig.INT_DESCALE_MODE, Values,
                                       Desc.TileY, Desc.TileZ, MaskRow, Column);
-  unsigned i = (RegRow == Block0 ? 0 : 16) + Column;
+  uint32_t i = (RegRow == Block0 ? 0 : 16) + Column;
   QuasarPackSettings Settings = QuasarPackSettingsOf(p, InFormat, Desc.Format);
   QuasarPackScales b = QuasarPackBlockScales(Settings, Hi, Lo, EdgeMasked);
   uint32_t Bits = 0;
@@ -462,7 +462,7 @@ void QuasarPackWrite(unsigned p, uint8_t InFormat, BufferDescriptor Desc, uint32
 }
 
 // The scale of the block of register rows Block0 and Block1, to byte L1Address.
-void QuasarPackWriteScale(unsigned p, uint8_t InFormat, BufferDescriptor Desc, uint32_t Block0, uint32_t Block1,
+void QuasarPackWriteScale(uint32_t p, uint8_t InFormat, BufferDescriptor Desc, uint32_t Block0, uint32_t Block1,
                           uint32_t L1Address) {
   uint16_t Hi[32];
   uint16_t Lo[32];
@@ -495,10 +495,10 @@ uint32_t QuasarPackFIFO(BufferDescriptor Desc, uint32_t Address) {
 
 // The low L1DatumBits(Desc.Format) bits of Bits as datum L1Datum of the buffer, at byte L1Address: a datum of fewer
 // than eight bits shares its byte (BufferDescriptors.md), and wider ones are written a byte at a time, low byte first.
-void QuasarPackWriteBits(unsigned p, BufferDescriptor Desc, uint32_t L1Datum, uint32_t L1Address, uint32_t Bits) {
-  unsigned w = L1DatumBits(Desc.Format);
+void QuasarPackWriteBits(uint32_t p, BufferDescriptor Desc, uint32_t L1Datum, uint32_t L1Address, uint32_t Bits) {
+  uint32_t w = L1DatumBits(Desc.Format);
   if (w < 8) {
-    unsigned Shift = (L1Datum * w) % 8;
+    uint32_t Shift = (L1Datum * w) % 8;
     uint8_t Mask = ((1 << w) - 1) << Shift;
     uint8_t* Byte = (uint8_t*)QuasarPackFIFO(Desc, L1Address);
     *Byte = (*Byte & ~Mask) | ((Bits << Shift) & Mask);
@@ -515,14 +515,14 @@ void QuasarPackWriteBits(unsigned p, BufferDescriptor Desc, uint32_t L1Datum, ui
 // QuasarPackLane until the last byte of its lane comes.
 uint8_t QuasarPackLane[4];
 
-void QuasarPackWriteByte(unsigned p, BufferDescriptor Desc, uint32_t Address, uint8_t Value) {
+void QuasarPackWriteByte(uint32_t p, BufferDescriptor Desc, uint32_t Address, uint8_t Value) {
   uint32_t a = QuasarPackFIFO(Desc, Address);
   if (!Config[0].THCON_PACKER[p].L1_ACC) {
     *(uint8_t*)a = Value;
     return;
   }
   uint8_t f = Desc.Format;
-  unsigned LaneBytes = f in {FP16, BF16} ? 2 : f in {INT8, UINT8} ? 1 : 4;
+  uint32_t LaneBytes = f in {FP16, BF16} ? 2 : f in {INT8, UINT8} ? 1 : 4;
   QuasarPackLane[a % LaneBytes] = Value;
   if (a % LaneBytes == LaneBytes - 1) {
     uint32_t First = a - (LaneBytes - 1);
@@ -545,7 +545,7 @@ void QuasarPackWriteByte(unsigned p, BufferDescriptor Desc, uint32_t Address, ui
 }
 
 // The rows go back: packer 0's as a "last" of client 3 on Dst bank Bank, packer 1's SrcS bank to the Vector Unit.
-void QuasarPackHandOff(unsigned p, unsigned Bank) {
+void QuasarPackHandOff(uint32_t p, uint32_t Bank) {
   auto& ConfigState = Config[0];
   if (p == 0) {
     DstLast(3, Bank, ConfigState.PACK_DEST_DVALID_CTRL_toggle_mask,

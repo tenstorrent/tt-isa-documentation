@@ -91,7 +91,7 @@ if (TTArchitecture == Quasar) {
 
   // Determine the rows, as MOVA2D's, but the Matrix Unit's Dst bank goes into the written row at the
   // position a 32-bit row has it when SrcBFmt is TF32, whatever the width of the rows written.
-  unsigned NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
+  uint32_t NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
   bool Wait32b = Fp32Enabled || INT8MathEnabled;
   bool Wide = Fp32Enabled || SrcAFmt == TF32;
   if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
@@ -127,7 +127,7 @@ if (TTArchitecture == Quasar) {
   for (unsigned i = 0; i < NumRows; ++i) {
     for (unsigned Column = 0; Column < 16; ++Column) {
       uint6_t SRow = RowBroadcast ? SrcBRow : SrcBRow + i;
-      unsigned SCol = BroadcastCol0 ? 0 : Column;
+      uint32_t SCol = BroadcastCol0 ? 0 : Column;
       uint19_t Val = SrcB[MatrixUnit.SrcBBank][SRow][SCol] & 0x7ffff;
       if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SRow][SCol]) { Val = 0; }
       if (INT8MathEnabled) { Val &= ~0x30000; }
@@ -224,7 +224,7 @@ if (UseDst32b && UseDst32bLo) {
 }
 
 // Determine the row range.
-unsigned NumRows;
+uint32_t NumRows;
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 SrcRow += RWCs[CurrentThread].SrcB;

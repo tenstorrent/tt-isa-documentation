@@ -34,7 +34,7 @@ In the `_INC` forms, `SrcTileIdx` and `DstTileIdx` are the steps of the `Src` an
 The model below takes the instruction from these two:
 
 ```c
-unsigned Target; // 0 for the UNPACR0_ forms, 1 for UNPACR1_, 3 for UNPACR2_, 2 for UNPACR_DEST_
+uint32_t Target; // 0 for the UNPACR0_ forms, 1 for UNPACR1_, 3 for UNPACR2_, 2 for UNPACR_DEST_
 bool Inc;        // true for the _INC forms
 ```
 

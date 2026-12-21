@@ -158,15 +158,15 @@ void CntlWrite(uint32_t new_val) {
 struct StatusBits {
   bool bufs0_full : 1;
   bool bufs1_full : 1;
-  unsigned Reserved0 : 2;
+  uint32_t Reserved0 : 2;
   bool bufs0_overflow : 1;
   bool bufs1_overflow : 1;
-  unsigned Reserved1 : 2;
-  unsigned accum_pos_64b : 1;
-  unsigned accum_pos_32b : 2;
-  unsigned accum_pos_96b : 2;
-  unsigned Reserved2 : 1;
-  unsigned bufs0_position : 18;
+  uint32_t Reserved1 : 2;
+  uint32_t accum_pos_64b : 1;
+  uint32_t accum_pos_32b : 2;
+  uint32_t accum_pos_96b : 2;
+  uint32_t Reserved2 : 1;
+  uint32_t bufs0_position : 18;
 };
 
 StatusBits StatusRead() {

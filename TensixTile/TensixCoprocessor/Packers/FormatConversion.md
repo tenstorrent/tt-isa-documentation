@@ -30,9 +30,9 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
 * **Rounding:** Denormals flushed to zero. Minus zero converted to positive zero. If the exponent is 8 bits wide, NaN becomes infinity (this is a potentially surprising behavior). The flush happens _after_ rounding: the bit pattern is rounded (which can carry from the mantissa into the exponent), and then the result is flushed to positive zero if its exponent is zero. Rounding to an 8-bit exponent (BF16, E8M6 or TF32) is:
 
   ```c
-  uint32_t RoundExp8(uint32_t x, unsigned ManBits, uint8_t Count) { // x is FP32, or BF16 in the high 16 bits; ManBits is 7 (BF16), 6 (E8M6) or 10 (TF32)
+  uint32_t RoundExp8(uint32_t x, uint32_t ManBits, uint8_t Count) { // x is FP32, or BF16 in the high 16 bits; ManBits is 7 (BF16), 6 (E8M6) or 10 (TF32)
     uint32_t Sign = x & 0x80000000;
-    unsigned Drop = 23 - ManBits;
+    uint32_t Drop = 23 - ManBits;
     uint32_t Mag = x & 0x7fffffff & ~((1u << Drop) - 1);
     if (((x >> (Drop - 8)) & 0xff) >= Count) { Mag += 1u << Drop; } // Round up; with Count = 0x80, to nearest, ties away from zero; can carry into the exponent
     if (Mag >= 0x7f800000) { return Sign | 0x7f800000; }      // Exponent 255: infinity, including from NaN
@@ -46,9 +46,9 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
   And rounding FP16 to a 5-bit exponent (FP16 itself, or E5M6) is the same, except that NaN and infinity are not special and a carry out of exponent 31 saturates to the largest magnitude:
 
   ```c
-  uint16_t RoundExp5(uint16_t x, unsigned ManBits, uint8_t Count) { // x is FP16; ManBits is 10 (FP16) or 6 (E5M6)
+  uint16_t RoundExp5(uint16_t x, uint32_t ManBits, uint8_t Count) { // x is FP16; ManBits is 10 (FP16) or 6 (E5M6)
     uint16_t Sign = x & 0x8000;
-    unsigned Drop = 10 - ManBits;
+    uint32_t Drop = 10 - ManBits;
     uint32_t Mag = x & 0x7fff & ~((1u << Drop) - 1);
     if (((uint32_t(x) << 8 >> Drop) & 0xff) >= Count) { Mag += 1u << Drop; } // The eight bits below the kept ones end in zeros; with Count = 0x80, to nearest, ties away from zero
     if (Mag >= 0x8000) { return Sign | (0x7fff & ~((1u << Drop) - 1)); }   // Carried out of exponent 31: the largest magnitude
@@ -124,7 +124,7 @@ void BF16ToBFP8(const uint16_t Datums[16], const uint8_t Counts[16], uint8_t* Sh
     uint8_t Sign = Datums[i] >> 15;
     uint8_t Exp = (Datums[i] >> 7) & 0xff;
     uint8_t Man = (Datums[i] & 0x7f) | (Exp ? 0x80 : 0);
-    unsigned Shift = MaxExp - Exp;
+    uint32_t Shift = MaxExp - Exp;
     uint32_t Bits = Shift < 24 ? (uint32_t(Man) << 16) >> Shift : 0; // The magnitude in bits 23:17, the bits below it in 16:0
     if (Shift == 0 && (Bits >> 17) == 0x7f) { Bits &= ~0x10000u; } // Clamp 128 to 127 rather than renormalize; a count below 0x80 can still carry out
     uint8_t Mag = 0;
@@ -514,7 +514,7 @@ struct QuasarPackFormat {
   bool MXFloat;
   bool Integer;
   bool Signed8;
-  unsigned Prec;    // Mantissa bits kept below the leading one (an MX integer's magnitude bits)
+  uint32_t Prec;    // Mantissa bits kept below the leading one (an MX integer's magnitude bits)
 };
 
 QuasarPackFormat QuasarPackFormatOf(uint8_t Format) {
@@ -603,15 +603,15 @@ struct QuasarPackParts {
 QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, uint24_t Man, bool Stochastic,
                                 uint32_t Count) {
   QuasarPackParts r;
-  unsigned Keep = f.MXInt ? f.Prec : f.Prec + 1;
-  unsigned Trunc = 24 - Keep;
+  uint32_t Keep = f.MXInt ? f.Prec : f.Prec + 1;
+  uint32_t Trunc = 24 - Keep;
   bool Lsb = (Man >> Trunc) & 1;
   bool Guard = (Man >> (Trunc - 1)) & 1;
   bool Sticky = (Man & ((1u << (Trunc - 1)) - 1)) != 0;
   uint64_t x = ((uint64_t)Exp << 24) | (Man & (0xffffff << Trunc) & 0xffffff);
   bool Up = Guard && (Lsb || Sticky);
   if (Stochastic) {
-    unsigned Width = f.MXInt && f.Prec != 7 ? Trunc - 2 : Trunc;
+    uint32_t Width = f.MXInt && f.Prec != 7 ? Trunc - 2 : Trunc;
     uint32_t Below = (Man & ((1u << Trunc) - 1)) << (32 - Trunc);
     Up = Below > (Count & (0xffffffff << (32 - Width)));
   }
@@ -783,9 +783,9 @@ An INT32 datum packed to INT8 or UINT8 can first be shifted right (`Descale`), b
 uint5_t QuasarPackDescale(bool Enable, uint3_t Mode, uint8_t Values[64], uint8_t TileY, uint8_t TileZ, uint10_t Row,
                           uint4_t Col) {
   if (!Enable) { return 0; }
-  unsigned k = 0;
+  uint32_t k = 0;
   if (Mode == 1) {
-    unsigned Shift = (TileZ == 4 || TileY == 16) ? 4 : TileY == 8 ? 3 : TileY == 4 ? 2 : TileY == 2 ? 1 : 0;
+    uint32_t Shift = (TileZ == 4 || TileY == 16) ? 4 : TileY == 8 ? 3 : TileY == 4 ? 2 : TileY == 2 ? 1 : 0;
     k = (Row >> Shift) & 63;
   } else if (Mode == 2) {
     k = Row & 63;
@@ -863,13 +863,13 @@ With `THCON_PACKER0_REG0_STOCH_RND_EN` set, packer 0 rounds each datum stochasti
 uint32_t QuasarPackRounders[64]; // Packer 0's generators
 
 // The generator that column Col of register row Row takes, from a strided read or not
-unsigned QuasarPackRounder(uint32_t Row, bool Strided, unsigned Col) {
-  unsigned q = Strided ? Row % 64 / 16 : Row % 4;
+uint32_t QuasarPackRounder(uint32_t Row, bool Strided, uint32_t Col) {
+  uint32_t q = Strided ? Row % 64 / 16 : Row % 4;
   return 32 * (q / 2) + 16 * (q % 2) + Col;
 }
 
 // A generator's state stepped n times
-uint32_t QuasarPackRoundCount(uint32_t State, unsigned n) {
+uint32_t QuasarPackRoundCount(uint32_t State, uint32_t n) {
   for (unsigned s = 0; s < n; ++s) {
     State = StepPRNG(State);
   }
@@ -877,7 +877,7 @@ uint32_t QuasarPackRoundCount(uint32_t State, unsigned n) {
 }
 
 // Every generator stepped n times
-void QuasarPackStepRounders(unsigned n) {
+void QuasarPackStepRounders(uint32_t n) {
   for (unsigned g = 0; g < 64; ++g) {
     QuasarPackRounders[g] = QuasarPackRoundCount(QuasarPackRounders[g], n);
   }

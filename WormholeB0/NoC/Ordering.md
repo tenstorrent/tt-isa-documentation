@@ -7,8 +7,8 @@ A single write request packet or read response packet will involve reading some 
 For writes to L1, the write will be decomposed into separate streams by the receiving NIU, one per 16 bytes of its flit: two streams on Wormhole and four on Blackhole. A byte address goes to the stream:
 
 ```c
-unsigned WriteStream(uint32_t Address) {
-  unsigned NumStreams = TTArchitecture == Wormhole ? 2 : 4;
+uint32_t WriteStream(uint32_t Address) {
+  uint32_t NumStreams = TTArchitecture == Wormhole ? 2 : 4;
   return (Address / 16) % NumStreams;
 }
 ```

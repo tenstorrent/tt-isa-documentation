@@ -29,7 +29,7 @@ TT_UNPACR0_STRIDE(/* u4 */ DstRowInc, /* u3 */ TileIdx, /* bool */ TileIdxInc, /
 The model below takes the instruction from this:
 
 ```c
-unsigned Target; // 0 for UNPACR0_STRIDE, 1 for UNPACR1_STRIDE, 3 for UNPACR2_STRIDE, 2 for UNPACR_DEST_STRIDE
+uint32_t Target; // 0 for UNPACR0_STRIDE, 1 for UNPACR1_STRIDE, 3 for UNPACR2_STRIDE, 2 for UNPACR_DEST_STRIDE
 ```
 
 ## Functional model
@@ -37,7 +37,7 @@ unsigned Target; // 0 for UNPACR0_STRIDE, 1 for UNPACR1_STRIDE, 3 for UNPACR2_ST
 ```c
 // Quasar has a single configuration state.
 auto& ConfigState = Config[0];
-unsigned u = Target == 1 ? 1 : Target == 3 ? 2 : 0; // The unpacker
+uint32_t u = Target == 1 ? 1 : Target == 3 ? 2 : 0; // The unpacker
 auto& UnpackerConfig = ConfigState.THCON_UNPACKER[u];
 uint8_t OutFormat = UnpackerConfig.OUT_DATA_FORMAT;
 if (UnpackerConfig.SELF_CHECK_EN) {
@@ -87,7 +87,7 @@ if (RowMask != 0 && ColMask == 0) {
 
 // Row i of the eight is 16-datum group G0 + Delta of the buffer, and goes to register row Dst.Row + i.
 uint18_t SrcTileNum = AddressCounters[u].Src.Tile + (TileIdxInc ? 0 : TileIdx);
-unsigned n = DatumsPerTile(Desc);
+uint32_t n = DatumsPerTile(Desc);
 uint32_t G0 = SrcTileNum * (n / 16) + RowIdx;
 uint32_t R0 = AddressCounters[u].Dst.Row * 16;
 if (QuasarUnpackWriteUnitCrossed(Target, L1DatumBits(Desc.Format), R0, 128)) {
@@ -97,13 +97,13 @@ if (Target == 2) {
   QuasarUnpackWaitDst(R0 / 16, R0 / 16 + 7, Desc.Format, OutFormat);
 }
 for (unsigned i = 0; i < 8; ++i) {
-  unsigned Delta = UnpackerConfig.UNPACK_STRIDE_VAL_SOURCE ? UnpackerConfig.UNPACK_STRIDE_OFFSET[i]
+  uint32_t Delta = UnpackerConfig.UNPACK_STRIDE_VAL_SOURCE ? UnpackerConfig.UNPACK_STRIDE_OFFSET[i]
                                                            : i * UnpackerConfig.UNPACK_STRIDE_OFFSET[0];
   for (unsigned c = 0; c < 16; ++c) {
     uint32_t L1Datum = 16 * (G0 + Delta) + c;
     // With TRANSPOSE, row and column swap within the 16-row box, as for every unpack.
-    unsigned RegRow = R0 / 16 + i;
-    unsigned RegCol = c;
+    uint32_t RegRow = R0 / 16 + i;
+    uint32_t RegCol = c;
     if (Transpose) {
       if (Target == 2 && c / 8 != RegRow % 16 / 8) {
         continue;
@@ -112,7 +112,7 @@ for (unsigned i = 0; i < 8; ++i) {
       RegRow = 16 * (RegRow / 16) + c;
     }
     // With set stride, the row moves as for UNPACR_TILE_MISC's set stride (or, packed, its cell row does).
-    unsigned StrideSets = 0;
+    uint32_t StrideSets = 0;
     if (SetStride && RegRow < 64) {
       StrideSets = UnpackerConfig.SET_STRIDE_MODE ? 2 : 4;
       if (Target == 1 && StrideSets == 4) {
@@ -155,9 +155,9 @@ if (SetDatValid) {
 
 // UNPACK_STRIDE_MASK_VAL in place of a masked datum, at datum RegDatum of the target's bank: with a 32-bit register
 // format the word itself, else its bits as a value of the register format (StrideSets as for QuasarUnpackStore).
-void QuasarUnpackWriteMaskValue(unsigned Target, BufferDescriptor Desc, uint8_t OutFormat, uint32_t RegDatum,
-                                unsigned StrideSets) {
-  unsigned u = Target == 1 ? 1 : Target == 3 ? 2 : 0;
+void QuasarUnpackWriteMaskValue(uint32_t Target, BufferDescriptor Desc, uint8_t OutFormat, uint32_t RegDatum,
+                                uint32_t StrideSets) {
+  uint32_t u = Target == 1 ? 1 : Target == 3 ? 2 : 0;
   uint32_t m = Config[0].THCON_UNPACKER[u].UNPACK_STRIDE_MASK_VAL;
   bool Wide = QuasarUnpackIs32Bit(Desc.Format, OutFormat, Target >= 2);
   QuasarUnpackStore(Target, RegDatum, OutFormat, Wide, Wide ? 0 : QuasarUnpackMaskValue(OutFormat, m), m, StrideSets);

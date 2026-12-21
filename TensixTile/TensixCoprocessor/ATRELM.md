@@ -53,8 +53,8 @@ if (maybe) { wait; }
 if (Mutex[Index].HeldBy == CurrentThread) {
   // Hand the mutex straight to a thread whose ATGETM is waiting for it,
   // trying the other threads in round-robin order.
-  unsigned Next = (CurrentThread + 1) % 3;
-  unsigned Last = (CurrentThread + 2) % 3;
+  uint32_t Next = (CurrentThread + 1) % 3;
+  uint32_t Last = (CurrentThread + 2) % 3;
   if (WaitingToAcquire(Next, Index)) {
     Mutex[Index].HeldBy = Next;
   } else if (WaitingToAcquire(Last, Index)) {

@@ -51,9 +51,9 @@ typedef struct eth_base_firmware_queues_t {
   eth_queue_t sq; // Contains requests, for host -> Ethernet tile.
   eth_queue_t reserved;
   eth_queue_t cq; // Contains read responses, for Ethernet tile -> host.
-  char padding[4096 - sizeof(uint64_t) * 16 - sizeof(eth_queue_t) * 3];
-  char buffers[4][1024]; // Used for CMD_DATA_BLOCK.
-  char internal_buffers[20][1024];
+  uint8_t padding[4096 - sizeof(uint64_t) * 16 - sizeof(eth_queue_t) * 3];
+  uint8_t buffers[4][1024]; // Used for CMD_DATA_BLOCK.
+  uint8_t internal_buffers[20][1024];
 } eth_base_firmware_queues_t;
 
 typedef struct eth_queue_t {

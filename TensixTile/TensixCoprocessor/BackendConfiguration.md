@@ -79,7 +79,7 @@ Writes to `Config[i][j]` with `j >= GLOBAL_CFGREG_BASE_ADDR32` will write to _bo
 In most cases, writes to `Config` or `ThreadConfig` will be picked up by a subsequent Tensix instruction which (either implicitly or explicitly) reads from `Config` or `ThreadConfig`. However, in a few cases writes cause an immediate effect. A write of `Value` to `Config[i][j]` by a RISCV store instruction or by [`WRCFG`](WRCFG.md), `Value` holding only the bits which have storage, does this:
 
 ```c
-void ConfigWrite(uint1_t i, unsigned j, uint32_t Value) {
+void ConfigWrite(uint1_t i, uint32_t j, uint32_t Value) {
   if (j >= GLOBAL_CFGREG_BASE_ADDR32) {
     Config[0][j] = Value;
     Config[1][j] = Value;

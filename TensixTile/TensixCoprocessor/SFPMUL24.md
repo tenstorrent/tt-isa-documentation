@@ -29,7 +29,7 @@ if (Mod1 & 2) { // Reserved instruction modifier
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
-      unsigned va = Mod1 & SFPMUL24_MOD1_INDIRECT_VA ? LReg[7].u32 & 15 : VA;
+      uint32_t va = Mod1 & SFPMUL24_MOD1_INDIRECT_VA ? LReg[7].u32 & 15 : VA;
       uint32_t a = LReg[va].u32;
       uint32_t b = LReg[VB].u32;
       uint32_t c = LReg[VC].u32;
@@ -39,7 +39,7 @@ lanewise {
         NonContractualBehavior();
         d = Mul24ShiftAdd(d, c);
       }
-      unsigned vd;
+      uint32_t vd;
       if ((Mod1 & SFPMUL24_MOD1_INDIRECT_VD) && VD != 16) {
         vd = LReg[7].u32 & 15;
       } else {
@@ -66,11 +66,11 @@ uint32_t Mul23(uint32_t a, uint32_t b, bool Upper) {
 }
 
 uint32_t Mul24ShiftAdd(uint32_t p_m, uint32_t z) {
-  unsigned z_e = (z >> 23) & 0xff;
+  uint32_t z_e = (z >> 23) & 0xff;
   if (z_e) {
-    unsigned p_e = 129;
-    unsigned r_e = p_e > z_e ? p_e : z_e;
-    unsigned s = (r_e - z_e) & 31;
+    uint32_t p_e = 129;
+    uint32_t r_e = p_e > z_e ? p_e : z_e;
+    uint32_t s = (r_e - z_e) & 31;
     uint32_t z_m = (1u << 23) + (z & 0x7fffff);
     uint32_t z_m_grs = z_m << 3;
     p_m >>= (r_e - p_e) & 31;

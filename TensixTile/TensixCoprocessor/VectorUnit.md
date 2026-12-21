@@ -153,7 +153,7 @@ struct {
   uint4_t Ptr = 0; // Number of entries in use (see below for values above 8)
 
   bool IsEmpty() { return Ptr == 0; }
-  unsigned Size() { return Ptr; }
+  uint32_t Size() { return Ptr; }
   FlagStackEntry Top() {
     if (Ptr == 0) { return {.LaneFlags = false, .UseLaneFlagsForLaneEnable = false}; }
     return Entries[(Ptr + 7) % 8];
@@ -171,7 +171,7 @@ Software is encouraged to set `UseLaneFlagsForLaneEnable` to `true` and then alw
 In instruction descriptions, `LaneEnabled[Lane]` is shorthand for `IsLaneEnabled(Lane)`, whose definition is:
 
 ```c
-bool IsLaneEnabled(unsigned Lane) {
+bool IsLaneEnabled(uint32_t Lane) {
   if (LaneConfig[Lane & 7].ROW_MASK.Bit[Lane / 8]) {
     return false;
   } else if (UseLaneFlagsForLaneEnable[Lane]) {
@@ -208,7 +208,7 @@ uint32_t StepPRNG(uint32_t State) {
   return (~Taps << 31) | (State >> 1);
 }
 
-uint32_t AdvancePRNG(unsigned Lane) {
+uint32_t AdvancePRNG(uint32_t Lane) {
   if (TTArchitecture == Quasar && IsPRNGOverridden(Lane)) {
     // Held at the override's value: the read returns its next state, and the state stays at the value.
     PRNGState[Lane] = Config.PRNG_SEED_OVERRIDE_DATA_seed_override;
@@ -218,7 +218,7 @@ uint32_t AdvancePRNG(unsigned Lane) {
   return PRNGState[Lane];
 }
 
-bool IsPRNGOverridden(unsigned Lane) { // Quasar only
+bool IsPRNGOverridden(uint32_t Lane) { // Quasar only
   return Config.PRNG_SEED_OVERRIDE_CTRL_override_en
       && (Config.PRNG_SEED_OVERRIDE_CTRL_prng_id & 0x1ff) == 128 + 2 * Lane;
 }
@@ -236,7 +236,7 @@ uint32_t StepSeederPRNG(uint32_t State) { // Quasar's seeder has its own LFSR
 
 void SeedPRNGs(uint32_t Seed) {
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
-    unsigned Steps = (TTArchitecture == Quasar ? 192 : TTArchitecture == Blackhole ? 97 : 96) - 2 * Lane;
+    uint32_t Steps = (TTArchitecture == Quasar ? 192 : TTArchitecture == Blackhole ? 97 : 96) - 2 * Lane;
     uint32_t S = Seed;
     for (unsigned i = 0; i < Steps; ++i) {
       S = TTArchitecture == Quasar ? StepSeederPRNG(S) : StepPRNG(S);

@@ -127,8 +127,8 @@ The tile position that [edge masking](Packers/EdgeMasking.md#blackhole) uses, an
 With `DstAccessMode` set, the read interfaces read rows 8 apart instead of adjacent rows, or 16 apart when `DEST_ACCESS_CFG_remap_addrs` is set. Read interface `i` reads the row whose bits 4:3 (bits 5:4 with `remap_addrs`, which moves them to bits 4:3 of the address `Dst` sees) are `i`, the other bits taken from `StartRow`, and `ReadIntfSel` is shifted left by the start row's own interface, as it is by `StartRow & 3` in the normal mode:
 
 ```c
-unsigned Stride = Config.DEST_ACCESS_CFG_remap_addrs ? 16 : 8;
-unsigned Pos = (StartRow / Stride) & 3; // the read interface of StartRow itself
+uint32_t Stride = Config.DEST_ACCESS_CFG_remap_addrs ? 16 : 8;
+uint32_t Pos = (StartRow / Stride) & 3; // the read interface of StartRow itself
 uint4_t ReadIntfMask = CurrentInstruction.ReadIntfSel;
 if (ReadIntfMask == 0) { ReadIntfMask = 0b1111; }
 if ((ReadIntfMask << Pos) > 0b1111) {
@@ -254,7 +254,7 @@ if (Pads && !(Rpz & 4) && D != 0) {
 
 // After all of the instruction's rows:
 if (Pads && (Rpz & 4)) {
-  unsigned N = 0;
+  uint32_t N = 0;
   if (CurrentPacker.RunningCount % 16 != 0) {
     N = 16 - CurrentPacker.RunningCount % 16;
   } else if (CurrentInstruction.Last && CurrentPacker.TileInputBytes % 128 == 0) {

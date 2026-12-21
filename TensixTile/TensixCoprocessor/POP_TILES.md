@@ -22,7 +22,7 @@ Setting any of bits 23 through 18 is `UnsupportedFunctionality`.
 
 ```c
 // First waits, holding every later instruction of the thread, while PopQueue is full (PopQueue[1].InUse)
-unsigned k = PopQueue[0].InUse ? 1 : 0;
+uint32_t k = PopQueue[0].InUse ? 1 : 0;
 PopQueue[k].InUse = true;
 PopQueue[k].TileCounter = TileCounter;
 PopQueue[k].NumTiles = NumTiles;

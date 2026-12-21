@@ -16,13 +16,13 @@ Datum FetchFromDst(uint32_t PackerIndex, uint32_t addr, bool FirstOfPacr) {
   auto& Packer = Packers[PackerIndex];
   auto& TPG = Packer.TilePositionGenerator;
   uint4_t InFmt = Packer.Config[StateID].In_data_format;
-  unsigned DatumsPerWord = (InFmt & 3) == 0 ? 4 : (InFmt & 3) == 1 ? 8 : 16; // A 16-byte word of Dst
+  uint32_t DatumsPerWord = (InFmt & 3) == 0 ? 4 : (InFmt & 3) == 1 ? 8 : 16; // A 16-byte word of Dst
   if (FirstOfPacr || addr % DatumsPerWord == 0) {
     // Each 16-byte word of Dst that the packer reads, even partly, gets the edge mask in effect
     // as it is read, and steps the tile position generator once.
     uint2_t b;
     if (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_enable) {
-      unsigned Z = Config.DEST_TARGET_REG_CFG_PACK_SEC[PackerIndex].ZOffset + TPG.Z;
+      uint32_t Z = Config.DEST_TARGET_REG_CFG_PACK_SEC[PackerIndex].ZOffset + TPG.Z;
       uint2_t a = (ConfigState.PCK_EDGE_TILE_FACE_SET_SELECT_select >> (2 * PackerIndex)) & 3;
       b = ConfigState.TILE_FACE_SET_MAPPING[a].face_set_mapping[Z & 0xf];
     } else {
@@ -53,18 +53,18 @@ Datum FetchFromDst(uint32_t PackerIndex, uint32_t addr, bool FirstOfPacr) {
 The tile position generator referenced in the above is:
 ```c
 struct TilePositionGenerator {
-  unsigned X = 0;
-  unsigned Y = 0;
-  unsigned Z = 0;
+  uint32_t X = 0;
+  uint32_t Y = 0;
+  uint32_t Z = 0;
 
   void Advance(uint4_t InFmt) { // Once per 16-byte word of Dst
     uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
     auto& ConfigState = Config[StateID];
-    unsigned WordsPerRow = InFmt in {FP32, TF32, INT32} ? 4 : InFmt in {FP16, BF16} ? 2 : 1; // INT16 is 1
+    uint32_t WordsPerRow = InFmt in {FP32, TF32, INT32} ? 4 : InFmt in {FP16, BF16} ? 2 : 1; // INT16 is 1
     uint3_t Rate = ConfigState.THCON_SEC0_REG1_Downsample_rate; // of this packer's register section; see Downsampling
     if (WordsPerRow != 4 && Rate == 1) WordsPerRow *= 2;
     if (WordsPerRow != 4 && Rate == 2) WordsPerRow *= 4;
-    unsigned ReadsPerXYPlane = ConfigState.PACK_COUNTERS_SEC[PackerIndex].pack_reads_per_xy_plane;
+    uint32_t ReadsPerXYPlane = ConfigState.PACK_COUNTERS_SEC[PackerIndex].pack_reads_per_xy_plane;
     if (ReadsPerXYPlane == 0 || ReadsPerXYPlane > 16) NonContractualBehavior(); // No known usage
     if (ReadsPerXYPlane == 0) ReadsPerXYPlane = 256; // The count is 8 bits wide
 
@@ -108,7 +108,7 @@ Every enabled `Dst` read interface of a `PACR` reads one row of 16 datums (see [
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 
-uint16_t RowEdgeMask(unsigned k) {
+uint16_t RowEdgeMask(uint32_t k) {
   uint2_t Ctx = PacrConfigContext(); // CfgContext, or the context counter (see PACR)
   auto& TPG = CurrentPacker.TilePositionGenerator;
   uint3_t Rate = DownsampleRate(Ctx); // see Downsampling
@@ -157,7 +157,7 @@ struct TilePositionGenerator {
     } else {
       uint4_t InFormat = ConfigState.THCON_SEC0_REG1_In_data_format;
       uint9_t YStrideRows = ConfigState.PCK0_ADDR_CTRL_XY_REG_0_Ystride >> ((InFormat & 3) == 0 ? 6 : (InFormat & 3) == 1 ? 5 : 4);
-      unsigned Shift = YStrideRows ? std::countr_zero(YStrideRows) : 0;
+      uint32_t Shift = YStrideRows ? std::countr_zero(YStrideRows) : 0;
       uint2_t RowOffset = Config.DEST_TARGET_REG_CFG_PACK_SEC[Ctx].Offset >> Shift;
       YStart = (RowOffset << 2) | ConfigState.THCON_SEC0_REG1_pack_start_intf_pos;
     }
@@ -166,10 +166,10 @@ struct TilePositionGenerator {
   // After each read of Dst by a PACR, NumEnabled being its number of enabled read interfaces. A PACR reads its
   // rows once, or, with an In_data_format of FP32, TF32 or INT32, twice: columns 0 to 7 of every row, then columns
   // 8 to 15, and RowEdgeMask for the second half uses the position as this has left it after the first read.
-  void Read(unsigned NumEnabled) {
+  void Read(uint32_t NumEnabled) {
     uint4_t InFormat = ConfigState.THCON_SEC0_REG1_In_data_format;
     uint3_t Rate = ConfigState.THCON_SEC0_REG1_Downsample_rate; // see Downsampling
-    unsigned ReadsPerStep = (InFormat in {FP32, TF32, INT32} ? 2 : 1) * (Rate == 2 ? 4 : Rate == 1 ? 2 : 1);
+    uint32_t ReadsPerStep = (InFormat in {FP32, TF32, INT32} ? 2 : 1) * (Rate == 2 ? 4 : Rate == 1 ? 2 : 1);
     if (Rate != 0) ReadsPerStep >>= NumEnabled / 2;
     if (Reads == (uint4_t)(ReadsPerStep - 1)) { // a ReadsPerStep of 0 steps every 16 reads
       Reads = 0;
@@ -179,7 +179,7 @@ struct TilePositionGenerator {
     }
   }
 
-  void Advance(unsigned NumEnabled) {
+  void Advance(uint32_t NumEnabled) {
     uint2_t Ctx = PacrConfigContext(); // CfgContext, or the context counter (see PACR)
     if (Y == (uint8_t)(ConfigState.PACK_COUNTERS_SEC[Ctx].pack_reads_per_xy_plane - NumEnabled)) {
       Y = 0;

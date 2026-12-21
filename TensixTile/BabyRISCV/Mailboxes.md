@@ -34,11 +34,11 @@ On Quasar, RISCV T<sub>i</sub> reaches the mailboxes of its own Tensix coprocess
 Once the particular mailbox has been determined (`Mailbox` below is `Mailboxes[Writer][Reader]`), the functional model for writes is:
 ```c
 auto HeldByWriter = [&] { // Values held, in total, by the four mailboxes the issuing RISCV writes
-  unsigned Count = 0;
+  uint32_t Count = 0;
   for (auto& M : Mailboxes[IssuingCore]) { Count += M.Size(); }
   return Count;
 };
-unsigned Capacity = TTArchitecture == Quasar ? 8 : 4;
+uint32_t Capacity = TTArchitecture == Quasar ? 8 : 4;
 while (Mailbox.Size() == Capacity || HeldByWriter() >= Capacity) {
   wait;
 }

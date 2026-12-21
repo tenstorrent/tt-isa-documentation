@@ -42,12 +42,12 @@ uint32_t Operand2; // GPR RegIdx2
 ## Functional model
 
 ```c
-unsigned Sel = Operand0 & 3;
+uint32_t Sel = Operand0 & 3;
 bool Tilize = (Operand0 >> 23) & 1;
 if (Tilize) {
   QuasarUnpackTilize(Sel, 0, 0, 0, 0, Operand2 & 1, true, Operand0, Operand1, Operand2);
 } else {
-  unsigned Target = Sel == 2 ? 3 : Sel == 3 ? 2 : Sel; // 0 for SrcA, 1 for SrcB, 2 for Dst, 3 for SrcS
+  uint32_t Target = Sel == 2 ? 3 : Sel == 3 ? 2 : Sel; // 0 for SrcA, 1 for SrcB, 2 for Dst, 3 for SrcS
   QuasarUnpack(Target, true, false, true, (Operand0 >> 26) & 1, (Operand0 >> 25) & 1, 0, 0, 0, 0, 0, 0, 0,
                Operand2 & 1, false, 0, false, true, Operand0, Operand1, Operand2);
 }

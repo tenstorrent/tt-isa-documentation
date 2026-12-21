@@ -17,7 +17,7 @@ TT_SFPIADD(/* i12 */ (Imm12 & 0xfff), /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
-unsigned VB = VD;
+uint32_t VB = VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {

@@ -48,13 +48,13 @@ if (Addr & 0xf0000) {
   UndefinedBehavior();
 }
 
-unsigned Column0 = (Addr & 3) * 4;
+uint32_t Column0 = (Addr & 3) * 4;
 if (StoreToSrcB) {
   uint1_t Bank = Unpackers[1].SrcBank;
   while (SrcB[Bank].AllowedClient != SrcClient::Unpackers) {
     wait;
   }
-  unsigned Row = Addr >> 2;
+  uint32_t Row = Addr >> 2;
   if (Row >= 16) {
     UndefinedBehavior();
   }

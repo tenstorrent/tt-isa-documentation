@@ -37,8 +37,8 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   if (UnpackSel == 2) {
     UnsupportedFunctionality();
   }
-  unsigned Target = UnpackSel == 3 ? 2 : UnpackSel; // 0 for SrcA, 1 for SrcB, 2 for Dst
-  unsigned u = Target == 1 ? 1 : 0; // The unpacker
+  uint32_t Target = UnpackSel == 3 ? 2 : UnpackSel; // 0 for SrcA, 1 for SrcB, 2 for Dst
+  uint32_t u = Target == 1 ? 1 : 0; // The unpacker
 
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
@@ -102,7 +102,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   uint8_t DstZStride = UnpackerConfig.UNPACK_TILIZE_DST_Z_STRIDE;
   uint32_t G0 = RV ? (Operand2 >> 11) & 0x3FFFF
               : UnpackerConfig.TILIZE_SRC_ADDR_OFFSET + AddressCounters[u].Src.Face * (SrcZStride == 0 ? 2 : SrcZStride);
-  unsigned Stride = RV ? Operand1 >> 16 : UnpackerConfig.UNPACK_STRIDE_OFFSET[0];
+  uint32_t Stride = RV ? Operand1 >> 16 : UnpackerConfig.UNPACK_STRIDE_OFFSET[0];
   uint32_t R0 = RV ? (((Operand0 >> 24) & 1) ? 0 : 16 * ((Operand2 >> 1) & 0x3FF))
               : AddressCounters[u].Dst.Face * (DstZStride == 0 ? 1024 : 16 * DstZStride);
   if (QuasarUnpackWriteUnitCrossed(Target, L1DatumBits(Desc.Format), R0, 1024)) {
@@ -112,16 +112,16 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
     QuasarUnpackWaitDst(R0 / 16, (R0 + 1023) / 16, Desc.Format, OutFormat);
   }
   for (unsigned i = 0; i < 1024; ++i) {
-    unsigned Face = i / 256, Row = (i / 16) % 16, Col = i % 16;
+    uint32_t Face = i / 256, Row = (i / 16) % 16, Col = i % 16;
     uint32_t L1Datum = 16 * (G0 + (16 * (Face / 2) + Row) * Stride + Face % 2) + Col;
-    unsigned RegRow = (R0 + i) / 16;
-    unsigned RegCol = Col;
+    uint32_t RegRow = (R0 + i) / 16;
+    uint32_t RegCol = Col;
     if (Transpose16) {
       // SrcB takes no datum; SrcA takes tensor row R, column C at a position of its own.
       if (Target == 1) {
         continue;
       }
-      unsigned R = 16 * (Face / 2) + Row, C = 16 * (Face % 2) + Col;
+      uint32_t R = 16 * (Face / 2) + Row, C = 16 * (Face % 2) + Col;
       RegRow = R0 / 16 + 16 * (C % 4) + 4 * (R % 16 / 4) + C % 16 / 4;
       RegCol = 4 * (R % 4) + 2 * (R / 16) + C / 16;
     } else if (Transpose) {
@@ -133,7 +133,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
       RegRow = 16 * (RegRow / 16) + Col;
     }
     // With set stride, the row (or, packed, its cell row) moves as in UNPACR_TILE_MISC's four-set form.
-    unsigned StrideSets = 0;
+    uint32_t StrideSets = 0;
     if (SetStride && RegRow < 64) {
       if (Target == 1) {
         continue; // SrcB has no four-set form

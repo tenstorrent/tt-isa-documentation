@@ -28,12 +28,12 @@ if (Mod1 & ReservedMod1) { // Reserved instruction modifiers
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
-      unsigned vc = Mod1 & SFPMULI_MOD1_INDIRECT_VC ? LReg[7].u32 & 15 : VD;
+      uint32_t vc = Mod1 & SFPMULI_MOD1_INDIRECT_VC ? LReg[7].u32 & 15 : VD;
       uint32_t c = LReg[vc].u32;
       if (Mod1 & SFPMAD_MOD1_NEGATE_VC) { c ^= 0x80000000; } // Never set on Wormhole
       uint32_t a = BF16ToFP32(Imm16);
       uint32_t d = MAD(a, c, 0, TTArchitecture == Quasar); // compute a * c + 0.0; on Quasar, with the sign of a * c
-      unsigned vd;
+      uint32_t vd;
       if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) && VD != 16) {
         vd = LReg[7].u32 & 15;
       } else {

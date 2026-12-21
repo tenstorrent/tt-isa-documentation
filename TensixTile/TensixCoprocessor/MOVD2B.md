@@ -66,7 +66,7 @@ if (TTArchitecture == Quasar) {
   }
 
   // Determine the rows: Dst's aligned, in the Matrix Unit's Dst bank; SrcB's from the row given.
-  unsigned NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
+  uint32_t NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
   if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
     NonContractualBehavior(); // Past the end of Dst: the offset wraps
   }
@@ -131,7 +131,7 @@ if (TTArchitecture == Quasar) {
         // of SrcBRow names.
         uint6_t PRow = 16 * (SrcBRow >> 5) + (SrcBRow & 15) + i;
         uint6_t WRow = Transpose ? 16 * (PRow >> 4) + Column : PRow;
-        unsigned WCol = Transpose ? PRow & 15 : Column;
+        uint32_t WCol = Transpose ? PRow & 15 : Column;
         uint10_t Half = ((Val >> 17) << 8) | (Val & 0xff);
         if (SrcBRow & 16) {
           SrcB[MatrixUnit.SrcBBank][WRow][WCol] = (SrcB[MatrixUnit.SrcBBank][WRow][WCol] & 0x3ff) | (Half << 10);
@@ -142,7 +142,7 @@ if (TTArchitecture == Quasar) {
         }
       } else if (SrcBRow + i < 64) {
         uint6_t WRow = Transpose ? 16 * (SRow >> 4) + Column : SRow;
-        unsigned WCol = Transpose ? SRow & 15 : Column;
+        uint32_t WCol = Transpose ? SRow & 15 : Column;
         SrcB[MatrixUnit.SrcBBank][WRow][WCol] = Val;
         SrcB[MatrixUnit.SrcBBank].ZeroFlag[WRow][WCol] = false;
       }
@@ -187,7 +187,7 @@ if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
 }
 
 // Determine the row range.
-unsigned NumRows;
+uint32_t NumRows;
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 SrcRow += RWCs[CurrentThread].SrcB;

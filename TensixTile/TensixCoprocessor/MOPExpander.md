@@ -19,7 +19,7 @@ void MOPExpander() {
     if (Insn.Opcode == MOP_CFG) {
       MaskHi[CurrentThread] = Insn.MaskHi;
     } else if (Insn.Opcode == MOP) {
-      unsigned Bank = 0;
+      uint32_t Bank = 0;
       if (TTArchitecture == Quasar) {
         auto& Control = MopBankControl[CurrentThread];
         if (Control.SwControl) {
@@ -61,7 +61,7 @@ void ExpandMOP(uint32_t Bits, uint32_t MaskHi, uint32_t MopCfg[9]) {
   }
 }
 
-void ExpandTemplate0(uint32_t Mask, unsigned Count1, uint32_t MopCfg[9]) {
+void ExpandTemplate0(uint32_t Mask, uint32_t Count1, uint32_t MopCfg[9]) {
   uint32_t Flags  = MopCfg[1];
   uint32_t InsnB  = MopCfg[2];
   uint32_t InsnA0 = MopCfg[3];
@@ -72,7 +72,7 @@ void ExpandTemplate0(uint32_t Mask, unsigned Count1, uint32_t MopCfg[9]) {
   uint32_t SkipB  = MopCfg[8];
   bool HasB    = Flags & 1;
   bool HasA123 = Flags & 2;
-  unsigned Iterations = Count1 + 1;
+  uint32_t Iterations = Count1 + 1;
   for (unsigned i = 0; i < Iterations; ++i) {
     if ((Mask & 1) == 0) {
       Emit(InsnA0);
@@ -95,7 +95,7 @@ void ExpandTemplate0(uint32_t Mask, unsigned Count1, uint32_t MopCfg[9]) {
 }
 
 void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
-  unsigned OuterCount, InnerCount;
+  uint32_t OuterCount, InnerCount;
   if (TTArchitecture == Quasar) {
     OuterCount = MopCfg[0] & 1023;
     InnerCount = MopCfg[1] & 1023;
@@ -149,7 +149,7 @@ void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
   } else if (IsNop(StartOp) && InnerCount == 0 && OuterCount != 0 && !(IsNop(EndOp0) && IsNop(EndOp1))) {
     NonContractualBehavior(); // No plausible utility
     // Hardware bugs: the expansion depends on FollowsMOP (see below), and the counts wrap.
-    unsigned Wrap = (TTArchitecture == Blackhole ? 1024 : 128);
+    uint32_t Wrap = (TTArchitecture == Blackhole ? 1024 : 128);
     if (FollowsMOP) {
       // The inner loop runs Wrap times rather than zero times.
       InnerCount = IsNop(LoopOp1) ? Wrap : Wrap * 2;
@@ -259,7 +259,7 @@ MopBankControlState MopBankControl[4]; // [Tensix thread]; Quasar only
 A store of `Value` by RISCV T<sub>i</sub> to `MOP_CFG_BASE + Offset` does:
 
 ```c
-void MopCfgStore(unsigned Thread, uint32_t Offset, uint32_t Value) {
+void MopCfgStore(uint32_t Thread, uint32_t Offset, uint32_t Value) {
   auto& Control = MopBankControl[Thread];
   while (!Control.SwControl && !Control.WriteReady[Control.TriscBank]) {
     wait; // The bank is still the MOP Expander's
@@ -275,8 +275,8 @@ void MopCfgStore(unsigned Thread, uint32_t Offset, uint32_t Value) {
       Control.TriscBank ^= 1;
     }
   } else if ((Offset & 3) == 0 && (Offset <= 0x20 || (Offset >= 0x30 && Offset <= 0x50))) {
-    unsigned Bank = Offset >= 0x30;
-    unsigned Index = (Offset - 0x30 * Bank) / 4;
+    uint32_t Bank = Offset >= 0x30;
+    uint32_t Index = (Offset - 0x30 * Bank) / 4;
     if (!Control.SwControl) {
       if (Bank == 1) {
         UndefinedBehavior(); // Under hardware bank control, software uses the bank 0 offsets
@@ -295,7 +295,7 @@ With hardware bank control (the reset state), software programs a bank through t
 On Quasar, RISCV T<sub>i</sub>'s soft reset, or a soft reset of only Tensix thread i's MOP Expander, discards the `MOP` instructions queued before thread i's MOP Expander and puts its configuration and bank control back as at reset:
 
 ```c
-void MopSoftReset(unsigned Thread) {
+void MopSoftReset(uint32_t Thread) {
   auto& Control = MopBankControl[Thread];
   for (unsigned Bank = 0; Bank < 2; ++Bank) {
     for (unsigned i = 0; i < 9; ++i) {

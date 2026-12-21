@@ -30,7 +30,7 @@ In the `_INC` forms, `SrcFace` and `DstFace` are the steps of the `Src` and `Dst
 The model below takes the instruction from these two:
 
 ```c
-unsigned Packer; // 0 for the PACR0_ forms, 1 for PACR1_
+uint32_t Packer; // 0 for the PACR0_ forms, 1 for PACR1_
 bool Inc;        // true for the _INC forms
 ```
 

@@ -159,8 +159,8 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
   }
 } else {
   if (Mode == ZEROACC_MODE_16_ROWS && TTArchitecture == Blackhole) {
-    unsigned NumFaces = UseDst32b ? 32 : 64;
-    unsigned Face = Imm10;
+    uint32_t NumFaces = UseDst32b ? 32 : 64;
+    uint32_t Face = Imm10;
     if (!Config.DEST_ACCESS_CFG_zeroacc_absolute_tile_mode && Row >= (UseDst32b ? 256 : 512)) {
       Face += NumFaces / 2; // Relative to the upper half
     }

@@ -70,7 +70,7 @@ if (TTArchitecture == Quasar) {
   }
 
   // Determine the row range.
-  unsigned NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
+  uint32_t NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
   SrcARow = (SrcARow + RWCs[CurrentThread].SrcA) & 0x3f;
   SrcBRow = (SrcBRow + RWCs[CurrentThread].SrcB) & 0x3f;
   if ((SrcARow & (NumRows - 1)) || (SrcBRow & (NumRows - 1))) {
@@ -143,7 +143,7 @@ if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
 bool FlushDenormals = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src;
 
 // Determine the row range.
-unsigned NumRows;
+uint32_t NumRows;
 SrcARow += RWCs[CurrentThread].SrcA;
 SrcBRow += RWCs[CurrentThread].SrcB;
 if (Move4Rows) {

@@ -139,11 +139,11 @@ Each of the 32 software IRQs has a 32-bit MMIO register associated with it, `SW_
 ```c
 uint32_t SW_INT[32]; // Initially zero
 
-void WriteSwInt(unsigned i, uint32_t Value) {
+void WriteSwInt(uint32_t i, uint32_t Value) {
   SW_INT[i] = Value; // A non-zero value raises the IRQ, zero clears it
 }
 
-uint32_t ReadSwInt(unsigned i) {
+uint32_t ReadSwInt(uint32_t i) {
   uint32_t Value = SW_INT[i];
   SW_INT[i] = 0; // Atomically with the read, so the IRQ is cleared
   return Value;

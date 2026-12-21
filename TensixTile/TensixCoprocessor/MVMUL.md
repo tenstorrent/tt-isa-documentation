@@ -121,7 +121,7 @@ if (!FlushDenormals) {
 }
 
 // Determine the row range.
-unsigned NumRows = BroadcastSrcBRow ? 7 : 8;
+uint32_t NumRows = BroadcastSrcBRow ? 7 : 8;
 uint6_t SrcARow = RWCs[CurrentThread].SrcA & 0x30;
 uint6_t SrcBRow = RWCs[CurrentThread].SrcB & (BroadcastSrcBRow ? 0x3f : 0x38);
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;

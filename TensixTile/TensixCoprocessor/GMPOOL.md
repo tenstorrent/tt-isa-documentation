@@ -189,13 +189,13 @@ for (unsigned j = 0; j < 16; ++j) {
   }
   // Determine MaxIndex (only used if ArgMax) from Dst and the first eight SrcA rows, by a tree of pairwise compares.
   static const uint8_t NONLINEAR_I_TRANSFORM[] = {0, 3, 6, 1, 4, 7, 2, 5};
-  unsigned Best[2];
+  uint32_t Best[2];
   for (unsigned h = 0; h < 2; ++h) {
-    unsigned a = KeepFirst(x[h * 4 + 0], x[h * 4 + 1]) ? h * 4 + 0 : h * 4 + 1;
-    unsigned b = KeepFirst(x[h * 4 + 2], x[h * 4 + 3]) ? h * 4 + 2 : h * 4 + 3;
+    uint32_t a = KeepFirst(x[h * 4 + 0], x[h * 4 + 1]) ? h * 4 + 0 : h * 4 + 1;
+    uint32_t b = KeepFirst(x[h * 4 + 2], x[h * 4 + 3]) ? h * 4 + 2 : h * 4 + 3;
     Best[h] = KeepFirst(x[a], x[b]) ? a : b;
   }
-  unsigned i = KeepFirst(x[Best[1]], x[Best[0]]) ? Best[1] : Best[0];
+  uint32_t i = KeepFirst(x[Best[1]], x[Best[0]]) ? Best[1] : Best[0];
   uint8_t MaxIndex;
   if (KeepFirst(DstMax, x[i])) {
     MaxIndex = DstIndex;

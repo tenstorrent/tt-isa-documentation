@@ -87,7 +87,7 @@ if (TTArchitecture == Quasar) {
   // Determine the rows. The Dst wait and the format record are for the bank of a 32-bit access under
   // Fp32_enabled or INT8_math_enabled; the rows written are 32-bit rows under Fp32_enabled, for TF32 or
   // with UseDst32bLo.
-  unsigned NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
+  uint32_t NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
   bool Wait32b = Fp32Enabled || INT8MathEnabled;
   bool Wide = Fp32Enabled || SrcAFmt == TF32;
   if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
@@ -213,7 +213,7 @@ if (UseDst32b && UseDst32bLo) {
 }
 
 // Determine the row range.
-unsigned NumRows;
+uint32_t NumRows;
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 SrcRow += RWCs[CurrentThread].SrcA;

@@ -143,7 +143,7 @@ struct {
 
 // The oldest argument of the current thread's mailbox for unpacker u, taken once the mailbox holds one (the
 // unpack waits until then).
-uint32_t QuasarArgMailboxPop(unsigned u) {
+uint32_t QuasarArgMailboxPop(uint32_t u) {
   uint32_t Arg = QuasarArgMailboxes[CurrentThread][u].Args[0];
   for (unsigned k = 0; k < 7; ++k) {
     QuasarArgMailboxes[CurrentThread][u].Args[k] = QuasarArgMailboxes[CurrentThread][u].Args[k + 1];
@@ -153,7 +153,7 @@ uint32_t QuasarArgMailboxPop(unsigned u) {
 }
 
 // A 32-bit store of Data by the current thread's RISCV to byte Offset of the window of its mailbox for unpacker u.
-void QuasarArgMailboxStore(unsigned u, uint10_t Offset, uint32_t Data) {
+void QuasarArgMailboxStore(uint32_t u, uint10_t Offset, uint32_t Data) {
   NonContractualBehavior(); // The argument mailboxes have no known usage
   if (CurrentThread == 0) {
     UnsupportedFunctionality(); // RISCV T0's stores push 128-bit lines of up to four arguments
@@ -173,7 +173,7 @@ void QuasarArgMailboxStore(unsigned u, uint10_t Offset, uint32_t Data) {
 }
 
 // A load by the current thread's RISCV from any offset of the window of its mailbox for unpacker u.
-uint32_t QuasarArgMailboxLoad(unsigned u) {
+uint32_t QuasarArgMailboxLoad(uint32_t u) {
   if (QuasarArgMailboxes[CurrentThread][u].Count == 8) {
     UndefinedBehavior(); // The RISCV waits until an unpack takes an argument, and none will
   }
@@ -189,14 +189,14 @@ RISCV T<sub>i</sub> reaches thread i's three mailboxes through 1 KiB windows at 
 The tile, face and row forms of every target run `QuasarUnpack`, given their fields, and so do [`UNPACR_TILE_MISC`](../UNPACR_TILE_MISC.md) and [`RV_UNPACR`](../RV_UNPACR.md). `Target` is 0 for `SrcA`, 1 for `SrcB`, 2 for `Dst`, 3 for `SrcS` and 4 for the sparsity metadata of `SrcB`; `Tile` is true for the tile forms, `Row` for the row forms (neither: the face forms), and `Inc` for the `_INC` forms, whose index fields are increments. `Broadcast`, `BroadcastRowIdx` and `SetStride` are `UNPACR_TILE_MISC`'s row broadcasts and set stride, and `RV`, with `Operand0`, `Operand1` and `Operand2`, is `RV_UNPACR`, which takes its buffer, its register format and, unless `Operand0` bit 24 is set, its addresses from those operands.
 
 ```c
-void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTileIdx, uint9_t DstTileIdx,
+void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTileIdx, uint9_t DstTileIdx,
                   uint3_t SrcTileStep, uint2_t DstTileStep, uint2_t SrcFaceIdx, uint2_t DstFaceIdx,
                   uint4_t SrcRowIdx, uint4_t DstRowIdx, uint5_t BufferDescriptorTableSel, bool SetDatValid,
                   bool Broadcast = false, uint6_t BroadcastRowIdx = 0, bool SetStride = false,
                   bool RV = false, uint32_t Operand0 = 0, uint32_t Operand1 = 0, uint32_t Operand2 = 0) {
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
-  unsigned u = Target == 1 ? 1 : Target == 3 ? 2 : 0; // The unpacker
+  uint32_t u = Target == 1 ? 1 : Target == 3 ? 2 : 0; // The unpacker
   auto& UnpackerConfig = ConfigState.THCON_UNPACKER[u];
   uint8_t OutFormat = RV ? (Operand1 >> 8) & 0xFF : UnpackerConfig.OUT_DATA_FORMAT;
   uint18_t WrapTileDim = UnpackerConfig.WRAP_TILE_DIM;
@@ -296,11 +296,11 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   uint18_t DstTileNum = AddressCounters[u].Dst.Tile + (Tile && !Inc ? DstTileIdx : 0);
   uint11_t DstFaceNum = (RV ? 0 : AddressCounters[u].Dst.Face) + (!Tile && !Inc ? DstFaceIdx : 0);
   uint11_t DstRowNum = (RV ? 0 : AddressCounters[u].Dst.Row) + (Row && !Inc ? DstRowIdx : 0);
-  unsigned n = DatumsPerTile(Desc);
-  unsigned f = DatumsPerFace(Desc);
-  unsigned Count = Tile ? n : Row ? 16 : f;
+  uint32_t n = DatumsPerTile(Desc);
+  uint32_t f = DatumsPerFace(Desc);
+  uint32_t Count = Tile ? n : Row ? 16 : f;
   uint32_t K0 = Raw ? 0 : SrcTileNum * n + SrcFaceNum * f + SrcRowNum * 16;
-  unsigned DstFaceRow = DstFaceNum * f + DstRowNum * 16;
+  uint32_t DstFaceRow = DstFaceNum * f + DstRowNum * 16;
   if (!Raw && DstFaceRow >= 2048) {
     UnsupportedFunctionality(); // The hardware wraps it in 11 bits
   }
@@ -309,7 +309,7 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   // A tile or face form reads from the start of the 16-byte word its first datum is in (K1), and takes an MX
   // format's scales one per 32 datums from K0's 32-datum block on (Ks), out of one 16-byte scale word. A row
   // broadcast reads its one row of 16 datums from K0, each with its own scale, as an unpack from raw addresses does.
-  unsigned Bits = L1DatumBits(Desc.Format);
+  uint32_t Bits = L1DatumBits(Desc.Format);
   uint32_t K1 = Row || Broadcast || Raw ? K0 : Bits == 4 ? K0 - K0 % n % 32 : Bits == 2 ? K0 - K0 % n % 64 : K0;
   bool MXTileOrFace = IsMXFormat(Desc.Format) && !Row && !Broadcast && !Raw;
   uint32_t Ks = (K1 == K0 && !MXTileOrFace) ? K0 : K0 - K0 % n % 32;
@@ -317,7 +317,7 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   if (Padded && (K1 % n > Ks % n ? K1 % n : Ks % n) + (Broadcast ? 16 : Count) > n) {
     UnsupportedFunctionality(); // An unpack past the end of the tile it starts in
   }
-  unsigned ScaleWord = Ks % n / 512;
+  uint32_t ScaleWord = Ks % n / 512;
   bool ScaleWordPart = MXTileOrFace && Ks % n % 512 != 0;
   if (MXTileOrFace && K1 == K0 && Ks != K0) {
     NonContractualBehavior(); // Starting partway into a 32-datum block
@@ -345,18 +345,18 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   }
   for (unsigned i = 0; i < Count; ++i) {
     bool ZeroScale = ScaleWordPart && (Ks % n + i) / 512 != ScaleWord;
-    unsigned j = Broadcast ? i % 16 : i;
-    unsigned RegRow = (R0 + i) / 16;
-    unsigned RegCol = (R0 + i) % 16;
+    uint32_t j = Broadcast ? i % 16 : i;
+    uint32_t RegRow = (R0 + i) / 16;
+    uint32_t RegCol = (R0 + i) % 16;
     if (Transpose) {
       if (Target == 2 && RegCol / 8 != RegRow % 16 / 8) {
         continue;
       }
-      unsigned BoxRow = RegRow % 16;
+      uint32_t BoxRow = RegRow % 16;
       RegRow = 16 * (RegRow / 16) + RegCol;
       RegCol = BoxRow;
     }
-    unsigned StrideSets = 0;
+    uint32_t StrideSets = 0;
     if (SetStride && RegRow < 64) {
       // Set stride: the row goes to the next row of the next 16-row set of the bank (four sets), or with
       // SET_STRIDE_MODE of the next set in its half of the bank (two sets); SrcB has no four-set form, and such
@@ -407,15 +407,15 @@ void QuasarUnpack(unsigned Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
 
 // Whether the unpack starts partway into one of the units its register is written in (two, four or eight
 // 16-datum rows by the L1 format's width, half as many for SrcS) and goes on past the span such units come in.
-bool QuasarUnpackWriteUnitCrossed(unsigned Target, unsigned Bits, uint32_t R0, unsigned Count) {
-  unsigned Unit = (Bits == 32 ? 2 : Bits == 16 ? 4 : 8) / (Target == 3 ? 2 : 1);
-  unsigned Span = Target == 0 ? 16 : Target == 3 ? 4 : 8;
+bool QuasarUnpackWriteUnitCrossed(uint32_t Target, uint32_t Bits, uint32_t R0, uint32_t Count) {
+  uint32_t Unit = (Bits == 32 ? 2 : Bits == 16 ? 4 : 8) / (Target == 3 ? 2 : 1);
+  uint32_t Span = Target == 0 ? 16 : Target == 3 ? 4 : 8;
   return (R0 / 16) % Unit != 0 && (R0 / 16) / Span != ((R0 + Count - 1) / 16) / Span;
 }
 
 // Set stride's row for register row Row (below 64) of SrcA or SrcB: the next row of the next 16-row set of the bank
 // in turn (StrideSets 4), or of the next set in its half of the bank (StrideSets 2).
-unsigned QuasarSetStrideRow(unsigned Row, unsigned StrideSets) {
+uint32_t QuasarSetStrideRow(uint32_t Row, uint32_t StrideSets) {
   return StrideSets == 2 ? 32 * (Row / 32) + 16 * (Row % 2) + Row % 32 / 2 : 16 * (Row % 4) + Row / 4;
 }
 
@@ -429,8 +429,8 @@ bool QuasarUnpackIs32Bit(uint8_t InFormat, uint8_t OutFormat, bool ToDstOrSrcS) 
 // XOR with the client's bank pointer.
 void QuasarUnpackWaitDst(uint32_t FirstRow, uint32_t LastRow, uint8_t InFormat, uint8_t OutFormat) {
   auto& ConfigState = Config[0];
-  unsigned Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
-  unsigned First = ((FirstRow / Half) % 2) ^ DstClients[0].Bank;
+  uint32_t Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
+  uint32_t First = ((FirstRow / Half) % 2) ^ DstClients[0].Bank;
   bool Crosses = LastRow < 2 * Half && FirstRow / Half != LastRow / Half;
   DstWait(First, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_mask, ConfigState.UNPACK_TO_DEST_DVALID_CTRL_wait_polarity);
   if (Crosses) {
@@ -452,8 +452,8 @@ QuasarL1Datum QuasarUnpackRead(BufferDescriptor Desc, uint32_t L1Datum, uint32_t
 
 // Datum L1Datum of the buffer, with the scale of datum ScaleDatum (0 with ZeroScale), converted to the register
 // format OutFormat and written to datum RegDatum of the target's bank (StrideSets: see QuasarUnpackStore).
-void QuasarUnpackWrite(unsigned Target, BufferDescriptor Desc, uint8_t OutFormat, uint32_t RegDatum, uint32_t L1Datum,
-                       uint32_t ScaleDatum, bool ZeroScale, unsigned StrideSets) {
+void QuasarUnpackWrite(uint32_t Target, BufferDescriptor Desc, uint8_t OutFormat, uint32_t RegDatum, uint32_t L1Datum,
+                       uint32_t ScaleDatum, bool ZeroScale, uint32_t StrideSets) {
   QuasarL1Datum x = QuasarUnpackRead(Desc, L1Datum, ScaleDatum);
   if (ZeroScale) {
     x.Scale = 0;
@@ -484,14 +484,14 @@ void QuasarUnpackWriteMetadata(uint32_t RegDatum, uint8_t Byte) {
 // One converted datum v (QuasarUnpackDatum's layout: sign, 10-bit mantissa, 8-bit exponent), or the 32-bit word w
 // with a 32-bit register format (Wide), into row RegDatum / 16, column RegDatum % 16 of the target's bank. StrideSets
 // 2 or 4: a write of a packed register format with set stride, whose cell row moves as QuasarSetStrideRow moves a row.
-void QuasarUnpackStore(unsigned Target, uint32_t RegDatum, uint8_t OutFormat, bool Wide, uint19_t v, uint32_t w,
-                       unsigned StrideSets) {
+void QuasarUnpackStore(uint32_t Target, uint32_t RegDatum, uint8_t OutFormat, bool Wide, uint19_t v, uint32_t w,
+                       uint32_t StrideSets) {
   if (TTArchitecture != Quasar) {
     return; // Quasar only
   }
   auto& ConfigState = Config[0];
   uint32_t Row = RegDatum / 16;
-  unsigned Col = RegDatum % 16;
+  uint32_t Col = RegDatum % 16;
   if (Target == 2) {
     // Dst16b, or Dst32b for a 32-bit register format, with unpacker 0's bank pointer XORed into the row's top bit.
     if (Row >= (Wide ? 512 : 1024)) {
@@ -512,7 +512,7 @@ void QuasarUnpackStore(unsigned Target, uint32_t RegDatum, uint8_t OutFormat, bo
     if (Row >= (Wide ? 12 : 24)) {
       UndefinedBehavior(); // Past the end of SrcS
     }
-    unsigned Bank = SrcSClients[0].Bank;
+    uint32_t Bank = SrcSClients[0].Bank;
     if (Wide) {
       SrcSBits[Bank][8 * (Row / 4) + Row % 4][Col] = DstEncodeBF16(w >> 16);
       SrcSBits[Bank][8 * (Row / 4) + Row % 4 + 4][Col] = w & 0xffff;
@@ -529,12 +529,12 @@ void QuasarUnpackStore(unsigned Target, uint32_t RegDatum, uint8_t OutFormat, bo
       UndefinedBehavior(); // Past the end of the bank
     }
     bool IsSrcB = Target == 1;
-    unsigned Bank = IsSrcB ? Unpackers[1].SrcBank : Unpackers[0].SrcBank;
+    uint32_t Bank = IsSrcB ? Unpackers[1].SrcBank : Unpackers[0].SrcBank;
     bool Packed = OutFormat in {MXFP4_2x_A, MXFP4_2x_B};
     bool Zero = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src && ((v >> 18) & 1) == 0 && (v & 0xff) == 0
              && (Packed || OutFormat != INT16);
     bool Upper = Packed && PackedSrcUpper(IsSrcB, Row);
-    unsigned r = Packed ? PackedSrcRow(IsSrcB, Row) : Row;
+    uint32_t r = Packed ? PackedSrcRow(IsSrcB, Row) : Row;
     if (StrideSets != 0) {
       r = QuasarSetStrideRow(r, StrideSets);
     }
@@ -576,7 +576,7 @@ uint16_t QuasarUnpackCell(uint8_t OutFormat, uint19_t v) {
 // The format records an unpack's writes leave, its 16-datum register rows FirstRow to LastRow: SrcA's or SrcB's bank
 // records whether it is packed (SrcASrcB.md); each Dst bank a row lands in records the L1 format: FP32 for FP32 or
 // TF32, FP16 or BF16 for those, and 0xff, no format, for any other (Dst.md).
-void QuasarUnpackRecord(unsigned Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow) {
+void QuasarUnpackRecord(uint32_t Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow) {
   if (TTArchitecture != Quasar) {
     return; // Quasar only
   }
@@ -586,7 +586,7 @@ void QuasarUnpackRecord(unsigned Target, uint8_t InFormat, uint8_t OutFormat, ui
   } else if (Target == 1) {
     SrcB[Unpackers[1].SrcBank].Packed = Packed;
   } else if (Target == 2) {
-    unsigned Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
+    uint32_t Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
     uint8_t Record = (InFormat in {FP32, TF32}) ? FP32 : (InFormat in {FP16, BF16}) ? InFormat : 0xff;
     // The rows lie in at most two banks; a row past Dst records nothing.
     if (FirstRow < 2 * Half) {
@@ -602,10 +602,10 @@ void QuasarUnpackRecord(unsigned Target, uint8_t InFormat, uint8_t OutFormat, ui
 // implied format; Dst by a "last" of client 0 on the bank of its last row (of its first, if its last row is past
 // Dst); SrcS's to the Vector Unit, with OutFormat as its record; the sparsity metadata's to the Matrix Unit.
 // FirstRow and LastRow are as for QuasarUnpackWaitDst.
-void QuasarUnpackHandOff(unsigned Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow) {
+void QuasarUnpackHandOff(uint32_t Target, uint8_t InFormat, uint8_t OutFormat, uint32_t FirstRow, uint32_t LastRow) {
   auto& ConfigState = Config[0];
-  unsigned Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
-  unsigned First = ((FirstRow / Half) % 2) ^ DstClients[0].Bank;
+  uint32_t Half = QuasarUnpackIs32Bit(InFormat, OutFormat, true) ? 256 : 512;
+  uint32_t First = ((FirstRow / Half) % 2) ^ DstClients[0].Bank;
   bool Crosses = LastRow < 2 * Half && FirstRow / Half != LastRow / Half;
   if (Target == 0) {
     SrcA[Unpackers[0].SrcBank].AllowedClient = SrcClient::MatrixUnit;

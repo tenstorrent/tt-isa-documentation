@@ -92,7 +92,7 @@ Coordinate translation is configured using various [32-bit NIU registers](Memory
 When translation is enabled (via bit 14 of `NIU_CFG_0`), the logic implemented in hardware for converting an `X, Y` pair to raw NoC coordinates is equivalent to:
 
 ```c
-std::pair<unsigned, unsigned> TranslateCoords(unsigned x, unsigned y) {
+std::pair<uint32_t, uint32_t> TranslateCoords(uint32_t x, uint32_t y) {
   uint5_t x_table[32], y_table[32], ddr_table[32];
   ParseTable(x_table, NOC_X_ID_TRANSLATE_TABLE_0, NOC_X_ID_TRANSLATE_TABLE_1, NOC_X_ID_TRANSLATE_TABLE_2,
                       NOC_X_ID_TRANSLATE_TABLE_3, NOC_X_ID_TRANSLATE_TABLE_4, NOC_X_ID_TRANSLATE_TABLE_5);
@@ -103,8 +103,8 @@ std::pair<unsigned, unsigned> TranslateCoords(unsigned x, unsigned y) {
   bool ddr_x[32] = {};
   if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 10)) { ddr_x[9] = true; }
   if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 11)) { ddr_x[0] = true; }
-  unsigned x31 = x & 31;
-  unsigned y31 = y & 31;
+  uint32_t x31 = x & 31;
+  uint32_t y31 = y & 31;
   // X
   if ((DDR_COORD_TRANSLATE_COL_SWAP & (1u << y31)) && ddr_x[x31 ^ 9]) { x = x31 ^ 9; }
   else if (NOC_ID_TRANSLATE_ROW_MASK & (1u << y31)) { x = x; }
@@ -119,7 +119,7 @@ std::pair<unsigned, unsigned> TranslateCoords(unsigned x, unsigned y) {
 
 void ParseTable(uint5_t result[32], uint32_t r0, uint32_t r1, uint32_t r2, uint32_t r3, uint32_t r4, uint32_t r5) {
   // Input is 6x 32-bit registers, output is 32x 5-bit
-  unsigned n = 0;
+  uint32_t n = 0;
   for (uint32_t a : {r0, r1, r2, r3, r4, r5}) {
     for (unsigned i = 0; i < 6 && n < 32; ++i) { // Consume up to 30 bits from each register
       result[n++] = a & 0x1f;

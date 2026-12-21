@@ -17,7 +17,7 @@ TT_SFPXOR(0, /* u4 */ VC, /* u4 */ VD, 0)
 ## Functional model
 
 ```c
-unsigned VB = VD;
+uint32_t VB = VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {

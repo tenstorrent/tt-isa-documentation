@@ -38,7 +38,7 @@ With `TileIdxInc`, `SrcTileIdx` and `DstTileIdx` are the steps of the `Src` and 
 if (UnpackType == 7) {
   UndefinedBehavior(); // No unpacker takes it
 }
-unsigned Target = UnpackType == 0 ? 4 : UnpackType == 1 || UnpackType == 3 ? 0 : UnpackType == 2 || UnpackType == 4 ? 1
+uint32_t Target = UnpackType == 0 ? 4 : UnpackType == 1 || UnpackType == 3 ? 0 : UnpackType == 2 || UnpackType == 4 ? 1
                 : UnpackType == 5 ? 3 : 2;
 QuasarUnpack(Target, true, false, TileIdxInc, SrcTileIdx, DstTileIdx, 0, 0, 0, 0, 0, 0, DescSel, SetDatValid,
              UnpackType >= 3, BcastRowIdx, UnpackType == 1 || UnpackType == 2);

@@ -26,7 +26,7 @@ When RISCV T<sub>i</sub> pushes it to Tensix thread T<sub>i</sub>:
 
 ```c
 NonContractualBehavior(); // No known usage
-unsigned Class = OpClass & 15;
+uint32_t Class = OpClass & 15;
 if (Class != 15) {
   DeclaredResources[CurrentThread][Class] = Resources & 15;
 }

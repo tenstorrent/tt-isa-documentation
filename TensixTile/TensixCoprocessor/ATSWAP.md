@@ -37,7 +37,7 @@ uint16_t* L1Address = (uint16_t*)Addr;
 uint16_t ToWrite[8];
 if (SingleDataReg) {
   memset(ToWrite, 0, 16);
-  memcpy((char*)ToWrite + (DataReg & 3) * 4, &GPRs[CurrentThread][DataReg], 4);
+  memcpy((uint8_t*)ToWrite + (DataReg & 3) * 4, &GPRs[CurrentThread][DataReg], 4);
 } else {
   memcpy(ToWrite, &GPRs[CurrentThread][DataReg & 0x3c], 16); // Four consecutive GPRs
 }

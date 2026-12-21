@@ -48,14 +48,14 @@ Various counters are incremented (or occasionally decremented) at various points
 The counters described below as incremented "by the number of data flits" count the blocks of `FlitBytes` spanned by the packet's data at its destination, aligned to `FlitBytes`: a packet of `n` bytes destined for address `a` (its `NOC_RET_ADDR`, for both reads and writes) has `DataFlits(a, n)` data flits, so on Wormhole a 64-byte packet has 2 or 3 data flits depending on `a`, and on Blackhole a 100-byte packet does. Requests longer than `MaxPacketBytes`, the largest packet payload, are split into `NumPackets(NOC_AT_LEN_BE)` packets (see [automatic request splitting](#automatic-request-splitting)):
 
 ```c
-unsigned FlitBytes = TTArchitecture == Wormhole ? 32 : 64;
-unsigned MaxPacketBytes = 256 * FlitBytes; // 8192 bytes on Wormhole, 16384 on Blackhole
+uint32_t FlitBytes = TTArchitecture == Wormhole ? 32 : 64;
+uint32_t MaxPacketBytes = 256 * FlitBytes; // 8192 bytes on Wormhole, 16384 on Blackhole
 
-unsigned DataFlits(uint64_t a, uint64_t n) {
+uint32_t DataFlits(uint64_t a, uint64_t n) {
   return ((a % FlitBytes) + n + FlitBytes - 1) / FlitBytes;
 }
 
-unsigned NumPackets(uint64_t Length) {
+uint32_t NumPackets(uint64_t Length) {
   return Length == 0 ? 1 : (Length + MaxPacketBytes - 1) / MaxPacketBytes;
 }
 ```

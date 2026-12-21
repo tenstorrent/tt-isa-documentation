@@ -65,7 +65,7 @@ while (MoreMessagesToReceiveThisPhase) {
 With supporting definition:
 
 ```c
-bool IsGroupReady(unsigned g) {
+bool IsGroupReady(uint32_t g) {
   for (unsigned i = 0; i < MSG_ARB_GROUP_SIZE; ++i) {
     if (!IsStreamReady(g + i)) {
       return false;
@@ -88,7 +88,7 @@ This register is present in the receiving stream.
 The functional model of `ReceiveFromGroup` is then:
 
 ```c
-void ReceiveFromGroup(unsigned g) {
+void ReceiveFromGroup(uint32_t g) {
   if (MSG_GROUP_STREAM_CLEAR_TYPE == 1) {
     for (unsigned i = 0; i < MSG_ARB_GROUP_SIZE; ++i) {
       for (unsigned j = 0; j < MSG_LOCAL_STREAM_CLEAR_NUM; ++j) {

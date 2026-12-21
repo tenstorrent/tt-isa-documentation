@@ -33,7 +33,7 @@ A `PACR` with `Last` whose final 16-byte word of input from `Dst` contributes no
 ```c
 // For each datum, Column being its column in Dst and EdgeMask the edge mask of its 16-byte word:
 if (Rate != 0) {
-  unsigned Src = Rate == 1 ? Column / 2 + 8 * (XPos & 1) : Column / 4 + 4 * XPos;
+  uint32_t Src = Rate == 1 ? Column / 2 + 8 * (XPos & 1) : Column / 4 + 4 * XPos;
   EdgeMaskBit = ((EdgeMask >> Src) & 1) && ((Downsample_mask >> Column) & 1);
 }
 
@@ -61,7 +61,7 @@ The kept datums alone are the tile's input: the completion of a tile's last 32-b
 `XPos` comes from a counter in the packer, which is 0 after reset and after every `PACR` with `Last` set. For the `k`'th enabled read interface of a `PACR` (counting only enabled interfaces, from zero), `XPos = DsXPos(Counter, k)`; after the `PACR` (one with `ZeroWrite` too, counting the read interfaces of its `ReadIntfSel`), `Counter = DsXPos(Counter, NumEnabled % 4)`:
 
 ```c
-uint2_t DsXPos(uint2_t Counter, unsigned k) {
+uint2_t DsXPos(uint2_t Counter, uint32_t k) {
   uint2_t s = (Counter + k) & 3;
   if (Rate == 1) { return s == 2 ? 0 : s; }
   if (Rate == 2) { return s; }
@@ -80,7 +80,7 @@ uint16_t DownsampleMask(uint2_t Ctx);
 uint3_t DownsampleRate(uint2_t Ctx);
 
 // Row is read by the k'th enabled read interface; XStart and XEnd are the ADC X range.
-void ReadDstRowDownsampled(unsigned Row, unsigned k, unsigned XStart, unsigned XEnd) {
+void ReadDstRowDownsampled(uint32_t Row, uint32_t k, uint32_t XStart, uint32_t XEnd) {
   uint2_t Ctx = PacrConfigContext();
   uint16_t Mask = DownsampleMask(Ctx);
   uint3_t Rate = DownsampleRate(Ctx);
@@ -89,7 +89,7 @@ void ReadDstRowDownsampled(unsigned Row, unsigned k, unsigned XStart, unsigned X
   if (Rate != 0) {
     uint16_t Wide = 0;
     for (unsigned X = 0; X < 16; ++X) {
-      unsigned Src = Rate == 1 ? X / 2 + 8 * (XPos & 1) : X / 4 + 4 * XPos;
+      uint32_t Src = Rate == 1 ? X / 2 + 8 * (XPos & 1) : X / 4 + 4 * XPos;
       Wide |= ((EdgeMask >> Src) & 1) << X;
     }
     EdgeMask = Wide & Mask;

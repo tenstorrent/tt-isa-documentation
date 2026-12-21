@@ -351,7 +351,7 @@ void QuasarLoadMacroShift(bool Issued) { // Issued: a Vector Unit instruction wa
   }
   for (unsigned u = 0; u < 4; ++u) {
     LoadMacroEntry e = LoadMacroInsert[u];
-    unsigned d = LoadMacroInsertDelay[u];
+    uint32_t d = LoadMacroInsertDelay[u];
     if (LoadMacroInsertValid && e.Sel != 0) {
       LoadMacroEntry There = {}; // The entry the shift leaves in slot d
       if (Hold && d != 0) { There = LoadMacroSlots[u][d]; }

@@ -144,8 +144,8 @@ it holds is given where each queue is declared.
 
 ```c
 template <typename T> struct Fifo {
-  unsigned Size();
-  unsigned Capacity();
+  uint32_t Size();
+  uint32_t Capacity();
   bool IsEmpty(); // Size() == 0
   bool IsFull();  // Size() == Capacity()
   void Push(T x); // Appends x

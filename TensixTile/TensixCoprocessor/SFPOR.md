@@ -36,7 +36,7 @@ if (TTArchitecture == Blackhole && Mod1 > 1) { // Reserved instruction modifiers
   NonContractualBehavior();
   Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)
 }
-unsigned vb = (TTArchitecture >= Blackhole && (Mod1 & SFPOR_MOD1_USE_VB)) ? VB : VD;
+uint32_t vb = (TTArchitecture >= Blackhole && (Mod1 & SFPOR_MOD1_USE_VB)) ? VB : VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {

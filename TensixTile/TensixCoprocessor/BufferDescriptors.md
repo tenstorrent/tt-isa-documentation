@@ -62,7 +62,7 @@ The other bits of these words, and word `111 + 4 * i`, are not part of the descr
 Codes 24 (`MXFP4_2x_B`) and 27 (`MXFP4_2x_A`) are formats of `SrcA` and `SrcB` only. The bit patterns of each format are described in [floating-point bit patterns](FloatBitPatterns.md#quasar).
 
 ```c
-unsigned L1DatumBits(uint8_t Format) {
+uint32_t L1DatumBits(uint8_t Format) {
   switch (Format) {
   case FP32: case TF32: case INT32: return 32;
   case FP16: case BF16: case INT16: return 16;
@@ -97,11 +97,11 @@ bool TileShapeIsLegal(BufferDescriptor d) {
   return d.TileZ == 1 && d.TileY in {1, 2, 4, 8, 16};
 }
 
-unsigned DatumsPerFace(BufferDescriptor d) {
+uint32_t DatumsPerFace(BufferDescriptor d) {
   return 16 * d.TileY;
 }
 
-unsigned DatumsPerTile(BufferDescriptor d) {
+uint32_t DatumsPerTile(BufferDescriptor d) {
   return 16 * d.TileY * d.TileZ;
 }
 ```
@@ -113,24 +113,24 @@ An unpack or pack whose descriptor has a shape other than these six, or an MX fo
 The buffer is a sequence of tiles from byte address `16 * L1Base`. Each tile is its datums in order, padded to a multiple of 16 bytes. In an MX format, the datums follow a scale section of 16 bytes (32 bytes for a 1024-datum tile) that holds one scale for each 32 datums, in datum order. A datum of fewer than eight bits shares its byte with others, the first in the low bits: in a 4-bit format, datum `2 * j` is bits 3 through 0 of byte `j` and datum `2 * j + 1` bits 7 through 4; in `MXINT2`, datum `4 * j + e` is bits `2 * e + 1` and `2 * e` of byte `j`.
 
 ```c
-unsigned ScaleSectionBytes(BufferDescriptor d) {
+uint32_t ScaleSectionBytes(BufferDescriptor d) {
   if (!IsMXFormat(d.Format)) { return 0; }
   return DatumsPerTile(d) > 512 ? 32 : 16;
 }
 
-unsigned TileBytes(BufferDescriptor d) {
+uint32_t TileBytes(BufferDescriptor d) {
   return ScaleSectionBytes(d) + (DatumsPerTile(d) * L1DatumBits(d.Format) / 8 + 15) / 16 * 16;
 }
 
 // The L1 address of the byte holding datum k of the buffer (counting from the first datum of tile 0),
 // and of the byte holding its scale (MX formats only), before any FIFO wrap.
 uint32_t L1DatumAddress(BufferDescriptor d, uint32_t k) {
-  unsigned n = DatumsPerTile(d);
+  uint32_t n = DatumsPerTile(d);
   return 16 * d.L1Base + (k / n) * TileBytes(d) + ScaleSectionBytes(d) + (k % n) * L1DatumBits(d.Format) / 8;
 }
 
 uint32_t L1ScaleAddress(BufferDescriptor d, uint32_t k) {
-  unsigned n = DatumsPerTile(d);
+  uint32_t n = DatumsPerTile(d);
   return 16 * d.L1Base + (k / n) * TileBytes(d) + (k % n) / 32;
 }
 ```

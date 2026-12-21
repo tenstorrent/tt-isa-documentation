@@ -32,7 +32,7 @@ if (TTArchitecture == Wormhole ? Mod1 > 1 : (Mod1 > 7 || (TTArchitecture == Blac
     Mod1 &= 7; // Current silicon behavior (not architecturally guaranteed)
   }
 }
-unsigned VB = VD;
+uint32_t VB = VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {

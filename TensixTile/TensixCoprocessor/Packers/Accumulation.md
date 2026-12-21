@@ -38,8 +38,8 @@ uint32_t L1AccumulateFP32(uint32_t L1, uint32_t Datum) {
 
 double BF16ToReal(uint16_t x) {
   bool Sign = x >> 15;
-  unsigned Exp = (x >> 7) & 0xff;
-  unsigned Man = x & 0x7f;
+  uint32_t Exp = (x >> 7) & 0xff;
+  uint32_t Man = x & 0x7f;
   double Mag;
   if (Exp == 0) { Mag = 0; } // Denormals are treated as zero
   else if (Exp == 255 && Man == 0) { Mag = INFINITY; }
@@ -61,7 +61,7 @@ uint16_t L1AccumulateBF16(uint16_t L1, uint16_t Datum) {
   uint16_t Sign = signbit(Sum) << 15;
   if (fabs(Sum) < 0x1p-126) { return Sign; } // Flushed to zero before rounding, not after
   if (isinf(Sum)) { return Sign | 0x7f80; }
-  int Exp;
+  int32_t Exp;
   double Frac = frexp(fabs(Sum), &Exp); // fabs(Sum) == Frac * 2^Exp, 0.5 <= Frac < 1
   uint32_t Man = nearbyint(ldexp(Frac, 8)); // 128 through 256, ties to even
   uint32_t Bits = ((Exp + 126) << 7) + (Man - 128);
@@ -70,8 +70,8 @@ uint16_t L1AccumulateBF16(uint16_t L1, uint16_t Datum) {
 
 double FP16ToReal(uint16_t x) {
   bool Sign = x >> 15;
-  unsigned Exp = (x >> 10) & 0x1f;
-  unsigned Man = x & 0x3ff;
+  uint32_t Exp = (x >> 10) & 0x1f;
+  uint32_t Man = x & 0x3ff;
   double Mag = Exp ? ldexp(1024 + Man, Exp - 25) : 0; // Denormals are treated as zero
   return Sign ? -Mag : Mag;
 }
@@ -82,7 +82,7 @@ uint16_t L1AccumulateFP16(uint16_t L1, uint16_t Datum) {
   if (Sum == 0) { return (((L1 >> 10) & 0x1f) >= 30) ? 0x7fff : Sign; }
   if (fabs(Sum) < 0x1p-15) { return Sign | 0x7fff; }
   if (fabs(Sum) < 0x1p-14) { return Sign; }
-  int Exp;
+  int32_t Exp;
   double Frac = frexp(fabs(Sum), &Exp); // fabs(Sum) == Frac * 2^Exp, 0.5 <= Frac < 1
   uint32_t Man = nearbyint(ldexp(Frac, 11)); // 1024 through 2048, ties to even
   uint32_t Bits = ((Exp + 14) << 10) + (Man - 1024);
@@ -95,7 +95,7 @@ Each datum is accumulated independently of its neighbors. For FP16, every bit pa
 For the integer output formats, the addition is:
 
 ```c
-int64_t SignMagnitudeToInt(uint32_t x, unsigned MagnitudeBits) {
+int64_t SignMagnitudeToInt(uint32_t x, uint32_t MagnitudeBits) {
   int64_t Mag = x & ((1u << MagnitudeBits) - 1);
   return (x >> MagnitudeBits) & 1 ? -Mag : Mag; // -0 is 0
 }
@@ -125,7 +125,7 @@ uint8_t L1AccumulateINT8(uint8_t L1, uint8_t Datum) {
 }
 
 uint8_t L1AccumulateUINT8(uint8_t L1, uint8_t Datum) {
-  unsigned Sum = L1 + Datum;
+  uint32_t Sum = L1 + Datum;
   return Sum > 0xff ? 0xff : Sum;
 }
 ```
@@ -152,8 +152,8 @@ Unlike Wormhole's and Blackhole's, Quasar's FP16 has infinities and NaNs, and it
 
 ```c
 uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
-  unsigned ManBits = IsFP16 ? 10 : 7;
-  unsigned ExpOnes = IsFP16 ? 0x1f : 0xff;
+  uint32_t ManBits = IsFP16 ? 10 : 7;
+  uint32_t ExpOnes = IsFP16 ? 0x1f : 0xff;
   uint16_t Inf = ExpOnes << ManBits;
   bool L1IsNaN = (L1 & 0x7fff) > Inf;
   bool DatumIsNaN = (Datum & 0x7fff) > Inf;
@@ -168,14 +168,14 @@ uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
   // Each term as a sign, an exponent field and a significand with its implicit bit; a denormal is zero
   uint1_t SignA = L1 >> 15;
   uint1_t SignB = Datum >> 15;
-  unsigned ExpA = (L1 >> ManBits) & ExpOnes;
-  unsigned ExpB = (Datum >> ManBits) & ExpOnes;
+  uint32_t ExpA = (L1 >> ManBits) & ExpOnes;
+  uint32_t ExpB = (Datum >> ManBits) & ExpOnes;
   uint32_t SigA = ExpA == 0 ? 0 : (1u << ManBits) | (L1 & ((1u << ManBits) - 1));
   uint32_t SigB = ExpB == 0 ? 0 : (1u << ManBits) | (Datum & ((1u << ManBits) - 1));
   if (ExpB > ExpA) {
     // Make A the term with the larger exponent field
     uint1_t s = SignA; SignA = SignB; SignB = s;
-    unsigned e = ExpA; ExpA = ExpB; ExpB = e;
+    uint32_t e = ExpA; ExpA = ExpB; ExpB = e;
     uint32_t g = SigA; SigA = SigB; SigB = g;
   }
   if (ExpA - ExpB > ManBits + 3) {
@@ -200,19 +200,19 @@ uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
     Sign = 0;
     Mag = 0;
   }
-  unsigned Top = 0;
+  uint32_t Top = 0;
   for (unsigned i = 0; i < 32; ++i) {
     if ((Mag >> i) & 1) { Top = i; }
   }
   if (Mag == 0 || ExpB + Top < ManBits + 1) { return (uint16_t)Sign << 15; } // Below the smallest normal number
 
   // Rounded to ManBits + 1 significant bits
-  unsigned Exp = ExpB + Top - ManBits;
+  uint32_t Exp = ExpB + Top - ManBits;
   uint32_t Sig;
   if (Top <= ManBits) {
     Sig = Mag << (ManBits - Top);
   } else {
-    unsigned Shift = Top - ManBits;
+    uint32_t Shift = Top - ManBits;
     uint32_t Rest = Mag & ((1u << Shift) - 1);
     uint32_t Half = 1u << (Shift - 1);
     Sig = Mag >> Shift;

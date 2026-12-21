@@ -43,7 +43,7 @@ if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
 Supporting definitions:
 
 ```c
-void Transpose4(unsigned Base) {
+void Transpose4(uint32_t Base) {
   for (unsigned Column = 0; Column < 8; ++Column) {
     for (unsigned i = 0; i < 4; ++i) {
       for (unsigned j = 0; j < i; ++j) {

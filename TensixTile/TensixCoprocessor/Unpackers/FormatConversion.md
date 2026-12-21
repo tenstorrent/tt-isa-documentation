@@ -138,11 +138,11 @@ struct QuasarUnpackParts {
 
 // A float element: ExpBits of exponent, ManBits of mantissa, the format's Bias, and for an MX
 // format its block's Scale, which multiplies it by 2^(Scale - 127).
-QuasarUnpackParts QuasarUnpackFloat(uint1_t Sign, uint8_t Exp, unsigned ExpBits, uint10_t Mant, unsigned ManBits,
+QuasarUnpackParts QuasarUnpackFloat(uint1_t Sign, uint8_t Exp, uint32_t ExpBits, uint10_t Mant, uint32_t ManBits,
                                     uint10_t Bias, uint8_t Scale, bool MX) {
   QuasarUnpackParts r;
   uint10_t Man = Mant << (10 - ManBits);
-  unsigned Lz = std::countl_zero(Man);
+  uint32_t Lz = std::countl_zero(Man);
   r.Sign = Sign;
   r.Man = Man;
   r.ManIsZero = Mant == 0;
@@ -171,7 +171,7 @@ QuasarUnpackParts QuasarUnpackMXInt(uint8_t d, uint8_t Scale, bool Four, bool Ne
   uint7_t Raw = Four ? ((d >> 4) & 7) << 4 : d & 0x7f;
   uint7_t Neg = Four ? (((~d >> 4) + 1) & 7) << 4 : (~d + 1) & 0x7f;
   uint10_t M0 = (Sign ? Neg : Raw) << 3;
-  unsigned Lz = std::countl_zero(M0);
+  uint32_t Lz = std::countl_zero(M0);
   uint8_t Be = Scale - Lz;
   r.Sign = Sign;
   r.Man = M0 << (Lz + 1);

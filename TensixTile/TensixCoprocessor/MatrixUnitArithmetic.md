@@ -87,7 +87,7 @@ LaneSum LaneSumOfProducts(LaneControl c, Operand a[8], Operand b[8]) {
     } else {
       Product = SrcAMultiplierBits(a[i], c.FidelityPhase) * SrcBMultiplierBits(b[i], c.FidelityPhase);
     }
-    unsigned Shift = MaxExpSum - ExpSum[i];
+    uint32_t Shift = MaxExpSum - ExpSum[i];
     uint32_t Aligned = Shift >= 16 ? 0 : (((Product << 1) >> Shift) + 1) >> 1;
     if (a[i].Sign != b[i].Sign) { Sum -= Aligned; }
     else { Sum += Aligned; }
@@ -97,8 +97,8 @@ LaneSum LaneSumOfProducts(LaneControl c, Operand a[8], Operand b[8]) {
   // subtract it once (for FP16 operands into a 32-bit Dst, convert from twice FP16's bias
   // to FP32's bias instead), and account for the fidelity phase's scaling of the multiplier
   // bits. This is computed modulo 2^10, and a result of 0 or of 512 or more underflows.
-  int Bias = c.Exp8 ? -127 : c.Fp32 ? 127 - 30 : -15;
-  int PhaseAdjust = ((c.FidelityPhase & 1) ? 5 : 0) + ((c.FidelityPhase & 2) ? 7 : 0);
+  int32_t Bias = c.Exp8 ? -127 : c.Fp32 ? 127 - 30 : -15;
+  int32_t PhaseAdjust = ((c.FidelityPhase & 1) ? 5 : 0) + ((c.FidelityPhase & 2) ? 7 : 0);
   uint10_t Exp = (MaxExpSum + Bias - PhaseAdjust) & 0x3ff;
   if (Exp == 0 || Exp >= 512) { return {0, 0}; }
   return {Exp, Sum};
@@ -115,7 +115,7 @@ struct DstOperand {
 };
 
 // x / 2^n rounded to an integer, to nearest with ties towards positive infinity.
-int64_t ShiftRound(int64_t x, unsigned n) {
+int64_t ShiftRound(int64_t x, uint32_t n) {
   if (n == 0) { return x; }
   if (n >= 63) { return 0; }
   return (x + (int64_t(1) << (n - 1))) >> n; // Arithmetic shift, i.e. rounding down.
@@ -153,7 +153,7 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   // bits, rounding as it is aligned: to a multiple of 2^13 (i.e. to 10 fractional bits)
   // unless c.Fp32 or c.StochasticRounding. Lane sums round with ties towards positive infinity; the Dst term
   // rounds its magnitude, with ties away from zero. An alignment shift is at most 31.
-  unsigned Low = (c.Fp32 || c.StochasticRounding) ? 0 : 13;
+  uint32_t Low = (c.Fp32 || c.StochasticRounding) ? 0 : 13;
   int64_t Acc = ShiftRound(int64_t(r0.Sum) << (13 - Low), min(Exp - r0.Exp, 31)) << Low;
   if (c.SumOfProducts) {
     Acc += ShiftRound(int64_t(r1.Sum) << (13 - Low), min(Exp - r1.Exp, 31)) << Low;
@@ -165,8 +165,8 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   uint1_t Sign = Acc < 0;
   uint32_t Mag = Sign ? -Acc : Acc;
   if (Exp == 0 || Mag == 0) { return 0; } // +0
-  unsigned Top = std::bit_width(Mag) - 1; // The position of the most significant 1 bit of Mag.
-  int ResultExp = Exp + Top - 23;
+  uint32_t Top = std::bit_width(Mag) - 1; // The position of the most significant 1 bit of Mag.
+  int32_t ResultExp = Exp + Top - 23;
   uint29_t Normalized = Mag << (28 - Top); // Implicit 1 at bit 28.
   if (TTArchitecture == Wormhole && Acc == -1) {
     // Wormhole erratum: -1 normalizes as if it were -16, with the implicit 1 lost.
@@ -176,7 +176,7 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
 
   // Round to 23 (FP32), 7 (BF16) or 10 (FP16) fractional bits, to nearest, ties away from zero;
   // with stochastic rounding, up when the dropped bits are at least the count, else down.
-  unsigned Dropped = c.Fp32 ? 5 : c.Exp8 ? 21 : 18;
+  uint32_t Dropped = c.Fp32 ? 5 : c.Exp8 ? 21 : 18;
   bool RoundUp = (Normalized >> (Dropped - 1)) & 1;
   if (c.StochasticRounding) {
     uint32_t Count = UnpredictableValue() & ((1u << Dropped) - 1); // The top Dropped of 21 pseudo-random bits from the lane's generator
@@ -288,9 +288,9 @@ QuasarProductExponent QuasarProductExp(uint8_t ExpA, uint8_t ExpB, bool ZeroA, b
 }
 
 // The leading-sign count of a 31-bit two's complement value, less one (0 for a value that needs every bit).
-unsigned QuasarLeadingSignsLessOne(uint31_t v) {
+uint32_t QuasarLeadingSignsLessOne(uint31_t v) {
   uint32_t x = ((v >> 1) ^ v) & 0x3fffffff;
-  unsigned z = std::countl_zero(x) - 2;
+  uint32_t z = std::countl_zero(x) - 2;
   if (v == 0x7fffffff) { return 29; }
   return (z <= 1 || z >= 30) ? 0 : z - 1;
 }
@@ -465,8 +465,8 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
   // The rebias, to the result's bias, less 8 or 16 for the low-slice fidelity phases. Below 0 is an
   // underflow.
   uint2_t Phase = c.Int8 ? 0 : c.FidelityPhase;
-  int Bias = (c.Fp32 && !c.Exp8) ? 97 : (c.Fp32 || c.Exp8) ? -127 : -15;
-  int Fidelity = Phase == 3 ? 16 : Phase != 0 ? 8 : 0;
+  int32_t Bias = (c.Fp32 && !c.Exp8) ? 97 : (c.Fp32 || c.Exp8) ? -127 : -15;
+  int32_t Fidelity = Phase == 3 ? 16 : Phase != 0 ? 8 : 0;
   uint10_t EAdj = Nan ? 0x1ff : Inf ? (SomePos ? 0x1fe : 0x1fd) : EMax + Bias - Fidelity;
   QuasarLaneFront f;
   f.Exp = ((EAdj >> 9) || EMax == 0) ? 0 : EAdj;
@@ -536,7 +536,7 @@ struct QuasarAligned {
 QuasarAligned QuasarAlignLaneSum(QuasarLaneControl c, QuasarLaneFront f, uint9_t Common) {
   bool KeepLow = c.Fp32 || c.Int8;
   uint42_t Wide = (f.Underflow || c.Int8) ? 0 : (uint42_t)f.Sum << 21;
-  unsigned n = QuasarCapShift(Common, f.Exp, false);
+  uint32_t n = QuasarCapShift(Common, f.Exp, false);
   uint42_t x = (Wide >> 41) ? ~(~Wide >> n) : Wide >> n; // Arithmetic shift
   QuasarAligned r;
   r.RoundUp = KeepLow ? ((x >> 11) & 1) && ((x & 0x7ff) || ((x >> 12) & 1))
@@ -566,7 +566,7 @@ uint33_t QuasarAccumulate(QuasarLaneControl c, QuasarLaneFront f0, QuasarLaneFro
   uint33_t DMag = c.Int8 ? ((uint33_t)t.Exp << 23) | (t.Man & 0x7fffff) : (Dg >> 1) & 0xffffff;
   uint33_t DOnes = t.Sign ? ~DMag : DMag;
   uint33_t DTerm = KeepLow ? DOnes : DOnes & 0x1fffffe00;
-  unsigned Inc = (t.Sign != DRound) + a0.RoundUp + (Sop && a1.RoundUp);
+  uint32_t Inc = (t.Sign != DRound) + a0.RoundUp + (Sop && a1.RoundUp);
   uint33_t RoundIn = KeepLow ? Inc : Inc << 9;
   uint30_t S1Term = (S1 & 0x3ffffffe) | ((S1 & 1) != S1NegZero);
   uint33_t A0 = (a0.Sum >> 29) ? a0.Sum | 0x1c0000000 : a0.Sum;
@@ -588,12 +588,12 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
     return (Sign << 31) | ((Mag >> 31) ? 0x7fffffff : Mag & 0x7fffffff);
   }
   bool HasExp = E != 0;
-  unsigned Ls = HasExp ? QuasarLeadingSignsLessOne(Sum & 0x7fffffff) : 0;
+  uint32_t Ls = HasExp ? QuasarLeadingSignsLessOne(Sum & 0x7fffffff) : 0;
   uint30_t Sm = (HasExp ? Mag & 0x3fffffff : 0) << Ls;
   bool Short = HasExp && !(Sm >> 29);
   if (Short) { Sm <<= 1; }
-  int Eadj = 6 - Ls - Short;
-  unsigned Pos = Fp32 ? 6 : Exp8 ? 22 : 19;
+  int32_t Eadj = 6 - Ls - Short;
+  uint32_t Pos = Fp32 ? 6 : Exp8 ? 22 : 19;
   uint30_t One = 1 << Pos;
   bool RoundUp = ((Sm >> (Pos - 1)) & 1) && (((Sm >> Pos) & 1) || (Sm & ((One >> 1) - 1)));
   uint40_t Kept = ((uint40_t)E << 30) | (Sm & ~(One - 1));
