@@ -18,7 +18,7 @@ In the tables below, _Storage_ means a store writes the register's bits (all 32 
 |---|---|
 |`0x0200_0000 + 0x800 * s` to `0x0200_00FF + 0x800 * s`, for `s` from 0 to 3|Register set `s`: its [master-control registers](#master-control-registers)|
 |`0x0200_0100` to `0x0200_01FF`|[Configuration registers](#configuration-registers)|
-|`0x0200_0200` to `0x0200_03FF`|Status: hardware state, not described here|
+|`0x0200_0200` to `0x0200_03FF`|Status: hardware state; words 0 to 61 are the NIU's [counters](NoCRequests.md#counters), the others not described here|
 |`0x0200_0400` to `0x0200_04FF`|Reads as zero; a store changes nothing|
 |`0x0200_0500` to `0x0200_05FF`|Reads as `0xBADC_AB1E`; a store changes nothing|
 |`0x0200_0600` to `0x0200_07FF`|The router's flit counters: hardware state, not described here|
