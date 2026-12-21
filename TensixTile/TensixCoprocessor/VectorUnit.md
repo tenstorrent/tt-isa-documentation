@@ -55,7 +55,7 @@ The IPC and latency columns describe Wormhole and Blackhole. A row marked with c
 | [`SFPMUL24`](SFPMUL24.md)&nbsp;(†)&nbsp;(Blackhole,&nbsp;Quasar) | 1 | 2 cycles | `VD = (VA * VB) & 0x7fffff` or<br/>`VD = ((VA & 0x7fffff) * (VB & 0x7fffff)) >> 23` |
 | [`SFPIADD`](SFPIADD.md) | 1 | 1 cycle | `VD = VC ± VD` or `VD = VC ± Imm11` (‡) |
 | [`SFPABS`](SFPABS.md)&nbsp;(†) | 1 | 1 cycle | `VD = Abs(VC)`, or `VD = VC` when `VC` is -2<sup>31</sup><br/>Quasar: <code>VD = 2<sup>31</sup>-1</code> when `VC` is -2<sup>31</sup> |
-| [`SFPCAST`](SFPCAST_IntAbs.md)&nbsp;(†)&nbsp;(Blackhole) | 1 | 1 cycle | `VD = Abs(VC)`, or `VD = VC` when `VC` is -2<sup>31</sup> |
+| [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Blackhole) | 1 | 1 cycle | `VD = Abs(VC)`, or `VD = VC` when `VC` is -2<sup>31</sup> |
 | [`SFPSETCC`](SFPSETCC.md)&nbsp;(†) | 1 | 1 cycle | Set per-lane flags based on `VC < 0` or `VC != 0` or `VC >= 0` or `VC == 0` |
 | [`SFPGT`](SFPGT.md)&nbsp;(†)&nbsp;(Quasar) |  |  | `VD = VD >  VC ? -1 : 0` (‡) |
 | [`SFPLE`](SFPLE.md)&nbsp;(†)&nbsp;(Quasar) |  |  | `VD = VD <= VC ? -1 : 0` (‡) |
@@ -93,8 +93,8 @@ The IPC and latency columns describe Wormhole and Blackhole. A row marked with c
 | Instruction | IPC | Latency | Approximate semantics (see instruction page for full details) |
 |---|---|---|---|
 | [`SFPCAST`](SFPCAST.md) | 1 | 1 cycle | `VD = SignMag32ToFp32(VC)` |
-| [`SFPCAST`](SFPCAST_IntInt.md)&nbsp;(†)&nbsp;(Blackhole) | 1 | 1 cycle | `VD = SignMag32ToInt32(VC)`, or <code>VD = -2<sup>31</sup></code> when `VC` is -0 |
-| [`SFPCAST`](SFPCAST_IntInt.md)&nbsp;(†)&nbsp;(Blackhole) | 1 | 1 cycle | `VD = Int32ToSignMag32(VC)`, or `VD = -0` when `VC` is -2<sup>31</sup> |
+| [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Blackhole) | 1 | 1 cycle | `VD = SignMag32ToInt32(VC)`, or <code>VD = -2<sup>31</sup></code> when `VC` is -0 |
+| [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Blackhole) | 1 | 1 cycle | `VD = Int32ToSignMag32(VC)`, or `VD = -0` when `VC` is -2<sup>31</sup> |
 | [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Quasar) |  |  | `VD = SignMag32ToInt32(VC)`, or `VD = 0` when `VC` is -0 |
 | [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Quasar) |  |  | `VD = Int32ToSignMag32(VC)`, or <code>VD = -(2<sup>31</sup>-1)</code> when `VC` is -2<sup>31</sup> |
 | [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Quasar) |  |  | `VD = Fp32ToSignMag32(Round(VC))`, saturating at ±(2<sup>31</sup>-1), rounding to nearest with ties to even or stochastically |

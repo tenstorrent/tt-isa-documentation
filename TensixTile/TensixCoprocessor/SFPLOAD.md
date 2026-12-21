@@ -64,7 +64,7 @@ One of the following data type conversions is specified using the `Mod0` field:
 |`MOD0_FMT_LO16`|Integer "16" containing opaque 16 bits|→|Unsigned integer (zero-extend to 32 bits)|
 |`MOD0_FMT_HI16`|Integer "16" containing opaque 16 bits|→|Unsigned integer (write to high 16 bits, zero low 16)|
 
-(†) This mode is deprecated. It is included in the table because it was useful in Wormhole, but Blackhole no longer performs conversions from sign-magnitude to two's complement integers as part of `SFPLOAD`. Software is encouraged to use [`SFPCAST`](SFPCAST_IntInt.md) instead.
+(†) This mode is deprecated. It is included in the table because it was useful in Wormhole, but Blackhole no longer performs conversions from sign-magnitude to two's complement integers as part of `SFPLOAD`. Software is encouraged to use [`SFPCAST`](SFPCAST.md) instead.
 
 (‡) This mode also changes the addressing scheme slightly, and causes `LaneEnabled` to be ignored; see the functional model for details.
 

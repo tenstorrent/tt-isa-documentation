@@ -63,7 +63,7 @@ One of the following data type conversions is specified using the `Mod0` field:
 |`MOD0_FMT_LO16`|Unsigned integer (rotated left by 16 bits)|→|Opaque 32 bits|
 |`MOD0_FMT_HI16`|Unsigned integer|→|Opaque 32 bits|
 
-(*) This mode is deprecated. It is included in the table because it was useful in Wormhole, but Blackhole no longer performs conversions from two's complement integers to sign-magnitude as part of `SFPSTORE`. Software is encouraged to use [`SFPCAST`](SFPCAST_IntInt.md) instead.
+(*) This mode is deprecated. It is included in the table because it was useful in Wormhole, but Blackhole no longer performs conversions from two's complement integers to sign-magnitude as part of `SFPSTORE`. Software is encouraged to use [`SFPCAST`](SFPCAST.md) instead.
 
 (†) As part of the conversion to FP32 / FP16 / BF16, denormals will be flushed to zero. Additionally, when converting to FP16 / BF16, mantissa will be truncated towards zero. If converting to FP16, magnitudes below 2<sup>-14</sup> are flushed to zero too, and magnitudes of 2<sup>17</sup> or more, infinities and NaNs all saturate to exponent 31 with an all-ones mantissa (see `ToFP16` below), which `Dst` treats as a large finite value rather than as an infinity or NaN, so software is advised to avoid NaN inputs for this conversion. If converting to BF16, the mantissa truncation can turn _some_ NaN values into infinity; on Wormhole, software is again advised to avoid NaN inputs for this conversion, while on Blackhole canonical NaNs produced by arithmetic instructions do not suffer any truncation.
 

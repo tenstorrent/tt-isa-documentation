@@ -1,12 +1,31 @@
-# `SFPCAST` (Vectorized convert sign-magnitude integer to floating-point)
+# `SFPCAST` (Vectorized convert between integer and floating-point formats)
 
-**Summary:** Performs lanewise conversion of 32-bit sign-magnitude integers to FP32. The conversion is exact for inputs <code>|x| ≤ 2<sup>24</sup></code>. Larger inputs can require rounding, which can either be stochastic or round to nearest with ties to even.
+**Summary:** Performs a lanewise conversion of 32-bit values, selected by `Mod1`:
+
+|`Mod1`|Wormhole|Blackhole|Quasar|
+|---|---|---|---|
+|0|Sign-magnitude integer to FP32, round to nearest with ties to even|As Wormhole|As Wormhole|
+|1 (`SFPCAST_MOD1_RND_STOCH`)|Sign-magnitude integer to FP32, stochastic rounding|As Wormhole|As Wormhole|
+|2|Reserved|Two's complement integer absolute value (†)|Sign-magnitude integer to two's complement integer|
+|3|Reserved|Between two's complement and sign-magnitude integers, either direction (‡)|Two's complement integer to sign-magnitude integer|
+|4|Reserved|Reserved|FP32 to sign-magnitude integer, round to nearest with ties to even|
+|5|Reserved|Reserved|FP32 to sign-magnitude integer, stochastic rounding|
+|6, 7|Reserved|Reserved|`UnsupportedFunctionality`|
+
+Values of `Mod1` above 7 are reserved; on Quasar, 14 and 15 are `UnsupportedFunctionality`, as 6 and 7 are. Conversion from a sign-magnitude integer to FP32 is exact for inputs <code>|x| ≤ 2<sup>24</sup></code>; larger inputs can require rounding.
+
+(†) Two's complement absolute value, except that <code>-2<sup>31</sup></code> is left unchanged. This encoding was intended to do something else, but due to a hardware bug, it ends up computing the absolute value. It is documented merely so that all encodings of `SFPCAST` have defined behavior; software is strongly encouraged to use [`SFPABS`](SFPABS.md) instead.
+
+(‡) The two conversions have identical implementations, so software does not indicate which one it wants. Each format has one value not representable in the other, and the conversion maps these values to each other:
+
+|Input [`LReg` data type](LReg.md#data-types)|→|Output [`LReg` data type](LReg.md#data-types)|Notes|
+|---|---|---|---|
+|Sign-magnitude integer|→|Two's complement integer|`-0` becomes <code>-2<sup>31</sup></code>|
+|Two's complement integer|→|Sign-magnitude integer|<code>-2<sup>31</sup></code> becomes `-0`|
+
+To avoid surprises, software is encouraged to avoid input values which are not representable in the output format.
 
 **Backend execution unit:** [Vector Unit (SFPU)](VectorUnit.md), simple sub-unit
-
-On Wormhole, `Mod1` values above 1 are reserved, so it has neither of the two other operations. On Blackhole, `Mod1` values 2 and 3 select those two operations, each on a page of its own: [two's complement integer absolute value](SFPCAST_IntAbs.md) and [conversion between two's complement and sign-magnitude integers](SFPCAST_IntInt.md).
-
-On Quasar, `Mod1` also selects conversions between sign-magnitude and two's complement integers, and from FP32 to sign-magnitude integers (rounding to nearest with ties to even or stochastically).
 
 ## Syntax
 
@@ -34,10 +53,6 @@ if (TTArchitecture == Quasar) {
     NonContractualBehavior();
     Mod1 &= 3; // Current silicon behavior (not architecturally guaranteed)
   }
-  if (Mod1 > SFPCAST_MOD1_RND_STOCH) {
-    // Is some other flavor of SFPCAST; see SFPCAST_IntAbs and SFPCAST_IntInt.
-    return;
-  }
 } else if (Mod1 > 1) { // Reserved instruction modifiers
   NonContractualBehavior();
   Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)
@@ -61,11 +76,17 @@ lanewise {
           // Round to nearest, ties to even.
           if ((Norm & 0x80) && (Norm & 0x17f)) { d += 1; }
         }
+      } else if (TTArchitecture == Blackhole) {
+        if (Mod1 == SFPCAST_MOD1_INT32_ABS) {
+          d = Sign ? -c : c; // -2^31 remains -2^31
+        } else { // SFPCAST_MOD1_INT32_SM32
+          d = Sign | (Sign ? -c : c);
+        }
       } else if (Mod1 == SFPCAST_MOD1_SM32_TO_INT32) { // Quasar
         d = Sign ? -Mag : Mag; // -0 becomes 0
       } else if (Mod1 == SFPCAST_MOD1_INT32_TO_SM32) { // Quasar
         d = c == 0x80000000u ? 0xffffffffu : Sign | (Sign ? -c : c); // -2^31 becomes -(2^31 - 1)
-      } else if (Mod1 <= SFPCAST_MOD1_FP32_TO_SM32_STOCH) { // Quasar: FP32 to sign-magnitude integer
+      } else { // Quasar: FP32 to sign-magnitude integer
         uint32_t PRNGBits = 0;
         if (Mod1 == SFPCAST_MOD1_FP32_TO_SM32_STOCH) { PRNGBits = AdvancePRNG(); }
         uint32_t Exp = (c >> 23) & 0xff;
@@ -85,8 +106,6 @@ lanewise {
           Mag = (uint32_t)(Fix >> 8) + RoundUp;
         }
         d = Sign | Mag; // The sign is kept, zero included.
-      } else { // Quasar Mod1 6 or 7
-        d = 0;
       }
       if (VD < 8 || VD == 16) {
         LReg[VD].u32 = d;
@@ -99,6 +118,8 @@ lanewise {
 Supporting definitions:
 ```c
 #define SFPCAST_MOD1_RND_STOCH 1
+#define SFPCAST_MOD1_INT32_ABS 2 // Blackhole
+#define SFPCAST_MOD1_INT32_SM32 3 // Blackhole
 #define SFPCAST_MOD1_SM32_TO_INT32 2 // Quasar
 #define SFPCAST_MOD1_INT32_TO_SM32 3 // Quasar
 #define SFPCAST_MOD1_FP32_TO_SM32_RNE 4 // Quasar
