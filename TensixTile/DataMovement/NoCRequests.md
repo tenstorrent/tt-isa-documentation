@@ -17,7 +17,7 @@ NoCRequestKind NoCRequestKindOf(uint32_t CMD_LO) {
   if (CMD_LO.Bit[0] && CMD_LO.Bit[1]) {
     UnsupportedFunctionality(); // cmd_at_cpy_bit and cmd_rw_bit both set
   }
-  if (CMD_LO.Bit[8] && !(8 <= ((CMD_LO >> 14) & 0xf) && ((CMD_LO >> 14) & 0xf) <= 11)) {
+  if (CMD_LO.Bit[8] && !(8 <= CMD_LO.Bits[17:14] && CMD_LO.Bits[17:14] <= 11)) {
     UndefinedBehavior(); // Path reservation on a request VC other than 8 to 11
   }
   if (CMD_LO.Bit[10]) {
@@ -132,7 +132,7 @@ A non-posted atomic's response writes a 32-bit result to the 4 bytes at `RET_ADD
 
 ```c
 uint32_t NoCAtomicResult(uint32_t AT_LEN, uint128_t Line) {
-  uint32_t Opcode = (AT_LEN >> 12) & 0xf;
+  uint32_t Opcode = AT_LEN.Bits[15:12];
   if (Opcode >= 0xb) {
     UndefinedBehavior(); // A non-posted one is never answered; after a posted one, the tile's next read never completes
   }
@@ -142,9 +142,9 @@ uint32_t NoCAtomicResult(uint32_t AT_LEN, uint128_t Line) {
   uint32_t j = AT_LEN & 3;
   if (j == 2) {
     // Hardware bug: word 2 comes out shifted left one bit, with word 1's top bit in its bit 0
-    return (Line >> 63) & 0xffffffff;
+    return Line.Bits[94:63];
   }
-  return (Line >> (32 * j)) & 0xffffffff;
+  return Line.Bits(32 * j, 32);
 }
 ```
 
@@ -168,9 +168,9 @@ struct NoCMulticastTarget {
 NoCMulticastTarget NoCMulticastTargetOf(uint32_t W[24], uint32_t NODE_ID) {
   NoCRequestKind Kind = NoCRequestKindOf(W[6]);
   uint32_t Rect = Kind == NoCAtomic || Kind == NoCInlineWrite ? W[2] : W[5];
-  return {.StartX = (Rect >> 12) & 0x3f, .StartY = (Rect >> 18) & 0x3f, .EndX = Rect & 0x3f,
-          .EndY = (Rect >> 6) & 0x3f, .Brcst = uint64_t(W[9]) << 32 | W[8], .OwnX = NODE_ID & 0x3f,
-          .OwnY = (NODE_ID >> 6) & 0x3f};
+  return {.StartX = Rect.Bits[17:12], .StartY = Rect.Bits[23:18], .EndX = Rect & 0x3f,
+          .EndY = Rect.Bits[11:6], .Brcst = uint64_t(W[9]) << 32 | W[8], .OwnX = NODE_ID & 0x3f,
+          .OwnY = NODE_ID.Bits[11:6]};
 }
 ```
 
@@ -183,15 +183,15 @@ int32_t NoCQuadStart(int32_t Start, uint32_t Coord) {
 
 bool NoCMulticastExcluded(NoCMulticastTarget T, int32_t X, int32_t Y) {
   uint64_t B = T.Brcst;
-  int32_t QuadX = NoCQuadStart(T.StartX, (B >> 12) & 0x3f);
-  int32_t QuadY = NoCQuadStart(T.StartY, (B >> 18) & 0x3f);
+  int32_t QuadX = NoCQuadStart(T.StartX, B.Bits[17:12]);
+  int32_t QuadY = NoCQuadStart(T.StartY, B.Bits[23:18]);
   bool InX = B.Bit[24] ? QuadX <= X && X <= T.EndX : T.StartX <= X && X <= QuadX;
   bool InY = B.Bit[25] ? QuadY <= Y && Y <= T.EndY : T.StartY <= Y && Y <= QuadY;
   bool Quad = B.Bit[11] && InX && InY;
-  int32_t KeepX = (B >> 26) & 3;
-  int32_t SkipX = (B >> 28) & 3;
-  int32_t KeepY = (B >> 30) & 3;
-  int32_t SkipY = (B >> 32) & 3;
+  int32_t KeepX = B.Bits[27:26];
+  int32_t SkipX = B.Bits[29:28];
+  int32_t KeepY = B.Bits[31:30];
+  int32_t SkipY = B.Bits[33:32];
   bool StridedX = KeepX != 0 && SkipX != 0 && (X - T.StartX) % (KeepX + SkipX) >= KeepX;
   bool StridedY = KeepY != 0 && SkipY != 0 && (Y - T.StartY) % (KeepY + SkipY) >= KeepY;
   return Quad || StridedX || StridedY;
@@ -225,12 +225,12 @@ void NoCCheckMulticast(uint32_t CMD_LO, NoCMulticastTarget T, int32_t SizeX, int
   if (T.StartX > T.EndX || T.StartY > T.EndY) {
     UndefinedBehavior(); // A start past the end: the NoC doesn't wrap around
   }
-  if (((T.Brcst >> 2) & 0x1ff) != 0) {
+  if (T.Brcst.Bits[10:2] != 0) {
     UndefinedBehavior(); // BRCST_LO's bits 10:2 not zero
   }
   if (T.Brcst.Bit[11]) {
-    int32_t QuadX = NoCQuadStart(T.StartX, (T.Brcst >> 12) & 0x3f);
-    int32_t QuadY = NoCQuadStart(T.StartY, (T.Brcst >> 18) & 0x3f);
+    int32_t QuadX = NoCQuadStart(T.StartX, T.Brcst.Bits[17:12]);
+    int32_t QuadY = NoCQuadStart(T.StartY, T.Brcst.Bits[23:18]);
     if (!(T.StartX <= QuadX && QuadX <= T.EndX && T.StartX < T.EndX) ||
         !(T.StartY <= QuadY && QuadY <= T.EndY && T.StartY < T.EndY)) {
       UndefinedBehavior(); // A quadrant exclusion that doesn't start inside a rectangle wider than one node

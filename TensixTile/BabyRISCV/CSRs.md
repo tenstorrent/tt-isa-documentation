@@ -94,8 +94,8 @@ as pseudocode run once per cycle:
 ```c
 bool Selected(uint32_t mhpmevent, uint16_t events[8]) {
   for (unsigned g = 0; g < 8; ++g) {
-    uint4_t i = (mhpmevent >> (g * 4)) & 15;
-    if (i != 0 && ((events[g] >> i) & 1)) { return true; }
+    uint4_t i = mhpmevent.Bits(g * 4, 4);
+    if (i != 0 && events[g].Bit[i]) { return true; }
   }
   return false;
 }

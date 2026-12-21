@@ -194,10 +194,10 @@ void TDMA_RISC_Command_Processor() {
         wait;
       }
       if (Cmd >> 31) {
-        Src = MovCmdBaseOf(Entry.Requester) + ((Cmd >> 8) & 0xff); // The base of whoever enqueued the command
-        Dst = (Cmd >> 16) & 0xff;
-        Count = (Cmd >> 24) & 0x3f;
-        Mode = (Cmd >> 30) & 1 ? XFER_L1_L1 : XFER_L1_L0;
+        Src = MovCmdBaseOf(Entry.Requester) + Cmd.Bits[15:8]; // The base of whoever enqueued the command
+        Dst = Cmd.Bits[23:16];
+        Count = Cmd.Bits[29:24];
+        Mode = Cmd.Bit[30] ? XFER_L1_L1 : XFER_L1_L0;
       } else {
         Src = Params[0];
         Dst = Params[1];
@@ -282,8 +282,8 @@ uint32_t ScalarsAndStatus(uint32_t which_unpacker) {
 void SetPackRegAddr(uint32_t new_val) {
   PackRegAddrRaw = new_val;
   for (unsigned i = 0; i < 2; ++i) {
-    uint32_t mid = (new_val >> (10 * i)) & 0x3ff;
-    uint32_t hi = (new_val >> (20 + 2 * i)) & 3;
+    uint32_t mid = new_val.Bits(10 * i, 10);
+    uint32_t hi = new_val.Bits(20 + 2 * i, 2);
     Packers.SetRegBase[i] = (hi << 18) + (mid << 2);
   }
 }
@@ -291,8 +291,8 @@ void SetPackRegAddr(uint32_t new_val) {
 void SetUnpackRegAddr(uint32_t new_val) {
   // Bits 7:0 of new_val enable clock gaters; the rest place UNPACR_NOP's register writes (the MMIO register write mode of UNPACR_NOP.md).
   for (unsigned i = 0; i < 2; ++i) {
-    uint32_t mid = (new_val >> (8 + 10 * i)) & 0x3ff;
-    uint32_t hi = (new_val >> (28 + 2 * i)) & 3;
+    uint32_t mid = new_val.Bits(8 + 10 * i, 10);
+    uint32_t hi = new_val.Bits(28 + 2 * i, 2);
     Unpackers.SetRegBase[i] = (hi << 18) + (mid << 2);
   }
 }
