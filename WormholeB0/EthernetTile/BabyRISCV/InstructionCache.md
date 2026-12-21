@@ -12,11 +12,12 @@ Each baby RISCV has a little instruction cache between it and L1. Instructions a
 ## Prefetcher
 
 Some configuration fields are available to constrain the instruction cache prefetcher. The prefetcher can be outright disabled, or the maximum number of in-flight prefetches can be set, or a limit address can be set: if the limit address is set to a non-zero value, then the prefetcher will only fetch instructions at addresses less than or equal to the limit address.
-<table><thead><tr><th/><th>RISCV E</th></tr></thead>
-<tr><th>Enable register</th><td><code>ETH_RISC_PREFECTH_CTRL</code>, low bit</td></tr>
-<tr><th>Maximum in-flight prefetches</th><td><code>ETH_RISC_PREFECTH_CTRL</code>, bits 8 through 15</td></tr>
-<tr><th>Limit address</th><td><code>ETH_RISC_PREFECTH_PC</code></td></tr>
-</table>
+
+| | RISCV E |
+|---|---|
+| **Enable register** | `ETH_RISC_PREFECTH_CTRL`, low bit |
+| **Maximum in-flight prefetches** | `ETH_RISC_PREFECTH_CTRL`, bits 8 through 15 |
+| **Limit address** | `ETH_RISC_PREFECTH_PC` |
 
 ## Cache invalidation
 

@@ -198,15 +198,15 @@ Memory load / store / atomic / fence instructions spend one cycle in EX1 (to com
 
 The latency of a load instruction depends upon the memory region being accessed. A latency of `N` cycles means that `N - 1` independent instructions need to follow the load if the latency is to be entirely hidden. The minimum possible load latency is two cycles, due to all load instructions spending at least one cycle in EX1 and one cycle in the Load/Store Unit.
 
-<table><thead><tr><th>Load address range</th><th>Load latency (cycles)</th></tr></thead>
-<tr><td><a href="README.md#local-data-ram">Core-local data RAM</a> via <code>MEM_LOCAL_BASE</code><br/><a href="../L1.md">L1 scratchpad RAM (1536 KiB)</a> with L0 data cache hit</td><td>2</td></tr>
-<tr><td><a href="Mailboxes.md">Mailboxes</a><br/><a href="PCBufs.md">PCBufs</a><br/><a href="TTSync.md">Manual TTSync</a><br/><a href="../TensixCoprocessor/SyncUnit.md#semaphores">Tensix semaphores</a></td><td>≥ 3 (more if waiting on an empty FIFO or waiting on Manual TTSync)</td></tr>
-<tr><td><a href="../TensixCoprocessor/ScalarUnit.md#gprs">Tensix GPRs</a><br/><a href="../TensixCoprocessor/BackendConfiguration.md">Tensix backend configuration</a><br/><a href="../TDMA-RISC.md">TDMA-RISC&nbsp;configuration&nbsp;and&nbsp;command</a></td><td>≥ 4 (more in the case of access conflicts, or if waiting due to Auto TTSync)</td></tr>
-<tr><td><a href="../TileControlDebugStatus.md">Tile control / debug / status</a><br/><a href="../PIC.md#blackhole">PIC configuration and status</a><br/><a href="../../BlackholeA0/NoC/MemoryMap.md">NoC 0 configuration and command</a><br/><a href="../../BlackholeA0/NoC/MemoryMap.md">NoC 1 configuration and command</a><br/><a href="../../BlackholeA0/NoC/Overlay/README.md">NoC&nbsp;overlay&nbsp;configuration&nbsp;and&nbsp;command</a></td><td>≥ 7 (more in the case of access conflicts)</td></tr>
-<tr><td><a href="README.md#local-data-ram">Core-local data RAM</a> via slow access path</td><td>≥ 8 (more in the case of access conflicts)</td></tr>
-<tr><td><a href="../L1.md">L1 scratchpad RAM (1536 KiB)</a> with L0 data cache miss</td><td>≥ 8 (more in the case of access port conflicts or bank conflicts)</td></tr>
-<tr><td><a href="../L1.md">L1 scratchpad RAM (1536 KiB)</a> with atomic instruction</td><td>≥ 12 (more in the case of access port conflicts or bank conflicts)</td></tr>
-</table>
+| Load address range | Load latency (cycles) |
+|---|---|
+| [Core-local data RAM](README.md#local-data-ram) via `MEM_LOCAL_BASE`<br/>[L1 scratchpad RAM (1536 KiB)](../L1.md) with L0 data cache hit | 2 |
+| [Mailboxes](Mailboxes.md)<br/>[PCBufs](PCBufs.md)<br/>[Manual TTSync](TTSync.md)<br/>[Tensix semaphores](../TensixCoprocessor/SyncUnit.md#semaphores) | ≥ 3 (more if waiting on an empty FIFO or waiting on Manual TTSync) |
+| [Tensix GPRs](../TensixCoprocessor/ScalarUnit.md#gprs)<br/>[Tensix backend configuration](../TensixCoprocessor/BackendConfiguration.md)<br/>[TDMA-RISC&nbsp;configuration&nbsp;and&nbsp;command](../TDMA-RISC.md) | ≥ 4 (more in the case of access conflicts, or if waiting due to Auto TTSync) |
+| [Tile control / debug / status](../TileControlDebugStatus.md)<br/>[PIC configuration and status](../PIC.md#blackhole)<br/>[NoC 0 configuration and command](../../BlackholeA0/NoC/MemoryMap.md)<br/>[NoC 1 configuration and command](../../BlackholeA0/NoC/MemoryMap.md)<br/>[NoC&nbsp;overlay&nbsp;configuration&nbsp;and&nbsp;command](../../BlackholeA0/NoC/Overlay/README.md) | ≥ 7 (more in the case of access conflicts) |
+| [Core-local data RAM](README.md#local-data-ram) via slow access path | ≥ 8 (more in the case of access conflicts) |
+| [L1 scratchpad RAM (1536 KiB)](../L1.md) with L0 data cache miss | ≥ 8 (more in the case of access port conflicts or bank conflicts) |
+| [L1 scratchpad RAM (1536 KiB)](../L1.md) with atomic instruction | ≥ 12 (more in the case of access port conflicts or bank conflicts) |
 
 Throughput of sustained stores to L1 depends on whether the store queue can coalesce a sequence of small stores to form entire aligned 128-bit blocks; if it can, the constituent stores have a throughput of one store every cycle, otherwise the throughput is one coalesced store every five cycles (which can mean one store every five cycles if the stores are not amenable to coalescing). Other memory regions can achieve a throughput of one store every cycle (notwithstanding access conflicts or attempting to write to a full FIFO).
 

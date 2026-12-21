@@ -22,12 +22,12 @@ Fifo<uint32_t> Mailboxes[4][4]; // [Writer][Reader], each 0 for RISCV B or 1 + i
 
 On Wormhole and Blackhole, the mailbox referenced by a particular address depends on three things: the address, the issuing RISCV, and whether the access is a read or a write.
 
-<table><thead><tr><th>Name and address range</th><th>RISCV&nbsp;B</th><th>RISCV&nbsp;T0</th><th>RISCV&nbsp;T1</th><th>RISCV&nbsp;T2</th></tr></thead>
-<tr><td><code>TENSIX_MAILBOX0_BASE</code><br/><code>0xFFEC_0000</code> to <code>0xFFEC_0FFF</code></td><td>B to B</td><td>Write: T0 to B<br/>Read: B to T0</td><td>Write: T1 to B<br/>Read: B to T1</td><td>Write: T2 to B<br/>Read: B to T2</td></tr>
-<tr><td><code>TENSIX_MAILBOX1_BASE</code><br/><code>0xFFEC_1000</code> to <code>0xFFEC_1FFF</code></td><td>Write: B to T0<br/>Read: T0 to B</td><td>T0 to T0</td><td>Write: T1 to T0<br/>Read: T0 to T1</td><td>Write: T2 to T0<br/>Read: T0 to T2</td></tr>
-<tr><td><code>TENSIX_MAILBOX2_BASE</code><br/><code>0xFFEC_2000</code> to <code>0xFFEC_2FFF</code></td><td>Write: B to T1<br/>Read: T1 to B</td><td>Write: T0 to T1<br/>Read: T1 to T0</td><td>T1 to T1</td><td>Write: T2 to T1<br/>Read: T1 to T2</td></tr>
-<tr><td><code>TENSIX_MAILBOX3_BASE</code><br/><code>0xFFEC_3000</code> to <code>0xFFEC_3FFF</code></td><td>Write: B to T2<br/>Read: T2 to B</td><td>Write: T0 to T2<br/>Read: T2 to T0</td><td>Write: T1 to T2<br/>Read: T2 to T1</td><td>T2 to T2</td></tr>
-</table>
+| Name and address range | RISCV&nbsp;B | RISCV&nbsp;T0 | RISCV&nbsp;T1 | RISCV&nbsp;T2 |
+|---|---|---|---|---|
+| `TENSIX_MAILBOX0_BASE`<br/>`0xFFEC_0000` to `0xFFEC_0FFF` | B to B | Write: T0 to B<br/>Read: B to T0 | Write: T1 to B<br/>Read: B to T1 | Write: T2 to B<br/>Read: B to T2 |
+| `TENSIX_MAILBOX1_BASE`<br/>`0xFFEC_1000` to `0xFFEC_1FFF` | Write: B to T0<br/>Read: T0 to B | T0 to T0 | Write: T1 to T0<br/>Read: T0 to T1 | Write: T2 to T0<br/>Read: T0 to T2 |
+| `TENSIX_MAILBOX2_BASE`<br/>`0xFFEC_2000` to `0xFFEC_2FFF` | Write: B to T1<br/>Read: T1 to B | Write: T0 to T1<br/>Read: T1 to T0 | T1 to T1 | Write: T2 to T1<br/>Read: T1 to T2 |
+| `TENSIX_MAILBOX3_BASE`<br/>`0xFFEC_3000` to `0xFFEC_3FFF` | Write: B to T2<br/>Read: T2 to B | Write: T0 to T2<br/>Read: T2 to T0 | Write: T1 to T2<br/>Read: T2 to T1 | T2 to T2 |
 
 On Quasar, RISCV T<sub>i</sub> reaches the mailboxes of its own Tensix coprocessor through four windows: at `0x0081_1000 + 0x400 * k` (`k` from 0 to 3), a write pushes onto the mailbox from T<sub>i</sub> to T<sub>k</sub>, and a read pops from (or queries) the mailbox from T<sub>k</sub> to T<sub>i</sub>; at `0x0081_1004 + 0x400 * k`, a read queries that mailbox. Each of RISCV T0 through T3 can also reach any of its Tensix coprocessor's 16 mailboxes through the debug registers `TRISC_MAILBOX[m]`, at `0x0080_0180 + 4 * m` (`m` from 0 to 15): a write there pushes onto the mailbox from T<sub>m % 4</sub> to T<sub>m / 4</sub>, as if T<sub>m % 4</sub> had written it, and a read pops from that mailbox.
 

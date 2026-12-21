@@ -21,9 +21,10 @@ struct {
 
 The PCBufs are variously mapped into address space of RISCV B / T0 / T1 / T2:
 
-<table><thead><tr><th/><th><code>PCBuf[0]</code></th><th><code>PCBuf[1]</code></th><th><code>PCBuf[2]</code></th></tr></thead>
-<tr><th>RISCV B</th><td><code>PC_BUF_BASE</code> (RISCV B only)<br/><code>0xFFE8_0000</code> to <code>0xFFE8_FFFF</code></td><td><code>PC1_BUF_BASE</code> (RISCV B only)<br/><code>0xFFE9_0000</code> to <code>0xFFE9_FFFF</code></td><td><code>PC2_BUF_BASE</code> (RISCV B only)<br/><code>0xFFEA_0000</code> to <code>0xFFEA_FFFF</code></td>
-<tr><th>RISCV T<sub>i</sub></th><td><code>PC_BUF_BASE</code> (RISCV T0 only)<br/><code>0xFFE8_0000</code> to <code>0xFFE8_0003</code></td><td><code>PC_BUF_BASE</code> (RISCV T1 only)<br/><code>0xFFE8_0000</code> to <code>0xFFE8_0003</code></td><td><code>PC_BUF_BASE</code> (RISCV T2 only)<br/><code>0xFFE8_0000</code> to <code>0xFFE8_0003</code></td></tr></table>
+| | `PCBuf[0]` | `PCBuf[1]` | `PCBuf[2]` |
+|---|---|---|---|
+| **RISCV B** | `PC_BUF_BASE` (RISCV B only)<br/>`0xFFE8_0000` to `0xFFE8_FFFF` | `PC1_BUF_BASE` (RISCV B only)<br/>`0xFFE9_0000` to `0xFFE9_FFFF` | `PC2_BUF_BASE` (RISCV B only)<br/>`0xFFEA_0000` to `0xFFEA_FFFF` |
+| **RISCV T<sub>i</sub>** | `PC_BUF_BASE` (RISCV T0 only)<br/>`0xFFE8_0000` to `0xFFE8_0003` | `PC_BUF_BASE` (RISCV T1 only)<br/>`0xFFE8_0000` to `0xFFE8_0003` | `PC_BUF_BASE` (RISCV T2 only)<br/>`0xFFE8_0000` to `0xFFE8_0003` |
 
 The behavior of a memory access against a PCBuf depends on the issuing RISCV and whether the access is a read or a write:
 

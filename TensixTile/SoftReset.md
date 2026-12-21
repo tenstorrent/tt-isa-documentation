@@ -121,12 +121,13 @@ On Wormhole, for RISCV NC, the [PIC](PIC.md) is reset too, and stays in reset fo
 
 **Upon leaving soft reset:** For RISCV T<sub>i</sub>, the [PCBuf](BabyRISCV/PCBufs.md) from RISCV B to RISCV T<sub>i</sub> will have its FIFO contents discarded. All branch predictor history will be forgotten. The [instruction cache](BabyRISCV/InstructionCache.md) will be invalidated. On Blackhole, if the appropriate bit of `RISCV_DEBUG_REG_DISABLE_RESET` is `false`, the local data RAM will begin reinitializing itself to zero. All GPRs (on Blackhole, also FPRs, and for RISCV T2 vector registers) will be set to zero; on Blackhole, the CSRs will return to their reset values too (for example `cfg0`, whatever was written to it before); and `pc` will be set according to the below table.
 
-<table><thead><th/><th>Initial <code>pc</code> when coming out of soft reset</th></thead>
-<tr><th align="left">RISCV B</th><td align="right"><code>0x00000</code></td></tr>
-<tr><th align="left">RISCV T0</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[0] ? Config.TRISC_RESET_PC_SEC0_PC : 0x06000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[0] ? RISCV_DEBUG_REG_TRISC0_RESET_PC : 0x06000</code></td></tr>
-<tr><th align="left">RISCV T1</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[1] ? Config.TRISC_RESET_PC_SEC1_PC : 0x0A000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[1] ? RISCV_DEBUG_REG_TRISC1_RESET_PC : 0x0A000</code></td></tr>
-<tr><th align="left">RISCV T2</th><td align="right"><code>Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[2] ? Config.TRISC_RESET_PC_SEC2_PC : 0x0E000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[2] ? RISCV_DEBUG_REG_TRISC2_RESET_PC : 0x0E000</code></td></tr>
-<tr><th align="left">RISCV NC</th><td align="right"><code>Config.NCRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en ? Config.NCRISC_RESET_PC_PC : 0x12000</code><br/>Blackhole: <code>RISCV_DEBUG_REG_NCRISC_RESET_PC_OVERRIDE ? RISCV_DEBUG_REG_NCRISC_RESET_PC : 0x12000</code></td></tr></table>
+| | Initial `pc` when coming out of soft reset |
+|---|---:|
+| **RISCV B** | `0x00000` |
+| **RISCV T0** | `Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[0] ? Config.TRISC_RESET_PC_SEC0_PC : 0x06000`<br/>Blackhole: `RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[0] ? RISCV_DEBUG_REG_TRISC0_RESET_PC : 0x06000` |
+| **RISCV T1** | `Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[1] ? Config.TRISC_RESET_PC_SEC1_PC : 0x0A000`<br/>Blackhole: `RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[1] ? RISCV_DEBUG_REG_TRISC1_RESET_PC : 0x0A000` |
+| **RISCV T2** | `Config.TRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en.Bit[2] ? Config.TRISC_RESET_PC_SEC2_PC : 0x0E000`<br/>Blackhole: `RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE.Bit[2] ? RISCV_DEBUG_REG_TRISC2_RESET_PC : 0x0E000` |
+| **RISCV NC** | `Config.NCRISC_RESET_PC_OVERRIDE_Reset_PC_Override_en ? Config.NCRISC_RESET_PC_PC : 0x12000`<br/>Blackhole: `RISCV_DEBUG_REG_NCRISC_RESET_PC_OVERRIDE ? RISCV_DEBUG_REG_NCRISC_RESET_PC : 0x12000` |
 
 On Wormhole, `Config` in the above table is referencing [Tensix backend configuration](TensixCoprocessor/BackendConfiguration.md); on Blackhole, the registers are those described above.
 
@@ -202,13 +203,14 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 
 **Upon leaving soft reset:** The Vector Unit's PRNG will be reset. All `LaneConfig` and `LoadMacroConfig` will be set to zero. The conditional execution stack will be emptied, and the conditional execution mode will be set to "unconditional". Every mutable [`LReg`](TensixCoprocessor/LReg.md) will be set according to the below table.
 
-<table><thead><tr><th/><th>Value when coming out of soft reset (all lanes)</th></tr></thead>
-<tr><th><code>LReg[0]</code><br/>...<br/><code>LReg[7]</code></th><td>Zero</td></tr>
-<tr><th><code>LReg[11]</code></th><td><code>-1.0</code> (FP32 format)</td></tr>
-<tr><th><code>LReg[12]</code></th><td><code>1.0/512</code> (FP32 format)</td></tr>
-<tr><th><code>LReg[13]</code></th><td><code>-0.67487759</code> (FP32 format)</td></tr>
-<tr><th><code>LReg[14]</code></th><td><code>-0.34484843</code> (FP32 format)</td></tr>
-<tr><th><code>LReg[16]</code></th><td>Zero</td></tr></table>
+| | Value when coming out of soft reset (all lanes) |
+|---|---|
+| **`LReg[0]`<br/>...<br/>`LReg[7]`** | Zero |
+| **`LReg[11]`** | `-1.0` (FP32 format) |
+| **`LReg[12]`** | `1.0/512` (FP32 format) |
+| **`LReg[13]`** | `-0.67487759` (FP32 format) |
+| **`LReg[14]`** | `-0.34484843` (FP32 format) |
+| **`LReg[16]`** | Zero |
 
 ## Matrix Unit (FPU) soft reset
 
