@@ -22,8 +22,16 @@ The address is the low 32 bits of `rs1`, of which the FDS decodes bits 8 to 0: b
 |`0x124`|`auto_dispatch_fifo_full` (read only)|0|
 
 A write stores its bits within each register's field; the other bits read as zero. Writes and reads of these registers behave as storage, except:
-* `dispatch_to_tensix[i]` holds what the dispatch engines last sent, `groupID_status[i]` and `groupID_count[i]` are set by what they send, and `auto_dispatch_fifo_full` shows the auto-dispatch FIFO's state: a read of one of these returns the hardware's value, which this page does not describe.
+* A read of `dispatch_to_tensix[j]` returns the value dispatch engine `j` is sending to the tile now; what a write to it does is not described here.
+* `groupID_status[i]` bit `j` is 1 while `dispatch_to_tensix[j]` is `i` (see [the hardware bug](#hardware-bug-groupid_status-is-not-sticky)).
+* `groupID_count[i]` is set by what the dispatch engines send, and `auto_dispatch_fifo_full` shows the auto-dispatch FIFO's state: a read of one of these returns the hardware's value, which this page does not describe.
 * With `auto_dispatch_en` 0, a write to `tensix_to_dispatch` sends its value to the dispatch engines.
 * With `auto_dispatch_en` 1, a write whose whole 32-bit address equals `auto_dispatch_outbox_address` goes to the auto-dispatch FIFO instead of a register, and waits while the FIFO is full.
 
 What the stored registers configure (the group counts' enables and thresholds, the interrupts, the filter and the auto-dispatch period) is not described here.
+
+## Hardware bug: `groupID_status` is not sticky
+
+`groupID_status[i]` bit `j` records only that dispatch engine `j` is sending group ID `i` now, not that it has sent it: once the engine sends another value, the bit is clear again. For example, an engine that sends 3 and then 7 leaves `groupID_status[3]` bit `j` clear and `groupID_status[7]` bit `j` set. A group ID that an engine sends and then replaces before software reads these registers is not seen. While no engine sends anything, every engine's value is 0, so `groupID_status[0]` reads `0b111`.
+
+So software sees a group ID only while the engines are still sending it.
