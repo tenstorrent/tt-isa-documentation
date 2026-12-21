@@ -24,8 +24,8 @@ The primary instruction for using an unpacker is:
 * [`UNPACR` (Move datums from L1 to `SrcA` or `SrcB` or `Dst`)](../UNPACR_Regular.md)
 
 Several secondary instructions also exist:
-* [`UNPACR` (Increment context counter)](../UNPACR_IncrementContextCounter.md)
-* [`UNPACR` (Flush unpacker decompression row start cache)](../UNPACR_FlushCache.md)
+* [`UNPACR` (Increment context counter)](../UNPACR.md#incrementing-the-context-counter)
+* [`UNPACR` (Flush unpacker decompression row start cache)](../UNPACR.md#flushing-the-decompression-row-start-cache)
 * [`UNPACR_NOP` (Set `SrcA` or `SrcB` to a constant, give a bank to the Matrix Unit, and other modes, sequenced with UNPACR)](../UNPACR_NOP.md)
 
 On Quasar, unpacks are given by one instruction per form and target instead, listed under [Quasar](#quasar).
