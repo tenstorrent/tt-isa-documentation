@@ -65,20 +65,29 @@ On Blackhole, each group of 16 rows of a `SrcB` bank is clock gated, and its clo
 
 ### Hardware bug: giving `SrcA` to the Matrix Unit after an `UNPACR` to `Dst`
 
-On both Wormhole and Blackhole, while `Unpackers[0].WroteDst` is `true`, giving a `SrcA` bank to the Matrix Unit (FPU) is `UndefinedBehavior` if it is done by any of:
-* An `UNPACR` to `Dst` with `FlipSrc` set. An `UNPACR` to `SrcA` with `FlipSrc` set is fine: it sets `WroteDst` to `false` before giving the bank.
-* The set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP.md#giving-a-bank-to-the-matrix-unit). On Blackhole, the same applies to the `UNPACR_NOP` flavor that sets data valid without clearing anything (clear-to-one with clear-to-one format 3), but not to an `UNPACR_NOP` that clears the unpacker's `SrcA` bank and gives it to the Matrix Unit in one instruction.
-* [`SETDVALID`](SETDVALID.md) with its `SrcA` bit set.
+On both Wormhole and Blackhole, while `Unpackers[0].WroteDst` is `true`, giving a `SrcA` bank to the Matrix Unit (FPU) is `UndefinedBehavior` for some of the ways of giving it:
 
-The hardware keeps two copies of `Unpackers[0].SrcBank`: one picks the bank that `UNPACR` writes datums to, and the other picks the bank whose `AllowedClient` the Unpackers wait on and hand to the Matrix Unit. Giving a bank to the Matrix Unit normally flips both copies, but the cases above flip only the second one. The two copies then point at different banks: subsequent unpacks write their datums into the bank that the Matrix Unit owns (possibly while it is reading it), and the bank they give to the Matrix Unit holds stale data. A second such event flips the second copy back, and `CLEARDVALID` with its reset bit set zeroes both copies; neither changes `WroteDst`. Only `UNPACR` on unpacker 0 changes `WroteDst`, so it carries over from one kernel to the next.
+| Giving `SrcA` to the Matrix Unit by | Chips | While `WroteDst` is `true` |
+|---|---|---|
+| `UNPACR` to `Dst` with `FlipSrc` set | Wormhole, Blackhole | `UndefinedBehavior` |
+| `UNPACR` to `SrcA` with `FlipSrc` set | Wormhole, Blackhole | Fine: it sets `WroteDst` to `false` before giving the bank |
+| The set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP.md#giving-a-bank-to-the-matrix-unit) | Wormhole, Blackhole | `UndefinedBehavior` |
+| The `UNPACR_NOP` flavor that sets data valid without clearing anything (clear-to-one with clear-to-one format 3) | Blackhole | `UndefinedBehavior` |
+| An `UNPACR_NOP` that clears the unpacker's `SrcA` bank and gives it to the Matrix Unit in one instruction | Blackhole | Fine: it needs no `UNPACR` to `SrcA` before it |
+| [`SETDVALID`](SETDVALID.md) with its `SrcA` bit set | Wormhole, Blackhole | `UndefinedBehavior` |
 
-To avoid the bug, software executes one `UNPACR` to `SrcA` after the last `UNPACR` to `Dst` and before giving `SrcA` to the Matrix Unit by `UNPACR_NOP` or `SETDVALID`. That `UNPACR` need not give the bank to the Matrix Unit, but it is an ordinary `UNPACR` to `SrcA` in every other respect (it writes its datums into the unpacker's `SrcA` bank, and every rule for `UNPACR` to `SrcA` applies to it). On Blackhole, giving `SrcA` with an `UNPACR_NOP` that also clears it avoids the bug without that `UNPACR`.
+The hardware keeps two copies of `Unpackers[0].SrcBank`: one picks the bank that `UNPACR` writes datums to, and the other picks the bank whose `AllowedClient` the Unpackers wait on and hand to the Matrix Unit. Giving a bank to the Matrix Unit normally flips both copies, but the `UndefinedBehavior` cases above flip only the second one. The two copies then point at different banks: subsequent unpacks write their datums into the bank that the Matrix Unit owns (possibly while it is reading it), and the bank they give to the Matrix Unit holds stale data. A second such event flips the second copy back, and `CLEARDVALID` with its reset bit set zeroes both copies; neither changes `WroteDst`. Only `UNPACR` on unpacker 0 changes `WroteDst`, so it carries over from one kernel to the next.
+
+To avoid the bug, software executes one `UNPACR` to `SrcA` after the last `UNPACR` to `Dst` and before giving `SrcA` to the Matrix Unit by `UNPACR_NOP` or `SETDVALID`. That `UNPACR` need not give the bank to the Matrix Unit, but it is an ordinary `UNPACR` to `SrcA` in every other respect (it writes its datums into the unpacker's `SrcA` bank, and every rule for `UNPACR` to `SrcA` applies to it).
 
 ### Hardware bug: back-to-back `UNPACR` to `Dst` and to `SrcA` on Blackhole
 
 On Blackhole, unpacker 0 can start writing the datums of one [`UNPACR`](UNPACR_Regular.md) in the cycle right after it writes the last datums of the previous one. When one of the two writes to `Dst` and the other to `SrcA`, the switch between the two takes effect one cycle late:
-* An `UNPACR` to `Dst` followed at once by an `UNPACR` to `SrcA`: besides the datums the second `UNPACR` writes, some rows of the `SrcA` bank it writes to (`Unpackers[0].SrcBank`) are overwritten with values that are not datums (four rows, in the cases seen). The datums written to `Dst` are correct.
-* An `UNPACR` to `SrcA` followed at once by an `UNPACR` to `Dst`: the last group of datums the first `UNPACR` writes (four rows, for 16-bit output formats) is not written; those positions of `SrcA` keep their previous values.
+
+| `UNPACR` to | Followed at once by an `UNPACR` to | Result |
+|---|---|---|
+| `Dst` | `SrcA` | Besides the datums the second `UNPACR` writes, some rows of the `SrcA` bank it writes to (`Unpackers[0].SrcBank`) are overwritten with values that are not datums (four rows, in the cases seen). The datums written to `Dst` are correct. |
+| `SrcA` | `Dst` | The last group of datums the first `UNPACR` writes (four rows, for 16-bit output formats) is not written; those positions of `SrcA` keep their previous values. |
 
 Whether two `UNPACR`s come that close depends on how fast they reach the unpacker and on how many datums the first one writes: it has been seen when both come from a [`REPLAY`](REPLAY.md) buffer and the first writes more than one group of 64 datums, and not when each `UNPACR` is pushed by a RISCV store. `NOP`s between the two do not avoid it: depending on the length of the first `UNPACR`, adding `NOP`s can turn a sequence that was safe into one that is not.
 
@@ -87,11 +96,14 @@ To avoid the bug, when consecutive `UNPACR`s on unpacker 0 differ in whether the
 ### Hardware bug: the first `SrcB` read after an unpack on Quasar
 
 On Quasar, the first Matrix Unit (FPU) instruction to read a `SrcB` bank after an unpack gives that bank to the Matrix Unit can read some of the unpack's datums with their new sign and mantissa but the exponent they had before. It happens only if that instruction was already waiting for the bank when the unpack gave it over, and only to datums the instruction reads from the unpacker's last write into the bank:
-* From a 16-bit format in L1, rows 12 to 15 of a face, or rows 60 to 63 of a tile.
-* From a 32-bit format in L1, rows 14 and 15 of a face, or rows 62 and 63 of a tile.
-* From an MX format, rows 8 to 15 of a face, or rows 56 to 63 of a tile (with `MXFP4_2x_A` or `MXFP4_2x_B`, the upper halves of rows 24 to 31).
-* After an [`UNPACR_TILIZE`](UNPACR_TILIZE.md), which gives the bank over with the last of its writes, rows 46, 47, 62 and 63 from a 16-bit format in L1, or rows 62 and 63 from a 32-bit one.
-* After an unpack that does not write its datums in L1 order (with `TRANSPOSE`, with a set stride, or a strided form), which datums are affected is not described here; any datum it wrote can be.
+
+| Unpack | Datums affected |
+|---|---|
+| From a 16-bit format in L1 | Rows 12 to 15 of a face, or rows 60 to 63 of a tile |
+| From a 32-bit format in L1 | Rows 14 and 15 of a face, or rows 62 and 63 of a tile |
+| From an MX format | Rows 8 to 15 of a face, or rows 56 to 63 of a tile (with `MXFP4_2x_A` or `MXFP4_2x_B`, the upper halves of rows 24 to 31) |
+| [`UNPACR_TILIZE`](UNPACR_TILIZE.md), which gives the bank over with the last of its writes | Rows 46, 47, 62 and 63 from a 16-bit format in L1, or rows 62 and 63 from a 32-bit one |
+| One that does not write its datums in L1 order (with `TRANSPOSE`, with a set stride, or a strided form) | Not described here; any datum it wrote can be |
 
 Any instruction reading `SrcB` can be that first instruction: [`MOVB2D`](MOVB2D.md), [`MOVB2A`](MOVB2A.md), [`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`GMPOOL`](GMPOOL.md), [`ELWADD`](ELWADD.md), `ELWSUB`, [`ELWMUL`](ELWMUL.md), their `DI` forms and [`SHIFTXB`](SHIFTXB.md), from any thread. A later instruction, even the one right after it, reads the datums the unpack wrote, and so does a first instruction whose rows miss the last write. `SrcA` is not affected. Because whether the instruction was waiting is a matter of timing, the datums it reads from the last write are each an `UnpredictableValue()`: the datum the unpack wrote, or that datum with the bank's old exponent.
 
