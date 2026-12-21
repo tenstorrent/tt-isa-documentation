@@ -303,7 +303,7 @@ uint19_t ShuffleTF32(uint19_t x) {
 
 ## Instruction scheduling
 
-On Quasar, a `MOVD2A` right after an [`SFPSTORE`](SFPSTORE.md) of a `Dst` datum it reads, or while a store that an [`SFPLOADMACRO`](SFPLOADMACRO.md) scheduled has yet to write that datum (or wrote it within the two cycles before), can read the datum's old or new contents: the SrcA datum it makes is an `UnpredictableValue()`.
+On Quasar, a `MOVD2A` right after an [`SFPSTORE`](SFPSTORE.md) of a `Dst` datum it reads, or while a store that an [`SFPLOADMACRO`](SFPLOADMACRO.md) scheduled has yet to write that datum (or wrote it within the two cycles before), can read the datum's old or new contents: the SrcA datum it makes is an `UnpredictableValue()`. So can one with one instruction other than a Vector Unit (SFPU) instruction between it and an `SFPSTORE` that the Vector Unit instruction before the store holds back ([`SFPSTORE`'s instruction scheduling](SFPSTORE.md#instruction-scheduling)). A [`STALLWAIT`](STALLWAIT.md#quasar) with block bit B6 and condition C18 before the move orders it after every such store.
 
 The rest of this section describes Wormhole and Blackhole.
 
