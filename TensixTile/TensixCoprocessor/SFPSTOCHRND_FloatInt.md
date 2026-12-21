@@ -80,7 +80,7 @@ lanewise {
           // |x| < 0.5 always becomes zero.
           Mag = 0;
         } else if (Exp >= (MaxMagnitude > 255 ? 16 : 8)) {
-          // |x| ≥ 2**16 (16-bit results) or 2**8 (8-bit results) always becomes maximum magnitude.
+          // |x| ≥ 2^16 (16-bit results) or 2^8 (8-bit results) always becomes maximum magnitude.
           Mag = MaxMagnitude;
         } else {
           uint32_t Value = 0x800000 | (c & 0x7fffff);
@@ -109,7 +109,7 @@ lanewise {
           Mag = 0;
           Sign = 0;
         } else if (Exp >= 16) {
-          // |x| ≥ 2**16 always becomes maximum magnitude, as does NaN.
+          // |x| ≥ 2^16 always becomes maximum magnitude, as does NaN.
           Mag = MaxMagnitude;
         } else {
           Mag = 0x800000 | (c & 0x7fffff);

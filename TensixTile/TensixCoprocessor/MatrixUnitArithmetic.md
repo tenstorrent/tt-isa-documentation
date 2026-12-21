@@ -96,7 +96,7 @@ LaneSum LaneSumOfProducts(LaneControl c, Operand a[8], Operand b[8]) {
   // Rebias the exponent for Dst: a sum of two biased exponents carries the bias twice, so
   // subtract it once (for FP16 operands into a 32-bit Dst, convert from twice FP16's bias
   // to FP32's bias instead), and account for the fidelity phase's scaling of the multiplier
-  // bits. This is computed modulo 2**10, and a result of 0 or of 512 or more underflows.
+  // bits. This is computed modulo 2^10, and a result of 0 or of 512 or more underflows.
   int Bias = c.Exp8 ? -127 : c.Fp32 ? 127 - 30 : -15;
   int PhaseAdjust = ((c.FidelityPhase & 1) ? 5 : 0) + ((c.FidelityPhase & 2) ? 7 : 0);
   uint10_t Exp = (MaxExpSum + Bias - PhaseAdjust) & 0x3ff;
@@ -114,7 +114,7 @@ struct DstOperand {
   uint23_t Man;
 };
 
-// x / 2**n rounded to an integer, to nearest with ties towards positive infinity.
+// x / 2^n rounded to an integer, to nearest with ties towards positive infinity.
 int64_t ShiftRound(int64_t x, unsigned n) {
   if (n == 0) return x;
   if (n >= 63) return 0;
@@ -150,7 +150,7 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   if (DstExp > Exp) Exp = DstExp;
 
   // Align every term to the common exponent, as a fixed-point number with 23 fractional
-  // bits, rounding as it is aligned: to a multiple of 2**13 (i.e. to 10 fractional bits)
+  // bits, rounding as it is aligned: to a multiple of 2^13 (i.e. to 10 fractional bits)
   // unless c.Fp32 or c.StochasticRounding. Lane sums round with ties towards positive infinity; the Dst term
   // rounds its magnitude, with ties away from zero. An alignment shift is at most 31.
   unsigned Low = (c.Fp32 || c.StochasticRounding) ? 0 : 13;
@@ -161,7 +161,7 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   int64_t DstTerm = ShiftRound(DstMan, min(Exp - DstExp, 31) + Low) << Low;
   Acc += DstSign ? -DstTerm : DstTerm;
 
-  // Normalize (|Acc| is always less than 2**29).
+  // Normalize (|Acc| is always less than 2^29).
   uint1_t Sign = Acc < 0;
   uint32_t Mag = Sign ? -Acc : Acc;
   if (Exp == 0 || Mag == 0) return 0; // +0

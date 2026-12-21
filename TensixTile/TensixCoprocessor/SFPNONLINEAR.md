@@ -128,12 +128,12 @@ uint32_t ApproxExpQuasar(uint32_t x) {
   bool Neg = x >> 31;
   uint32_t Exp = (x >> 23) & 0xff;
   if (Exp < 117) {
-    return 0x3f800000u; // |x| < 2**-10, zeros and denormals included: 1.0
+    return 0x3f800000u; // |x| < 2^-10, zeros and denormals included: 1.0
   } else if (Exp > 133) {
-    if (Neg) return 0; // x <= -2**7, -Infinity and negative NaN: zero
-    return Exp == 255 ? x : 0x7f800000u; // x >= 2**7: +Infinity; NaN passes
+    if (Neg) return 0; // x <= -2^7, -Infinity and negative NaN: zero
+    return Exp == 255 ? x : 0x7f800000u; // x >= 2^7: +Infinity; NaN passes
   }
-  // x * log2(e) in fixed point (11819 is log2(e) * 2**13), from the top 15 bits of the mantissa.
+  // x * log2(e) in fixed point (11819 is log2(e) * 2^13), from the top 15 bits of the mantissa.
   uint32_t P = ((0x4000 | ((x >> 9) & 0x3fff)) * 11819) >> 13;
   uint32_t T = Exp > 127 ? (P << (Exp - 127)) & 0x3fffff : P >> (127 - Exp);
   T = (T >> 5) & 0x1ffff;
@@ -149,7 +149,7 @@ uint32_t ApproxExpQuasar(uint32_t x) {
   } else if (E == 0) {
     return 0;
   }
-  return (E << 23) | (uint32_t(LUT[R]) << 11); // LUT[R] is 2**(R / 256) - 1, to 12 bits
+  return (E << 23) | (uint32_t(LUT[R]) << 11); // LUT[R] is 2^(R / 256) - 1, to 12 bits
 }
 
 uint32_t ApproxTanh(uint32_t x) {
@@ -176,9 +176,9 @@ uint32_t ApproxTanh(uint32_t x) {
   uint32_t Sign = x & 0x80000000u;
   uint32_t Exp = (x >> 23) & 0xff;
   if ((Exp == 255 && (x & 0x7fffff) != 0) || Exp < 123) {
-    return x; // NaN, and |x| < 2**-4 (zeros and denormals included), pass
+    return x; // NaN, and |x| < 2^-4 (zeros and denormals included), pass
   } else if (Exp > 128) {
-    return Sign | 0x3f800000u; // |x| >= 2**2 and Infinity: ±1.0
+    return Sign | 0x3f800000u; // |x| >= 2^2 and Infinity: ±1.0
   }
   uint32_t i = (x >> 20) & 0x3f;
   uint32_t KM = (Slope[i] * ((x >> 13) & 0x7f)) & 0x3ffff;

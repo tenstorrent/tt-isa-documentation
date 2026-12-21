@@ -140,7 +140,7 @@ int32_t DstDecodeInt32(uint32_t x) {
   return result;
 }
 
-// Caller must ensure x != INT32_MIN; the Dst INT32 range is +/-(2**31 - 1)
+// Caller must ensure x != INT32_MIN; the Dst INT32 range is +/-(2^31 - 1)
 uint32_t DstEncodeInt32(int32_t x) {
   if (x & 0x80000000) {
     x = 0x80000000 | -x; // two's complement to sign/magnitude
