@@ -92,14 +92,14 @@ Coordinate translation is configured using various [32-bit NIU registers](Memory
 When translation is enabled (via bit 14 of `NIU_CFG_0`), the logic implemented in hardware for converting an `X, Y` pair to raw NoC coordinates is equivalent to:
 
 ```c
-std::pair<unsigned, unsigned> translate_coords(unsigned x, unsigned y) {
+std::pair<unsigned, unsigned> TranslateCoords(unsigned x, unsigned y) {
   uint5_t x_table[32], y_table[32], ddr_table[32];
-  parse_table(x_table, NOC_X_ID_TRANSLATE_TABLE_0, NOC_X_ID_TRANSLATE_TABLE_1, NOC_X_ID_TRANSLATE_TABLE_2,
-                       NOC_X_ID_TRANSLATE_TABLE_3, NOC_X_ID_TRANSLATE_TABLE_4, NOC_X_ID_TRANSLATE_TABLE_5);
-  parse_table(y_table, NOC_Y_ID_TRANSLATE_TABLE_0, NOC_Y_ID_TRANSLATE_TABLE_1, NOC_Y_ID_TRANSLATE_TABLE_2,
-                       NOC_Y_ID_TRANSLATE_TABLE_3, NOC_Y_ID_TRANSLATE_TABLE_4, NOC_Y_ID_TRANSLATE_TABLE_5);
-  parse_table(ddr_table, DDR_COORD_TRANSLATE_TABLE_0, DDR_COORD_TRANSLATE_TABLE_1, DDR_COORD_TRANSLATE_TABLE_2,
-                         DDR_COORD_TRANSLATE_TABLE_3, DDR_COORD_TRANSLATE_TABLE_4, DDR_COORD_TRANSLATE_TABLE_5);
+  ParseTable(x_table, NOC_X_ID_TRANSLATE_TABLE_0, NOC_X_ID_TRANSLATE_TABLE_1, NOC_X_ID_TRANSLATE_TABLE_2,
+                      NOC_X_ID_TRANSLATE_TABLE_3, NOC_X_ID_TRANSLATE_TABLE_4, NOC_X_ID_TRANSLATE_TABLE_5);
+  ParseTable(y_table, NOC_Y_ID_TRANSLATE_TABLE_0, NOC_Y_ID_TRANSLATE_TABLE_1, NOC_Y_ID_TRANSLATE_TABLE_2,
+                      NOC_Y_ID_TRANSLATE_TABLE_3, NOC_Y_ID_TRANSLATE_TABLE_4, NOC_Y_ID_TRANSLATE_TABLE_5);
+  ParseTable(ddr_table, DDR_COORD_TRANSLATE_TABLE_0, DDR_COORD_TRANSLATE_TABLE_1, DDR_COORD_TRANSLATE_TABLE_2,
+                        DDR_COORD_TRANSLATE_TABLE_3, DDR_COORD_TRANSLATE_TABLE_4, DDR_COORD_TRANSLATE_TABLE_5);
   bool ddr_x[32] = {};
   if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 10)) ddr_x[9] = true;
   if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 11)) ddr_x[0] = true;
@@ -117,7 +117,7 @@ std::pair<unsigned, unsigned> translate_coords(unsigned x, unsigned y) {
   return {x, y};
 }
 
-void parse_table(uint5_t result[32], uint32_t r0, uint32_t r1, uint32_t r2, uint32_t r3, uint32_t r4, uint32_t r5) {
+void ParseTable(uint5_t result[32], uint32_t r0, uint32_t r1, uint32_t r2, uint32_t r3, uint32_t r4, uint32_t r5) {
   // Input is 6x 32-bit registers, output is 32x 5-bit
   unsigned n = 0;
   for (uint32_t a : {r0, r1, r2, r3, r4, r5}) {
