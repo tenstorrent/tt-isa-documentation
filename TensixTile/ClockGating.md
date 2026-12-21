@@ -124,7 +124,7 @@ As on Blackhole, each byte holds the hysteresis, in cycles, of one gater; only t
 |`CG_CTRL_HYST1`|Unpackers|No effect|Scalar Unit (ThCon)|RISCV T0 / T1 / T2 / T3|
 |`CG_CTRL_HYST2`|No effect|Tensix instruction frontend|No effect|No effect|
 
-The Matrix Unit's gater also clocks `SrcA`'s banks. With the gaters enabled, two hysteresis values below their reset value let instructions misbehave, as the next two sections describe; the reset values, 16, avoid both.
+The Matrix Unit's gater also clocks `SrcA`'s banks. With the gaters enabled, three hysteresis values below their reset value let instructions and reads misbehave, as the next three sections describe; the reset values, 16, avoid all three.
 
 ### Hardware bug: waiting for `SrcA` after an `UNPACR_NOP` gives it over
 
@@ -137,3 +137,9 @@ To avoid the bug, keep that hysteresis at 6 or more, or else don't follow an `UN
 With the Matrix Unit's gater enabled (bit 1 of `CG_CTRL_EN`) and its hysteresis at 2 (bits 8-14 of `CG_CTRL_HYST0`), the first write into `SrcA` after an [`UNPACR_NOP`](TensixCoprocessor/UNPACR_NOP.md#quasar) clear of its unpacker's bank (to zero or to negative infinity) can be lost: an unpack right behind the clear loses the first 128 bytes it writes (rows 0 to 3 of a BF16 or FP16 face, rows 0 and 1 of a TF32 one, or all 8 rows of an INT8 one), and those rows keep the clear's value. The clear takes four cycles of the bank's clock, during which the bank drops writes, but the clear keeps that clock running for only two of them; at hysteresis 2 the clock stops before the clear is done, and the next write, which starts the clock again, arrives while the clear is still running. At hysteresis 3 or more the clear finishes first (4 or more leaves a cycle of margin).
 
 No instruction order dependably avoids the bug at hysteresis 2: work that clocks the Matrix Unit between the clear and the unpack (such as an `SFPNOP`) can help in some orders and not in others, and `NOP`s and `STALLWAIT`s don't clock it. So with that gater enabled, keep its hysteresis at 3 or more; at 2, the value of the rows the unpack writes first is `UndefinedBehavior`.
+
+### Hardware bug: reading a stopped RISCV T core's local data RAM
+
+With the gater of RISCV T<sub>i</sub> enabled (bit 10 + i of `CG_CTRL_EN`) and the RISCV T cores' hysteresis at 2 (bits 24-30 of `CG_CTRL_HYST1`), a read of RISCV T<sub>i</sub>'s local data RAM (its window in the [memory map](BabyRISCV/README.md#memory-map)) by anything other than RISCV T<sub>i</sub> itself (another RISCV T core, the Scalar Unit, the NoC or a debugger) while RISCV T<sub>i</sub>'s clock is stopped returns its data, but the next such read never completes: its reader waits for good. The read starts RISCV T<sub>i</sub>'s clock, which runs only for the hysteresis, and at 2 it stops with the read's response still signalled; the next read's response is then lost. Writes are not affected. Whether a core's clock is stopped is a matter of timing, and an idle core's clock stops even while it spins in a loop, so at hysteresis 3 or more, or with that core's gater disabled, every read completes, and at 2 any read of another RISCV T core's local data RAM can be the one that hangs.
+
+To avoid the bug, with the RISCV T cores' gaters enabled keep their hysteresis at 3 or more; at 2, whether a read of RISCV T<sub>i</sub>'s local data RAM by anything but RISCV T<sub>i</sub> completes is `UndefinedBehavior`.
