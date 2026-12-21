@@ -24,7 +24,7 @@ TT_OP_UNPACR(/* u1 */ WhichUnpacker,
              /* bool */ UseContextCounter,
              /* bool */ RowSearch,
              false,
-             false)
+             true)
 ```
 
 ## Encoding

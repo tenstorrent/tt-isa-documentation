@@ -1521,6 +1521,7 @@ DIAGRAMS = {
         (24, 8, "0x99"),
     ),
     "UNPACR_Regular": diagram(
+        (0, 1, "1"),
         (1, 1, "0"),
         (2, 1, "RowSearch", dict(y=1, edge="left")),
         (3, 1, "UseContextCounter", dict(y=2, edge="left")),
