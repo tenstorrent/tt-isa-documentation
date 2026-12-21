@@ -122,6 +122,8 @@ uint_t<TTArchitecture == Quasar ? 8 : 4> ImpliedSrcBFmt[2]; // Indexed by SrcB b
 
 Quasar also has implied formats: there they are 8-bit format codes, read the same way, and each is the format of the unpack that last gave its bank to the Matrix Unit. The rules below for how they are written are Blackhole's.
 
+On Quasar, every bank's implied format is `FP32` out of reset, and an [`UNPACR_NOP`](UNPACR_NOP.md) that only gives a bank leaves it unchanged. `FP32` is not a format [`MOVD2B`](MOVD2B.md) or [`MOVB2D`](MOVB2D.md) supports, and under implied formats both read the `SrcB` bank's (`MOVB2D` in place of `SrcA`'s too). So a `Dst`-to-`Dst` move through a `SrcB` bank no unpack has written, such as a transpose (`MOVD2B` with `Transpose`, then `MOVB2D`), first either sets `DISABLE_IMPLIED_SRCA_FMT_Base` and `DISABLE_IMPLIED_SRCB_FMT_Base` with the configured `SrcA` and `SrcB` formats the `Dst` data's, or gives the bank with an `UNPACR_NOP` that clears it and sets its data valid, under an unpacker 1 output format the `Dst` data's. Whether `SrcA`'s bank has a format does not matter.
+
 Matrix Unit (FPU) instructions read the implied format in place of the configured format when the corresponding `ThreadConfig.DISABLE_IMPLIED_SRCA_FMT_Base` (for `SrcA`) or `ThreadConfig.DISABLE_IMPLIED_SRCB_FMT_Base` (for `SrcB`) bit is `false`. This mechanism does not exist on Wormhole; the configured format is always used there.
 
 Each unpacker also remembers, in `Unpackers[i].LastOutDataFormat`, the output data format of the most recent [`UNPACR`](UNPACR_Regular.md) it executed, whether that `UNPACR` wrote `SrcA`, `SrcB` or `Dst`, and whether or not it gave a bank to the Matrix Unit.
