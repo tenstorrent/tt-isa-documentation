@@ -27,12 +27,21 @@ def bits32(fields, nbits, extra_w):
             h = max(h, 65 + field[3]["y"] * 20)
     svg_start(out, w, h, rx=5)
 
-    out.putf('<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="transparent" stroke-width="1"/>',
-             cells_x - 1, cells_y, cell_w * nbits, cell_h)
+    out.putf(
+        '<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="transparent" stroke-width="1"/>',
+        cells_x - 1,
+        cells_y,
+        cell_w * nbits,
+        cell_h,
+    )
 
     def label_bit(b):
-        out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto">%d</text>',
-                 cells_x + (cell_w * ((nbits - 1 - b) + 0.5)), cells_y - 3, b)
+        out.putf(
+            '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto">%d</text>',
+            cells_x + (cell_w * ((nbits - 1 - b) + 0.5)),
+            cells_y - 3,
+            b,
+        )
 
     vbar_on_right = set()
     for field in fields:
@@ -50,8 +59,13 @@ def bits32(fields, nbits, extra_w):
         text_y = cells_y + cell_h / 2
         if "y" in opts:
             new_y = text_y + 15 + (20 * opts["y"])
-            out.putf('<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
-                     text_x, text_y, text_x, new_y - 10)
+            out.putf(
+                '<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
+                text_x,
+                text_y,
+                text_x,
+                new_y - 10,
+            )
             text_y = new_y
         anchor = "middle"
         if opts.get("edge") == "right":
@@ -60,18 +74,38 @@ def bits32(fields, nbits, extra_w):
         elif opts.get("edge") == "left":
             text_x = cells_x + cell_w * (nbits - (b0 + bw))
             anchor = "start"
-        out.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="middle">%s</text>',
-                 text_x, text_y, anchor, field_text)
+        out.putf(
+            '<text x="%d" y="%d" text-anchor="%s" dominant-baseline="middle">%s</text>',
+            text_x,
+            text_y,
+            anchor,
+            field_text,
+        )
     for b in range(1, nbits):
         x = cells_x + (cell_w * (nbits - b))
         if b in vbar_on_right:
-            out.putf('<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
-                     x, cells_y + 0.5, x, cells_y + cell_h - 0.5)
+            out.putf(
+                '<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
+                x,
+                cells_y + 0.5,
+                x,
+                cells_y + cell_h - 0.5,
+            )
         else:
-            out.putf('<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
-                     x, cells_y + 0.5, x, cells_y + 3)
-            out.putf('<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
-                     x, cells_y + cell_h - 3, x, cells_y + cell_h - 0.5)
+            out.putf(
+                '<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
+                x,
+                cells_y + 0.5,
+                x,
+                cells_y + 3,
+            )
+            out.putf(
+                '<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
+                x,
+                cells_y + cell_h - 3,
+                x,
+                cells_y + cell_h - 0.5,
+            )
 
     out.put("</svg>")
     return str(out)

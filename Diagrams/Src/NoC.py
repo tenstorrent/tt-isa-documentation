@@ -167,9 +167,15 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
             rpad = 13
             if valid_xy:
                 # Router
-                router_color = color(key(x, y, "x", "in"), key(x, y, "x", "out"), key(x, y, "y", "in"), key(x, y, "y", "out"))
+                router_color = color(
+                    key(x, y, "x", "in"), key(x, y, "x", "out"), key(x, y, "y", "in"), key(x, y, "y", "out")
+                )
                 out.putf('<circle cx="%g" cy="%g" r="%u" stroke="transparent" fill="%s"/>', cx, cy, r, router_color)
-                out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="80%%">R</text>', cx, cy + 1)
+                out.putf(
+                    '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="80%%">R</text>',
+                    cx,
+                    cy + 1,
+                )
                 # Tile
                 w = cell_w - rpad * 2
                 h = cell_h - rpad * 2
@@ -179,10 +185,22 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
                     x0 = cx - rpad - w
                     y0 = cy - rpad - h
                 label = tile_label(x, y)
-                out.putf('<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="%s" stroke-width="1" rx="5" ry="5"/>', x0, y0, w, h, TILE_COLORS[label[:1]])
+                out.putf(
+                    '<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="%s" stroke-width="1" rx="5" ry="5"/>',
+                    x0,
+                    y0,
+                    w,
+                    h,
+                    TILE_COLORS[label[:1]],
+                )
                 if label != "":
                     label = re.sub(" .*", "", label)
-                    out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle">%s</text>', x0 + w * 0.5, y0 + h * (0.78 if noc_id == 0 else 0.25), label)
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle">%s</text>',
+                        x0 + w * 0.5,
+                        y0 + h * (0.78 if noc_id == 0 else 0.25),
+                        label,
+                    )
                 # NIU
                 niu_pad = 19
                 x0 = cx + niu_pad
@@ -192,8 +210,19 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
                 if noc_id == 1:
                     x0 = cx - niu_pad - w
                     y0 = cy - niu_pad - h
-                out.putf('<rect x="%g" y="%g" width="%g" height="%g" stroke="transparent" fill="%s" rx="5" ry="5"/>', x0, y0, w, h, color(key(x, y, "niu", "in"), key(x, y, "niu", "out")))
-                out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="80%%">NIU</text>', x0 + w * 0.5 + 1, y0 + h * 0.5 + 2)
+                out.putf(
+                    '<rect x="%g" y="%g" width="%g" height="%g" stroke="transparent" fill="%s" rx="5" ry="5"/>',
+                    x0,
+                    y0,
+                    w,
+                    h,
+                    color(key(x, y, "niu", "in"), key(x, y, "niu", "out")),
+                )
+                out.putf(
+                    '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="80%%">NIU</text>',
+                    x0 + w * 0.5 + 1,
+                    y0 + h * 0.5 + 2,
+                )
             # Hops
             l0 = 5
             l1 = 8
@@ -205,7 +234,16 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
                 for i in (-0.5, 0.5):
                     x0 = cx + rpad - i * 6.5
                     y0 = cy + rpad + i * 6.5
-                    thick_arrow(out, x0 - l0, y0 - l0, "->" if i > 0 else "<-", x0 + l1, y0 + l1, color(key(x, y, "niu", "out" if i > 0 else "in")), 1)
+                    thick_arrow(
+                        out,
+                        x0 - l0,
+                        y0 - l0,
+                        "->" if i > 0 else "<-",
+                        x0 + l1,
+                        y0 + l1,
+                        color(key(x, y, "niu", "out" if i > 0 else "in")),
+                        1,
+                    )
             else:
                 # To other routers:
                 thick_arrow(out, cx - cell_w + rpad - 2, cy, "<-", cx - rpad, cy, color(key(x, y, "x", "out")), 1)
@@ -214,7 +252,16 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
                 for i in (-0.5, 0.5):
                     x0 = cx - rpad + i * 6.5
                     y0 = cy - rpad - i * 6.5
-                    thick_arrow(out, x0 - l1, y0 - l1, "->" if i > 0 else "<-", x0 + l0, y0 + l0, color(key(x, y, "niu", "out" if i < 0 else "in")), 1)
+                    thick_arrow(
+                        out,
+                        x0 - l1,
+                        y0 - l1,
+                        "->" if i > 0 else "<-",
+                        x0 + l0,
+                        y0 + l0,
+                        color(key(x, y, "niu", "out" if i < 0 else "in")),
+                        1,
+                    )
     out.put("</g>\n")
     out.put("</svg>\n")
     return str(out)
@@ -306,14 +353,35 @@ def noc_coords(noc_id=0, style=None, arch="wh"):
                 label = "X"
             elif label in harv_label:
                 label = "X"
-            out.putf('<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="%s" stroke-width="1" rx="5" ry="5"/>', x0, y0, w, h, TILE_COLORS[label[:1]])
+            out.putf(
+                '<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="%s" stroke-width="1" rx="5" ry="5"/>',
+                x0,
+                y0,
+                w,
+                h,
+                TILE_COLORS[label[:1]],
+            )
             x0 = x0 + w * 0.5
             y0 = y0 + h * 0.5
             if label == "X":
                 sl = w / 4
                 sw = w / 6
-                out.putf('<path d="M %g %g L %g %g" stroke="red" fill="transparent" stroke-width="%g"/>', x0 - sl, y0 - sl, x0 + sl, y0 + sl, sw)
-                out.putf('<path d="M %g %g L %g %g" stroke="red" fill="transparent" stroke-width="%g"/>', x0 - sl, y0 + sl, x0 + sl, y0 - sl, sw)
+                out.putf(
+                    '<path d="M %g %g L %g %g" stroke="red" fill="transparent" stroke-width="%g"/>',
+                    x0 - sl,
+                    y0 - sl,
+                    x0 + sl,
+                    y0 + sl,
+                    sw,
+                )
+                out.putf(
+                    '<path d="M %g %g L %g %g" stroke="red" fill="transparent" stroke-width="%g"/>',
+                    x0 - sl,
+                    y0 + sl,
+                    x0 + sl,
+                    y0 - sl,
+                    sw,
+                )
             elif label != "":
                 opacity = ""
                 if untrans_x.get(x) is HIDE or untrans_y.get(y) is HIDE:
@@ -321,10 +389,28 @@ def noc_coords(noc_id=0, style=None, arch="wh"):
                 if " " in label:
                     label, line2 = label.split(" ", 1)
                     dy = h * 0.2
-                    out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle"%s>%s</text>', x0, y0 - dy, opacity, label)
-                    out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle"%s>%s</text>', x0, y0 + dy, opacity, line2)
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle"%s>%s</text>',
+                        x0,
+                        y0 - dy,
+                        opacity,
+                        label,
+                    )
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle"%s>%s</text>',
+                        x0,
+                        y0 + dy,
+                        opacity,
+                        line2,
+                    )
                 else:
-                    out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle"%s>%s</text>', x0, y0, opacity, label)
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle"%s>%s</text>',
+                        x0,
+                        y0,
+                        opacity,
+                        label,
+                    )
     if style:
         noc_color = NOC_COLORS[noc_id]
         if noc_id == 0:
@@ -333,22 +419,46 @@ def noc_coords(noc_id=0, style=None, arch="wh"):
             for x in range(noc_w):
                 tx = untrans_x.get(x, x)
                 if tx is not HIDE:
-                    out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto" fill="%s">x = %u</text>', (x + 0.5) * cell_w, -8, noc_color, tx)
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto" fill="%s">x = %u</text>',
+                        (x + 0.5) * cell_w,
+                        -8,
+                        noc_color,
+                        tx,
+                    )
             for y in range(noc_h):
                 ty = untrans_y.get(y, y)
                 if ty is not HIDE:
-                    out.putf('<text x="%d" y="%d" text-anchor="end" dominant-baseline="middle" fill="%s">y = %u</text>', -8, (y + 0.5) * cell_h, noc_color, ty)
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="end" dominant-baseline="middle" fill="%s">y = %u</text>',
+                        -8,
+                        (y + 0.5) * cell_h,
+                        noc_color,
+                        ty,
+                    )
         else:
             thick_arrow(out, -1, cell_h * noc_h + 4, "<-", cell_w * noc_w - tpad, cell_h * noc_h + 4, noc_color, 1)
             thick_arrow(out, cell_w * noc_w + 4, -1, "<-", cell_w * noc_w + 4, cell_h * noc_h - tpad, noc_color, 1)
             for x in range(noc_w):
                 tx = untrans_x.get(x, noc_w - 1 - x)
                 if tx is not HIDE:
-                    out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="hanging" fill="%s">x = %u</text>', (x + 0.5) * cell_w, cell_h * noc_h + 8, noc_color, tx)
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="hanging" fill="%s">x = %u</text>',
+                        (x + 0.5) * cell_w,
+                        cell_h * noc_h + 8,
+                        noc_color,
+                        tx,
+                    )
             for y in range(noc_h):
                 ty = untrans_y.get(y, noc_h - 1 - y)
                 if ty is not HIDE:
-                    out.putf('<text x="%d" y="%d" text-anchor="start" dominant-baseline="middle" fill="%s">y = %u</text>', cell_w * noc_w + 8, (y + 0.5) * cell_h, noc_color, ty)
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="start" dominant-baseline="middle" fill="%s">y = %u</text>',
+                        cell_w * noc_w + 8,
+                        (y + 0.5) * cell_h,
+                        noc_color,
+                        ty,
+                    )
     out.put("</g>\n")
     out.put("</svg>\n")
     return str(out)
@@ -368,7 +478,13 @@ def diagrams():
             if arch == "wh":
                 d[p + "_TranslationCoords.svg"] = noc_coords(noc_id, "translation", arch)
             else:
-                for name, style in (("Y01", "bh_y01"), ("Y211", "bh_y211"), ("Y1223", "bh_y1223"), ("Y24", "bh_y24"),
-                                    ("Y25", "bh_y25"), ("X8", "bh_x8")):
+                for name, style in (
+                    ("Y01", "bh_y01"),
+                    ("Y211", "bh_y211"),
+                    ("Y1223", "bh_y1223"),
+                    ("Y24", "bh_y24"),
+                    ("Y25", "bh_y25"),
+                    ("X8", "bh_x8"),
+                ):
                     d[p + "_%sCoords.svg" % name] = noc_coords(noc_id, style, arch)
     return d

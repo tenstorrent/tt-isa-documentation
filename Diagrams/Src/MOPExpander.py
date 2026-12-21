@@ -14,14 +14,23 @@ def mop_rows(rows, label_w, header=None):
     box_w, box_h, x_spacing, y_spacing = 96, 36, 6, 8
     top = 35.5 if header else 5.5
     max_boxes = max(len(row) for _, row in rows)
-    svg_start(out, label_w + 10 + max_boxes * (box_w + x_spacing), top + len(rows) * (box_h + y_spacing) - y_spacing + 5.5)
+    svg_start(
+        out, label_w + 10 + max_boxes * (box_w + x_spacing), top + len(rows) * (box_h + y_spacing) - y_spacing + 5.5
+    )
 
     y = top
     for label, row in rows:
-        out.putf('<text x="%d" y="%d" text-anchor="end" dominant-baseline="middle">%s</text>', label_w, y + box_h * 0.5, label)
+        out.putf(
+            '<text x="%d" y="%d" text-anchor="end" dominant-baseline="middle">%s</text>',
+            label_w,
+            y + box_h * 0.5,
+            label,
+        )
         x = label_w + 10.5
         for name, color in row:
-            rect_text(out, dict(x=x, y=y, w=box_w, h=box_h, color=color), ['<tspan font-family="monospace">%s</tspan>' % name])
+            rect_text(
+                out, dict(x=x, y=y, w=box_w, h=box_h, color=color), ['<tspan font-family="monospace">%s</tspan>' % name]
+            )
             x = x + box_w + x_spacing
         y = y + box_h + y_spacing
 
@@ -40,17 +49,36 @@ def mop_rows(rows, label_w, header=None):
 
 def template0():
     """Count1 3, HasB and HasA123 set, mask bit 2 set."""
-    full = [("InsnA0", INSN_COLOR), ("InsnA1", INSN_COLOR), ("InsnA2", INSN_COLOR), ("InsnA3", INSN_COLOR), ("InsnB", FE_COLOR)]
+    full = [
+        ("InsnA0", INSN_COLOR),
+        ("InsnA1", INSN_COLOR),
+        ("InsnA2", INSN_COLOR),
+        ("InsnA3", INSN_COLOR),
+        ("InsnB", FE_COLOR),
+    ]
     skip = [("SkipA0", DATA_COLOR), ("SkipB", DATA_COLOR)]
-    rows = [("Iteration %d, mask bit %s" % (i, "set" if i == 2 else "clear"), skip if i == 2 else full) for i in range(4)]
+    rows = [
+        ("Iteration %d, mask bit %s" % (i, "set" if i == 2 else "clear"), skip if i == 2 else full) for i in range(4)
+    ]
     return mop_rows(rows, 220)
 
 
 def template1():
     """OuterCount 2, InnerCount 3, LoopOp1 a NOP."""
-    rows = [("Outer iteration %d" % j, [("StartOp", FE_COLOR), ("LoopOp", INSN_COLOR), ("LoopOp", INSN_COLOR),
-                                        ("Loop1Last" if j == 0 else "Loop0Last", DATA_COLOR),
-                                        ("EndOp0", FE_COLOR), ("EndOp1", FE_COLOR)]) for j in range(2)]
+    rows = [
+        (
+            "Outer iteration %d" % j,
+            [
+                ("StartOp", FE_COLOR),
+                ("LoopOp", INSN_COLOR),
+                ("LoopOp", INSN_COLOR),
+                ("Loop1Last" if j == 0 else "Loop0Last", DATA_COLOR),
+                ("EndOp0", FE_COLOR),
+                ("EndOp1", FE_COLOR),
+            ],
+        )
+        for j in range(2)
+    ]
     return mop_rows(rows, 150, (2, 4, "Inner loop, 3 iterations"))
 
 

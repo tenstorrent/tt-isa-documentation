@@ -127,7 +127,11 @@ def l1(eth):
         elif i == 4 or i == 5:
             y = y + 8
         y, wire = render_clients(client_x, y, client)
-        ports.append(rect_text(out, dict(right=client_x, y_middle=wire, w=80, h=30, color=XU_COLOR), "Port #%d" % client_id[i - 1]))
+        ports.append(
+            rect_text(
+                out, dict(right=client_x, y_middle=wire, w=80, h=30, color=XU_COLOR), "Port #%d" % client_id[i - 1]
+            )
+        )
 
     banks = []
     y = ports[0].y
@@ -145,7 +149,11 @@ def l1(eth):
         banks.append(rect_text(out, dict(x=3.5, y=y, w=140 if eth else 80, h=this_h, color=DATA_COLOR), label))
         y = banks[-1].bottom + bank_y_spacing
 
-    port_mux = mux(out, dict(right=ports[0].x - 50, w=10, y=ports[0].y_middle - y_pad_mux, bottom=ports[-1].y_middle + y_pad_mux), "<")
+    port_mux = mux(
+        out,
+        dict(right=ports[0].x - 50, w=10, y=ports[0].y_middle - y_pad_mux, bottom=ports[-1].y_middle + y_pad_mux),
+        "<",
+    )
     bank_mux = mux(out, dict(right=port_mux.x - 5, w=10, y=port_mux.y, h=port_mux.h), ">")
     for port in ports:
         line_text_above(out, (port_mux.right, port.y_middle), (port.x, port.y_middle), "128b")

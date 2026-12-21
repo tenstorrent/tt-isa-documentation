@@ -1,0 +1,2 @@
+# Diagrams/Src: ruff format and ruff check at 120 columns.
+line-length = 120

@@ -6,8 +6,24 @@
 
 import math
 
-__all__ = ["MUX_COLOR", "DATA_COLOR", "XU_COLOR", "FE_COLOR", "INSN_COLOR", "num", "Svg", "svg_start", "Box", "fixup",
-           "rect_text", "mux", "line_text_above", "thick_arrow", "multi_line", "multi_line_with_gaps"]
+__all__ = [
+    "MUX_COLOR",
+    "DATA_COLOR",
+    "XU_COLOR",
+    "FE_COLOR",
+    "INSN_COLOR",
+    "num",
+    "Svg",
+    "svg_start",
+    "Box",
+    "fixup",
+    "rect_text",
+    "mux",
+    "line_text_above",
+    "thick_arrow",
+    "multi_line",
+    "multi_line_with_gaps",
+]
 
 MUX_COLOR = "#e9ddaf"
 DATA_COLOR = "#f4d7e3"
@@ -81,18 +97,35 @@ def fixup(dims):
 def rect_text(out, dims, text):
     d = fixup(dims)
     if d.rhombus:
-        out.putf('<path d="M %g %g L %g %g L %g %g L %g %g Z" stroke="black" fill="%s" stroke-width="1"/>',
-                 d.x, d.y_middle, d.x_middle, d.y, d.right, d.y_middle, d.x_middle, d.bottom, d.color or "white")
+        out.putf(
+            '<path d="M %g %g L %g %g L %g %g L %g %g Z" stroke="black" fill="%s" stroke-width="1"/>',
+            d.x,
+            d.y_middle,
+            d.x_middle,
+            d.y,
+            d.right,
+            d.y_middle,
+            d.x_middle,
+            d.bottom,
+            d.color or "white",
+        )
     else:
-        out.putf('<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="%s" stroke-width="1"/>',
-                 d.x, d.y, d.w, d.h, d.color or "white")
+        out.putf(
+            '<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="%s" stroke-width="1"/>',
+            d.x,
+            d.y,
+            d.w,
+            d.h,
+            d.color or "white",
+        )
     if isinstance(text, str):
         text = [text]
     line_spacing = 20
     y = d.y + (d.h_text if d.h_text is not None else d.h) * 0.5 - line_spacing * 0.5 * (len(text) - 1)
     for line in text:
-        out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle">%s</text>',
-                 d.x + d.w * 0.5, y, line)
+        out.putf(
+            '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle">%s</text>', d.x + d.w * 0.5, y, line
+        )
         y = y + line_spacing
     return d
 
@@ -120,18 +153,33 @@ def mux(out, dims, direction):
         x[2] -= d.h * slope
     else:
         raise ValueError("Unknown direction " + direction)
-    out.putf('<path d="M %g %g L %g %g L %g %g L %g %g Z" stroke="black" fill="%s" stroke-width="1"/>',
-             x[0], y[0], x[1], y[1], x[2], y[2], x[3], y[3], MUX_COLOR)
+    out.putf(
+        '<path d="M %g %g L %g %g L %g %g L %g %g Z" stroke="black" fill="%s" stroke-width="1"/>',
+        x[0],
+        y[0],
+        x[1],
+        y[1],
+        x[2],
+        y[2],
+        x[3],
+        y[3],
+        MUX_COLOR,
+    )
     d.mux = True
     return d
 
 
 def line_text_above(out, frm, to, text=None):
-    out.putf('<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>',
-             frm[0], frm[1], to[0], to[1])
+    out.putf(
+        '<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"/>', frm[0], frm[1], to[0], to[1]
+    )
     if text is not None:
-        out.putf('<text x="%d" y="%d" text-anchor="middle">%s</text>',
-                 (frm[0] + to[0]) * 0.5, (frm[1] + to[1]) * 0.5 - 4, text)
+        out.putf(
+            '<text x="%d" y="%d" text-anchor="middle">%s</text>',
+            (frm[0] + to[0]) * 0.5,
+            (frm[1] + to[1]) * 0.5 - 4,
+            text,
+        )
 
 
 def thick_arrow(out, x1, y1, heads, x2, y2, color, size=None):
@@ -147,17 +195,25 @@ def thick_arrow(out, x1, y1, heads, x2, y2, color, size=None):
     hw = 2 * size  # Half-width of the stem
     aw = 6 * size  # Half-width of the heads
     if heads[0] == "<":
-        pts += [(x1 + dx * aw + nx * hw, y1 + dy * aw + ny * hw), (x1 + dx * aw + nx * aw, y1 + dy * aw + ny * aw),
-                (x1, y1),
-                (x1 + dx * aw - nx * aw, y1 + dy * aw - ny * aw), (x1 + dx * aw - nx * hw, y1 + dy * aw - ny * hw)]
+        pts += [
+            (x1 + dx * aw + nx * hw, y1 + dy * aw + ny * hw),
+            (x1 + dx * aw + nx * aw, y1 + dy * aw + ny * aw),
+            (x1, y1),
+            (x1 + dx * aw - nx * aw, y1 + dy * aw - ny * aw),
+            (x1 + dx * aw - nx * hw, y1 + dy * aw - ny * hw),
+        ]
     elif heads[0] == ">":
         pts += [(x1 + nx * hw, y1 + ny * hw), (x1 + dx * hw * 0.5, y1 + dy * hw * 0.5), (x1 - nx * hw, y1 - ny * hw)]
     else:
         pts += [(x1 + nx * hw, y1 + ny * hw), (x1 - nx * hw, y1 - ny * hw)]
     if heads[1] == ">":
-        pts += [(x2 - dx * aw - nx * hw, y2 - dy * aw - ny * hw), (x2 - dx * aw - nx * aw, y2 - dy * aw - ny * aw),
-                (x2, y2),
-                (x2 - dx * aw + nx * aw, y2 - dy * aw + ny * aw), (x2 - dx * aw + nx * hw, y2 - dy * aw + ny * hw)]
+        pts += [
+            (x2 - dx * aw - nx * hw, y2 - dy * aw - ny * hw),
+            (x2 - dx * aw - nx * aw, y2 - dy * aw - ny * aw),
+            (x2, y2),
+            (x2 - dx * aw + nx * aw, y2 - dy * aw + ny * aw),
+            (x2 - dx * aw + nx * hw, y2 - dy * aw + ny * hw),
+        ]
     elif heads[1] == "<":
         pts += [(x2 - nx * hw, y2 - ny * hw), (x2 - dx * hw * 0.5, y2 - dy * hw * 0.5), (x2 + nx * hw, y2 + ny * hw)]
     else:
@@ -220,8 +276,16 @@ def multi_line(out, path, head=None, color=None, stroke_width=None, thick=None):
 def _wire_head(out, x, y, fx, fy, color):
     dx, dy = _toward(0, 0, fx - x, fy - y)
     nx, ny = dy, -dx
-    out.putf('<path d="M %g %g L %g %g L %g %g" stroke="%s" fill="transparent" stroke-width="1"/>',
-             x + dx + nx, y + dy + ny, x, y, x + dx - nx, y + dy - ny, color)
+    out.putf(
+        '<path d="M %g %g L %g %g L %g %g" stroke="%s" fill="transparent" stroke-width="1"/>',
+        x + dx + nx,
+        y + dy + ny,
+        x,
+        y,
+        x + dx - nx,
+        y + dy - ny,
+        color,
+    )
 
 
 def multi_line_with_gaps(out, path, color=None):

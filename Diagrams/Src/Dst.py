@@ -18,7 +18,11 @@ def column(out, x, y, w, title, blocks):
     out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto">%s</text>', x + w * 0.5, y - 12, title)
     for first, h, label, color in blocks:
         if first is None:
-            out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle">...</text>', x + w * 0.5, y + h * 0.5)
+            out.putf(
+                '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle">...</text>',
+                x + w * 0.5,
+                y + h * 0.5,
+            )
         else:
             rect_text(out, dict(x=x, y=y, w=w, h=h, color=color), label)
             out.putf('<text x="%d" y="%d" text-anchor="end" dominant-baseline="middle">%d</text>', x - 6, y, first)
@@ -51,15 +55,21 @@ def dst_rows():
         (768, 2 * h, halves("256-511", "low"), LOW_COLOR),
     ]
     top = 60.5
-    out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto">%s</text>', 400, 22,
-             "Rows of " + MONO % "DstBits")
+    out.putf(
+        '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto">%s</text>',
+        400,
+        22,
+        "Rows of " + MONO % "DstBits",
+    )
     column(out, 60.5, top, 270, "Wormhole and Blackhole", wh)
     bottom = column(out, 440.5, top, 270, "Quasar", qsr)
     for k in range(2):
         y1 = top + 4 * h * k + 4
         y2 = top + 4 * h * (k + 1) - 4
         out.putf('<path d="M %g %g h 10 V %g h -10" stroke="black" fill="none" stroke-width="1"/>', 720.5, y1, y2)
-        out.putf('<text x="%d" y="%d" text-anchor="start" dominant-baseline="middle">Bank %d</text>', 738, (y1 + y2) * 0.5, k)
+        out.putf(
+            '<text x="%d" y="%d" text-anchor="start" dominant-baseline="middle">Bank %d</text>', 738, (y1 + y2) * 0.5, k
+        )
     assert bottom == top + 8 * h
     out.put("</svg>\n")
     return str(out)

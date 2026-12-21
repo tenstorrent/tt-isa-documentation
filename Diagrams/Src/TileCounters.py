@@ -17,8 +17,11 @@ def label(out, x, y, text, baseline="auto", anchor="middle"):
 def side(out, x, thread, insn, unit):
     """A producer or consumer column: the thread above the queue its instruction enters."""
     t = rect_text(out, dict(x=x, y=20.5, w=220, h=70, color=XU_COLOR), thread)
-    q = rect_text(out, dict(x=x, y=190.5, w=220, h=100, color=FE_COLOR),
-                  [MONO % insn + " queue", "2 entries, all threads;", "an entry leaves once", "its %s are done" % unit])
+    q = rect_text(
+        out,
+        dict(x=x, y=190.5, w=220, h=100, color=FE_COLOR),
+        [MONO % insn + " queue", "2 entries, all threads;", "an entry leaves once", "its %s are done" % unit],
+    )
     thick_arrow(out, t.x_middle, t.bottom + 1, "->", q.x_middle, q.y - 1, "black", 1.5)
     label(out, t.x_middle + 10, (t.bottom + q.y) * 0.5, MONO % insn, "middle", "start")
     return t, q
@@ -29,8 +32,11 @@ def tile_counters():
     svg_start(out, 1001, 311)
     pt, pq = side(out, 5.5, ["Producer thread", "e.g. packs tiles to L1"], "PUSH_TILES", "packers' writes")
     ct, cq = side(out, 775.5, ["Consumer thread", "e.g. unpacks tiles from L1"], "POP_TILES", "unpackers' reads")
-    c = rect_text(out, dict(x=390.5, y=pt.y, w=220, h=pq.bottom - pt.y, color=DATA_COLOR),
-                  ["Tile counter", MONO % "Posted", MONO % "Acked", MONO % "Capacity"])
+    c = rect_text(
+        out,
+        dict(x=390.5, y=pt.y, w=220, h=pq.bottom - pt.y, color=DATA_COLOR),
+        ["Tile counter", MONO % "Posted", MONO % "Acked", MONO % "Capacity"],
+    )
     # Queued updates into the counter
     y = cq.y_middle
     thick_arrow(out, pq.right + 1, y, "->", c.x - 1, y, "black", 1.5)

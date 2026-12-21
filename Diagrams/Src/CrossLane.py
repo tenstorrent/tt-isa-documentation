@@ -46,8 +46,18 @@ class Ctx:
         self.def_id = 0
         self.chars = CHARS
 
-    def grid(self, cols, label, rows=4, ctx_rows=0, lane_transform=ident, row_bias=0, s_scale=1, transp=False,
-             skip_row_label=False):
+    def grid(
+        self,
+        cols,
+        label,
+        rows=4,
+        ctx_rows=0,
+        lane_transform=ident,
+        row_bias=0,
+        s_scale=1,
+        transp=False,
+        skip_row_label=False,
+    ):
         out = self.out
         x = self.margin
         cw = math.floor((self.w - x) / 16) * (16 / cols)
@@ -59,12 +69,26 @@ class Ctx:
             out.putf('<defs><linearGradient id="lg%u" x1="0%%" y1="0%%" x2="0%%" y2="100%%">\n', def_id)
             out.putf('<stop offset="0%%" stop-color="black"/>\n')
             out.putf('<stop offset="%u%%" stop-color="white"/>\n', math.floor(100 * ctx_rows / (rows + ctx_rows * 2)))
-            out.putf('<stop offset="%u%%" stop-color="white"/>\n', math.ceil(100 * (rows + ctx_rows) / (rows + ctx_rows * 2)))
+            out.putf(
+                '<stop offset="%u%%" stop-color="white"/>\n', math.ceil(100 * (rows + ctx_rows) / (rows + ctx_rows * 2))
+            )
             out.putf('<stop offset="100%%" stop-color="black"/>\n')
-            out.putf('</linearGradient><mask id="m%u" maskUnits="userSpaceOnUse" x="%g" y="%g" width="%g" height="%g">\n',
-                     def_id, 0, 0, x + cw * cols + 2, self.h + ch * (rows + ctx_rows * 2))
-            out.putf('<rect x="%g" y="%g" width="%g" height="%g" stroke="transparent" fill="url(\'#lg%u\')"/></mask></defs>\n',
-                     x - 1, self.h, cw * cols + 2, ch * (rows + ctx_rows * 2), def_id)
+            out.putf(
+                '</linearGradient><mask id="m%u" maskUnits="userSpaceOnUse" x="%g" y="%g" width="%g" height="%g">\n',
+                def_id,
+                0,
+                0,
+                x + cw * cols + 2,
+                self.h + ch * (rows + ctx_rows * 2),
+            )
+            out.putf(
+                '<rect x="%g" y="%g" width="%g" height="%g" stroke="transparent" fill="url(\'#lg%u\')"/></mask></defs>\n',
+                x - 1,
+                self.h,
+                cw * cols + 2,
+                ch * (rows + ctx_rows * 2),
+                def_id,
+            )
             grid_mask = " mask=\"url('#m%u')\"" % def_id
         self.h = self.h + ch * ctx_rows
         y = self.h
@@ -82,24 +106,50 @@ class Ctx:
                             color = hsl(lr * 0.5 * 0.101125, 1 - lc * s_scale * 2 * 0.101125, 0.92)
                         else:
                             color = hsl(lc * 0.101125, 1 - lr * s_scale * 2 * 0.101125, 0.92)
-                        out.putf('<rect x="%g" y="%g" width="%g" height="%g" stroke="transparent" fill="%s"/>\n',
-                                 x + col * cw, y + row * ch, cw, ch, color)
-                        label_text = ("" if skip_row_label else self.chars[lr:lr + 1]) + self.chars[lc:lc + 1]
+                        out.putf(
+                            '<rect x="%g" y="%g" width="%g" height="%g" stroke="transparent" fill="%s"/>\n',
+                            x + col * cw,
+                            y + row * ch,
+                            cw,
+                            ch,
+                            color,
+                        )
+                        label_text = ("" if skip_row_label else self.chars[lr : lr + 1]) + self.chars[lc : lc + 1]
                 if label_text != "":
-                    out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" font-family="monospace">%s</text>\n',
-                             x + (col + 0.5) * cw, y + (row + 0.5) * ch, label_text)
+                    out.putf(
+                        '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" font-family="monospace">%s</text>\n',
+                        x + (col + 0.5) * cw,
+                        y + (row + 0.5) * ch,
+                        label_text,
+                    )
         for row in range(-ctx_rows, rows + ctx_rows + 1):
-            out.putf('<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"%s/>\n',
-                     x, y + row * ch, x + cw * cols, y + row * ch, grid_mask)
+            out.putf(
+                '<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"%s/>\n',
+                x,
+                y + row * ch,
+                x + cw * cols,
+                y + row * ch,
+                grid_mask,
+            )
         for col in range(cols + 1):
-            out.putf('<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"%s/>\n',
-                     x + col * cw, y - ctx_rows * ch, x + col * cw, y + (rows + ctx_rows) * ch, grid_mask)
+            out.putf(
+                '<path d="M %g %g L %g %g" stroke="black" fill="transparent" stroke-width="1"%s/>\n',
+                x + col * cw,
+                y - ctx_rows * ch,
+                x + col * cw,
+                y + (rows + ctx_rows) * ch,
+                grid_mask,
+            )
         labels = label if isinstance(label, list) else [label]
         line_spacing = ch
         y = self.h + ch * rows * 0.5 - line_spacing * 0.5 * (len(labels) - 1)
         for line in labels:
-            out.putf('<text x="%d" y="%d" text-anchor="end" dominant-baseline="middle" font-family="monospace">%s</text>\n',
-                     self.margin - 5, y, line)
+            out.putf(
+                '<text x="%d" y="%d" text-anchor="end" dominant-baseline="middle" font-family="monospace">%s</text>\n',
+                self.margin - 5,
+                y,
+                line,
+            )
             y = y + line_spacing
         self.h = self.h + ch * (rows + ctx_rows)
 
@@ -123,8 +173,11 @@ class Ctx:
         x = self._middle()
         thick_arrow(self.out, x - xpad, self.h + ypad, "->", x - xpad, self.h + ypad + height, "black", 3)
         thick_arrow(self.out, x + xpad, self.h + ypad, "<-", x + xpad, self.h + ypad + height, "black", 3)
-        self.out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" font-size="125%%">or</text>\n',
-                      x, self.h + ypad + height * 0.5)
+        self.out.putf(
+            '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" font-size="125%%">or</text>\n',
+            x,
+            self.h + ypad + height * 0.5,
+        )
         self.h = self.h + ypad + height + ypad
 
     def dst(self, label="Dst", **args):
@@ -138,8 +191,11 @@ class Ctx:
 
     def or_(self):
         h = 40
-        self.out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" font-size="125%%">or</text>\n',
-                      self._middle(), self.h + h * 0.5)
+        self.out.putf(
+            '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" font-size="125%%">or</text>\n',
+            self._middle(),
+            self.h + h * 0.5,
+        )
         self.h = self.h + h
 
     def spacer(self):

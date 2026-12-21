@@ -35,8 +35,16 @@ def tensix_frontend(arch):
         size = "%d" % fifo1_size[i] if arch == "WH" else "29-32"
         fifo1 = rect_text(out, dict(x=x, y=fifo1_y, w=155, h=30, color=DATA_COLOR), ["FIFO; %sx 32b" % size])
 
-        mop_expander = rect_text(out, dict(x=fifo1.x, y=fifo1.bottom + y_spacing, right=fifo1.right, h=50, color=XU_COLOR), ["T%d" % i, "MOP Expander"])
-        mop_cfg = rect_text(out, dict(x=mop_expander.right + x_spacing, y=mop_expander.y, w=155, h=mop_expander.h, color=DATA_COLOR), ["Instructions and", "counts; 9x 32b"])
+        mop_expander = rect_text(
+            out,
+            dict(x=fifo1.x, y=fifo1.bottom + y_spacing, right=fifo1.right, h=50, color=XU_COLOR),
+            ["T%d" % i, "MOP Expander"],
+        )
+        mop_cfg = rect_text(
+            out,
+            dict(x=mop_expander.right + x_spacing, y=mop_expander.y, w=155, h=mop_expander.h, color=DATA_COLOR),
+            ["Instructions and", "counts; 9x 32b"],
+        )
         y = mop_expander.y + mop_expander.h * 0.3
         thick_arrow(out, mop_expander.right - 15, y, "<-", mop_cfg.x + 10, y, "black", 1.5)
         y = mop_expander.y + mop_expander.h * 0.7
@@ -52,7 +60,9 @@ def tensix_frontend(arch):
         b_text_x = mop_cfg.x + 10
         dbg_text_x = b_text_x * 2 - mop_expander.x_middle
 
-        b_mux = mux(out, dict(x=mop_expander.x_middle - 20, right=dbg_text_x + 20, y=mop_expander.bottom + 75, h=10), "v")
+        b_mux = mux(
+            out, dict(x=mop_expander.x_middle - 20, right=dbg_text_x + 20, y=mop_expander.bottom + 75, h=10), "v"
+        )
 
         b_text_y = b_mux.y - y_spacing + 12
         for k, label in enumerate([MONO % ("INSTRN%s_BUF_BASE" % ("" if i == 0 else "%d" % i)), "RISCV B"]):
@@ -60,20 +70,44 @@ def tensix_frontend(arch):
         for k, label in enumerate(["bus", "Debug"]):
             text(dbg_text_x, b_text_y - 5 - k * line_spacing, "middle", "auto", label)
 
-        fifo2 = rect_text(out, dict(x=x, y=b_mux.bottom + y_spacing, w=fifo1.w, h=fifo1.h, color=DATA_COLOR), ["FIFO; 8x 32b"])
+        fifo2 = rect_text(
+            out, dict(x=x, y=b_mux.bottom + y_spacing, w=fifo1.w, h=fifo1.h, color=DATA_COLOR), ["FIFO; 8x 32b"]
+        )
 
-        replay_expander = rect_text(out, dict(x=fifo2.x, y=fifo2.bottom + y_spacing, right=fifo2.right, h=50, color=XU_COLOR), ["T%d" % i, "Replay Expander"])
-        replay_cfg = rect_text(out, dict(x=replay_expander.right + x_spacing, y=replay_expander.y, w=155, h=replay_expander.h, color=DATA_COLOR), ["Instruction buffer", "32x 32b"])
+        replay_expander = rect_text(
+            out,
+            dict(x=fifo2.x, y=fifo2.bottom + y_spacing, right=fifo2.right, h=50, color=XU_COLOR),
+            ["T%d" % i, "Replay Expander"],
+        )
+        replay_cfg = rect_text(
+            out,
+            dict(
+                x=replay_expander.right + x_spacing, y=replay_expander.y, w=155, h=replay_expander.h, color=DATA_COLOR
+            ),
+            ["Instruction buffer", "32x 32b"],
+        )
         y = replay_expander.y + replay_expander.h * 0.3
         thick_arrow(out, replay_expander.right - 10, y, "->", replay_cfg.x + 15, y, INSN_COLOR, 1.5)
         y = replay_expander.y + replay_expander.h * 0.7
         thick_arrow(out, replay_expander.right - 15, y, "<-", replay_cfg.x + 10, y, INSN_COLOR, 1.5)
 
-        fifo3 = rect_text(out, dict(x=x, y=replay_cfg.bottom + y_spacing, w=fifo1.w, h=fifo1.h, color=DATA_COLOR), ["FIFO; 2x 32b"])
+        fifo3 = rect_text(
+            out, dict(x=x, y=replay_cfg.bottom + y_spacing, w=fifo1.w, h=fifo1.h, color=DATA_COLOR), ["FIFO; 2x 32b"]
+        )
 
-        wait_gate = rect_text(out, dict(x=fifo3.x, y=fifo3.bottom + y_spacing, right=fifo3.right, h=50, color=XU_COLOR), ["T%d" % i, "Wait Gate"])
-        wait_cfg = rect_text(out, dict(x=wait_gate.right + x_spacing, y=wait_gate.y, w=155, h=wait_gate.h, color=DATA_COLOR), ["Latched wait", "instruction; 32b"])
-        thick_arrow(out, wait_gate.right - 15, wait_gate.y_middle, "<-", wait_cfg.x + 10, wait_cfg.y_middle, "black", 1.5)
+        wait_gate = rect_text(
+            out,
+            dict(x=fifo3.x, y=fifo3.bottom + y_spacing, right=fifo3.right, h=50, color=XU_COLOR),
+            ["T%d" % i, "Wait Gate"],
+        )
+        wait_cfg = rect_text(
+            out,
+            dict(x=wait_gate.right + x_spacing, y=wait_gate.y, w=155, h=wait_gate.h, color=DATA_COLOR),
+            ["Latched wait", "instruction; 32b"],
+        )
+        thick_arrow(
+            out, wait_gate.right - 15, wait_gate.y_middle, "<-", wait_cfg.x + 10, wait_cfg.y_middle, "black", 1.5
+        )
         wait_gates.append(wait_gate)
         wait_cfgs.append(wait_cfg)
 
@@ -81,14 +115,22 @@ def tensix_frontend(arch):
         main_pipeline = [text_y, fifo1, mop_expander, b_mux, fifo2, replay_expander, fifo3, wait_gate]
         if auto_ttsync:
             main_pipeline.insert(1, auto_ttsync)
-        for px, pipeline in ((fifo1.x_middle, main_pipeline), (b_text_x, [b_text_y, b_mux]), (dbg_text_x, [b_text_y, b_mux])):
+        for px, pipeline in (
+            (fifo1.x_middle, main_pipeline),
+            (b_text_x, [b_text_y, b_mux]),
+            (dbg_text_x, [b_text_y, b_mux]),
+        ):
             for frm, to in zip(pipeline, pipeline[1:]):
                 head = ">>"
                 if to is b_mux:
                     head = ">-"
                 elif frm is b_mux:
                     head = "->"
-                label = "4 Instructions" if auto_ttsync is not None and (to is auto_ttsync or frm is auto_ttsync) else "1 Instruction"
+                label = (
+                    "4 Instructions"
+                    if auto_ttsync is not None and (to is auto_ttsync or frm is auto_ttsync)
+                    else "1 Instruction"
+                )
                 if not isinstance(frm, (int, float)):
                     frm = frm.bottom + (1 if head[0] == ">" else 0.5)
                 to = to.y - (1 if head[1] == ">" else 0.5)
@@ -97,7 +139,20 @@ def tensix_frontend(arch):
                     text(px + 5, (frm + to) * 0.5, "start", "middle", label)
 
         if auto_ttsync:
-            multi_line(out, [auto_ttsync.x + 8, auto_ttsync.y_middle, "<", auto_ttsync.x - 5, "v", wait_gate.y_middle, ">", wait_gate.x + 8], head="both")
+            multi_line(
+                out,
+                [
+                    auto_ttsync.x + 8,
+                    auto_ttsync.y_middle,
+                    "<",
+                    auto_ttsync.x - 5,
+                    "v",
+                    wait_gate.y_middle,
+                    ">",
+                    wait_gate.x + 8,
+                ],
+                head="both",
+            )
 
         x = mop_cfg.right + x_spacing * 2
 
@@ -124,17 +179,33 @@ def tensix_frontend(arch):
         if error_term >= 0.5:
             this_w = this_w + 1
             error_term = error_term - 1
-        xu = rect_text(out, dict(x=x, y=y, w=this_w, h=100 + (50 + x_spacing if opts.get("tall") else 0), h_text=70, color=XU_COLOR), label)
+        xu = rect_text(
+            out,
+            dict(x=x, y=y, w=this_w, h=100 + (50 + x_spacing if opts.get("tall") else 0), h_text=70, color=XU_COLOR),
+            label,
+        )
         xus.append(xu)
         x = xu.right + x_spacing
 
-    xu_mux = mux(out, dict(x=xus[0].x_middle - 20, right=xus[-1].x_middle + 20, y=wait_gates[0].bottom + y_spacing, h=10), "^")
+    xu_mux = mux(
+        out, dict(x=xus[0].x_middle - 20, right=xus[-1].x_middle + 20, y=wait_gates[0].bottom + y_spacing, h=10), "^"
+    )
     for xu, (label, opts) in zip(xus, xu_labels):
         thick_arrow(out, xu.x_middle, xu_mux.bottom + 0.5, "->", xu.x_middle, xu.y - 1, INSN_COLOR, 1.5)
         uops = opts.get("uops", 1)
-        text(xu.x_middle + 5, (xu_mux.bottom + xu.y) * 0.5, "start", "middle", "%d Instruction%s" % (uops, "s" if uops > 1 else ""))
+        text(
+            xu.x_middle + 5,
+            (xu_mux.bottom + xu.y) * 0.5,
+            "start",
+            "middle",
+            "%d Instruction%s" % (uops, "s" if uops > 1 else ""),
+        )
 
-    backend_cfg = rect_text(out, dict(x=xus[1].x, right=xus[7].right, y=xus[1].bottom + x_spacing, h=50, color=DATA_COLOR), ["Backend Configuration", "354x 32b" if arch == "WH" else "398x 32b"])
+    backend_cfg = rect_text(
+        out,
+        dict(x=xus[1].x, right=xus[7].right, y=xus[1].bottom + x_spacing, h=50, color=DATA_COLOR),
+        ["Backend Configuration", "354x 32b" if arch == "WH" else "398x 32b"],
+    )
     for xu, (label, opts) in zip(xus, xu_labels):
         cfg_head = opts.get("cfg")
         if cfg_head:
@@ -144,16 +215,38 @@ def tensix_frontend(arch):
 
     cfg_xu = xus[0]
     for i in range(1, 4):
-        multi_line(out, [cfg_xu.x + 8 * i, cfg_xu.y, "^", xu_mux.y - 8 * (4 - i), ">", wait_cfgs[i - 1].x_middle, "^", wait_cfgs[i - 1].bottom + 2])
-    semaphores = rect_text(out, dict(x=cfg_xu.x + 3, right=cfg_xu.right - 3, bottom=cfg_xu.bottom - 3, h=42, color=DATA_COLOR), ["Semaphores", "8x 4b"])
-    rect_text(out, dict(x=semaphores.x, right=semaphores.right, bottom=semaphores.y - 3, h=42, color=DATA_COLOR), ["Mutexes", "7x 2b" if arch == "WH" else "4x 2b"])
+        multi_line(
+            out,
+            [
+                cfg_xu.x + 8 * i,
+                cfg_xu.y,
+                "^",
+                xu_mux.y - 8 * (4 - i),
+                ">",
+                wait_cfgs[i - 1].x_middle,
+                "^",
+                wait_cfgs[i - 1].bottom + 2,
+            ],
+        )
+    semaphores = rect_text(
+        out,
+        dict(x=cfg_xu.x + 3, right=cfg_xu.right - 3, bottom=cfg_xu.bottom - 3, h=42, color=DATA_COLOR),
+        ["Semaphores", "8x 4b"],
+    )
+    rect_text(
+        out,
+        dict(x=semaphores.x, right=semaphores.right, bottom=semaphores.y - 3, h=42, color=DATA_COLOR),
+        ["Mutexes", "7x 2b" if arch == "WH" else "4x 2b"],
+    )
 
     for wg in wait_gates:
         thick_arrow(out, wg.x_middle, wg.bottom + 1, ">-", wg.x_middle, xu_mux.y - 0.5, INSN_COLOR, 1.5)
 
     bottom_text_y = backend_cfg.bottom + y_spacing
-    for lx, ly, labels in ((xus[6].x_middle, backend_cfg.bottom - 10, ["RISCV B / T0 / T1 / T2", MONO % "TENSIX_CFG_BASE"]),
-                           (semaphores.right - 15, semaphores.bottom - 10, ["RISCV T0 / T1 / T2", MONO % "0xFFE80020"])):
+    for lx, ly, labels in (
+        (xus[6].x_middle, backend_cfg.bottom - 10, ["RISCV B / T0 / T1 / T2", MONO % "TENSIX_CFG_BASE"]),
+        (semaphores.right - 15, semaphores.bottom - 10, ["RISCV T0 / T1 / T2", MONO % "0xFFE80020"]),
+    ):
         multi_line(out, [lx, bottom_text_y, "^", ly], head="both")
         for k, label in enumerate(labels):
             text(lx, bottom_text_y + 5 + k * line_spacing, "middle", "hanging", label)
@@ -177,8 +270,14 @@ def tensix_frontend_quasar():
     wait_cfgs = []
     for i in range(4):
         mop_buf = rect_text(body, dict(x=x, y=85, w=155, h=46, color=DATA_COLOR), ["MOP buffer", "32x 32b"])
-        mop_expander = rect_text(body, dict(x=x, y=mop_buf.bottom + y_spacing, w=155, h=50, color=XU_COLOR), ["T%d" % i, "MOP Expander"])
-        mop_cfg = rect_text(body, dict(x=mop_expander.right + x_spacing, y=mop_expander.y, w=155, h=mop_expander.h, color=DATA_COLOR), ["Instructions and", "counts; 2x 9x 32b"])
+        mop_expander = rect_text(
+            body, dict(x=x, y=mop_buf.bottom + y_spacing, w=155, h=50, color=XU_COLOR), ["T%d" % i, "MOP Expander"]
+        )
+        mop_cfg = rect_text(
+            body,
+            dict(x=mop_expander.right + x_spacing, y=mop_expander.y, w=155, h=mop_expander.h, color=DATA_COLOR),
+            ["Instructions and", "counts; 2x 9x 32b"],
+        )
         y = mop_expander.y + mop_expander.h * 0.3
         thick_arrow(body, mop_expander.right - 15, y, "<-", mop_cfg.x + 10, y, "black", 1.5)
         y = mop_expander.y + mop_expander.h * 0.7
@@ -189,17 +288,41 @@ def tensix_frontend_quasar():
                 text(box.x_middle, text_y - 5 - k * line_spacing, "middle", "auto", label)
         multi_line(body, [mop_cfg.x_middle, text_y, "v", mop_cfg.y - 2])
 
-        fifo = rect_text(body, dict(x=x, y=mop_expander.bottom + y_spacing, w=155, h=46, color=DATA_COLOR), ["Instruction FIFO", "8x 32b"])
-        replay_expander = rect_text(body, dict(x=x, y=fifo.bottom + y_spacing, w=155, h=50, color=XU_COLOR), ["T%d" % i, "Replay Expander"])
-        replay_cfg = rect_text(body, dict(x=replay_expander.right + x_spacing, y=replay_expander.y, w=155, h=replay_expander.h, color=DATA_COLOR), ["Replay buffer"])
+        fifo = rect_text(
+            body,
+            dict(x=x, y=mop_expander.bottom + y_spacing, w=155, h=46, color=DATA_COLOR),
+            ["Instruction FIFO", "8x 32b"],
+        )
+        replay_expander = rect_text(
+            body, dict(x=x, y=fifo.bottom + y_spacing, w=155, h=50, color=XU_COLOR), ["T%d" % i, "Replay Expander"]
+        )
+        replay_cfg = rect_text(
+            body,
+            dict(
+                x=replay_expander.right + x_spacing, y=replay_expander.y, w=155, h=replay_expander.h, color=DATA_COLOR
+            ),
+            ["Replay buffer"],
+        )
         y = replay_expander.y + replay_expander.h * 0.3
         thick_arrow(body, replay_expander.right - 10, y, "->", replay_cfg.x + 15, y, INSN_COLOR, 1.5)
         y = replay_expander.y + replay_expander.h * 0.7
         thick_arrow(body, replay_expander.right - 15, y, "<-", replay_cfg.x + 10, y, INSN_COLOR, 1.5)
-        ibuf = rect_text(body, dict(x=x, y=replay_expander.bottom + y_spacing, w=155, h=46, color=DATA_COLOR), ["Instruction buffer", "2x 32b"])
-        wait_gate = rect_text(body, dict(x=x, y=ibuf.bottom + y_spacing, w=155, h=50, color=XU_COLOR), ["T%d" % i, "Wait Gate"])
-        wait_cfg = rect_text(body, dict(x=wait_gate.right + x_spacing, y=wait_gate.y, w=155, h=wait_gate.h, color=DATA_COLOR), ["Latched wait", "instruction"])
-        thick_arrow(body, wait_gate.right - 15, wait_gate.y_middle, "<-", wait_cfg.x + 10, wait_cfg.y_middle, "black", 1.5)
+        ibuf = rect_text(
+            body,
+            dict(x=x, y=replay_expander.bottom + y_spacing, w=155, h=46, color=DATA_COLOR),
+            ["Instruction buffer", "2x 32b"],
+        )
+        wait_gate = rect_text(
+            body, dict(x=x, y=ibuf.bottom + y_spacing, w=155, h=50, color=XU_COLOR), ["T%d" % i, "Wait Gate"]
+        )
+        wait_cfg = rect_text(
+            body,
+            dict(x=wait_gate.right + x_spacing, y=wait_gate.y, w=155, h=wait_gate.h, color=DATA_COLOR),
+            ["Latched wait", "instruction"],
+        )
+        thick_arrow(
+            body, wait_gate.right - 15, wait_gate.y_middle, "<-", wait_cfg.x + 10, wait_cfg.y_middle, "black", 1.5
+        )
         wait_gates.append(wait_gate)
         wait_cfgs.append(wait_cfg)
 
@@ -233,15 +356,25 @@ def tensix_frontend_quasar():
         if error_term >= 0.5:
             this_w = this_w + 1
             error_term = error_term - 1
-        xu = rect_text(body, dict(x=x, y=y, w=this_w, h=100 + (101 + x_spacing if opts.get("tall") else 0), h_text=70, color=XU_COLOR), label)
+        xu = rect_text(
+            body,
+            dict(x=x, y=y, w=this_w, h=100 + (101 + x_spacing if opts.get("tall") else 0), h_text=70, color=XU_COLOR),
+            label,
+        )
         xus.append(xu)
         x = xu.right + x_spacing
 
-    xu_mux = mux(body, dict(x=xus[0].x_middle - 20, right=xus[-1].x_middle + 20, y=wait_gates[0].bottom + y_spacing, h=10), "^")
+    xu_mux = mux(
+        body, dict(x=xus[0].x_middle - 20, right=xus[-1].x_middle + 20, y=wait_gates[0].bottom + y_spacing, h=10), "^"
+    )
     for xu in xus:
         thick_arrow(body, xu.x_middle, xu_mux.bottom + 0.5, "->", xu.x_middle, xu.y - 1, INSN_COLOR, 1.5)
 
-    backend_cfg = rect_text(body, dict(x=xus[1].x, right=xus[6].right, y=xus[1].bottom + x_spacing, h=50, color=DATA_COLOR), ["Backend Configuration", "376x 32b"])
+    backend_cfg = rect_text(
+        body,
+        dict(x=xus[1].x, right=xus[6].right, y=xus[1].bottom + x_spacing, h=50, color=DATA_COLOR),
+        ["Backend Configuration", "376x 32b"],
+    )
     for xu, (label, opts) in zip(xus, xu_labels):
         cfg_head = opts.get("cfg")
         if cfg_head:
@@ -251,10 +384,34 @@ def tensix_frontend_quasar():
 
     cfg_xu = xus[0]
     for i in range(1, 5):
-        multi_line(body, [cfg_xu.x + 8 * i, cfg_xu.y, "^", xu_mux.y - 8 * (5 - i), ">", wait_cfgs[i - 1].x_middle, "^", wait_cfgs[i - 1].bottom + 2])
-    counters = rect_text(body, dict(x=cfg_xu.x + 3, right=cfg_xu.right - 3, bottom=cfg_xu.bottom - 3, h=42, color=DATA_COLOR), ["Tile counters", "32"])
-    semaphores = rect_text(body, dict(x=counters.x, right=counters.right, bottom=counters.y - 3, h=42, color=DATA_COLOR), ["Semaphores", "32x 4b"])
-    rect_text(body, dict(x=semaphores.x, right=semaphores.right, bottom=semaphores.y - 3, h=42, color=DATA_COLOR), ["Mutexes", "6"])
+        multi_line(
+            body,
+            [
+                cfg_xu.x + 8 * i,
+                cfg_xu.y,
+                "^",
+                xu_mux.y - 8 * (5 - i),
+                ">",
+                wait_cfgs[i - 1].x_middle,
+                "^",
+                wait_cfgs[i - 1].bottom + 2,
+            ],
+        )
+    counters = rect_text(
+        body,
+        dict(x=cfg_xu.x + 3, right=cfg_xu.right - 3, bottom=cfg_xu.bottom - 3, h=42, color=DATA_COLOR),
+        ["Tile counters", "32"],
+    )
+    semaphores = rect_text(
+        body,
+        dict(x=counters.x, right=counters.right, bottom=counters.y - 3, h=42, color=DATA_COLOR),
+        ["Semaphores", "32x 4b"],
+    )
+    rect_text(
+        body,
+        dict(x=semaphores.x, right=semaphores.right, bottom=semaphores.y - 3, h=42, color=DATA_COLOR),
+        ["Mutexes", "6"],
+    )
 
     for wg in wait_gates:
         thick_arrow(body, wg.x_middle, wg.bottom + 1, ">-", wg.x_middle, xu_mux.y - 0.5, INSN_COLOR, 1.5)
@@ -273,5 +430,8 @@ def tensix_frontend_quasar():
 
 
 def diagrams():
-    return {"TensixFrontend.svg": tensix_frontend("WH"), "TensixFrontend_BH.svg": tensix_frontend("BH"),
-            "TensixFrontend_Quasar.svg": tensix_frontend_quasar()}
+    return {
+        "TensixFrontend.svg": tensix_frontend("WH"),
+        "TensixFrontend_BH.svg": tensix_frontend("BH"),
+        "TensixFrontend_Quasar.svg": tensix_frontend_quasar(),
+    }
