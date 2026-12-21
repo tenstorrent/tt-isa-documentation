@@ -4,7 +4,7 @@ This document describes Quasar.
 
 A data-movement core or a RISCV T core starts a NoC request by storing a value with bit 0 set to the `CMD_CTRL` register of one of the four register sets of the [NoC interface unit (NIU)](NIU.md#master-control-registers). The NIU then takes the set's words at offsets `0x000` to `0x05F` (`TARG_ADDR_LO` to `BYTE_ENABLE[7]`; `W[0]` to `W[23]` below) as they are at that store, and sends the request from its own copy of them. The set's registers keep the values software wrote. `CMD_CTRL`'s bit 0 reads as 1 until the request has left the NIU; software should wait for it to read as 0 before writing the set again.
 
-This page describes requests between L1 addresses of Tensix tiles, unicast and [multicast](#multicast). Requests to other kinds of tile or to other addresses, and NoC coordinate translation, are not described here; [Counters](#counters) gives what each request counts. The data-movement cores' [RoCC units](RoCC.md) issue NoC requests too, through their command buffers; those are not described here either.
+This page describes requests between L1 addresses of Tensix tiles, unicast and [multicast](#multicast). Requests to other kinds of tile or to other addresses, and NoC coordinate translation, are not described here; [Counters](#counters) gives what each request counts. The data-movement cores' [RoCC units](RoCC.md#issuing-noc-requests) issue the same NoC requests from their command buffers.
 
 ## Request kinds
 

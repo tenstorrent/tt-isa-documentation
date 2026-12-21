@@ -20,6 +20,7 @@ Every RoCC instruction is an R-type instruction: `.insn r opcode, funct3, funct7
 |custom-1 (`0x2B`)|64 to 127|[Simple command buffer](#command-buffer-instructions)|
 |custom-2 (`0x5B`)|35|The overlay's [tile counters](TileCounters.md)|
 |custom-2 (`0x5B`)|36|[FDS](FastDispatchSideband.md) access|
+|custom-2 (`0x5B`)|37 to 39|[Tiles-to-process thresholds](#tiles-to-process-counts)|
 
 Other custom-2 instructions and custom-3 (`0x7B`) are not described here.
 
@@ -30,9 +31,42 @@ A command buffer instruction's `funct7 % 64` selects its operation:
 |`funct7 % 64`|Operation|
 |---|---|
 |0 to 46|Register access: with `rs1`, writes `rs1` to the command buffer's [register](#command-buffer-registers) `funct7 % 64`; with `rd`, returns that register's value from before the write.|
+|50, 51|With `rs1`: sets transaction ID `rs1`'s [tiles-to-process count](#tiles-to-process-counts) of writes (50) or of responses (51) to zero.|
+|53, 54|With `rd` and `rs1`: returns transaction ID `rs1`'s [tiles-to-process count](#tiles-to-process-counts) of writes (53) or of responses (54).|
+|55|[Issue a write](#issuing-noc-requests), with `rs1` and optionally `rs2`.|
+|56|[Issue a read](#issuing-noc-requests), with `rs1` and optionally `rs2`.|
 |59|Reset, with `funct3` 0: sets the command buffer's registers to their [reset values](#command-buffer-registers), except that `REQ_VC_SIZE`, `RESP_VC_BASE`, `RESP_VC_SIZE` and `TR_ID_SIZE` become zero, and `IE`, `PER_TR_ID_IE_0` to `PER_TR_ID_IE_2` and `DEBUG` bit 0 keep their values.|
+|60|With `rd` and `rs1`: the number of request packets with transaction ID `rs1` that ask for a response and haven't had it yet.|
+|61|With `rd` and `rs1`: the number of write packets with transaction ID `rs1` that haven't been sent yet.|
+|63|[Issue a request](#issuing-noc-requests): with neither `rs1` nor `rs2`, from the registers as they are; with `rs1`, and optionally `rs2`, an inline write.|
 
-The other operations, among them those that issue NoC transactions, are not described here.
+The issue operations are described for the read and write command buffers. The other operations, and the forms of these operations not listed (`rd` for 60 and 61 without `rs1`, for instance), are not described here.
+
+## Issuing NoC requests
+
+An issue operation sends one NoC request, as [NoC requests from the NIU's register sets](NoCRequests.md) describes, built from the command buffer's registers:
+
+|Request|From the command buffer|
+|---|---|
+|Kind|A read if `MISC`'s `write_trans` (bit 9) is clear; an inline write if `write_trans` and `inline_wr` (bit 2) are set; else a write|
+|Answered|A read always; a write or inline write unless `MISC`'s `posted` (bit 1) is set|
+|Source|A read: `SRC_ADDR` in the tile at `SRC_COORD`'s coordinates. A write: `SRC_ADDR` in the issuing tile. An inline write: the low `LEN_BYTES` bytes of `INLINE_DATA`|
+|Destination|`DEST_ADDR` in the tile at `DEST_COORD`'s coordinates|
+|Length|`LEN_BYTES`|
+|Transaction ID|`TR_ID`|
+
+The issue operation first writes some of the registers, which keep the values written:
+* 63 with `rs1`: `INLINE_DATA` becomes `rs1`, and `MISC`'s `write_trans` and `inline_wr` are set. With `rs2` too, `LEN_BYTES` becomes `rs2`'s bits 59:57 plus 1, and, if `rs2`'s bit 60 is set, `DEST_COORD`'s `x` and `y` become `rs2`'s bits 37:32 and 43:38 and `DEST_ADDR` becomes `rs2`'s bits 31:0.
+* 55 (write) with `rs1`: `LEN_BYTES` becomes `rs1`'s bits 63:32, `SRC_ADDR` its bits 31:0, `SRC_COORD`'s `x` and `y` the issuing tile's coordinates, and `MISC`'s `write_trans` is set. With `rs2` and its bit 60 set: `DEST_COORD`'s `x` and `y` become `rs2`'s bits 37:32 and 43:38, `DEST_ADDR` its bits 31:0, `PACKET_TAGS`'s `flush_bit` and `snoop_bit` its bits 63 and 62, and `MISC`'s `posted` its bit 61.
+* 56 (read) with `rs1`: `LEN_BYTES` becomes `rs1`'s bits 63:32, `DEST_ADDR` its bits 31:0, `DEST_COORD`'s `x` and `y` the issuing tile's coordinates, and `MISC`'s `write_trans` is cleared. With `rs2` and its bit 60 set: `SRC_COORD`'s `x` and `y` become `rs2`'s bits 37:32 and 43:38, and `SRC_ADDR` its bits 31:0.
+
+The other forms (55, 56 and 63 with `rs2`'s bit 60 clear, and `rs2`'s bits 63 to 61 for 56 and 63, for instance), and what the other registers change (the VCs, `MAX_BYTES_IN_PACKET`, the other `MISC` bits, `AUTOINC`, the scatter registers), are not described here.
+
+## Tiles-to-process counts
+
+Each transaction ID has two tiles-to-process counts, shared by a core's read and write command buffers and left unchanged by their reset operation. The count of responses goes up by one for each request packet whose response arrives (a read's, or a write's that isn't posted); the count of writes goes up by one for each write packet sent, posted or not (not an inline write). Operations 53 and 54 read them, 50 and 51 set them to zero.
+
+Each transaction ID also has three 16-bit thresholds, which custom-2 instructions with `funct7` 37, 38 and 39 reach: with `rs1` and `rs2`, the instruction sets transaction ID `rs1`'s threshold to `rs2`'s bits 15:0; with `rd` and `rs1`, it returns it. Every threshold resets to `0xFFFF`. What the thresholds and the counts drive (interrupts) is not described here.
 
 ## Register files
 
