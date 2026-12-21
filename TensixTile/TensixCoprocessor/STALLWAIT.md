@@ -105,134 +105,53 @@ The block mask consists of nine bits, named B0 (least significant bit) through B
 |**B7**|Block thread from starting new [Configuration Unit](ConfigurationUnit.md) instructions|
 |**B8**|Block thread from starting new Vector Unit (SFPU) instructions|
 
-The exact set of instructions blocked from starting by each bit, on Wormhole and Blackhole, is:
+On Wormhole and Blackhole, the exact set of instructions blocked from starting by each bit is `BlockMaskBits`, which the [Wait Gate](WaitGate.md) uses:
 
-<table><thead><tr><th>Instruction</th><th>B0</th><th>B1</th><th>B2</th><th>B3</th><th>B4</th><th>B5</th><th>B6</th><th>B7</th><th>B8</th></tr></thead>
-<tr><th align="left"><code>ADDDMAREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>ADDRCRXY</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>ADDRCRZW</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>APOOL3S1</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>APOOL3S2</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>ATCAS</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>ATGETM</code></th><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>ATINCGET</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>ATINCGETPTR</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>ATRELM</code></th><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>ATSWAP</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>BITWOPDMAREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>CFGSHIFTMASK</code> (Blackhole)</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td></tr>
-<tr><th align="left"><code>CLEARDVALID</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>CLREXPHIST</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>CMPDMAREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>CONV3S1</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>CONV3S2</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>DMANOP</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>DOTPV</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>ELWADD</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>ELWMUL</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>ELWSUB</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>FLUSHDMA</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>GAPOOL</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>GATESRCRST</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>GMPOOL</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>INCADCXY</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>INCADCZW</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>INCRWC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>LOADIND</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>LOADREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>MFCONV3S1</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MOP</code></th><td align="center" colspan="9">N/A: Processed by MOP Expander, so never reaches the Wait Gate</td></tr>
-<tr><th align="left"><code>MOP_CFG</code></th><td align="center" colspan="9">N/A: Processed by MOP Expander, so never reaches the Wait Gate</td></tr>
-<tr><th align="left"><code>MOVA2D</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MOVB2A</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MOVB2D</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MOVD2A</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MOVD2B</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MOVDBGA2D</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MPOOL3S1</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MPOOL3S2</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>MULDMAREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>MVMUL</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>NOP</code></th><td align="center" colspan="9">Special case: ❌ if all bits of the block mask are set</td></tr>
-<tr><th align="left"><code>PACR</code></th><td align="center">❌</td><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>PACR_SETREG</code></th><td align="center">❌</td><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>RDCFG</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td></tr>
-<tr><th align="left"><code>REG2FLOP</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>REPLAY</code></th><td align="center" colspan="9">N/A: Processed by Replay Expander, so never reaches the Wait Gate</td></tr>
-<tr><th align="left"><code>RESOURCEDECL</code> (Blackhole)</th><td align="center" colspan="9">N/A: Processed by Auto TTSync, so never reaches the Wait Gate</td></tr>
-<tr><th align="left"><code>RMWCIB</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td></tr>
-<tr><th align="left"><code>RSTDMA</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SEMGET</code></th><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SEMINIT</code></th><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SEMPOST</code></th><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SEMWAIT</code> on Wormhole</th><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SEMWAIT</code> on Blackhole</th><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SETADC</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SETADCXX</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SETADCXY</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SETADCZW</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SETC16</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td></tr>
-<tr><th align="left"><code>SETDMAREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SETDVALID</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SETRWC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>SFPABS</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPADD</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPADDI</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPAND</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPARECIP</code> (Blackhole)</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPCAST</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPCOMPC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPCONFIG</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPDIVP2</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPENCC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPEXEXP</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPEXMAN</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPGT</code> (Blackhole)</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPIADD</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPLE</code> (Blackhole)</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPLOAD</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPLOADI</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPLOADMACRO</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPLUT</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPLUTFP32</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPLZ</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPMAD</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPMOV</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPMUL</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPMUL24</code> (Blackhole)</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPMULI</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPNOP</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPNOT</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPOR</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPPOPC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPPUSHC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSETCC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSETEXP</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSETMAN</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSETSGN</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSHFT</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSHFT2</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSTOCHRND</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSTORE</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPSWAP</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPTRANSP</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SFPXOR</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td></tr>
-<tr><th align="left"><code>SHIFTDMAREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>SHIFTXA</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>SHIFTXB</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>STALLWAIT</code></th><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td></tr>
-<tr><th align="left"><code>STOREIND</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>STOREREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>STREAMWAIT</code> (Blackhole)</th><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td><td align="center">❌</td></tr>
-<tr><th align="left"><code>STREAMWRCFG</code> (Blackhole)</th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td></tr>
-<tr><th align="left"><code>SUBDMAREG</code></th><td align="center">❌</td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>TRNSPSRCB</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>UNPACR</code></th><td align="center">❌</td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>UNPACR_NOP</code></th><td align="center">❌</td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>WRCFG</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td></tr>
-<tr><th align="left"><code>XMOV</code></th><td align="center">❌</td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td><td></td><td></td></tr>
-<tr><th align="left"><code>ZEROACC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr>
-<tr><th align="left"><code>ZEROSRC</code></th><td></td><td></td><td></td><td></td><td></td><td></td><td align="center">❌</td><td></td><td></td></tr></table>
+```c
+uint9_t BlockMaskBits(uint8_t Opcode) {
+  switch (Opcode) {
+  case NOP:
+    return 0; // Held only by a block mask with all nine bits set
+  case ADDRCRXY: case ADDRCRZW: case INCADCXY: case INCADCZW: case RSTDMA: case SETADC: case SETADCXX: case SETADCXY:
+  case SETADCZW: case SETDVALID:
+    return 0x001; // B0
+  case ATGETM: case ATRELM: case SEMGET: case SEMINIT: case SEMPOST:
+    return 0x002; // B1
+  case PACR: case PACR_SETREG:
+    return 0x005; // B0, B2
+  case UNPACR: case UNPACR_NOP:
+    return 0x009; // B0, B3
+  case XMOV:
+    return 0x011; // B0, B4
+  case ADDDMAREG: case ATCAS: case ATINCGET: case ATINCGETPTR: case ATSWAP: case BITWOPDMAREG: case CMPDMAREG:
+  case DMANOP: case FLUSHDMA: case LOADIND: case LOADREG: case MULDMAREG: case REG2FLOP: case SETDMAREG:
+  case SHIFTDMAREG: case STOREIND: case STOREREG: case SUBDMAREG:
+    return 0x021; // B0, B5
+  case APOOL3S1: case APOOL3S2: case CLEARDVALID: case CLREXPHIST: case CONV3S1: case CONV3S2: case DOTPV: case ELWADD:
+  case ELWMUL: case ELWSUB: case GAPOOL: case GATESRCRST: case GMPOOL: case INCRWC: case MFCONV3S1: case MOVA2D:
+  case MOVB2A: case MOVB2D: case MOVD2A: case MOVD2B: case MOVDBGA2D: case MPOOL3S1: case MPOOL3S2: case MVMUL:
+  case SETRWC: case SHIFTXA: case SHIFTXB: case TRNSPSRCB: case ZEROACC: case ZEROSRC:
+    return 0x040; // B6
+  case RDCFG: case RMWCIB0: case RMWCIB1: case RMWCIB2: case RMWCIB3: case SETC16: case WRCFG:
+  case CFGSHIFTMASK: case STREAMWRCFG: // Blackhole only
+    return 0x080; // B7
+  case SFPABS: case SFPADD: case SFPADDI: case SFPAND: case SFPCAST: case SFPCOMPC: case SFPCONFIG: case SFPDIVP2:
+  case SFPENCC: case SFPEXEXP: case SFPEXMAN: case SFPIADD: case SFPLOAD: case SFPLOADI: case SFPLOADMACRO: case SFPLUT:
+  case SFPLUTFP32: case SFPLZ: case SFPMAD: case SFPMOV: case SFPMUL: case SFPMULI: case SFPNOP: case SFPNOT:
+  case SFPOR: case SFPPOPC: case SFPPUSHC: case SFPSETCC: case SFPSETEXP: case SFPSETMAN: case SFPSETSGN: case SFPSHFT:
+  case SFPSHFT2: case SFPSTOCHRND: case SFPSTORE: case SFPSWAP: case SFPTRANSP: case SFPXOR:
+  case SFPARECIP: case SFPGT: case SFPLE: case SFPMUL24: // Blackhole only
+    return 0x100; // B8
+  case SEMWAIT:
+    return TTArchitecture == Wormhole ? 0x002 : 0x1ff; // Wormhole: B1
+  case STALLWAIT:
+  case STREAMWAIT: // Blackhole only
+    return 0x1ff;
+  }
+}
+```
+
+`MOP`, `MOP_CFG` and `REPLAY` are processed by the MOP Expander and the Replay Expander, and on Blackhole `RESOURCEDECL` is processed by Auto TTSync, so none of them reaches the Wait Gate.
 
 On Quasar, the exact set of instructions blocked from starting by each bit is:
 

@@ -44,13 +44,8 @@ if (Wait.Opcode != NOP) {
 }
 ```
 
-Supporting definitions:
+Supporting definitions (`BlockMaskBits` is in [`STALLWAIT`](STALLWAIT.md#block-mask); on Quasar, it gives the bits of the row naming the opcode in STALLWAIT's Quasar table):
 ```c
-uint9_t BlockMaskBits(uint8_t Opcode) {
-  // The bits marked in Opcode's row of STALLWAIT's block mask table (none for NOP, all nine for STALLWAIT); on Quasar,
-  // those of the row naming Opcode in STALLWAIT's Quasar table (B1 for STALLWAIT).
-}
-
 bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
   if (TTArchitecture == Quasar) {
     for (unsigned i = 0; i < 32; ++i) {
