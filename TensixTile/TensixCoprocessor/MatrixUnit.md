@@ -44,15 +44,15 @@ Instruction latency and throughput:
 
 Note that instructions in _other units_ can also interact with `Dst`, `SrcA`, and `SrcB`:
 
-<table><tr><th/><th>Reads <code>Dst</code></th><th>Reads L1</th><th>Reads Tensix GPRs</th><th>Reads <code>LReg</code></th></tr>
-<tr><th align="right">Writes to <code>Dst</code></th><td>Matrix Unit (FPU)</td><td>Unpacker 0</td><td/><td><a href="SFPSTORE.md"><code>SFPSTORE</code></a></td></tr>
-<tr><th align="right">Writes to <code>SrcA</code></th><td>Matrix Unit (FPU)</td><td>Unpacker 0</td><td><a href="STOREIND_Src.md"><code>STOREIND</code> (<code>SrcA</code>)</a>&nbsp;(†)</td><td/></tr>
-<tr><th align="right">Writes to <code>SrcB</code></th><td>Matrix Unit (FPU)</td><td>Unpacker 1</td><td><a href="STOREIND_Src.md"><code>STOREIND</code> (<code>SrcB</code>)</a>&nbsp;(†)</td><td/></tr>
-<tr><th align="right">Writes to L1</th><td>Packers 0-3; on Quasar, Packer 0</td><td>Packer 0&nbsp;(†), <a href="XMOV.md"><code>XMOV</code></a>&nbsp;(†)</td><td><a href="STOREIND_L1.md"><code>STOREIND</code> (L1)</a>, <a href="ATSWAP.md"><code>ATSWAP</code></a></td><td/></tr>
-<tr><th align="right">Accumulates onto L1</th><td>Packers 0-3; on Quasar, Packer 0</td><td>Packer 0&nbsp;(†)</td><td><a href="ATINCGET.md"><code>ATINCGET</code></a>, <a href="ATINCGETPTR.md"><code>ATINCGETPTR</code></a></td><td/></tr>
-<tr><th align="right">Writes to <a href="SrcS.md"><code>SrcS</code></a>&nbsp;(‡)</th><td/><td>Unpacker 2</td><td/><td><a href="SFPSTORE.md"><code>SFPSTORE</code></a></td></tr>
-<tr><th align="right">Writes to <code>LReg</code></th><td><a href="SFPLOAD.md"><code>SFPLOAD</code></a>, <a href="SFPLOADMACRO.md"><code>SFPLOADMACRO</code></a></td><td/><td/><td>Vector Unit (SFPU)</td></tr>
-</table>
+| | Reads `Dst` | Reads L1 | Reads Tensix GPRs | Reads `LReg` |
+|---:|---|---|---|---|
+| **Writes to `Dst`** | Matrix Unit (FPU) | Unpacker 0 | | [`SFPSTORE`](SFPSTORE.md) |
+| **Writes to `SrcA`** | Matrix Unit (FPU) | Unpacker 0 | [`STOREIND` (`SrcA`)](STOREIND_Src.md)&nbsp;(†) | |
+| **Writes to `SrcB`** | Matrix Unit (FPU) | Unpacker 1 | [`STOREIND` (`SrcB`)](STOREIND_Src.md)&nbsp;(†) | |
+| **Writes to L1** | Packers 0-3; on Quasar, Packer 0 | Packer 0&nbsp;(†), [`XMOV`](XMOV.md)&nbsp;(†) | [`STOREIND` (L1)](STOREIND_L1.md), [`ATSWAP`](ATSWAP.md) | |
+| **Accumulates onto L1** | Packers 0-3; on Quasar, Packer 0 | Packer 0&nbsp;(†) | [`ATINCGET`](ATINCGET.md), [`ATINCGETPTR`](ATINCGETPTR.md) | |
+| **Writes to [`SrcS`](SrcS.md)&nbsp;(‡)** | | Unpacker 2 | | [`SFPSTORE`](SFPSTORE.md) |
+| **Writes to `LReg`** | [`SFPLOAD`](SFPLOAD.md), [`SFPLOADMACRO`](SFPLOADMACRO.md) | | | Vector Unit (SFPU) |
 
 (†) and (‡) as above. On Quasar, Packer 1 also writes or accumulates the datums of [`SrcS`](SrcS.md) onto L1, and [`SFPLOAD`](SFPLOAD.md) can also write `LReg` from `SrcS`.
 

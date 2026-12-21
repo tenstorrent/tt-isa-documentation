@@ -22,17 +22,17 @@ At most three instructions can be accepted per cycle (one from each thread), sub
 
 The instructions executed by the Configuration Unit are:
 
-<table><thead><tr><th>Instruction</th><th>Latency</th><th>IPC</th><th>IPC group</th><th>Purpose</th></tr></thead>
-<tr><td><code><a href="SETC16.md">SETC16</a></code></td><td align="right">1 cycle</td><td>3</td><td><code>ThreadConfig</code></td><td>Write to <code>ThreadConfig</code> using value from immediate</td></tr>
-<tr><td><code><a href="STREAMWRCFG.md">STREAMWRCFG</a></code></td><td align="right">≥&nbsp;5 cycles</td><td>1</td><td rowspan="8"><code>Config</code></td><td>Write to <code>Config</code> using value from NoC Overlay</td></tr>
-<tr><td><code><a href="WRCFG.md">WRCFG</a></code></td><td align="right">2 cycles</td><td>1</td><td>Write to <code>Config</code> using value from Tensix GPR</td></tr>
-<tr><td><code><a href="CFGSHIFTMASK.md">CFGSHIFTMASK</a></code></td><td align="right">2 cycles</td><td>½</td><td>Mutate <code>Config</code> using value from <code>Config</code></td></tr>
-<tr><td><code><a href="RMWCIB.md">RMWCIB</a></code></td><td align="right">1 cycle</td><td>1</td><td>Mutate <code>Config</code> using immediate</td></tr>
-<tr><td><code><a href="RDCFG.md">RDCFG</a></code></td><td align="right">≥&nbsp;2&nbsp;cycles</td><td>1</td><td>Read from <code>Config</code> to Tensix GPR</td></tr>
-<tr><td>RISCV&nbsp;read&nbsp;request</td><td align="right">1 cycle</td><td>1</td><td>Read from <code>Config</code> or <code>ThreadConfig</code> to RISCV GPR/FPR</td></tr>
-<tr><td>RISCV&nbsp;write&nbsp;request</td><td align="right">1 cycle</td><td>1</td><td>Write to <code>Config</code> using value from RISCV GPR/FPR</td></tr>
-<tr><td>Mover&nbsp;write&nbsp;request</td><td align="right">1 cycle</td><td>1</td><td>Write to <code>Config</code> using value from L1 (or zero)</td></tr>
-</table>
+| Instruction | Latency | IPC | IPC group | Purpose |
+|---|---:|---|---|---|
+| [`SETC16`](SETC16.md) | 1 cycle | 3 | `ThreadConfig` | Write to `ThreadConfig` using value from immediate |
+| [`STREAMWRCFG`](STREAMWRCFG.md) | ≥&nbsp;5 cycles | 1 | `Config` | Write to `Config` using value from NoC Overlay |
+| [`WRCFG`](WRCFG.md) | 2 cycles | 1 | `Config` | Write to `Config` using value from Tensix GPR |
+| [`CFGSHIFTMASK`](CFGSHIFTMASK.md) | 2 cycles | ½ | `Config` | Mutate `Config` using value from `Config` |
+| [`RMWCIB`](RMWCIB.md) | 1 cycle | 1 | `Config` | Mutate `Config` using immediate |
+| [`RDCFG`](RDCFG.md) | ≥&nbsp;2&nbsp;cycles | 1 | `Config` | Read from `Config` to Tensix GPR |
+| RISCV&nbsp;read&nbsp;request | 1 cycle | 1 | `Config` | Read from `Config` or `ThreadConfig` to RISCV GPR/FPR |
+| RISCV&nbsp;write&nbsp;request | 1 cycle | 1 | `Config` | Write to `Config` using value from RISCV GPR/FPR |
+| Mover&nbsp;write&nbsp;request | 1 cycle | 1 | `Config` | Write to `Config` using value from L1 (or zero) |
 
 RISCV read-requests and write-requests against `TENSIX_CFG_BASE` also end up at the Configuration Unit, and it processes these requests as if they were single-cycle instructions. Note however that it can take multiple cycles for the requests to travel from RISCV to the Configuration Unit, and multiple cycles for read-responses to return back to RISCV. They are part of the `Config` IPC group even if they are read-requests for `ThreadConfig`.
 
@@ -58,15 +58,15 @@ If a Tensix instruction cannot enter the pipeline (for one of the reasons outlin
 
 One Configuration Unit serves all four threads, and RISCV read and write requests against the configuration. The instructions it executes are:
 
-<table><thead><tr><th>Instruction</th><th>Purpose</th></tr></thead>
-<tr><td><code><a href="WRCFG.md">WRCFG</a></code></td><td>Write to <code>Config</code> using value from Tensix GPR</td></tr>
-<tr><td><code><a href="RV_WRCFG.md">RV_WRCFG</a></code></td><td>Write to <code>Config</code> using values from GPRs of the RISCV that pushed it</td></tr>
-<tr><td><code><a href="CFGSHIFTMASK.md">CFGSHIFTMASK</a></code></td><td>Mutate <code>Config</code> using value from <code>Config</code></td></tr>
-<tr><td><code><a href="RMWCIB.md">RMWCIB</a></code></td><td>Mutate <code>Config</code> using immediate</td></tr>
-<tr><td><code><a href="RDCFG.md">RDCFG</a></code></td><td>Read from <code>Config</code> to Tensix GPR</td></tr>
-<tr><td><code><a href="COMMIT_SHADOW.md">COMMIT_SHADOW</a></code></td><td>Copy words of the shadow copy of <code>Config</code> into <code>Config</code></td></tr>
-<tr><td>RISCV&nbsp;read&nbsp;request</td><td>RISCV load from <code>Config</code></td></tr>
-<tr><td>RISCV&nbsp;write&nbsp;request</td><td>RISCV store to <code>Config</code></td></tr>
-</table>
+| Instruction | Purpose |
+|---|---|
+| [`WRCFG`](WRCFG.md) | Write to `Config` using value from Tensix GPR |
+| [`RV_WRCFG`](RV_WRCFG.md) | Write to `Config` using values from GPRs of the RISCV that pushed it |
+| [`CFGSHIFTMASK`](CFGSHIFTMASK.md) | Mutate `Config` using value from `Config` |
+| [`RMWCIB`](RMWCIB.md) | Mutate `Config` using immediate |
+| [`RDCFG`](RDCFG.md) | Read from `Config` to Tensix GPR |
+| [`COMMIT_SHADOW`](COMMIT_SHADOW.md) | Copy words of the shadow copy of `Config` into `Config` |
+| RISCV&nbsp;read&nbsp;request | RISCV load from `Config` |
+| RISCV&nbsp;write&nbsp;request | RISCV store to `Config` |
 
 It executes `WRCFG`, `RDCFG`, `RMWCIB` and `CFGSHIFTMASK` each in both of their forms. Quasar has no `SETC16`. One thread's Configuration Unit instructions take effect in program order: a write followed, with nothing in between, by an `RDCFG` or `CFGSHIFTMASK` of the same word reads the written value. Their latency and throughput are not described here.
