@@ -8,7 +8,7 @@ Quasar does not have this instruction.
 
 **Backend execution unit:** [Packers](Packers/README.md)
 
-A `PackerMask` of `0b0000`, `0b0010`, `0b0100`, `0b1000` or `0b1100`, and `OvrdThreadId` set with an `Addr_cnt_context` of 0, 1 or 2, are `NonContractualBehavior`. The other `PackerMask` values the table below does not list, and `OvrdThreadId` with an `Addr_cnt_context` of 3, are `UnsupportedFunctionality`.
+`OvrdThreadId` set with an `Addr_cnt_context` of 0, 1 or 2 is `NonContractualBehavior`; with an `Addr_cnt_context` of 3 it is `UnsupportedFunctionality`.
 
 ### Syntax
 
@@ -109,7 +109,7 @@ The datums from the enabled read interfaces are packed to L1 contiguously, in in
 |`0b0101`|`StartRow + 0`, `+2`|32|
 |Any other value|The rows named by its set bits, in increasing order|16 per set bit|
 
-Masks with three bits set are useful for packing a tensor whose final group of rows is not a multiple of four rows long: packing 48 datums leaves the 49th onwards untouched in L1, whereas packing 64 datums and relying on edge masking or `RowPadZero` to zero the tail would write past the end of the data. Software can compute such a mask branch-free as `(1 << RowsRemaining) - 1`, which for four remaining rows gives `0b1111`; that behaves identically to `0`, so the `0` special case does not need to be special-cased by software. Note that the packer writes L1 in units of 16 bytes, so for sub-byte output formats, flushing the output buffers (via `Last`) will zero the remainder of the final 16 byte block: 48 datums of BFP4 occupy 24 bytes, and the eight bytes after them are zeroed.
+Masks with three bits set are useful for packing a tensor whose final group of rows is not a multiple of four rows long: packing 48 datums leaves the 49th onwards untouched in L1, whereas packing 64 datums and relying on edge masking or `RowPadZero` to zero the tail would write past the end of the data. Software can compute such a mask branch-free as `(1 << RowsRemaining) - 1`, which for four remaining rows gives `0b1111`; that behaves identically to `0`, so the `0` special case does not need to be special-cased by software. The packer writes L1 in units of 16 bytes, so for sub-byte output formats, flushing the output buffers (via `Last`) will zero the remainder of the final 16 byte block: 48 datums of BFP4 occupy 24 bytes, and the eight bytes after them are zeroed.
 
 Some late format conversions zero further than that. When `LateFromFormat` to `LateToFormat` is FP32 to FP16 or BF16, FP16 to FP8, or BF16 to any BFP format, the packer converts the datums of a tile (the `PACR` instructions after the previous one with `Last` set, up to and including the next one with `Last` set) in groups of 128 bytes of `LateFromFormat` data. If the final group holds only `n` bytes of input, the packer writes the output for `min(2 * n, 128)` bytes of input, zero past the end of the data. For example, one row of 16 FP16 datums converted to FP8 is 16 bytes of output followed by 16 bytes of zeros, and five such rows are 80 bytes followed by 16 bytes of zeros. With `Pack_L1_Acc`, these zeros are accumulated like any other datum. Other conversions, FP32 to any BFP format among them, zero only the remainder of the final 16 byte block.
 
@@ -177,7 +177,7 @@ if ((CurrentInstruction.CtxtCtrl & 1) == 0) {
 }
 ```
 
-With an `auto_ctxt_inc_xys_cnt` of zero, the counter steps once per tile, and `CtxtCtrl` values `0b01` and `0b11` behave identically. A non-zero `auto_ctxt_inc_xys_cnt` instead steps it at the end of a plane (see the plane counters below) and returns it to zero at each tile's end after `CtxtCtrl` `0b01` but not `0b11`. Each configuration state's counter starts at zero after reset and only `PACR` changes it, so code that relies on the counter should begin with a `PACR` that has `CtxtCtrl` of `0b00` or `0b10`. A `PACR` partway through a tile (after one with `Last` set and up to the next one with `Last` set) may use a different context from the tile's earlier `PACR`s: it reads that context's configuration, as any `PACR` does, while the open tile, like the [tile position](Packers/EdgeMasking.md#blackhole) used for edge masking, belongs to the packer and carries on. A context whose `L1_Dest_addr` or `Sub_l1_tile_header_size` differs from that of the tile's first `PACR` is a change of the tile's output address within the tile, with the rules above for those.
+Each configuration state's counter starts at zero after reset and only `PACR` changes it, so code that relies on the counter should begin with a `PACR` that has `CtxtCtrl` of `0b00` or `0b10`. A `PACR` partway through a tile (after one with `Last` set and up to the next one with `Last` set) may use a different context from the tile's earlier `PACR`s: it reads that context's configuration, as any `PACR` does, while the open tile, like the [tile position](Packers/EdgeMasking.md#blackhole) used for edge masking, belongs to the packer and carries on. A context whose `L1_Dest_addr` or `Sub_l1_tile_header_size` differs from that of the tile's first `PACR` is a change of the tile's output address within the tile, with the rules above for those.
 
 Context `Ctx` reads these fields:
 
