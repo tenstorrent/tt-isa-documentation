@@ -257,8 +257,9 @@ In `INT_DESCALE_Mode`, `z` is the Z position of the packer's tile position gener
 The conversion these variables select is a cell of the tables above: a row (the format converted to) and how. `Read_32b_data` decides whether `Dst` is read as 32-bit or 16-bit datums, but no variable says which format the datums in `Dst` are, so each 16-bit case below names the `Dst` format it is described for. Combinations for which `SelectEarlyConversion` gives `NotDescribed` are not described here:
 
 ```c
-enum Conversion { Identity, Bitcast, Rounding, Truncation, ExponentNarrowing, RoundingToTF32ThenExponentNarrowing,
-                  TruncationToTF32ThenExponentNarrowing, Top16Bits, SignBitOnly, ViaPackInt8, Widened };
+enum Conversion : uint4_t { Identity, Bitcast, Rounding, Truncation, ExponentNarrowing,
+                            RoundingToTF32ThenExponentNarrowing, TruncationToTF32ThenExponentNarrowing, Top16Bits,
+                            SignBitOnly, ViaPackInt8, Widened };
 struct EarlyConversion {
   Format To;      // A row of the tables above: a data format, or E8M6, E5M7 or E5M6
   Conversion How; // How the datum gets there

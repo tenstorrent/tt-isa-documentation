@@ -11,7 +11,7 @@ This page describes requests between L1 addresses of Tensix tiles, unicast and [
 `CMD_LO`'s bits 0 to 4 give the kind of request:
 
 ```c
-enum NoCRequestKind { NoCRead, NoCAtomic, NoCWrite, NoCInlineWrite, NoCByteEnableWrite };
+enum NoCRequestKind : uint3_t { NoCRead, NoCAtomic, NoCWrite, NoCInlineWrite, NoCByteEnableWrite };
 
 NoCRequestKind NoCRequestKindOf(uint32_t CMD_LO) {
   if (CMD_LO.Bit[0] && CMD_LO.Bit[1]) {
@@ -74,7 +74,7 @@ The VCs change none of the bytes described below.
 `AT_LEN` is the number of bytes. A read or write longer than 64 KiB goes as several packets 64 KiB apart, and the two addresses need no common alignment. Once the request has completed, the destination byte at L1 address `a` holds what `NoCDestinationByteOf` gives, for a request whose source and destination bytes don't overlap (what an overlapping request within one tile writes is not described here):
 
 ```c
-enum NoCByteKind { NoCByteKept, NoCByteCopied, NoCByteImmediate };
+enum NoCByteKind : uint2_t { NoCByteKept, NoCByteCopied, NoCByteImmediate };
 
 struct NoCDestinationByte {
   NoCByteKind Kind; // Kept: unchanged. Copied: the source byte at L1 address Source. Immediate: Value.

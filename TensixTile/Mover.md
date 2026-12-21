@@ -45,7 +45,7 @@ void Mover(uint32_t dst, uint32_t src, uint32_t count, uint32_t mode) {
 
 Supporting definitions:
 ```c
-typedef enum {
+typedef enum : uint2_t {
   XMOV_L0_TO_L1 = 0,
   XMOV_L1_TO_L0 = 1,
   XMOV_L0_TO_L0 = 2,

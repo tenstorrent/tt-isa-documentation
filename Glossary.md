@@ -113,7 +113,7 @@ evidence requirements articulated for UndefinedBehavior above.
 silicon architecture. Its values are enumerators, in this order:
 
 ```c
-enum Architecture { Wormhole, Blackhole, Quasar };
+enum Architecture : uint2_t { Wormhole, Blackhole, Quasar };
 Architecture TTArchitecture; // A constant: the architecture the model runs on
 ```
 
