@@ -168,7 +168,7 @@ QuasarUnpackParts QuasarUnpackFloat(uint1_t Sign, uint8_t Exp, uint32_t ExpBits,
 QuasarUnpackParts QuasarUnpackMXInt(uint8_t d, uint8_t Scale, bool Four, bool NegZeroInf) {
   QuasarUnpackParts r;
   uint1_t Sign = d >> 7;
-  uint7_t Raw = Four ? ((d >> 4) & 7) << 4 : d & 0x7f;
+  uint7_t Raw = Four ? d.Bits[6:4] << 4 : d & 0x7f;
   uint7_t Neg = Four ? (((~d >> 4) + 1) & 7) << 4 : (~d + 1) & 0x7f;
   uint10_t M0 = (Sign ? Neg : Raw) << 3;
   uint32_t Lz = std::countl_zero(M0);
@@ -200,7 +200,7 @@ QuasarUnpackParts QuasarUnpackMXInt2(uint8_t d, uint8_t Scale, bool NegZeroInf) 
   r.SubnormMan32 = 0;
   r.Exp16 = Scale - 112;
   r.Exp32 = Scale;
-  r.ManIsZero = ((d >> 6) & 1) == 0;
+  r.ManIsZero = d.Bit[6] == 0;
   r.ManAllOnes = !r.ManIsZero;
   r.ExpAllOnes = false;
   r.ScaleAllOnes = Scale == 255;
@@ -220,29 +220,29 @@ QuasarUnpackParts QuasarUnpackDecode(uint8_t Format, uint8_t d, uint8_t Scale, u
   } else if (Format == MXINT2) {
     r = QuasarUnpackMXInt2(d, Scale, NegZeroInf);
   } else if (Format == MXFP8_E5M2) {
-    r = QuasarUnpackFloat(d >> 7, (d >> 2) & 0x1f, 5, d & 3, 2, 15, Scale, true);
+    r = QuasarUnpackFloat(d >> 7, d.Bits[6:2], 5, d & 3, 2, 15, Scale, true);
     r.Inf = r.Inf || (r.ExpAllOnes && r.ManIsZero);
     r.NaN = r.ExpAllOnes && !r.ManIsZero;
   } else if (Format == MXFP8_E4M3) {
-    r = QuasarUnpackFloat(d >> 7, (d >> 3) & 0xf, 4, d & 7, 3, 7, Scale, true);
+    r = QuasarUnpackFloat(d >> 7, d.Bits[6:3], 4, d & 7, 3, 7, Scale, true);
     r.NaN = r.ExpAllOnes && r.ManAllOnes;
   } else if (Format == MXFP6_E3M2) {
-    r = QuasarUnpackFloat(d >> 7, (d >> 4) & 7, 3, (d >> 2) & 3, 2, 3, Scale, true);
+    r = QuasarUnpackFloat(d >> 7, d.Bits[6:4], 3, d.Bits[3:2], 2, 3, Scale, true);
   } else if (Format == MXFP6_E2M3) {
-    r = QuasarUnpackFloat(d >> 7, (d >> 5) & 3, 2, (d >> 2) & 7, 3, 1, Scale, true);
+    r = QuasarUnpackFloat(d >> 7, d.Bits[6:5], 2, d.Bits[4:2], 3, 1, Scale, true);
   } else if (Format == MXFP4) {
-    r = QuasarUnpackFloat(d >> 7, (d >> 5) & 3, 2, (d >> 4) & 1, 1, 1, Scale, true);
+    r = QuasarUnpackFloat(d >> 7, d.Bits[6:5], 2, d.Bit[4], 1, 1, Scale, true);
   } else if (Format == FP8_E5M2) {
-    r = QuasarUnpackFloat(d >> 7, (d >> 2) & 0x1f, 5, d & 3, 2, 15, 127, false);
+    r = QuasarUnpackFloat(d >> 7, d.Bits[6:2], 5, d & 3, 2, 15, 127, false);
     r.SubnormMan = 0;
     r.Inf = r.ExpAllOnes && r.ManIsZero;
     r.NaN = r.ExpAllOnes && !r.Inf;
   } else if (Format == FP8_E4M3) {
-    r = QuasarUnpackFloat(d >> 7, (d >> 3) & 0xf, 4, d & 7, 3, 7, 127, false);
+    r = QuasarUnpackFloat(d >> 7, d.Bits[6:3], 4, d & 7, 3, 7, 127, false);
     r.NaN = r.ExpAllOnes && r.ManAllOnes;
   } else if (Format == FP16) {
-    r = QuasarUnpackFloat(h >> 15, (h >> 10) & 0x1f, 5, h & 0x3ff, 10, 15, 127, false);
-    r.Exp16 = (h >> 10) & 0x1f; // The datum's own exponent: an FP16 result keeps the datum as it is
+    r = QuasarUnpackFloat(h >> 15, h.Bits[14:10], 5, h & 0x3ff, 10, 15, 127, false);
+    r.Exp16 = h.Bits[14:10]; // The datum's own exponent: an FP16 result keeps the datum as it is
     r.Inf = r.ExpAllOnes && r.ManIsZero;
     r.NaN = r.ExpAllOnes && !r.Inf;
   } else {
@@ -318,9 +318,9 @@ uint19_t QuasarUnpackDatum(uint8_t InFormat, uint8_t OutFormat, uint8_t d, uint8
     return QuasarUnpackEncode(In, QuasarUnpackDecode(In, d, Scale, h, w, NegZeroInf), To16,
                               In == BF16 && OutFormat == BF16);
   } else if (OutFormat == FP16) {
-    return ((h >> 15) << 18) | ((h & 0x3ff) << 8) | ((h >> 10) & 0x1f); // FP16 to FP16 moves raw
+    return ((h >> 15) << 18) | ((h & 0x3ff) << 8) | h.Bits[14:10]; // FP16 to FP16 moves raw
   } else if (OutFormat == INT16) {
-    return ((h >> 15) << 18) | (((h >> 8) & 0x7f) << 11) | (h & 0xff);
+    return ((h >> 15) << 18) | (h.Bits[14:8] << 11) | (h & 0xff);
   } else if (OutFormat == INT8) {
     return ((d >> 7) << 18) | ((d & 0x7f) << 8) | ((d & 0x7f) == 0 ? 0 : 16);
   } else { // UINT8

@@ -34,7 +34,7 @@ void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
   auto& PackerConfig = ConfigState.THCON_PACKER[0];
-  uint8_t InFormat = RV ? (Operand1 >> 8) & 0xFF : PackerConfig.IN_DATA_FORMAT;
+  uint8_t InFormat = RV ? Operand1.Bits[15:8] : PackerConfig.IN_DATA_FORMAT;
   uint18_t WrapTileDim = PackerConfig.WRAP_TILE_DIM;
   if (PackerSel != 0) {
     UnsupportedFunctionality(); // Packer 1 has no untilize
@@ -53,11 +53,11 @@ void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   // Operand0 bits 19:2.
   BufferDescriptor Desc;
   if (RV) {
-    uint3_t Shape = (Operand0 >> 20) & 7;
+    uint3_t Shape = Operand0.Bits[22:20];
     if (Shape >= 6) {
       NonContractualBehavior(); // Reserved: taken as 16x1x1
     }
-    Desc.L1Base = (Operand0 >> 2) & 0x3FFFF;
+    Desc.L1Base = Operand0.Bits[19:2];
     Desc.Format = Operand1 & 0xFF;
     Desc.L1Limit = 0;
     Desc.TileX = 16;
@@ -85,10 +85,10 @@ void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   // The register side: the first register row read is the Src face counter times PACK_UNTILIZE_SRC_Z_STRIDE (64 if
   // that is 0), or for RV_PACR, Operand2 bits 10:1 with raw addresses (Operand0 bit 24 clear) and 0 without; the rows
   // come from the aligned group of 64 holding it (QuasarPackUntilizeRow).
-  bool Raw = RV && !((Operand0 >> 24) & 1);
+  bool Raw = RV && !Operand0.Bit[24];
   uint32_t SrcZStride = PackerConfig.PACK_UNTILIZE_SRC_Z_STRIDE;
   uint11_t SrcFaceNum = RV ? 0 : AddressCounters[3].Src.Face;
-  uint32_t Start = Raw ? (Operand2 >> 1) & 0x3FF : SrcFaceNum * (SrcZStride == 0 ? 64 : SrcZStride);
+  uint32_t Start = Raw ? Operand2.Bits[10:1] : SrcFaceNum * (SrcZStride == 0 ? 64 : SrcZStride);
   if (Start % 64 != 0) {
     if (MX) {
       UnsupportedFunctionality(); // An MX untilize from such a start is not described here
@@ -111,7 +111,7 @@ void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   uint32_t DstZStride = PackerConfig.PACK_UNTILIZE_DST_Z_STRIDE;
   uint11_t DstFaceNum = AddressCounters[3].Dst.Face;
   uint32_t UBase = PackerConfig.UNTILIZE_DST_ADDR_OFFSET
-                 + (RV ? (Operand2 >> 11) & 0x3FFFF : DstFaceNum * (DstZStride == 0 ? 2 : DstZStride));
+                 + (RV ? Operand2.Bits[28:11] : DstFaceNum * (DstZStride == 0 ? 2 : DstZStride));
   uint32_t Stride = RV ? Operand1 >> 16 : PackerConfig.PACK_STRIDE_OFFSET[0];
   if (Stride < 2) {
     UnsupportedFunctionality(); // Tensor rows on the same L1 bytes: which one L1 ends up holding depends on timing
@@ -160,8 +160,8 @@ void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   // and DstFaceInc, without wrapping at the tile, or to 0 by CntrResetMask.
   uint3_t SrcTileStep = 2 * (SrcFaceInc & 1) + PackerSel;
   uint3_t DstTileStep = 2 * DstFaceInc + (SrcFaceInc >> 1);
-  AddressCounters[3].Src.Tile += RV && ((Operand0 >> 25) & 1) ? 1 : (1 << SrcTileStep) >> 1;
-  uint18_t NewDstTile = AddressCounters[3].Dst.Tile + (RV && ((Operand0 >> 26) & 1) ? 1 : (1 << DstTileStep) >> 1);
+  AddressCounters[3].Src.Tile += RV && Operand0.Bit[25] ? 1 : (1 << SrcTileStep) >> 1;
+  uint18_t NewDstTile = AddressCounters[3].Dst.Tile + (RV && Operand0.Bit[26] ? 1 : (1 << DstTileStep) >> 1);
   if (WrapTileDim != 0 && NewDstTile >= WrapTileDim) {
     NewDstTile -= WrapTileDim;
   }

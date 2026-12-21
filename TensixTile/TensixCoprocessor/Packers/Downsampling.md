@@ -34,7 +34,7 @@ A `PACR` with `Last` whose final 16-byte word of input from `Dst` contributes no
 // For each datum, Column being its column in Dst and EdgeMask the edge mask of its 16-byte word:
 if (Rate != 0) {
   uint32_t Src = Rate == 1 ? Column / 2 + 8 * (XPos & 1) : Column / 4 + 4 * XPos;
-  EdgeMaskBit = ((EdgeMask >> Src) & 1) && ((Downsample_mask >> Column) & 1);
+  EdgeMaskBit = EdgeMask.Bit[Src] && Downsample_mask.Bit[Column];
 }
 
 // Each packer's XPos is the value it had when the PACR started; it then steps once per PACR the packer takes (one
@@ -90,13 +90,13 @@ void ReadDstRowDownsampled(uint32_t Row, uint32_t k, uint32_t XStart, uint32_t X
     uint16_t Wide = 0;
     for (unsigned X = 0; X < 16; ++X) {
       uint32_t Src = Rate == 1 ? X / 2 + 8 * (XPos & 1) : X / 4 + 4 * XPos;
-      Wide |= ((EdgeMask >> Src) & 1) << X;
+      Wide |= EdgeMask.Bit[Src] << X;
     }
     EdgeMask = Wide & Mask;
   }
   for (unsigned X = XStart; X <= XEnd; ++X) {
-    if (Enabled && !((Mask >> (X - XStart)) & 1)) { continue; } // Datum discarded
-    bool Keep = (EdgeMask >> X) & 1;
+    if (Enabled && !Mask.Bit[X - XStart]) { continue; } // Datum discarded
+    bool Keep = EdgeMask.Bit[X];
     CurrentPacker.PackDatum(Keep ? CurrentPacker.ReadDstDatum(Row, X) : 0);
   }
 }

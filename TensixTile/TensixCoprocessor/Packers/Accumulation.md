@@ -38,7 +38,7 @@ uint32_t L1AccumulateFP32(uint32_t L1, uint32_t Datum) {
 
 double BF16ToReal(uint16_t x) {
   bool Sign = x >> 15;
-  uint32_t Exp = (x >> 7) & 0xff;
+  uint32_t Exp = x.Bits[14:7];
   uint32_t Man = x & 0x7f;
   double Mag;
   if (Exp == 0) { Mag = 0; } // Denormals are treated as zero
@@ -70,7 +70,7 @@ uint16_t L1AccumulateBF16(uint16_t L1, uint16_t Datum) {
 
 double FP16ToReal(uint16_t x) {
   bool Sign = x >> 15;
-  uint32_t Exp = (x >> 10) & 0x1f;
+  uint32_t Exp = x.Bits[14:10];
   uint32_t Man = x & 0x3ff;
   double Mag = Exp ? ldexp(1024 + Man, Exp - 25) : 0; // Denormals are treated as zero
   return Sign ? -Mag : Mag;
@@ -79,7 +79,7 @@ double FP16ToReal(uint16_t x) {
 uint16_t L1AccumulateFP16(uint16_t L1, uint16_t Datum) {
   double Sum = FP16ToReal(L1) + FP16ToReal(Datum); // Exact
   uint16_t Sign = signbit(Sum) << 15;
-  if (Sum == 0) { return (((L1 >> 10) & 0x1f) >= 30) ? 0x7fff : Sign; }
+  if (Sum == 0) { return (L1.Bits[14:10] >= 30) ? 0x7fff : Sign; }
   if (fabs(Sum) < 0x1p-15) { return Sign | 0x7fff; }
   if (fabs(Sum) < 0x1p-14) { return Sign; }
   int32_t Exp;
@@ -97,7 +97,7 @@ For the integer output formats, the addition is:
 ```c
 int64_t SignMagnitudeToInt(uint32_t x, uint32_t MagnitudeBits) {
   int64_t Mag = x & ((1u << MagnitudeBits) - 1);
-  return (x >> MagnitudeBits) & 1 ? -Mag : Mag; // -0 is 0
+  return x.Bit[MagnitudeBits] ? -Mag : Mag; // -0 is 0
 }
 
 uint32_t L1AccumulateINT32(uint32_t L1, uint32_t Datum) {
@@ -202,7 +202,7 @@ uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
   }
   uint32_t Top = 0;
   for (unsigned i = 0; i < 32; ++i) {
-    if ((Mag >> i) & 1) { Top = i; }
+    if (Mag.Bit[i]) { Top = i; }
   }
   if (Mag == 0 || ExpB + Top < ManBits + 1) { return uint16_t(Sign) << 15; } // Below the smallest normal number
 

@@ -34,7 +34,7 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
     uint32_t Sign = x & 0x80000000;
     uint32_t Drop = 23 - ManBits;
     uint32_t Mag = x & 0x7fffffff & ~((1u << Drop) - 1);
-    if (((x >> (Drop - 8)) & 0xff) >= Count) { Mag += 1u << Drop; } // Round up; with Count = 0x80, to nearest, ties away from zero; can carry into the exponent
+    if (x.Bits(Drop - 8, 8) >= Count) { Mag += 1u << Drop; } // Round up; with Count = 0x80, to nearest, ties away from zero; can carry into the exponent
     if (Mag >= 0x7f800000) { return Sign | 0x7f800000; }      // Exponent 255: infinity, including from NaN
     if (Mag < 0x00800000) { return 0; }                       // Exponent 0: positive zero, including from denormals and minus zero
     return Sign | Mag;                                    // The result is in the high 1 + 8 + ManBits bits
@@ -62,7 +62,7 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
 ```c
 uint16_t NarrowToFP16(uint19_t x) { // Sign, 8-bit exponent, 10-bit mantissa
   uint1_t Sign = x >> 18;
-  int32_t Exp = ((x >> 10) & 0xff) - 112;
+  int32_t Exp = x.Bits[17:10] - 112;
   uint10_t Man = x & 0x3ff;
   if (Exp < 0) { return Sign << 15; }              // Zero, keeping the sign
   if (Exp > 31) { return (Sign << 15) | 0x7fff; }  // Saturate, including infinity and NaN
@@ -116,13 +116,13 @@ Each group of 16 datums is converted from BF16 to BFP8, and then possibly trunca
 void BF16ToBFP8(const uint16_t Datums[16], const uint8_t Counts[16], uint8_t* SharedExp, uint8_t BFP8[16]) {
   uint8_t MaxExp = 0;
   for (unsigned i = 0; i < 16; ++i) {
-    uint8_t Exp = (Datums[i] >> 7) & 0xff;
+    uint8_t Exp = Datums[i].Bits[14:7];
     if (Exp > MaxExp) { MaxExp = Exp; } // NB: Exp == 255 is not special
   }
   *SharedExp = MaxExp;
   for (unsigned i = 0; i < 16; ++i) {
     uint8_t Sign = Datums[i] >> 15;
-    uint8_t Exp = (Datums[i] >> 7) & 0xff;
+    uint8_t Exp = Datums[i].Bits[14:7];
     uint8_t Man = (Datums[i] & 0x7f) | (Exp ? 0x80 : 0);
     uint32_t Shift = MaxExp - Exp;
     uint32_t Bits = Shift < 24 ? (uint32_t(Man) << 16) >> Shift : 0; // The magnitude in bits 23:17, the bits below it in 16:0
@@ -130,7 +130,7 @@ void BF16ToBFP8(const uint16_t Datums[16], const uint8_t Counts[16], uint8_t* Sh
     uint8_t Mag = 0;
     if (Bits != 0) {
       Mag = Bits >> 17;
-      if (((Bits >> 9) & 0xff) >= Counts[i]) { Mag = (Mag + 1) & 0x7f; } // Round up; with Count = 0x80, to nearest, ties away from zero
+      if (Bits.Bits[16:9] >= Counts[i]) { Mag = (Mag + 1) & 0x7f; } // Round up; with Count = 0x80, to nearest, ties away from zero
     }
     BFP8[i] = Mag ? ((Sign << 7) | Mag) : 0; // Never 0x80
   }
@@ -162,7 +162,7 @@ On Blackhole, setting `Pac_LF8_4b_exp = true` makes FP8 in `LateToFormat` mean e
 ```c
 uint8_t FP16ToE4M3(uint16_t x) {
   uint1_t Sign = x >> 15;
-  uint5_t Exp = (x >> 10) & 0x1f;
+  uint5_t Exp = x.Bits[14:10];
   uint10_t Man = x & 0x3ff;
   if (Exp < 8) { return Sign << 7; }                         // Zero, keeping the sign
   if (Exp >= 24) { return (Sign << 7) | 0x7f; }              // Saturate
@@ -442,11 +442,11 @@ QuasarPackValue QuasarPackRead(uint8_t InFormat, uint16_t Hi, uint16_t Lo) {
   v.Sign = Hi >> 15;
   v.Exp = Exp8 ? Hi & 0xff : Hi & 0x1f;
   if (InFormat == FP32) {
-    v.Man = (((Hi >> 8) & 0x7f) << 16) | Lo;
+    v.Man = (Hi.Bits[14:8] << 16) | Lo;
   } else {
-    v.Man = (((Hi >> 8) & 0x7f) << 16) | (Exp8 ? 0 : ((Hi >> 5) & 7) << 13);
+    v.Man = (Hi.Bits[14:8] << 16) | (Exp8 ? 0 : Hi.Bits[7:5] << 13);
   }
-  v.Word = (uint32_t(Hi >> 15) << 31) | (uint32_t(Hi & 0xff) << 23) | (((Hi >> 8) & 0x7f) << 16) | Lo;
+  v.Word = (uint32_t(Hi >> 15) << 31) | (uint32_t(Hi & 0xff) << 23) | (Hi.Bits[14:8] << 16) | Lo;
   return v;
 }
 
@@ -606,8 +606,8 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
   QuasarPackParts r;
   uint32_t Keep = f.MXInt ? f.Prec : f.Prec + 1;
   uint32_t Trunc = 24 - Keep;
-  bool Lsb = (Man >> Trunc) & 1;
-  bool Guard = (Man >> (Trunc - 1)) & 1;
+  bool Lsb = Man.Bit[Trunc];
+  bool Guard = Man.Bit[Trunc - 1];
   bool Sticky = (Man & ((1u << (Trunc - 1)) - 1)) != 0;
   uint64_t x = (uint64_t(Exp) << 24) | (Man & (0xffffff << Trunc) & 0xffffff);
   bool Up = Guard && (Lsb || Sticky);
@@ -617,10 +617,10 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
     Up = Below > (Count & (0xffffffff << (32 - Width)));
   }
   uint64_t y = Up ? x + (1u << Trunc) : x;
-  bool ToNormal = ((x >> 23) & 1) == 0 && ((y >> 23) & 1) == 1 && !f.MXInt;
+  bool ToNormal = x.Bit[23] == 0 && y.Bit[23] == 1 && !f.MXInt;
   uint32_t p = (Man == 0 || (y >> 33) != 0) ? 0 : (y >> 32) != 0 ? 0xffffffff : uint32_t(y);
   r.Exp = ToNormal ? 128 : p >> 24;
-  uint23_t m = f.MXInt ? (p >> 1) & 0x7fffff : p & 0x7fffff;
+  uint23_t m = f.MXInt ? p.Bits[23:1] : p & 0x7fffff;
   bool Inf = !f.MXInt && r.Exp == 255;
   r.Man = (Inf ? 0 : m) & (0x7fffff << (23 - f.Prec));
   r.Sign = f.MXInt && r.Man == 0 && (r.Exp == Exp || r.Exp == 0) ? 0 : Sign;
@@ -632,8 +632,8 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
 // nine bits clear), saturated at 127 or 255; the sign kept, also on a zero result.
 QuasarPackParts QuasarPackRoundInt(bool Signed8, uint32_t Word, uint5_t Descale, bool Stochastic, uint32_t Count) {
   QuasarPackParts r;
-  bool Lsb = (Word >> Descale) & 1;
-  bool Guard = Descale > 0 && ((Word >> (Descale - 1)) & 1);
+  bool Lsb = Word.Bit[Descale];
+  bool Guard = Descale > 0 && Word.Bit[Descale - 1];
   bool Sticky = Descale > 1 && (Word & ((1u << (Descale - 1)) - 1)) != 0;
   uint31_t q = (Word & 0x7fffffff) >> Descale;
   bool Up = Guard && (Lsb || Sticky);
@@ -641,7 +641,7 @@ QuasarPackParts QuasarPackRoundInt(bool Signed8, uint32_t Word, uint5_t Descale,
     Up = Descale > 0 && ((Word & ((1u << Descale) - 1)) << (32 - Descale)) > (Count & 0xfffffe00);
   }
   uint9_t q9 = (q & 0xff) + (Up ? 1 : 0);
-  bool Overflow = (q >> 8) != 0 || (q9 >> 8) != 0 || (Signed8 && ((q9 >> 7) & 1));
+  bool Overflow = (q >> 8) != 0 || (q9 >> 8) != 0 || (Signed8 && q9.Bit[7]);
   uint8_t u = Word == 0 ? 0 : Overflow ? (Signed8 ? 0x7f : 0xff) : q9 & 0xff;
   r.Sign = Word >> 31;
   r.Exp = 0;
@@ -675,7 +675,7 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
     Man = ((1u << 23) | d.Man) >> (Shift > 31 ? 31 : Shift);
   }
   uint1_t Sign0 = IntPath ? d.Word >> 31 : d.Sign;
-  uint8_t Exp0 = IntPath ? (d.Word >> 23) & 0xff : DatumExp;
+  uint8_t Exp0 = IntPath ? d.Word.Bits[30:23] : DatumExp;
   uint24_t Man0 = IntPath ? d.Word & 0xffffff : Man;
   uint8_t Rescaled = Under ? 0 : MX ? Exp0 - Scale + 127 : Exp0;
   QuasarPackParts r;
@@ -787,7 +787,7 @@ uint5_t QuasarPackDescale(bool Enable, uint3_t Mode, uint8_t Values[64], uint8_t
   uint32_t k = 0;
   if (Mode == 1) {
     uint32_t Shift = (TileZ == 4 || TileY == 16) ? 4 : TileY == 8 ? 3 : TileY == 4 ? 2 : TileY == 2 ? 1 : 0;
-    k = (Row >> Shift) & 63;
+    k = Row.Bits(Shift, 6);
   } else if (Mode == 2) {
     k = Row & 63;
   } else if (Mode == 3) {

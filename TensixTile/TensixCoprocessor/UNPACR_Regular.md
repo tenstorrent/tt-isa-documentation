@@ -801,7 +801,7 @@ uint32_t ReadL1Bytes(double Addr, double NumBytes) {
   uint32_t Result = 0;
   for (uint32_t i = 0; i < NumBits; ++i, ++BitAddr) {
     uint32_t InByte = *(const uint8_t*)(BitAddr / 8);
-    uint32_t InBit = (InByte >> (BitAddr & 7)) & 1;
+    uint32_t InBit = InByte.Bit[BitAddr & 7];
     Result |= InBit << i;
   }
   return Result;
@@ -842,7 +842,7 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
     case FP8:
       if (Exponent4b) {
         uint32_t Sign = DatumBits & 0x80;
-        uint32_t Exp = (DatumBits >> 3) & 15;
+        uint32_t Exp = DatumBits.Bits[6:3];
         uint32_t Man = DatumBits & 7;
         uint32_t ManPad = ((Exp == 15) && (Man == 7)) ? 0x7F : 0;
         Exp = Exp ? (Exp + 8) : 0;
@@ -986,7 +986,7 @@ uint32_t BFP8aWrappedBH(uint8_t DatumBits, uint8_t ExpBits, uint32_t Shift, bool
 uint16_t FP32ToFP16(uint32_t x) {
   // The mantissa is truncated, not rounded.
   uint16_t Sign = (x >> 16) & 0x8000;
-  int32_t Exp = ((x >> 23) & 0xff) - 112;
+  int32_t Exp = x.Bits[30:23] - 112;
   if (Exp < 0) {
     // Too small, including zero and denormals: becomes zero (keeping the sign).
     return Sign;
@@ -996,7 +996,7 @@ uint16_t FP32ToFP16(uint32_t x) {
   } else {
     // Exp == 0 keeps the mantissa, so inputs in 2^-15 <= |x| < 2^-14 come out as an
     // FP16 denormal bit pattern whose value is not that of the input.
-    return Sign | (Exp << 10) | ((x >> 13) & 0x3ff);
+    return Sign | (Exp << 10) | x.Bits[22:13];
   }
 }
 

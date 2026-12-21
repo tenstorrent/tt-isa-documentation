@@ -43,7 +43,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
   auto& UnpackerConfig = ConfigState.THCON_UNPACKER[u];
-  uint8_t OutFormat = RV ? (Operand1 >> 8) & 0xFF : UnpackerConfig.OUT_DATA_FORMAT;
+  uint8_t OutFormat = RV ? Operand1.Bits[15:8] : UnpackerConfig.OUT_DATA_FORMAT;
   if (UnpackerConfig.SELF_CHECK_EN) {
     UndefinedBehavior(); // A hardware self-test
   }
@@ -51,10 +51,10 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   BufferDescriptor Desc;
   if (RV) {
     // The buffer starts at Operand0 bits 19:2 and has no FIFO; Operand0 bits 22:20 give its tile shape.
-    if (((Operand0 >> 20) & 7) != 0) {
+    if (Operand0.Bits[22:20] != 0) {
       UndefinedBehavior(); // Not 16x16x4
     }
-    Desc.L1Base = (Operand0 >> 2) & 0x3FFFF;
+    Desc.L1Base = Operand0.Bits[19:2];
     Desc.Format = Operand1 & 0xFF;
     Desc.L1Limit = 0;
     Desc.TileX = 16;
@@ -100,10 +100,10 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   // Operand0 bit 24 from the first).
   uint16_t SrcZStride = UnpackerConfig.UNPACK_TILIZE_SRC_Z_STRIDE;
   uint8_t DstZStride = UnpackerConfig.UNPACK_TILIZE_DST_Z_STRIDE;
-  uint32_t G0 = RV ? (Operand2 >> 11) & 0x3FFFF
+  uint32_t G0 = RV ? Operand2.Bits[28:11]
               : UnpackerConfig.TILIZE_SRC_ADDR_OFFSET + AddressCounters[u].Src.Face * (SrcZStride == 0 ? 2 : SrcZStride);
   uint32_t Stride = RV ? Operand1 >> 16 : UnpackerConfig.UNPACK_STRIDE_OFFSET[0];
-  uint32_t R0 = RV ? (((Operand0 >> 24) & 1) ? 0 : 16 * ((Operand2 >> 1) & 0x3FF))
+  uint32_t R0 = RV ? (Operand0.Bit[24] ? 0 : 16 * Operand2.Bits[10:1])
               : AddressCounters[u].Dst.Face * (DstZStride == 0 ? 1024 : 16 * DstZStride);
   if (QuasarUnpackWriteUnitCrossed(Target, L1DatumBits(Desc.Format), R0, 1024)) {
     UnsupportedFunctionality();
@@ -156,7 +156,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   // counters step by the face fields, or go to 0 with CntrResetMask, without wrapping; Dst.Row goes to 0.
   uint3_t SrcTileStep = ((SrcFaceInc & 1) << 2) | UnpackSel;
   uint2_t DstTileStep = ((DstFaceInc & 1) << 1) | (SrcFaceInc >> 1);
-  uint18_t NewSrcTile = AddressCounters[u].Src.Tile + (RV && ((Operand0 >> 26) & 1) ? 1 : (1 << SrcTileStep) >> 1);
+  uint18_t NewSrcTile = AddressCounters[u].Src.Tile + (RV && Operand0.Bit[26] ? 1 : (1 << SrcTileStep) >> 1);
   if (UnpackerConfig.WRAP_TILE_DIM != 0 && NewSrcTile >= UnpackerConfig.WRAP_TILE_DIM) {
     NewSrcTile -= UnpackerConfig.WRAP_TILE_DIM;
   }
@@ -169,7 +169,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
     AddressCounters[u].Dst.Row = 0;
     QuasarUnpackHandOff(Target, Desc.Format, OutFormat, R0 / 16, (R0 + 1023) / 16);
   } else {
-    AddressCounters[u].Dst.Tile += RV && ((Operand0 >> 25) & 1) ? 1 : (1 << DstTileStep) >> 1;
+    AddressCounters[u].Dst.Tile += RV && Operand0.Bit[25] ? 1 : (1 << DstTileStep) >> 1;
     AddressCounters[u].Dst.Face = (CntrResetMask & 2) ? 0 : AddressCounters[u].Dst.Face + DstFaceInc;
     AddressCounters[u].Dst.Row = 0;
   }

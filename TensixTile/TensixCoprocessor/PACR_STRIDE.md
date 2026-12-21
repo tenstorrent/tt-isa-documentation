@@ -145,18 +145,18 @@ for (unsigned i = 0; i < 4; ++i) {
   // with READ_MODE bit 0 that is row i's place rotated by Start's 16 rows in the aligned 64 (Start / 16 % 4);
   // PACK_STRIDE_NO_WRITE skips the datums Skipped selects, which take row i's own bit.
   uint32_t Rot = Strided ? Start / 16 % 4 : 0;
-  uint16_t ValueMasked = (RowMask >> ((Rot + i) % 4)) & 1 ? ColMask : 0;
-  uint16_t Skipped = NoWrite && ((RowMask >> i) & 1) ? ColMask : 0;
+  uint16_t ValueMasked = RowMask.Bit[(Rot + i) % 4] ? ColMask : 0;
+  uint16_t Skipped = NoWrite && RowMask.Bit[i] ? ColMask : 0;
   for (unsigned c = 0; c < 16; ++c) {
     uint32_t L1Datum = 16 * (G0 + Delta) + c;
-    bool Written = !((Skipped >> c) & 1);
+    bool Written = !Skipped.Bit[c];
     if (!Written && PackerConfig.L1_ACC) {
       // With L1_ACC, L1 is written a 16-byte word at a time, so a skipped datum is still added where its word holds
       // a datum the pack writes.
       uint16_t Word = (0xffff >> (16 - WordDatums)) << (c - c % WordDatums);
       Written = (Skipped & Word) != Word;
     }
-    if (Written && ((ValueMasked >> c) & 1)) {
+    if (Written && ValueMasked.Bit[c]) {
       QuasarPackWriteBits(p, Desc, L1Datum, L1DatumAddress(Desc, L1Datum), MaskValue);
     } else if (Written) {
       uint32_t Steps = (L1DatumBits(Desc.Format) == 32 ? c / 8 : 0) + 1;

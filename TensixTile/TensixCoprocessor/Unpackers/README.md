@@ -198,7 +198,7 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   auto& ConfigState = Config[0];
   uint32_t u = Target == 1 ? 1 : Target == 3 ? 2 : 0; // The unpacker
   auto& UnpackerConfig = ConfigState.THCON_UNPACKER[u];
-  uint8_t OutFormat = RV ? (Operand1 >> 8) & 0xFF : UnpackerConfig.OUT_DATA_FORMAT;
+  uint8_t OutFormat = RV ? Operand1.Bits[15:8] : UnpackerConfig.OUT_DATA_FORMAT;
   uint18_t WrapTileDim = UnpackerConfig.WRAP_TILE_DIM;
   if (Target == 4 && (BufferDescriptorTable[BufferDescriptorTableSel].Format != UINT8 || OutFormat != UINT8)) {
     UndefinedBehavior(); // The sparsity metadata is unpacked from UINT8 to UINT8 only
@@ -235,14 +235,14 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
 
   // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md). RV_UNPACR's has no FIFO, and starts
   // at Operand0 bits 19:2, or with raw addresses (Operand0 bit 24 clear) at the tile's own address, Operand2 bits 28:11.
-  bool Raw = RV && !((Operand0 >> 24) & 1);
+  bool Raw = RV && !Operand0.Bit[24];
   BufferDescriptor Desc;
   if (RV) {
-    uint3_t Shape = (Operand0 >> 20) & 7;
+    uint3_t Shape = Operand0.Bits[22:20];
     if (Shape >= 6) {
       NonContractualBehavior(); // Reserved: unpacked as 16x1x1
     }
-    Desc.L1Base = Raw ? (Operand2 >> 11) & 0x3FFFF : (Operand0 >> 2) & 0x3FFFF;
+    Desc.L1Base = Raw ? Operand2.Bits[28:11] : Operand0.Bits[19:2];
     Desc.Format = Operand1 & 0xFF;
     Desc.L1Limit = 0;
     Desc.TileX = 16;
@@ -262,7 +262,7 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
       UnsupportedFunctionality(); // A FIFO buffer
     }
     Desc.L1Base = Arg & 0xFFFFF;
-    Desc.Format = (Arg >> 20) & 0xFF;
+    Desc.Format = Arg.Bits[27:20];
   }
   if (!QuasarUnpackPairIsLegal(Desc.Format, OutFormat, Target == 2 || Target == 3)
    || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
@@ -285,10 +285,10 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   // the argument's, tile 0, and the instruction's face and row indices take no part.
   uint18_t SrcTileNum = ArgMode1 ? 0 : ArgMode0 && !Inc ? Arg & 0xFF
                       : AddressCounters[u].Src.Tile + (Tile && !Inc ? SrcTileIdx : 0);
-  uint2_t FaceIdx = ArgMode0 ? (Arg >> 8) & 3 : SrcFaceIdx;
-  uint4_t RowIdx = ArgMode0 ? (Arg >> 10) & 15 : SrcRowIdx;
-  uint2_t BroadcastFace = ArgMode0 ? (Arg >> 8) & 3 : BroadcastRowIdx % 4;
-  uint4_t BroadcastRow = ArgMode0 ? (Arg >> 10) & 15 : BroadcastRowIdx / 4;
+  uint2_t FaceIdx = ArgMode0 ? Arg.Bits[9:8] : SrcFaceIdx;
+  uint4_t RowIdx = ArgMode0 ? Arg.Bits[13:10] : SrcRowIdx;
+  uint2_t BroadcastFace = ArgMode0 ? Arg.Bits[9:8] : BroadcastRowIdx % 4;
+  uint4_t BroadcastRow = ArgMode0 ? Arg.Bits[13:10] : BroadcastRowIdx / 4;
   uint11_t SrcFaceNum = (RV ? 0 : AddressCounters[u].Src.Face) + (!Tile && !Inc && !ArgMode1 ? FaceIdx : 0)
                       + (Broadcast ? BroadcastFace : 0);
   uint11_t SrcRowNum = (RV ? 0 : AddressCounters[u].Src.Row) + (Row && !Inc && !ArgMode1 ? RowIdx : 0)
@@ -304,7 +304,7 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   if (!Raw && DstFaceRow >= 2048) {
     UnsupportedFunctionality(); // The hardware wraps it in 11 bits
   }
-  uint32_t R0 = Raw ? 16 * ((Operand2 >> 1) & 0x3FF) : DstTileNum * n + DstFaceRow;
+  uint32_t R0 = Raw ? 16 * Operand2.Bits[10:1] : DstTileNum * n + DstFaceRow;
 
   // A tile or face form reads from the start of the 16-byte word its first datum is in (K1), and takes an MX
   // format's scales one per 32 datums from K0's 32-datum block on (Ks), out of one 16-byte scale word. A row
@@ -531,7 +531,7 @@ void QuasarUnpackStore(uint32_t Target, uint32_t RegDatum, uint8_t OutFormat, bo
     bool IsSrcB = Target == 1;
     uint32_t Bank = IsSrcB ? Unpackers[1].SrcBank : Unpackers[0].SrcBank;
     bool Packed = OutFormat in {MXFP4_2x_A, MXFP4_2x_B};
-    bool Zero = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src && ((v >> 18) & 1) == 0 && (v & 0xff) == 0
+    bool Zero = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src && v.Bit[18] == 0 && (v & 0xff) == 0
              && (Packed || OutFormat != INT16);
     bool Upper = Packed && PackedSrcUpper(IsSrcB, Row);
     uint32_t r = Packed ? PackedSrcRow(IsSrcB, Row) : Row;
@@ -539,7 +539,7 @@ void QuasarUnpackStore(uint32_t Target, uint32_t RegDatum, uint8_t OutFormat, bo
       r = QuasarSetStrideRow(r, StrideSets);
     }
     uint20_t Old = IsSrcB ? SrcB[Bank][r][Col] : SrcA[Bank][r][Col];
-    uint20_t Half = (((v >> 17) & 3) << 8) | (v & 0xff);
+    uint20_t Half = (v.Bits[18:17] << 8) | (v & 0xff);
     uint20_t New = !Packed ? v : Upper ? (Half << 10) | (Old & 0x3ff) : (Old & 0xffc00) | Half;
     if (IsSrcB) {
       if (Upper) {
@@ -566,11 +566,11 @@ void QuasarUnpackStore(uint32_t Target, uint32_t RegDatum, uint8_t OutFormat, bo
 // The 16-bit Dst or SrcS cell of a converted datum v, in Dst's layouts (Dst.md): BF16 and INT16 keep the 8-bit
 // exponent and the mantissa's high seven bits; FP16, INT8 and UINT8 the whole mantissa and the exponent's low five.
 uint16_t QuasarUnpackCell(uint8_t OutFormat, uint19_t v) {
-  uint16_t Sign = ((v >> 18) & 1) << 15;
+  uint16_t Sign = v.Bit[18] << 15;
   if (OutFormat in {BF16, INT16}) {
-    return Sign | (((v >> 11) & 0x7f) << 8) | (v & 0xff);
+    return Sign | (v.Bits[17:11] << 8) | (v & 0xff);
   }
-  return Sign | (((v >> 8) & 0x3ff) << 5) | (v & 0x1f);
+  return Sign | (v.Bits[17:8] << 5) | (v & 0x1f);
 }
 
 // The format records an unpack's writes leave, its 16-datum register rows FirstRow to LastRow: SrcA's or SrcB's bank

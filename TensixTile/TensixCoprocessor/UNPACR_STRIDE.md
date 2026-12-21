@@ -149,7 +149,7 @@ if (SetDatValid) {
   AddressCounters[u].Dst.Row = 0;
   QuasarUnpackHandOff(Target, Desc.Format, OutFormat, R0 / 16, R0 / 16 + 7);
 } else {
-  AddressCounters[u].Dst.Tile += (1 << ((RowIdx >> 3) & 3)) >> 1;
+  AddressCounters[u].Dst.Tile += (1 << RowIdx.Bits[4:3]) >> 1;
   AddressCounters[u].Dst.Row = DstRowInc == 0 ? 0 : AddressCounters[u].Dst.Row + DstRowInc;
 }
 
@@ -170,12 +170,12 @@ void QuasarUnpackWriteMaskValue(uint32_t Target, BufferDescriptor Desc, uint8_t 
 uint19_t QuasarUnpackMaskValue(uint8_t OutFormat, uint32_t m) {
   switch (OutFormat) {
   case MXFP4_2x_A:
-  case FP16:  return (((m >> 15) & 1) << 18) | ((m & 0x3ff) << 8) | ((m >> 10) & 0x1f);
-  case BF16:  return (((m >> 15) & 1) << 18) | ((m & 0x7f) << 11) | ((m >> 7) & 0xff);
+  case FP16:  return (m.Bit[15] << 18) | ((m & 0x3ff) << 8) | m.Bits[14:10];
+  case BF16:  return (m.Bit[15] << 18) | ((m & 0x7f) << 11) | m.Bits[14:7];
   case MXFP4_2x_B:
-  case TF32:  return (((m >> 18) & 1) << 18) | ((m & 0x3ff) << 8) | ((m >> 10) & 0xff);
-  case INT16: return (((m >> 15) & 1) << 18) | (((m >> 8) & 0x7f) << 11) | (m & 0xff);
-  case INT8:  return (((m >> 7) & 1) << 18) | ((m & 0x7f) << 8) | ((m & 0x7f) == 0 ? 0 : 16);
+  case TF32:  return (m.Bit[18] << 18) | ((m & 0x3ff) << 8) | m.Bits[17:10];
+  case INT16: return (m.Bit[15] << 18) | (m.Bits[14:8] << 11) | (m & 0xff);
+  case INT8:  return (m.Bit[7] << 18) | ((m & 0x7f) << 8) | ((m & 0x7f) == 0 ? 0 : 16);
   default:    return ((m & 0xff) << 8) | ((m & 0xff) == 0 ? 0 : 16); // UINT8
   }
 }

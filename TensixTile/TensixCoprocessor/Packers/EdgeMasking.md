@@ -210,7 +210,7 @@ On Quasar, each packer has four 16-bit column masks, `THCON_PACKER<p>_REG1_EDGE_
 
 ```c
 bool QuasarPackEdgeMasked(uint16_t EdgeMask[4], uint32_t EdgeMaskSelectFace[4], uint10_t Row, uint4_t Col) {
-  uint2_t Sel = EdgeMaskSelectFace[(Row >> 4) & 3] >> (2 * (Row & 15));
-  return (EdgeMask[Sel] >> Col) & 1;
+  uint2_t Sel = EdgeMaskSelectFace[Row.Bits[5:4]] >> (2 * (Row & 15));
+  return EdgeMask[Sel].Bit[Col];
 }
 ```
