@@ -206,7 +206,7 @@ The following are `UndefinedBehavior`, as the outcome depends on timing:
 
 If a queue entry waits on packer 1 or unpacker 2 while that unit holds instructions waiting for a `SrcS` bank, the behavior is `UnsupportedFunctionality`.
 
-The tile's data-movement cores also see these counters, through the overlay; that path is not described here.
+The tile's data-movement cores also see counters 0 to 15 of each Tensix coprocessor, through copies in the overlay; every update of a counter also goes through the [tile counter remapper](../TileCounterRemapper.md), which keeps the two copies in step or sends the update elsewhere.
 
 ### RISCV access to tile counters
 

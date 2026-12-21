@@ -340,7 +340,8 @@ Each of RISCV T0 through T3 sees the same memory map. Where a range reaches a un
 |`0x0081_2000` to `0x0081_2BFF`|[Argument mailboxes](../TensixCoprocessor/Unpackers/README.md#argument-mailboxes) of unpackers 0, 1 and 2, for the core's own thread|
 |`0x0081_8000` to `0x0081_FFFF`|[Tensix `Dst`](../TensixCoprocessor/Dst.md#quasar)|
 |`0x0082_0000` to `0x0082_0DDF`|Tensix backend configuration (not described here)|
-|`0x0184_0000` to `0x0184_2203`|Global registers, among them the global semaphores (not described here)|
+|`0x0184_0000` to `0x0184_1FFF`|Global registers, among them the global semaphores (not described here)|
+|`0x0184_2000` to `0x0184_2203`|[Tile counter remapper](../TileCounterRemapper.md#registers)|
 |`0x0200_0000` to `0x03FF_FFFF`|The tile's NoC interface and overlay (not described here)|
 
 Addresses the table does not list are not described here.
