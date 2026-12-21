@@ -58,6 +58,12 @@ if (VD < 8) {
         break;
       }
       }
+      bool HalfWidth = Mod0 == SFPLOADI_MOD0_UPPER || (Mod0 & 10) == 10;
+      if (TTArchitecture == Blackhole && HalfWidth && LateWritten.Bit[VD]) {
+        // The half that should be kept; see "Instruction scheduling" below
+        uint32_t Kept = Mod0 == SFPLOADI_MOD0_UPPER ? 0x0000ffff : 0xffff0000;
+        LReg[VD].u32 = (LReg[VD].u32 & ~Kept) | (UnpredictableValue() & Kept);
+      }
     }
   }
 } else {

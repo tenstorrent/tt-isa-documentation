@@ -41,6 +41,12 @@ if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
       LReg[VD].u32 = LReg[vb].u32 | LReg[VC].u32;
+      if (TTArchitecture == Blackhole && VD < 8 && (Mod1 & SFPOR_MOD1_USE_VB) && vb < 8) {
+        if (LateWritten.Bit[vb]) {
+          // Hardware bug: the automatic stalling misses this read of VB; see "Instruction scheduling" in SFPMAD.md
+          LReg[VD].u32 = UnpredictableValue();
+        }
+      }
     }
   }
 }

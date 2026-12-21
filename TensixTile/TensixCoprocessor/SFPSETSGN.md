@@ -38,6 +38,10 @@ if (VD < 8 || VD == 16) {
         Sign = b >> 31;
       }
       LReg[VD].u32 = (Sign << 31) | (Exp << 23) | Man; // FP32.
+      if (TTArchitecture == Blackhole && VD < 8 && !(Mod1 & SFPSETSGN_MOD1_ARG_IMM) && LateWritten.Bit[VB]) {
+        // Hardware bug: the automatic stalling misses this read of VB; see "Instruction scheduling" in SFPMAD.md
+        LReg[VD].u32 = UnpredictableValue();
+      }
     }
   }
 }

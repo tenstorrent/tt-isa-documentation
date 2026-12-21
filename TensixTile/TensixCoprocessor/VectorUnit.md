@@ -157,7 +157,7 @@ uint8_t LateWritten[32] = {0};     // Bit i set: the instruction on the previous
 uint8_t LateWrittenNext[32] = {0}; // Bit i set: the instruction on this cycle writes this lane's LReg[i] late
 ```
 
-At the start of every cycle, `LateWritten` takes the value of `LateWrittenNext`, and `LateWrittenNext` becomes 0. An instruction which writes `LReg[i]` late sets bit `i` of `LateWrittenNext` in each lane it writes, as `SFPMAD`'s functional model shows.
+At the start of every cycle, `LateWritten` takes the value of `LateWrittenNext`, and `LateWrittenNext` becomes 0. An instruction which writes `LReg[i]` late sets bit `i` of `LateWrittenNext` in each lane it writes, and an instruction whose read the automatic stalling misses gives an `UnpredictableValue()` result when that read meets a bit of `LateWritten`, as their functional models show.
 
 ## `lanewise`
 

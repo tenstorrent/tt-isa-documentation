@@ -102,7 +102,7 @@ On Blackhole and Quasar, the other instructions which write their result a cycle
 > | [`SFPAND`](SFPAND.md), [`SFPOR`](SFPOR.md) | With `SFPAND_MOD1_USE_VB` / `SFPOR_MOD1_USE_VB`: the stall logic ignores the modifier, so it thinks they always read `VD` and never `VB` | With bit 0 of `Mod1` set (reserved on Quasar): the read of `VB`, unless `VB` is also `VC` or `VD` |
 > | [`SFPARECIP`](SFPARECIP.md) | With `SFPARECIP_MOD1_COND_RECIP`: the stall logic thinks it reads `VD`, whereas it reads `VB` | |
 > | [`SFPIADD`](SFPIADD.md) | The read of `VD` | Without `SFPIADD_MOD1_ARG_IMM`: the read of `VD` |
-> | [`SFPSHFT`](SFPSHFT.md) | The read of `VD` | The read of `VD`, unless both `SFPSHFT_MOD1_ARG_IMM` and `SFPSHFT_MOD1_ARG_IMM_USE_VC` are used |
+> | [`SFPSHFT`](SFPSHFT.md) | The read of `VD`, unless both `SFPSHFT_MOD1_ARG_IMM` and `SFPSHFT_MOD1_ARG_IMM_USE_VC` are used | The read of `VD`, unless both `SFPSHFT_MOD1_ARG_IMM` and `SFPSHFT_MOD1_ARG_IMM_USE_VC` are used |
 > | [`SFPCONFIG`](SFPCONFIG.md) | The read of `LReg[0]` | The read of `LReg[0]` |
 > | [`SFPSETEXP`](SFPSETEXP.md), [`SFPSETMAN`](SFPSETMAN.md), [`SFPSETSGN`](SFPSETSGN.md) | The stall logic has `_MOD1_ARG_IMM` backwards: it thinks they read `VD` when it is used (they don't), and misses their read of `VD` when it isn't | Without `_MOD1_ARG_IMM`: the read of `VD` |
 > | [`SFPSWAP`](SFPSWAP.md) | Every mode _except_ `SFPSWAP_MOD1_SWAP`: these read `VC` and `VD` during their 1<sup>st</sup> cycle to compare them, and again during their 2<sup>nd</sup> cycle if they need to be swapped; the stall logic misses the 1<sup>st</sup> cycle's reads | The reads of `VC` and `VD` |
