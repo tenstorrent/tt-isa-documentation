@@ -18,6 +18,7 @@ Every RoCC instruction is an R-type instruction: `.insn r opcode, funct3, funct7
 |custom-1 (`0x2B`)|0 to 31|[Read address generator](AddressGenerator.md#instructions)|
 |custom-1 (`0x2B`)|32 to 63|[Write address generator](AddressGenerator.md#instructions)|
 |custom-1 (`0x2B`)|64 to 127|[Simple command buffer](#command-buffer-instructions)|
+|custom-2 (`0x5B`)|35|The overlay's [tile counters](TileCounters.md)|
 |custom-2 (`0x5B`)|36|[FDS](FastDispatchSideband.md) access|
 
 Other custom-2 instructions and custom-3 (`0x7B`) are not described here.

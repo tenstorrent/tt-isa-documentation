@@ -4,7 +4,7 @@ This document describes Quasar.
 
 Beside its four Tensix coprocessors, each Quasar Tensix tile has eight data-movement cores, the tile's NoC interface (NIU) and router, and the logic around them, together called the overlay. The data-movement cores are 64-bit RISC-V cores sharing an L2 cache. Each has a [RoCC unit](RoCC.md): the custom instructions through which it drives the NoC command buffers and the [address generators](AddressGenerator.md), and reaches the [fast dispatch sideband (FDS)](FastDispatchSideband.md).
 
-The data-movement cores see the Tensix coprocessors' [tile counters](../TensixCoprocessor/SyncUnit.md#tile-counters) through copies in the overlay, kept in step by the [tile counter remapper](../TileCounterRemapper.md).
+The data-movement cores see the Tensix coprocessors' [tile counters](../TensixCoprocessor/SyncUnit.md#tile-counters) through [copies in the overlay](TileCounters.md), kept in step by the [tile counter remapper](../TileCounterRemapper.md).
 
 ## Memory map
 
@@ -19,7 +19,7 @@ Each data-movement core sees the same memory map:
 |`0x0184_2000` to `0x0184_2203`|[Tile counter remapper](../TileCounterRemapper.md#registers)|
 |`0x0200_0000` to `0x0201_FFFF`|The NIU's registers and the NoC address translation tables (not described here)|
 |`0x0300_0000` to `0x0300_0353`|Cluster controller (not described here)|
-|`0x0300_3000 + 0x400 * n` to `0x0300_33FF + 0x400 * n`|The overlay's copy of Tensix coprocessor `n`'s tile counters 0 to 15 (not described here)|
+|`0x0300_3000 + 0x400 * n` to `0x0300_33FF + 0x400 * n`|The overlay's copy of Tensix coprocessor `n`'s [tile counters](TileCounters.md) 0 to 15|
 |`0x0300_4000` to `0x0300_9FFF`|The RoCC units' [register files](RoCC.md#register-files)|
 |`0x0300_A000` to `0x0300_A103`|The debug module's registers (not described here)|
 |`0x0301_0000` to `0x0301_904F`|The tile's system management network node (not described here)|
