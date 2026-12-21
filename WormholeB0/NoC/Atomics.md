@@ -98,7 +98,7 @@ atomic {
   uint16_t* L1Address = (uint16_t*)(NOC_TARG_ADDR_LO & ~0xf);
   uint16_t ToWrite[2] = {NOC_AT_DATA & 0xffff, NOC_AT_DATA >> 16};
   for (unsigned i = 0; i < 8; ++i) {
-    if (NOC_AT_LEN_BE.Mask & (1u << i)) {
+    if (NOC_AT_LEN_BE.Mask.Bit[i]) {
       L1Address[i] = ToWrite[i & 1];
     }
   }

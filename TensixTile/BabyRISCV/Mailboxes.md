@@ -47,7 +47,7 @@ Mailbox.Push(Value);
 
 For reads, two operations are possible: non-blocking query whether the mailbox has anything available to read, and blocking pop. The functional model is:
 ```c
-if (Addr & 4) {
+if (Addr.Bit[2]) {
   return Mailbox.Size() ? 1 : 0;
 } else {
   while (Mailbox.Size() == 0) {

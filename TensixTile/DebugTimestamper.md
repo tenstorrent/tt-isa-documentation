@@ -150,9 +150,9 @@ void CmdWrite(uint32_t new_val) {
 }
 
 void CntlWrite(uint32_t new_val) {
-  bufs[0].valid = !!(new_val & 1);
-  bufs[1].valid = !!(new_val & 2);
-  reset_streams = !!(new_val >> 31); // Note this state is sticky; writers should pulse it high then set it back low
+  bufs[0].valid = new_val.Bit[0];
+  bufs[1].valid = new_val.Bit[1];
+  reset_streams = new_val.Bit[31]; // Note this state is sticky; writers should pulse it high then set it back low
 }
 
 struct StatusBits {

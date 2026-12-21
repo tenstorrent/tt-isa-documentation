@@ -64,7 +64,7 @@ This function executes every cycle:
 ```c
 void EveryCycle() {
   counter += 1;
-  if ((wdt != 0) && (wdt_cntl & 1)) {
+  if ((wdt != 0) && wdt_cntl.Bit[0]) {
     wdt -= 1;
   }
 }

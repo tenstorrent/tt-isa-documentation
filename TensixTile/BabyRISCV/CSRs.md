@@ -101,12 +101,12 @@ bool Selected(uint32_t mhpmevent, uint16_t events[8]) {
 }
 
 // mcountinhibit bit 3 gates both counters (hardware bug)
-bool enabled = (mhpmevent3 != 0 || mhpmevent4 != 0) && !(mcountinhibit & (1u << 3));
+bool enabled = (mhpmevent3 != 0 || mhpmevent4 != 0) && !mcountinhibit.Bit[3];
 if (enabled && Selected(mhpmevent3, events)) {
   // A carry out of the low 64 bits sets bit64; a carry out of bit64 wraps the whole 65 bits to zero
   if (!(cfg0.DisPmcWrapArnd && mhpmcounter3.bit64)) { mhpmcounter3 += 1; }
 }
-if (enabled && !(mcountinhibit & (1u << 4)) && Selected(mhpmevent4, events)) {
+if (enabled && !mcountinhibit.Bit[4] && Selected(mhpmevent4, events)) {
   if (!(cfg0.DisPmcWrapArnd && mhpmcounter4.bit64)) { mhpmcounter4 += 1; }
 }
 ```

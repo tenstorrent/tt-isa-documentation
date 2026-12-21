@@ -116,7 +116,7 @@ void EnqueueCmd(uint32_t Cmd) {
   while (CommandQueue.IsFull()) {
     wait;
   }
-  if (Cmd >> 31) {
+  if (Cmd.Bit[31]) {
     // Compact command consisting of just the written 32 bits
     CommandQueue.Push({Cmd, {0, 0, 0, 0}, CurrentThread});
   } else {
@@ -193,7 +193,7 @@ void TDMA_RISC_Command_Processor() {
       while (Mover.IsBusy()) {
         wait;
       }
-      if (Cmd >> 31) {
+      if (Cmd.Bit[31]) {
         Src = MovCmdBaseOf(Entry.Requester) + Cmd.Bits[15:8]; // The base of whoever enqueued the command
         Dst = Cmd.Bits[23:16];
         Count = Cmd.Bits[29:24];
@@ -212,12 +212,12 @@ void TDMA_RISC_Command_Processor() {
       }
       break;
     case 0x66: // L1 write command (32b or 64b)
-      if (Cmd >> 31) { UndefinedBehavior(); }
+      if (Cmd.Bit[31]) { UndefinedBehavior(); }
       else if ((Cmd & 0x600) != 0x600) { UndefinedBehavior(); }
       else {
         uint32_t Dst = Params[0];
         if (Dst >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); } // Dst must be an address in L1
-        if (Cmd & 0x100) {
+        if (Cmd.Bit[8]) {
           *(uint64_t*)Dst = (uint64_t(Params[3]) << 32) | uint64_t(Params[2]); // Runs asynchronously, as the mover does
         } else {
           *(uint32_t*)Dst = Params[2]; // Runs asynchronously, as the mover does
@@ -231,7 +231,7 @@ void TDMA_RISC_Command_Processor() {
       break;
     }
     CommandQueue.Pop();
-    if (!(Cmd >> 31)) {
+    if (!Cmd.Bit[31]) {
       ParameterCredits += 1;
     }
   }
@@ -272,7 +272,7 @@ uint32_t ScalarsAndStatus(uint32_t which_unpacker) {
     // thread T2.
     if (Packers[i].IsBusyForThread(2)) { result |= (1u << (27 + i)); }
   }
-  if (Unpackers[which_unpacker].SetRegAcc & 0x10000) {
+  if (Unpackers[which_unpacker].SetRegAcc.Bit[16]) {
     // See UnpackerPackerAcc for the low 16 bits of SetRegAcc.
     result |= (1u << 31);
   }

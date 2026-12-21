@@ -59,7 +59,7 @@ uint17_t Lines = LatchedConfig.Valid_bit_section_end_addr - LatchedConfig.Valid_
 LatchedConfig.PickLine = TagSearchLFSR & (Lines ? std::bit_floor(Lines) - 1 : 0);
 if (LatchedConfig.Search_Enable != OldSearch_Enable || LatchedConfig.Tag_inv_all != OldTag_inv_all
     || LatchedConfig.Data_Valid_chk != OldData_Valid_chk) {
-  TagSearchLFSR = (TagSearchLFSR << 1) ^ ((TagSearchLFSR & 0x8000) ? 0x1085 : 0);
+  TagSearchLFSR = (TagSearchLFSR << 1) ^ (TagSearchLFSR.Bit[15] ? 0x1085 : 0);
 }
 ```
 
