@@ -61,7 +61,7 @@ Supporting definitions:
 #define SFPMUL24_MOD1_INDIRECT_VD 8
 
 uint32_t Mul23(uint32_t a, uint32_t b, bool Upper) {
-  uint64_t Product = (a & 0x7fffffull) * (b & 0x7fffffull);
+  uint64_t Product = (a & 0x7fffffULL) * (b & 0x7fffffULL);
   return Upper ? Product >> 23 : Product & 0x7fffff;
 }
 
