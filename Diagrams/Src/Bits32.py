@@ -810,6 +810,7 @@ DIAGRAMS = {
         (0, 10, "DstRow"),
         (14, 1, "ArgMax", dict(y=1, edge="left")),
         (15, 2, "AddrMod", dict(y=2)),
+        (19, 1, "1"),
         (22, 1, "FlipSrcA", dict(y=2)),
         (23, 1, "FlipSrcB", dict(y=1, edge="right")),
         (24, 8, "0x33"),
@@ -818,6 +819,7 @@ DIAGRAMS = {
         (0, 10, "DstRow"),
         (14, 1, "ArgMax", dict(y=1, edge="left")),
         (15, 3, "AddrMod", dict(y=2)),
+        (19, 1, "1"),
         (22, 1, "FlipSrcA", dict(y=2)),
         (23, 1, "FlipSrcB", dict(y=1, edge="right")),
         (24, 8, "0x33"),
@@ -939,6 +941,7 @@ DIAGRAMS = {
     "GAPOOL": diagram(
         (0, 10, "DstRow"),
         (15, 2, "AddrMod", dict(y=1)),
+        (19, 1, "1"),
         (22, 1, "FlipSrcA", dict(y=2, edge="right")),
         (23, 1, "FlipSrcB", dict(y=1, edge="right")),
         (24, 8, "0x34"),
@@ -946,6 +949,7 @@ DIAGRAMS = {
     "GAPOOL_BH": diagram(
         (0, 10, "DstRow"),
         (15, 3, "AddrMod", dict(y=1)),
+        (19, 1, "1"),
         (22, 1, "FlipSrcA", dict(y=2, edge="right")),
         (23, 1, "FlipSrcB", dict(y=1, edge="right")),
         (24, 8, "0x34"),
