@@ -3,8 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import math
+from collections.abc import Sequence
 
 from drawing import *
+
+# A client's name, or a mux's inputs.
+Clients = str | Sequence["Clients"]
 
 ETH_CLIENT_ID = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15]
 ETH_CLIENTS = [
@@ -86,12 +90,12 @@ TENSIX_CLIENTS = [
 ]
 
 
-def wire_text_right(out, x, y, text):
+def wire_text_right(out: Svg, x: float, y: float, text: str) -> None:
     multi_line(out, [x, y, ">", x + 24], head=False)
     out.putf('<text x="%d" y="%d" text-anchor="start" dominant-baseline="middle">%s</text>', x + 28, y + 1, text)
 
 
-def l1(eth):
+def l1(eth: bool) -> str:
     out = Svg()
     svg_start(out, 655, 600 if eth else 960)
 
@@ -99,7 +103,7 @@ def l1(eth):
     client_id = ETH_CLIENT_ID if eth else TENSIX_CLIENT_ID
     client_list = ETH_CLIENTS if eth else TENSIX_CLIENTS
 
-    def render_clients(x, y, clients):
+    def render_clients(x: float, y: float, clients: Clients) -> tuple[float, float]:
         """Returns the next free y and the y of the wire leaving this client or mux."""
         if isinstance(clients, str):
             wire_text_right(out, x, y, clients)
@@ -107,7 +111,8 @@ def l1(eth):
         x0 = x
         x1 = x0 + 10
         x = x1 + 10
-        ymin, ymax = 10000, 0
+        ymin: float = 10000
+        ymax: float = 0
         for client in clients:
             y, cwire = render_clients(x, y, client)
             ymin = min(ymin, cwire)
@@ -165,5 +170,5 @@ def l1(eth):
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"L1.svg": l1(False), "L1_Eth.svg": l1(True)}

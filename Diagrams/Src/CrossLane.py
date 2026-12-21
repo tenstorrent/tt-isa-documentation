@@ -6,27 +6,34 @@
 column. A lane_transform(row, col) gives the source (row, col) of a cell, a string to print instead, or None."""
 
 import math
+from collections.abc import Callable
+from typing import Any
 
 from drawing import *
 
 CHARS = "ABCDEFGHIJKLMNOP"
 
+# A cell's source (row, column), a string to print in it, or None for an empty cell.
+Source = tuple[int, int] | str | None
 
-def ident(r, c):
+
+def ident(r: int, c: int) -> Source:
     return r, c
 
 
-def dst_even(r, c):
+def dst_even(r: int, c: int) -> Source:
     if c % 2 == 0:
         return r, c // 2
+    return None
 
 
-def dst_odd(r, c):
+def dst_odd(r: int, c: int) -> Source:
     if c % 2 == 1:
         return r, (c - 1) // 2
+    return None
 
 
-def hsl(h, s, l):
+def hsl(h: float, s: float, l: float) -> str:
     a = s * min(l, 1 - l)
     t = []
     for n in (0, 8, 4):
@@ -37,7 +44,7 @@ def hsl(h, s, l):
 
 
 class Ctx:
-    def __init__(self):
+    def __init__(self) -> None:
         self.out = Svg()
         self.h = 5.5
         self.w = 75.5 + 16 * 30
@@ -48,16 +55,16 @@ class Ctx:
 
     def grid(
         self,
-        cols,
-        label,
-        rows=4,
-        ctx_rows=0,
-        lane_transform=ident,
-        row_bias=0,
-        s_scale=1,
-        transp=False,
-        skip_row_label=False,
-    ):
+        cols: int,
+        label: str | list[str],
+        rows: int = 4,
+        ctx_rows: int = 0,
+        lane_transform: Callable[[int, int], Source] = ident,
+        row_bias: int = 0,
+        s_scale: float = 1,
+        transp: bool = False,
+        skip_row_label: bool = False,
+    ) -> None:
         out = self.out
         x = self.margin
         cw = math.floor((self.w - x) / 16) * (16 / cols)
@@ -153,20 +160,20 @@ class Ctx:
             y = y + line_spacing
         self.h = self.h + ch * (rows + ctx_rows)
 
-    def lreg(self, label, **args):
+    def lreg(self, label: str, **args: Any) -> None:
         self.grid(8, label, **args)
 
-    def _middle(self):
+    def _middle(self) -> float:
         return self.margin + math.floor((self.w - self.margin) / 16) * 8
 
-    def to(self):
+    def to(self) -> None:
         ypad = 10
         height = 40
         x = self._middle()
         thick_arrow(self.out, x, self.h + ypad, "->", x, self.h + ypad + height, "black", 3)
         self.h = self.h + ypad + height + ypad
 
-    def to_from(self):
+    def to_from(self) -> None:
         xpad = 40
         ypad = 10
         height = 40
@@ -180,16 +187,16 @@ class Ctx:
         )
         self.h = self.h + ypad + height + ypad
 
-    def dst(self, label="Dst", **args):
+    def dst(self, label: str = "Dst", **args: Any) -> None:
         self.grid(16, label, ctx_rows=1, **args)
 
-    def src_row(self, label, **args):
+    def src_row(self, label: str, **args: Any) -> None:
         self.grid(16, label, rows=1, ctx_rows=1, **args)
 
-    def src_16_rows(self, label, **args):
+    def src_16_rows(self, label: Callable[[int], str], **args: Any) -> None:
         self.grid(16, [label(i) for i in range(16)], rows=16, ctx_rows=1, s_scale=0.25, **args)
 
-    def or_(self):
+    def or_(self) -> None:
         h = 40
         self.out.putf(
             '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="middle" font-size="125%%">or</text>\n',
@@ -198,15 +205,15 @@ class Ctx:
         )
         self.h = self.h + h
 
-    def spacer(self):
+    def spacer(self) -> None:
         self.h = self.h + 10
 
 
-def rotate_right(r, c):
+def rotate_right(r: int, c: int) -> Source:
     return r, (c - 1) % 8
 
 
-def sfpload(ctx):
+def sfpload(ctx: Ctx) -> None:
     ctx.dst(lane_transform=dst_even)
     ctx.or_()
     ctx.dst(lane_transform=dst_odd)
@@ -214,7 +221,7 @@ def sfpload(ctx):
     ctx.lreg("LReg[VD]")
 
 
-def sfpstore(ctx):
+def sfpstore(ctx: Ctx) -> None:
     ctx.lreg("LReg[VD]")
     ctx.to()
     ctx.dst(lane_transform=dst_even)
@@ -222,19 +229,19 @@ def sfpstore(ctx):
     ctx.dst(lane_transform=dst_odd)
 
 
-def shflror1(ctx):
+def shflror1(ctx: Ctx) -> None:
     ctx.lreg("LReg[VC]")
     ctx.to()
     ctx.lreg("LReg[VD]", lane_transform=rotate_right)
 
 
-def shflshr1(ctx, lane0):
+def shflshr1(ctx: Ctx, lane0: Source) -> None:
     ctx.lreg("LReg[VC]", lane_transform=lambda r, c: (r, c) if c != 7 else None)
     ctx.to()
     ctx.lreg("LReg[VD]", lane_transform=lambda r, c: lane0 if c == 0 else (r, (c - 1) % 8))
 
 
-def copy4(ctx):
+def copy4(ctx: Ctx) -> None:
     s = 0.5
     ctx.lreg("LReg[0]", transp=True, s_scale=s, lane_transform=lambda r, c: "")
     for i in range(1, 4):
@@ -247,7 +254,7 @@ def copy4(ctx):
     ctx.lreg("LReg[3]", transp=True, s_scale=s, lane_transform=lambda r, c: "0")
 
 
-def chained_copy4(ctx):
+def chained_copy4(ctx: Ctx) -> None:
     s = 0.5
     ctx.lreg("LReg[0]", transp=True, s_scale=s, lane_transform=lambda r, c: (r, c) if r > 0 else None)
     for i in range(1, 4):
@@ -260,7 +267,7 @@ def chained_copy4(ctx):
     ctx.lreg("LReg[3]", transp=True, s_scale=s, lane_transform=lambda r, c: (r + 1, c) if r < 3 else "0")
 
 
-def shflror1_and_copy4(ctx):
+def shflror1_and_copy4(ctx: Ctx) -> None:
     s = 0.5
     ctx.lreg("LReg[VC]", s_scale=s, transp=True)
     ctx.spacer()
@@ -275,7 +282,7 @@ def shflror1_and_copy4(ctx):
     ctx.lreg("LReg[3]", s_scale=s, transp=True, lane_transform=rotate_right)
 
 
-def sfptransp(ctx):
+def sfptransp(ctx: Ctx) -> None:
     s = 0.5
     for g in (0, 4):
         if g != 0:
@@ -297,43 +304,43 @@ def sfptransp(ctx):
             ctx.chars = CHARS
 
 
-def sfpconfig(ctx):
+def sfpconfig(ctx: Ctx) -> None:
     ctx.lreg("LReg[0]", skip_row_label=True, lane_transform=lambda r, c: (r, c) if r == 0 else None)
     ctx.to()
     ctx.lreg("LReg[VD]", skip_row_label=True, lane_transform=lambda r, c: (0, c))
 
 
-def shiftxb0(ctx):
+def shiftxb0(ctx: Ctx) -> None:
     ctx.src_row("SrcB[i]", skip_row_label=True)
     ctx.to()
     ctx.src_row("SrcB[i]", skip_row_label=True, lane_transform=lambda r, c: (r, (c + 1) % 16))
 
 
-def shiftxb1(ctx):
+def shiftxb1(ctx: Ctx) -> None:
     ctx.src_row("SrcB[i]", skip_row_label=True, lane_transform=lambda r, c: (r, c) if c != 0 else None)
     ctx.to()
     ctx.src_row("SrcB[i]", skip_row_label=True, lane_transform=lambda r, c: "0" if c == 15 else (r, c + 1))
 
 
-def shiftxa2(ctx):
+def shiftxa2(ctx: Ctx) -> None:
     ctx.src_16_rows(lambda r: "SrcA[?]", lane_transform=lambda r, c: (r, c) if c != 15 else None)
     ctx.to()
     ctx.src_16_rows(lambda r: "SrcA[%2d]" % r, lane_transform=lambda r, c: "0" if c == 0 else (r, c - 1))
 
 
-def shiftxa3(ctx):
+def shiftxa3(ctx: Ctx) -> None:
     ctx.src_16_rows(lambda r: "SrcA[?]", lane_transform=lambda r, c: (r, c) if c != 0 else None)
     ctx.to()
     ctx.src_16_rows(lambda r: "SrcA[%2d]" % r, lane_transform=lambda r, c: "0" if c == 15 else (r, c + 1))
 
 
-def trnspsrcb(ctx):
+def trnspsrcb(ctx: Ctx) -> None:
     ctx.src_16_rows(lambda r: "SrcB[%2d]" % (16 + r))
     ctx.to_from()
     ctx.src_16_rows(lambda r: "SrcB[%2d]" % (16 + r), lane_transform=lambda r, c: (c, r))
 
 
-def mvmul(ctx):
+def mvmul(ctx: Ctx) -> None:
     ctx.src_row("SrcB[i]", skip_row_label=True)
     ctx.to()
     ctx.grid(16, "7x16", rows=7, skip_row_label=True, lane_transform=lambda r, c: (0, c) if r % 2 == 0 else "0")
@@ -359,7 +366,7 @@ DIAGRAMS = {
 }
 
 
-def cross_lane(fn):
+def cross_lane(fn: Callable[[Ctx], None]) -> str:
     ctx = Ctx()
     fn(ctx)
     ctx.h = ctx.h + 5.5
@@ -371,5 +378,5 @@ def cross_lane(fn):
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"CrossLane_%s.svg" % name: cross_lane(fn) for name, fn in DIAGRAMS.items()}

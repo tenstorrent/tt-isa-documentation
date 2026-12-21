@@ -10,11 +10,11 @@ from drawing import *
 MONO = '<tspan font-family="monospace">%s</tspan>'
 
 
-def label(out, x, y, text, baseline="auto", anchor="middle"):
+def label(out: Svg, x: float, y: float, text: str, baseline: str = "auto", anchor: str = "middle") -> None:
     out.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="%s">%s</text>', x, y, anchor, baseline, text)
 
 
-def side(out, x, thread, insn, unit):
+def side(out: Svg, x: float, thread: list[str], insn: str, unit: str) -> tuple[Box, Box]:
     """A producer or consumer column: the thread above the queue its instruction enters."""
     t = rect_text(out, dict(x=x, y=20.5, w=220, h=70, color=XU_COLOR), thread)
     q = rect_text(
@@ -27,7 +27,7 @@ def side(out, x, thread, insn, unit):
     return t, q
 
 
-def tile_counters():
+def producer_consumer() -> str:
     out = Svg()
     svg_start(out, 1001, 311)
     pt, pq = side(out, 5.5, ["Producer thread", "e.g. packs tiles to L1"], "PUSH_TILES", "packers' writes")
@@ -55,5 +55,5 @@ def tile_counters():
     return str(out)
 
 
-def diagrams():
-    return {"TileCounters.svg": tile_counters()}
+def diagrams() -> dict[str, str]:
+    return {"TileCounters.svg": producer_consumer()}

@@ -5,6 +5,7 @@
 """Data paths within the edge tiles (PCI Express, ARC, GDDR, L2CPU), from their NIUs inwards."""
 
 import math
+from typing import Any
 
 from drawing import *
 
@@ -20,12 +21,19 @@ REQ_COLOR = "#6889E9"
 NOC_COLORS = ["#5c009e", "#06829e"]
 
 
-def hop_color(noc_color, active):
+def hop_color(noc_color: str, active: bool) -> str:
     """A NoC's color for a hop, faded when the hop is not the one in use."""
     return noc_color if active else noc_color + '" fill-opacity="40%'
 
 
-def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
+def nius(
+    out: Svg,
+    x: float | None = None,
+    y: float | None = None,
+    num: int = 2,
+    niu_rtr_arrow_dir: str | None = None,
+    tile_label: str = "",
+) -> tuple[list[Box], list[Box], float]:
     """num NIUs in pairs (NoC 0 then NoC 1) with their routers, each pair in a tile box, and the clock domain
     boundary around them. Returns the NIU boxes, the tile boxes and the boundary's x."""
     niu_layer = Svg()
@@ -40,7 +48,7 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
     tiles = []
     n1_dx = niu_h - 26
     n1_dy = niu_h + 34
-    cdc_path = [x + n1_dx + niu_w - 20, 0]
+    cdc_path: list[Any] = [x + n1_dx + niu_w - 20, 0]
     for i in range(num):
         nx, ny = x, y
         if i % 2 == 1:
@@ -180,7 +188,7 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
     return result, tiles, cdc_path[0]
 
 
-def cdc(out, left, x, y, right):
+def cdc(out: Svg, left: str | None, x: float, y: float, right: str | None) -> None:
     """Labels for the clock domains either side of a boundary."""
     if left:
         out.putf(
@@ -200,18 +208,18 @@ def cdc(out, left, x, y, right):
         )
 
 
-def text(out, x, y, anchor, baseline, s):
+def text(out: Svg, x: float, y: float, anchor: str, baseline: str, s: str) -> None:
     out.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="%s">%s</text>', x, y, anchor, baseline, s)
 
 
-def niu_fan(out, mux3, mux_pad, lines, count):
+def niu_fan(out: Svg, mux3: Box, mux_pad: float, lines: list[list[Any]], count: int) -> None:
     """Wires from a mux up to each NIU, spread across the mux's width."""
     for i, data in enumerate(lines, 1):
         data[0] = math.floor(mux3.right - mux_pad - (mux3.w - mux_pad * 2) * ((i - 1) / count) + 0.5)
         multi_line_with_gaps(out, data)
 
 
-def pcie(direction, arch):
+def pcie(direction: str, arch: str) -> str:
     out = Svg()
     nul = Svg()
     svg_start(out, 790, 535)
@@ -453,7 +461,7 @@ def pcie(direction, arch):
     return str(out)
 
 
-def arc(direction):
+def arc(direction: str) -> str:
     out = Svg()
     nul = Svg()
     above_cdc = Svg()
@@ -462,7 +470,7 @@ def arc(direction):
     niu, _tiles, cdc_x = nius(out, None, None, 2, "->" if direction == "H2D" else "<-", "A")
     mux_pad = 15
     h2d = out if direction == "H2D" else nul
-    noc_tlbs = []
+    noc_tlbs: list[Box] = []
     for n in niu:
         tlb = rect_text(
             h2d, dict(right=niu[0].x - 50, y_middle=n.y_middle, w=100, h=55, color=XU_COLOR), ["Configurable", "TLBs"]
@@ -485,7 +493,7 @@ def arc(direction):
             "<",
         )
         noc_cfg_mux = mux(out, dict(x=niu[1].x, w=mux_pad * 3, y=niu[-1].bottom + 30, h=10), "v")
-        noc_tlbs = None
+        noc_tlbs = []
     for n in noc_tlbs or niu:
         if direction == "H2D":
             thick_arrow(out, m.right + 0.5, n.y_middle, "->", n.x - 1, n.y_middle, "black", 1)
@@ -648,7 +656,7 @@ def arc(direction):
     return str(out)
 
 
-def gddr():
+def gddr() -> str:
     out = Svg()
     svg_start(out, 790, 730)
 
@@ -665,7 +673,7 @@ def gddr():
 
     above_cdc = Svg()
 
-    def channel(idx, y):
+    def channel(idx: int, y: float) -> tuple[Box, Box]:
         ctrl = rect_text(
             above_cdc,
             dict(right=m.x - 20, w=150, h=215, y=y, color=XU_COLOR),
@@ -764,13 +772,13 @@ def gddr():
     return str(out)
 
 
-def l2cpu(direction):
+def l2cpu(direction: str) -> str:
     out = Svg()
     nul = Svg()
     svg_start(out, 790, 715)
     tl_color = REQ_COLOR
 
-    def hart(hart_i):
+    def hart(hart_i: int) -> Box:
         y0 = 40 + 160 * hart_i
         x280 = rect_text(out, dict(x=5.5, y=y0, w=60, h=140, color=XU_COLOR), ["x280", "Hart %d" % hart_i])
         l1d = rect_text(out, dict(x=x280.right + 20, y=x280.y, w=62, h=50, color=DATA_COLOR), ["L1 D$", "32 KiB"])
@@ -979,7 +987,7 @@ def l2cpu(direction):
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {
         "EdgeTile_ARC_H2D.svg": arc("H2D"),
         "EdgeTile_ARC_D2H.svg": arc("D2H"),

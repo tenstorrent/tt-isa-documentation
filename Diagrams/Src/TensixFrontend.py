@@ -4,20 +4,21 @@
 
 import itertools
 import math
+from typing import Any
 
 from drawing import *
 
 MONO = '<tspan font-family="monospace">%s</tspan>'
 
 
-def tensix_frontend(arch):
+def tensix_frontend(arch: str) -> str:
     out = Svg()
     if arch == "WH":
         svg_start(out, 1030, 910)
     else:
         svg_start(out, 1035, 996)
 
-    def text(x, y, anchor, baseline, s):
+    def text(x: float, y: float, anchor: str, baseline: str, s: str) -> None:
         out.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="%s">%s</text>', x, y, anchor, baseline, s)
 
     x = 5.5 if arch == "WH" else 10.5
@@ -159,7 +160,7 @@ def tensix_frontend(arch):
 
     x = wait_gates[0].x
     y = wait_gates[0].bottom + y_spacing * 2 + 10
-    xu_labels = [
+    xu_labels: list[tuple[list[str], dict[str, Any]]] = [
         (["Sync Unit", ""], dict(uops=3, tall=True)),
         (["Unpackers", ""], dict(cfg="<-")),
         (["Matrix Unit", "(FPU)"], dict(cfg="<-")),
@@ -174,7 +175,7 @@ def tensix_frontend(arch):
     xu_w_ideal = (wait_cfgs[-1].right - x - (len(xu_labels) - 1) * x_spacing) / len(xu_labels)
     xu_w = math.floor(xu_w_ideal)
     error_term = 0
-    for label, opts in xu_labels:
+    for xu_label, opts in xu_labels:
         this_w = xu_w
         error_term = error_term + (xu_w_ideal - this_w)
         if error_term >= 0.5:
@@ -183,7 +184,7 @@ def tensix_frontend(arch):
         xu = rect_text(
             out,
             dict(x=x, y=y, w=this_w, h=100 + (50 + x_spacing if opts.get("tall") else 0), h_text=70, color=XU_COLOR),
-            label,
+            xu_label,
         )
         xus.append(xu)
         x = xu.right + x_spacing
@@ -191,7 +192,7 @@ def tensix_frontend(arch):
     xu_mux = mux(
         out, dict(x=xus[0].x_middle - 20, right=xus[-1].x_middle + 20, y=wait_gates[0].bottom + y_spacing, h=10), "^"
     )
-    for xu, (label, opts) in zip(xus, xu_labels):
+    for xu, (_, opts) in zip(xus, xu_labels):
         thick_arrow(out, xu.x_middle, xu_mux.bottom + 0.5, "->", xu.x_middle, xu.y - 1, INSN_COLOR, 1.5)
         uops = opts.get("uops", 1)
         text(
@@ -207,7 +208,7 @@ def tensix_frontend(arch):
         dict(x=xus[1].x, right=xus[7].right, y=xus[1].bottom + x_spacing, h=50, color=DATA_COLOR),
         ["Backend Configuration", "354x 32b" if arch == "WH" else "398x 32b"],
     )
-    for xu, (label, opts) in zip(xus, xu_labels):
+    for xu, (_, opts) in zip(xus, xu_labels):
         cfg_head = opts.get("cfg")
         if cfg_head:
             y0 = xu.bottom - (10 if cfg_head[0] == "-" else 15)
@@ -256,11 +257,11 @@ def tensix_frontend(arch):
     return str(out)
 
 
-def tensix_frontend_quasar():
+def tensix_frontend_quasar() -> str:
     """Quasar: four threads, each pushed only by its own RISCV; no RISCV B path, Mover or Miscellaneous Unit."""
     body = Svg()
 
-    def text(x, y, anchor, baseline, s):
+    def text(x: float, y: float, anchor: str, baseline: str, s: str) -> None:
         body.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="%s">%s</text>', x, y, anchor, baseline, s)
 
     x = 5.5
@@ -338,7 +339,7 @@ def tensix_frontend_quasar():
 
     x = wait_gates[0].x
     y = wait_gates[0].bottom + y_spacing * 2 + 10
-    xu_labels = [
+    xu_labels: list[tuple[list[str], dict[str, Any]]] = [
         (["Sync Unit", ""], dict(tall=True)),
         (["Unpackers", ""], dict(cfg="<-")),
         (["Matrix Unit", "(FPU)"], dict(cfg="<-")),
@@ -351,7 +352,7 @@ def tensix_frontend_quasar():
     xu_w_ideal = (wait_cfgs[-1].right - x - (len(xu_labels) - 1) * x_spacing) / len(xu_labels)
     xu_w = math.floor(xu_w_ideal)
     error_term = 0
-    for label, opts in xu_labels:
+    for xu_label, opts in xu_labels:
         this_w = xu_w
         error_term = error_term + (xu_w_ideal - this_w)
         if error_term >= 0.5:
@@ -360,7 +361,7 @@ def tensix_frontend_quasar():
         xu = rect_text(
             body,
             dict(x=x, y=y, w=this_w, h=100 + (101 + x_spacing if opts.get("tall") else 0), h_text=70, color=XU_COLOR),
-            label,
+            xu_label,
         )
         xus.append(xu)
         x = xu.right + x_spacing
@@ -376,7 +377,7 @@ def tensix_frontend_quasar():
         dict(x=xus[1].x, right=xus[6].right, y=xus[1].bottom + x_spacing, h=50, color=DATA_COLOR),
         ["Backend Configuration", "376x 32b"],
     )
-    for xu, (label, opts) in zip(xus, xu_labels):
+    for xu, (_, opts) in zip(xus, xu_labels):
         cfg_head = opts.get("cfg")
         if cfg_head:
             y0 = xu.bottom - (10 if cfg_head[0] == "-" else 15)
@@ -430,7 +431,7 @@ def tensix_frontend_quasar():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {
         "TensixFrontend.svg": tensix_frontend("WH"),
         "TensixFrontend_BH.svg": tensix_frontend("BH"),

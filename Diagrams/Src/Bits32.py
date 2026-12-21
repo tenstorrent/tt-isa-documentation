@@ -4,16 +4,23 @@
 
 """Encoding diagrams: one row of bit cells, each field labelled, its end bits numbered above."""
 
+from typing import Any
+
 from drawing import *
 
+# (low bit, width, text), with an options dict as a fourth element when it has any.
+Field = tuple[int, int, str] | tuple[int, int, str, dict[str, Any]]
+# What diagram returns and bits32 takes: the fields, the bit count and extra width on the right.
+Encoding = tuple[tuple[Field, ...], int, float]
 
-def diagram(*fields, nbits=32, extra_w=0):
+
+def diagram(*fields: Field, nbits: int = 32, extra_w: float = 0) -> Encoding:
     """fields are (low bit, width, text) or (low bit, width, text, options); options y (the text drops below the
     cells by that many lines) and edge ("left" or "right": the text aligns to that edge of the field)."""
     return fields, nbits, extra_w
 
 
-def bits32(fields, nbits, extra_w):
+def bits32(fields: tuple[Field, ...], nbits: int, extra_w: float) -> str:
     cells_x = 5.5
     cells_y = 21.5
     cell_w = 19
@@ -35,7 +42,7 @@ def bits32(fields, nbits, extra_w):
         cell_h,
     )
 
-    def label_bit(b):
+    def label_bit(b: int) -> None:
         out.putf(
             '<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto">%d</text>',
             cells_x + (cell_w * ((nbits - 1 - b) + 0.5)),
@@ -1699,5 +1706,5 @@ DIAGRAMS = {
 }
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"Bits32_%s.svg" % name: bits32(*d) for name, d in DIAGRAMS.items()}

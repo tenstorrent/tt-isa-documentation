@@ -3,16 +3,17 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import itertools
+from collections.abc import Sequence
 
 from drawing import *
 
 
-def overlay_stream():
+def overlay_stream() -> str:
     out = Svg()
     w = 930
     svg_start(out, w, 735)
 
-    def v_chain(components, direction="v"):
+    def v_chain(components: Sequence[Box], direction: str = "v") -> float | None:
         x = None
         for frm, to in itertools.pairwise(components):
             x = (max(frm.x, to.x) + min(frm.right, to.right)) * 0.5
@@ -22,7 +23,7 @@ def overlay_stream():
                 multi_line(out, [x, to.y - 1, "^", frm.bottom + 2])
         return x
 
-    def h_chain(components, direction=">"):
+    def h_chain(components: Sequence[Box], direction: str = ">") -> None:
         for frm, to in itertools.pairwise(components):
             y = (max(frm.y, to.y) + min(frm.bottom, to.bottom)) * 0.5
             if to.rhombus:
@@ -34,7 +35,7 @@ def overlay_stream():
             else:
                 multi_line(out, [to.x - 1, y, "<", frm.right + 2])
 
-    def data_chain(components):
+    def data_chain(components: Sequence[Box]) -> None:
         for frm, to in itertools.pairwise(components):
             y = (max(frm.y, to.y) + min(frm.bottom, to.bottom)) * 0.5
             if to.mux:
@@ -42,7 +43,7 @@ def overlay_stream():
             else:
                 thick_arrow(out, frm.right + 0.5, y, "->", to.x - 1, y, INSN_COLOR, 1)
 
-    def text(x, y, anchor, baseline, s):
+    def text(x: float, y: float, anchor: str, baseline: str, s: str) -> None:
         out.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="%s">%s</text>', x, y, anchor, baseline, s)
 
     y_spacing = 20
@@ -278,5 +279,5 @@ def overlay_stream():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"OverlayStream.svg": overlay_stream()}

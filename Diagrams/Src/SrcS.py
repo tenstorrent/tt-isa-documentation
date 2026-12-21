@@ -4,12 +4,14 @@
 
 """Quasar's SrcS bank hand-off: which client waits for which bank flag, and what each hand-off sets."""
 
+from collections.abc import Sequence
+
 from drawing import *
 
 MONO = '<tspan font-family="monospace">%s</tspan>'
 
 
-def hand_off(out, left, right, forward, backward):
+def hand_off(out: Svg, left: Box, right: Box, forward: Sequence[str], backward: Sequence[str]) -> None:
     """A pair of arrows between two clients: left to right with the forward labels above it, right to left with the
     backward labels below it."""
     y1 = left.y + 25
@@ -33,7 +35,7 @@ def hand_off(out, left, right, forward, backward):
         )
 
 
-def srcs_hand_off():
+def srcs_hand_off() -> str:
     out = Svg()
     svg_start(out, 981, 235)
 
@@ -69,5 +71,5 @@ def srcs_hand_off():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"SrcS_HandOff.svg": srcs_hand_off()}

@@ -7,7 +7,7 @@ from drawing import *
 MONO = '<tspan font-family="monospace">%s</tspan>'
 
 
-def wire_text_right(out, x, y, text, w=None):
+def wire_text_right(out: Svg, x: float, y: float, text: str, w: float | None = None) -> None:
     x2 = x + 24
     x3 = (w - 5 if w else 660) - 1.5
     multi_line(out, [x, y, ">", x3])
@@ -20,11 +20,11 @@ def wire_text_right(out, x, y, text, w=None):
     out.putf('<text x="%d" y="%d" text-anchor="start" dominant-baseline="middle">%s</text>', x2, y + 1, text)
 
 
-def text(out, x, y, anchor, baseline, s):
+def text(out: Svg, x: float, y: float, anchor: str, baseline: str, s: str) -> None:
     out.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="%s">%s</text>', x, y, anchor, baseline, s)
 
 
-def pc_gdb_bp(out, frontend):
+def pc_gdb_bp(out: Svg, frontend: Box) -> Box:
     pc = rect_text(
         out,
         dict(right=frontend.x - 10, w=35, bottom=frontend.bottom, h=(frontend.h - 10) * 0.5, color=DATA_COLOR),
@@ -43,7 +43,7 @@ def pc_gdb_bp(out, frontend):
     return gdb
 
 
-def baby_riscv(eth=False):
+def baby_riscv(eth: bool = False) -> str:
     out = Svg()
     nul = Svg()
     svg_start(out, 665, 431 if eth else 583)
@@ -70,8 +70,8 @@ def baby_riscv(eth=False):
     iram_ic_mux = mux(
         out, dict(right=iram.x - 20, y=iram.y_middle - y_pad_mux, w=10, bottom=ic.y_middle + y_pad_mux), "<"
     )
-    for target in (iram, ic):
-        multi_line(out, [iram_ic_mux.right, target.y_middle, ">", target.x], head=False)
+    for mem in (iram, ic):
+        multi_line(out, [iram_ic_mux.right, mem.y_middle, ">", mem.x], head=False)
     frontend = rect_text(
         out,
         dict(right=iram_ic_mux.x - 40, y=iram_ic_mux.y, w=115, h=iram_ic_mux.h, color=XU_COLOR),
@@ -207,7 +207,7 @@ def baby_riscv(eth=False):
     return str(out)
 
 
-def baby_riscv_bh(eth=False, vec=False, is_t=False):
+def baby_riscv_bh(eth: bool = False, vec: bool = False, is_t: bool = False) -> str:
     out = Svg()
     nul = Svg()
     w = 725
@@ -374,7 +374,7 @@ def baby_riscv_bh(eth=False, vec=False, is_t=False):
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {
         "BabyRISCV.svg": baby_riscv(),
         "BabyRISCV_Eth.svg": baby_riscv(eth=True),

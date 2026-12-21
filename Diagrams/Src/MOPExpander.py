@@ -4,10 +4,14 @@
 
 """What a MOP emits for one small configuration of each template, a row of instructions per iteration."""
 
+from collections.abc import Sequence
+
 from drawing import *
 
 
-def mop_rows(rows, label_w, header=None):
+def mop_rows(
+    rows: Sequence[tuple[str, Sequence[tuple[str, str]]]], label_w: float, header: tuple[int, int, str] | None = None
+) -> str:
     """rows are (label, [(instruction, color), ...]), emitted left to right, then top to bottom. header is
     (first box, last box, text) for a bracket over those boxes of the first row (counted from 1)."""
     out = Svg()
@@ -47,7 +51,7 @@ def mop_rows(rows, label_w, header=None):
     return str(out)
 
 
-def template0():
+def template0() -> str:
     """Count1 3, HasB and HasA123 set, mask bit 2 set."""
     full = [
         ("InsnA0", INSN_COLOR),
@@ -63,7 +67,7 @@ def template0():
     return mop_rows(rows, 220)
 
 
-def template1():
+def template1() -> str:
     """OuterCount 2, InnerCount 3, LoopOp1 a NOP."""
     rows = [
         (
@@ -82,5 +86,5 @@ def template1():
     return mop_rows(rows, 150, (2, 4, "Inner loop, 3 iterations"))
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"MOP_Template0.svg": template0(), "MOP_Template1.svg": template1()}

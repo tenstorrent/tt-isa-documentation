@@ -8,11 +8,11 @@ overlay and NoC interface."""
 from drawing import *
 
 
-def label(out, x, y, text, anchor="middle"):
+def label(out: Svg, x: float, y: float, text: str, anchor: str = "middle") -> None:
     out.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="middle">%s</text>', x, y, anchor, text)
 
 
-def tensix_tile_quasar():
+def tensix_tile_quasar() -> str:
     out = Svg()
     svg_start(out, 676, 661)
 
@@ -69,5 +69,5 @@ def tensix_tile_quasar():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"TensixTile_Quasar.svg": tensix_tile_quasar()}

@@ -1,4 +1,4 @@
-# Diagrams/Src: ruff format and ruff check at 120 columns.
+# Diagrams/Src: ruff format and ruff check at 120 columns, and mypy --strict Diagrams/Src.
 line-length = 120
 src = ["Diagrams/Src"]
 

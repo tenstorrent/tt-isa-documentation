@@ -57,7 +57,7 @@ MODULES = [
 ]
 
 
-def main(argv):
+def main(argv: list[str]) -> None:
     check = argv[:1] == ["--check"]
     if check:
         argv = argv[1:]

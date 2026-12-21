@@ -5,8 +5,10 @@
 from drawing import *
 
 
-def horiz_conn(out, left, head, right, label=None, label_x=None):
-    y = (max(left.y, right.y) + min(left.bottom, right.bottom)) * 0.5
+def horiz_conn(
+    out: Svg, left: Box, head: str, right: Box, label: str | None = None, label_x: str | None = None
+) -> float:
+    y: float = (max(left.y, right.y) + min(left.bottom, right.bottom)) * 0.5
     thick_arrow(out, left.right, y, head, right.x, y, "black", 1.5)
     if label:
         x = (left.right + right.x) * 0.5
@@ -21,7 +23,7 @@ def horiz_conn(out, left, head, right, label=None, label_x=None):
     return y
 
 
-def vert_conn(out, top, head, bottom, label=None):
+def vert_conn(out: Svg, top: Box, head: str, bottom: Box, label: str | None = None) -> None:
     x = (max(top.x, bottom.x) + min(top.right, bottom.right)) * 0.5
     thick_arrow(out, x, top.bottom, head, x, bottom.y, "black", 1.5)
     if label:
@@ -31,7 +33,7 @@ def vert_conn(out, top, head, bottom, label=None):
         )
 
 
-def tensix_backend():
+def tensix_backend() -> str:
     out = Svg()
     nul = Svg()
     svg_start(out, 945, 516)
@@ -185,7 +187,7 @@ def tensix_backend():
     return str(out)
 
 
-def tensix_backend_quasar():
+def tensix_backend_quasar() -> str:
     out = Svg()
     svg_start(out, 900, 591)
 
@@ -275,5 +277,5 @@ def tensix_backend_quasar():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"TensixBackend.svg": tensix_backend(), "TensixBackend_Quasar.svg": tensix_backend_quasar()}

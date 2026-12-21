@@ -7,7 +7,7 @@ import re
 from drawing import *
 
 
-def tile_label_wh(x, y):
+def tile_label_wh(x: int, y: int) -> str:
     if x == 0:
         return ["D0", "D0", "", "PCIe", "", "D1", "D1", "D1", "", "", "ARC", "D0"][y]
     elif x == 5:
@@ -20,7 +20,7 @@ def tile_label_wh(x, y):
         return "T%d" % i
 
 
-def tile_label_bh(x, y):
+def tile_label_bh(x: int, y: int) -> str:
     if x == 0 or x == 9:
         return "D" + num([0, 0, 1, 1, 2, 3, 3, 3, 2, 2, 1, 0][y] + (x / 9 * 4))
     elif x == 8:
@@ -50,7 +50,7 @@ TILE_COLORS = {
 NOC_COLORS = ["#5c009e", "#06829e"]
 
 
-def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
+def noc(noc_id: int, arch: str = "wh", plot_unicast: bool = False, plot_broadcast: int | None = None) -> str:
     """The routers, tiles and NIUs of one NoC, with the hops of a few example unicast or broadcast paths lit."""
     noc_color = NOC_COLORS[noc_id]
     out = Svg()
@@ -62,10 +62,10 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
     active_hops = set()
     step = 1 - noc_id * 2
 
-    def key(x, y, port, direction):
+    def key(x: int, y: int, port: str, direction: str) -> str:
         return "%u_%u_%s_%s" % (x % noc_w, y % noc_h, port, direction)
 
-    def plot_unicast_path(from_x, from_y, to_x, to_y, flip=False):
+    def plot_unicast_path(from_x: int, from_y: int, to_x: int, to_y: int, flip: bool = False) -> None:
         if flip:
             from_x, to_x = to_x, from_x
             from_y, to_y = to_y, from_y
@@ -89,7 +89,7 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
             active_hops.add(key(x, y, axis, "in"))
         active_hops.add(key(x, y, "niu", "out"))
 
-    def wanted(start, end, size):
+    def wanted(start: int, end: int, size: int) -> set[int]:
         want = set()
         v = start
         while True:
@@ -98,7 +98,9 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
                 return want
             v = (v + step) % size
 
-    def plot_broadcast_path(from_x, from_y, bxy, start_x, start_y, end_x, end_y):
+    def plot_broadcast_path(
+        from_x: int, from_y: int, bxy: int, start_x: int, start_y: int, end_x: int, end_y: int
+    ) -> None:
         if noc_id == 1:
             start_x, end_x = end_x, start_x
             start_y, end_y = end_y, start_y
@@ -109,7 +111,7 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
         active_hops.add(key(pos["x"], pos["y"], "niu", "in"))
         major, minor = ("x", "y") if bxy == 0 else ("y", "x")
 
-        def hop(p, axis):
+        def hop(p: dict[str, int], axis: str) -> None:
             active_hops.add(key(p["x"], p["y"], axis, "out"))
             p[axis] = (p[axis] + step) % size[axis]
             active_hops.add(key(p["x"], p["y"], axis, "in"))
@@ -151,7 +153,7 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
     active_color = noc_color
     inactive_color = noc_color + '" fill-opacity="20%' if active_hops else noc_color
 
-    def color(*keys):
+    def color(*keys: str) -> str:
         return active_color if any(k in active_hops for k in keys) else inactive_color
 
     if noc_id == 0:
@@ -177,10 +179,10 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
                     cy + 1,
                 )
                 # Tile
-                w = cell_w - rpad * 2
-                h = cell_h - rpad * 2
-                x0 = cx + rpad
-                y0 = cy + rpad
+                w: float = cell_w - rpad * 2
+                h: float = cell_h - rpad * 2
+                x0: float = cx + rpad
+                y0: float = cy + rpad
                 if noc_id == 1:
                     x0 = cx - rpad - w
                     y0 = cy - rpad - h
@@ -270,7 +272,7 @@ def noc(noc_id, arch="wh", plot_unicast=False, plot_broadcast=None):
 HIDE = object()  # A coordinate not labelled
 
 
-def noc_coords(noc_id=0, style=None, arch="wh"):
+def noc_coords(noc_id: int = 0, style: str | None = None, arch: str = "wh") -> str:
     """The tile grid with each tile's coordinates along the edges, as one NoC numbers them (style)."""
     noc_w, noc_h = NOC_SIZE[arch]
     top = left = right = bottom = 0
@@ -281,11 +283,11 @@ def noc_coords(noc_id=0, style=None, arch="wh"):
             left, right = right, left
             top, bottom = bottom, top
 
-    harv_x = set()
-    harv_y = set()
-    harv_label = set()
-    untrans_x = {}
-    untrans_y = {}
+    harv_x: set[int] = set()
+    harv_y: set[int] = set()
+    harv_label: set[str] = set()
+    untrans_x: dict[int, object] = {}
+    untrans_y: dict[int, object] = {}
     if style == "translation":
         harv_y = {7, 10}
         i = 16
@@ -346,8 +348,8 @@ def noc_coords(noc_id=0, style=None, arch="wh"):
         for x in range(noc_w):
             w = cell_w - tpad * 2
             h = cell_h - tpad * 2
-            x0 = x * cell_w + tpad
-            y0 = y * cell_h + tpad
+            x0: float = x * cell_w + tpad
+            y0: float = y * cell_h + tpad
             label = tile_label(x, y)
             if ((x in harv_x or y in harv_y) and label[:1] == "T") or label in harv_label:
                 label = "X"
@@ -462,7 +464,7 @@ def noc_coords(noc_id=0, style=None, arch="wh"):
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     d = {}
     for arch, prefix in (("wh", "NoC_"), ("bh", "NoC_BH_")):
         d[prefix + "Layout.svg"] = noc_coords(arch=arch)

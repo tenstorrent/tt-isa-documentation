@@ -3,26 +3,27 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import itertools
+from collections.abc import Sequence
 
 from drawing import *
 
 MONO = '<tspan font-family="monospace">%s</tspan>'
 
 
-def v_chain(out, boxes):
+def v_chain(out: Svg, boxes: Sequence[Box]) -> None:
     for a, b in itertools.pairwise(boxes):
         x = (max(a.x, b.x) + min(a.right, b.right)) * 0.5
         multi_line(out, [x, a.bottom + 1, "v", b.y - 2])
 
 
-def v_chain3(out, boxes):
+def v_chain3(out: Svg, boxes: Sequence[Box]) -> None:
     for a, b in itertools.pairwise(boxes):
         x = (max(a.x, b.x) + min(a.right, b.right)) * 0.5
         for dx in (-1, 0, 1):
             multi_line(out, [x + dx * 15, a.bottom + 1, "v", b.y - 2])
 
 
-def unpacker_pipeline():
+def unpacker_pipeline() -> str:
     out = Svg()
     w = 836
     svg_start(out, w, 715)
@@ -53,7 +54,7 @@ def unpacker_pipeline():
     )
     multi_line(out, [rsi.x_middle, l1.y - 1, "^", rsi.bottom + 2])
 
-    l1_streams = []
+    l1_streams: list[Box] = []
     labels = ["RLE Stream", "Exponent Stream", "Datum Stream", "Datum Stream", "Exponent Stream", "RLE Stream"]
     for i, label in enumerate(labels, 1):
         x = l1.x if i == 1 else l1_streams[-1].right + 10
@@ -190,5 +191,5 @@ def unpacker_pipeline():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"UnpackerPipeline.svg": unpacker_pipeline()}

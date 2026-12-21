@@ -5,6 +5,9 @@
 """Where the high and low halves of each Dst32b row sit among the 1024 rows of DstBits, on Wormhole and Blackhole
 (Blackhole with DEST_ACCESS_CFG_remap_addrs and swizzle_32b clear) and on Quasar."""
 
+from collections.abc import Sequence
+from typing import Any
+
 from drawing import *
 
 MONO = '<tspan font-family="monospace">%s</tspan>'
@@ -12,7 +15,9 @@ HIGH_COLOR = DATA_COLOR
 LOW_COLOR = MUX_COLOR
 
 
-def column(out, x, y, w, title, blocks):
+def column(
+    out: Svg, x: float, y: float, w: float, title: str, blocks: Sequence[tuple[int | None, float, Any, str | None]]
+) -> float:
     """One column of DstBits: blocks are (first 16-bit row or None, height, label, color); a block with no first row
     is a gap. Each block's first row number is written left of its top edge."""
     out.putf('<text x="%d" y="%d" text-anchor="middle" dominant-baseline="auto">%s</text>', x + w * 0.5, y - 12, title)
@@ -30,11 +35,11 @@ def column(out, x, y, w, title, blocks):
     return y
 
 
-def halves(rows, half):
+def halves(rows: str, half: str) -> str:
     return "%s rows %s, %s halves" % (MONO % "Dst32b", rows, half)
 
 
-def dst_rows():
+def dst_rows() -> str:
     out = Svg()
     svg_start(out, 801, 501)
     h = 52
@@ -75,5 +80,5 @@ def dst_rows():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"Dst_Rows.svg": dst_rows()}

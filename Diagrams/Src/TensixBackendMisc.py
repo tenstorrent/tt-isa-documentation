@@ -5,7 +5,7 @@
 from drawing import *
 
 
-def horiz_conn(out, left, head, right, y=None):
+def horiz_conn(out: Svg, left: Box, head: str, right: Box, y: float | None = None) -> None:
     if y is None:
         y = (max(left.y, right.y) + min(left.bottom, right.bottom)) * 0.5
     if head == "<-":
@@ -14,7 +14,7 @@ def horiz_conn(out, left, head, right, y=None):
         multi_line(out, [left.right + 2, y, ">", right.x - 2], head="both" if head == "<>" else None)
 
 
-def vert_conn(out, top, head, bottom):
+def vert_conn(out: Svg, top: Box, head: str, bottom: Box) -> None:
     x = (max(top.x, bottom.x) + min(top.right, bottom.right)) * 0.5
     if head == "<-":
         multi_line(out, [x, bottom.y - 2, "^", top.bottom + 2])
@@ -22,14 +22,14 @@ def vert_conn(out, top, head, bottom):
         multi_line(out, [x, top.bottom + 2, "v", bottom.y - 2], head="both" if head == "<>" else None)
 
 
-def wire_text_right(out, x, y, text):
+def wire_text_right(out: Svg, x: float, y: float, text: str) -> None:
     x2 = x + 20
     x3 = x2 + 4
     multi_line(out, [x, y, ">", x2])
     out.putf('<text x="%d" y="%d" text-anchor="start" dominant-baseline="middle">%s</text>', x3, y + 1, text)
 
 
-def tensix_backend_misc():
+def tensix_backend_misc() -> str:
     out = Svg()
     svg_start(out, 1045, 511)
 
@@ -165,5 +165,5 @@ def tensix_backend_misc():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"TensixBackendMisc.svg": tensix_backend_misc()}

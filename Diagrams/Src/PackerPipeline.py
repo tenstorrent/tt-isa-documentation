@@ -7,11 +7,11 @@ from drawing import *
 MONO = '<tspan font-family="monospace">%s</tspan>'
 
 
-def text(out, x, y, anchor, baseline, s):
+def text(out: Svg, x: float, y: float, anchor: str, baseline: str, s: str) -> None:
     out.putf('<text x="%d" y="%d" text-anchor="%s" dominant-baseline="%s">%s</text>', x, y, anchor, baseline, s)
 
 
-def packer_pipeline():
+def packer_pipeline() -> str:
     out = Svg()
     svg_start(out, 836, 1069)
 
@@ -237,5 +237,5 @@ def packer_pipeline():
     return str(out)
 
 
-def diagrams():
+def diagrams() -> dict[str, str]:
     return {"PackerPipeline.svg": packer_pipeline()}
