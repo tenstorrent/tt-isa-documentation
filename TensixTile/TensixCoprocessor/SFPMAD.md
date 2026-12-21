@@ -45,6 +45,9 @@ lanewise {
       if (vd < 8 || vd == 16) {
         LReg[vd].u32 = d;
       }
+      if (TTArchitecture == Blackhole && vd < 8) {
+        LateWrittenNext = 1u << vd; // See "Late writes" in VectorUnit.md
+      }
     }
   }
 }

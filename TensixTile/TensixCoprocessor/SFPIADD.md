@@ -42,6 +42,13 @@ if (VD < 8 || VD == 16) {
           LaneFlags = !LaneFlags;
         }
       }
+      if (TTArchitecture == Blackhole && VD < 8 && !(Mod1 & SFPIADD_MOD1_ARG_IMM) && LateWritten.Bit[VB]) {
+        // Hardware bug: the automatic stalling misses this read of VB; see "Instruction scheduling" in SFPMAD.md
+        LReg[VD].u32 = UnpredictableValue();
+        if (!(Mod1 & SFPIADD_MOD1_CC_NONE)) {
+          LaneFlags = UnpredictableValue();
+        }
+      }
     }
   }
 }

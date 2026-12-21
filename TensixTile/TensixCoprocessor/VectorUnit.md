@@ -148,6 +148,17 @@ The IPC and latency columns describe Wormhole and Blackhole. A row marked with c
 
 The Vector Unit (SFPU) is composed of five sub-units: load, simple, MAD, round, and store. The Vector Unit (SFPU) can only accept one instruction per cycle from the outside world, so by default four fifths of the Vector Unit (SFPU) is always idle. To have more than one sub-unit active at a time, [`SFPLOADMACRO`](SFPLOADMACRO.md) needs to be used.
 
+## Late writes (Blackhole)
+
+On Blackhole, [`SFPMAD`](SFPMAD.md) and the other instructions whose instruction scheduling is as per `SFPMAD` write their result a cycle late, and the automatic stalling misses some reads of that result by the instruction on the next cycle ([details](SFPMAD.md#instruction-scheduling)). The instruction descriptions check those reads against:
+
+```c
+uint8_t LateWritten[32] = {0};     // Bit i set: the instruction on the previous cycle wrote this lane's LReg[i] late
+uint8_t LateWrittenNext[32] = {0}; // Bit i set: the instruction on this cycle writes this lane's LReg[i] late
+```
+
+At the start of every cycle, `LateWritten` takes the value of `LateWrittenNext`, and `LateWrittenNext` becomes 0. An instruction which writes `LReg[i]` late sets bit `i` of `LateWrittenNext` in each lane it writes, as `SFPMAD`'s functional model shows.
+
 ## `lanewise`
 
 In instruction descriptions, `lanewise` itself is shorthand for `for (unsigned Lane = 0; Lane < 32; ++Lane)`, and then various shorthands apply _within_ a `lanewise` block:
@@ -161,6 +172,8 @@ In instruction descriptions, `lanewise` itself is shorthand for `for (unsigned L
 |`FlagStack`|`FlagStack[Lane]`|
 |`LaneConfig`|`LaneConfig[Lane]`|
 |`LoadMacroConfig`|`LoadMacroConfig[Lane]`|
+|`LateWritten`|`LateWritten[Lane]`|
+|`LateWrittenNext`|`LateWrittenNext[Lane]`|
 |`AdvancePRNG()`|`AdvancePRNG(Lane)`|
 
 ## Lane Predication Masks
