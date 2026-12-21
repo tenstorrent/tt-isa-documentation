@@ -41,7 +41,7 @@ lanewise {
                  (b < 0x40000000) ? LReg[1].u32 : // b < 2.0f
                  LReg[2].u32;
       }
-      uint32_t a = Lut8ToFp32((coeffs >> 8) & 0xFF);
+      uint32_t a = Lut8ToFp32(coeffs.Bits[15:8]);
       uint32_t c = Lut8ToFp32( coeffs       & 0xFF);
       uint32_t d = MAD(a, b, c, false); // compute a * b + c
       if (Mod0 & SFPLUT_MOD0_SGN_RETAIN) {
@@ -72,7 +72,7 @@ Supporting definitions:
 uint32_t Lut8ToFp32(uint8_t x) {
   if (x == 0xff) { return 0; }
   uint32_t Sign = x >> 7;
-  uint32_t Exp = (x >> 4) & 7;
+  uint32_t Exp = x.Bits[6:4];
   uint32_t Man = x & 0xf;
   return (Sign << 31) | ((127 - Exp) << 23) | (Man << 19);
 }

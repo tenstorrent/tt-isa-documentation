@@ -114,7 +114,7 @@ lanewise {
         uint32_t x = c; // FP32.
         if (TTArchitecture == Quasar) {
           uint32_t Sign = x & 0x80000000u;
-          uint32_t Exp = (x >> 23) & 0xff;
+          uint32_t Exp = x.Bits[30:23];
           uint32_t Man = x & 0x7fffff;
           if (Exp == 255) {
             // Infinity stays infinity; NaN becomes a NaN with only the top mantissa bit set. Both keep their sign.
@@ -147,7 +147,7 @@ lanewise {
             }
           }
         } else {
-          uint32_t Exp = (x >> 23) & 0xff;
+          uint32_t Exp = x.Bits[30:23];
           if (Exp == 0) {
             // Denormal or zero? Becomes zero.
             x = 0;
@@ -223,7 +223,7 @@ lanewise {
         case SFPSTOCHRND_MOD1_FP32_TO_UINT16: KeepSign = false; MaxMagnitude = 65535; break;
         }
         uint32_t Sign = KeepSign ? (c & 0x80000000u) : 0;
-        int32_t Exp = ((c >> 23) & 0xff) - 127;
+        int32_t Exp = c.Bits[30:23] - 127;
         uint64_t Mag;
         if (TTArchitecture == Quasar) {
           // The sign is kept whatever the magnitude, zero included.

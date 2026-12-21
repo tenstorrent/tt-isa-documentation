@@ -89,7 +89,7 @@ lanewise {
       } else { // Quasar: FP32 to sign-magnitude integer
         uint32_t PRNGBits = 0;
         if (Mod1 == SFPCAST_MOD1_FP32_TO_SM32_STOCH) { PRNGBits = AdvancePRNG(); }
-        uint32_t Exp = (c >> 23) & 0xff;
+        uint32_t Exp = c.Bits[30:23];
         if (Exp > 157) {
           Mag = 0x7fffffff; // Saturates, infinities and NaNs included
         } else if (Exp < 120) {

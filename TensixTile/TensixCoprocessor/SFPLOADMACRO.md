@@ -87,7 +87,7 @@ With this state in mind, the remaining part of `SFPLOADMACRO` is:
 ```c
 for (auto [i, SubUnit] : std::views::enumerate({SimpleSubUnit, MADSubUnit, RoundSubUnit, StoreSubUnit})) {
   uint8_t SequenceBits = LoadMacroConfig[Lane].Sequence[MacroIndex] >> (i * 8);
-  uint3_t Delay = (SequenceBits >> 3) & 7;
+  uint3_t Delay = SequenceBits.Bits[5:3];
 
   // Forget any pre-existing scheduled instruction which would execute at the same point
   // in time as the instruction we're about to schedule (even if nothing is about to be
@@ -212,7 +212,7 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
   }
 
   // The store the sequence schedules, if any, and its mode.
-  bool HasStore = ((LoadMacroConfig[0].Sequence[MacroIndex] >> 24) & 7) != 0;
+  bool HasStore = LoadMacroConfig[0].Sequence[MacroIndex].Bits[26:24] != 0;
   uint4_t StoreMode = LoadMacroConfig[0].Misc.UsesLoadMod0ForStore.Bit[MacroIndex] ? (Named ? Mode : MOD0_FMT_SRCB)
                                                                                     : LoadMacroConfig[0].Misc.StoreMod0;
   if (HasStore && StoreMode == MOD0_FMT_SRCB) {
@@ -270,7 +270,7 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
       if (LaneEnabled[Lane]) {
         uint10_t Row = (Addr & ~3) + (Lane / 8);
         uint4_t Column = (Lane & 7) * 2;
-        if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
+        if (Addr.Bit[1] != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
           Column += 1;
         }
         uint16_t Hi = DstBits[LoadIs32b ? Adj32(Row) : Row][Column];
@@ -283,7 +283,7 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
     }
     ApplyPartialAddrMod(AddrMod);
     if (Done) {
-      DstLast(2, Is32b ? (Addr >> 8) & 1 : Addr >> 9, ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask,
+      DstLast(2, Is32b ? Addr.Bit[8] : Addr >> 9, ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask,
               ConfigState.SFPU_DEST_DVALID_CTRL_disable_auto_bank_id_toggle);
     }
 
@@ -327,10 +327,10 @@ void QuasarLoadMacroSchedule(uint2_t MacroIndex, uint3_t Ld, uint11_t StoreAddr,
     uint3_t Sel = SequenceBits & 7;
     uint11_t Offset = 0;
     if (u == 3 && (SequenceBits & 0x80) && Sel >= 4) {
-      Offset = (LoadMacroConfig[0].InstructionTemplate[Sel - 4] >> 1) & 0x7ff; // Template bits 11:1
+      Offset = LoadMacroConfig[0].InstructionTemplate[Sel - 4].Bits[11:1]; // Template bits 11:1
     }
     LoadMacroInsert[u] = {Sel, Ld, (SequenceBits & 0x40) != 0, (SequenceBits & 0x80) != 0, StoreAddr + Offset, StoreMode, Bank};
-    LoadMacroInsertDelay[u] = (SequenceBits >> 3) & 7;
+    LoadMacroInsertDelay[u] = SequenceBits.Bits[5:3];
   }
   if (LoadMacroInsert[3].Sel != 0 && (LoadMacroInsert[3].Addr >> 9) != (StoreAddr >> 9)) {
     UnsupportedFunctionality(); // The offset carries into the Done or SrcS bit

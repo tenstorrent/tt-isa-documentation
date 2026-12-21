@@ -26,7 +26,7 @@ if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
       uint32_t c = LReg[VC].u32; // FP32.
-      int32_t Exp = (c >> 23) & 0xff;
+      int32_t Exp = c.Bits[30:23];
       LReg[VD].i32 = Exp - Bias; // Two's complement integer.
       if (VD < 8) {
         if (Mod1 & SFPEXEXP_MOD1_SET_CC_SGN_EXP) {

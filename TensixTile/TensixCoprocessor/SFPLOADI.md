@@ -90,7 +90,7 @@ uint32_t FP16toFP32(uint16_t x) {
   // it (on Quasar, an exponent of zero stays zero). There is no
   // handling of denormals or NaNs or infinities.
   uint32_t Sign = x >> 15;
-  uint32_t Exp  = (x >> 10) & 0x1f;
+  uint32_t Exp  = x.Bits[14:10];
   uint32_t Man  = x & 0x3ff;
   if (TTArchitecture < Quasar || Exp != 0) {
     Exp += 112; // Rebias 5b exponent to 8b

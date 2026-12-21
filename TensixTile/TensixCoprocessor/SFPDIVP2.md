@@ -34,7 +34,7 @@ if (VD < 8 || VD == 16) {
     if (LaneEnabled) {
       uint32_t c = LReg[VC].u32;
       uint32_t Sign = c >> 31;
-      uint32_t Exp = (c >> 23) & 0xff;
+      uint32_t Exp = c.Bits[30:23];
       uint32_t Man = c & 0x7fffff;
       if (TTArchitecture == Quasar) {
         if (Exp != 255) { // Infinity and NaN left unchanged

@@ -191,7 +191,7 @@ Supporting definitions:
 uint32_t ReadFP16(uint16_t x, bool ENABLE_FP16A_INF) {
   // Dst contained Sign,Man(10b),Exp(5b)
   uint32_t Sign = x >> 15;
-  uint32_t Man = (x >> 5) & 0x3ff;
+  uint32_t Man = x.Bits[14:5];
   uint32_t Exp = x & 0x1f;
   if (ENABLE_FP16A_INF && Exp == 0x1f && Man == 0x3ff) {
     Exp = 255, Man = 0; // Remap largest possible value to IEEE754 infinity
@@ -206,21 +206,21 @@ uint32_t ReadFP16(uint16_t x, bool ENABLE_FP16A_INF) {
 uint32_t SignMag8ToSignMag32(uint16_t x) {
   // Dst contained Sign,Ignored(3b),Mag(7b),Ignored(5b)
   uint32_t Sign = x >> 15;
-  uint32_t Mag  = (x >> 5) & 0x7f;
+  uint32_t Mag  = x.Bits[11:5];
   return (Sign << 31) | Mag;
 }
 
 uint32_t SignMag9ToSignMag32(uint16_t x) {
   // Dst contained Sign,Ignored(2b),Mag(8b),Ignored(5b)
   uint32_t Sign = x >> 15;
-  uint32_t Mag  = (x >> 5) & 0xff;
+  uint32_t Mag  = x.Bits[12:5];
   return (Sign << 31) | Mag;
 }
 
 uint32_t SignMag11ToSignMag32(uint16_t x) {
   // Dst contained Sign,Mag(10b),Ignored(5b)
   uint32_t Sign = x >> 15;
-  uint32_t Mag  = (x >> 5) & 0x3ff;
+  uint32_t Mag  = x.Bits[14:5];
   return (Sign << 31) | Mag;
 }
 
@@ -310,7 +310,7 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
       if ((LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL) && VD < 8) {
         uint10_t Row = (Addr & ~3) + (Lane / 8);
         uint4_t Column = (Lane & 7) * 2;
-        if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
+        if (Addr.Bit[1] != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
           Column += 1;
         }
         uint16_t Hi = DstBits[Is32b ? Adj32(Row) : Row][Column];
@@ -335,7 +335,7 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
 
     // With Done, a "last" of the Vector Unit's Dst client on the bank the row is in.
     if (Done) {
-      DstLast(2, Is32b ? (Addr >> 8) & 1 : Addr >> 9, ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask,
+      DstLast(2, Is32b ? Addr.Bit[8] : Addr >> 9, ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask,
               ConfigState.SFPU_DEST_DVALID_CTRL_disable_auto_bank_id_toggle);
     }
   }
@@ -391,7 +391,7 @@ void QuasarLoadSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11
       // A 32-bit row's high half and, four 16-bit rows on, its low half (SrcS.md).
       uint5_t Row = Is32b ? 8 * (Addr >> 2) + (Lane / 8) : (Addr & ~3) + (Lane / 8);
       uint4_t Column = (Lane & 7) * 2;
-      if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
+      if (Addr.Bit[1] != LaneConfig[Lane].DEST_RD_COL_EXCHANGE) {
         Column += 1;
       }
       uint16_t Hi = SrcSBits[Bank][Row][Column];
@@ -416,7 +416,7 @@ void QuasarLoadSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11
 uint32_t QuasarReadFP16(uint16_t x, bool ENABLE_FP16A_INF) {
   // Dst contained Sign,Man(10b),Exp(5b)
   uint32_t Sign = x >> 15;
-  uint32_t Man = (x >> 5) & 0x3ff;
+  uint32_t Man = x.Bits[14:5];
   uint32_t Exp = x & 0x1f;
   if (Exp == 0) {
     Man = 0; // Denormals become signed zero
@@ -440,7 +440,7 @@ uint32_t QuasarLoadDatum(uint4_t Mode, uint16_t Hi, uint16_t Lo, bool ENABLE_FP1
   case MOD0_FMT_INT32:     Datum = (uint32_t(DstDecodeBF16(Hi)) << 16) | Lo; break;
   case MOD0_FMT_INT32_ALL: Datum = (uint32_t(DstDecodeBF16(Hi)) << 16) | Lo; break;
   case MOD0_FMT_INT8:      Datum = SignMag8ToSignMag32(Hi); break;
-  case MOD0_FMT_UINT8:     Datum = (Hi >> 5) & 0xff; break;
+  case MOD0_FMT_UINT8:     Datum = Hi.Bits[12:5]; break;
   case MOD0_FMT_LO16_ONLY: Datum = (Old & 0xffff0000) | Hi; break;
   case MOD0_FMT_HI16_ONLY: Datum = (uint32_t(Hi) << 16) | (Old & 0x0000ffff); break;
   case MOD0_FMT_INT16:     Datum = SignMag16ToSignMag32(Hi); break;

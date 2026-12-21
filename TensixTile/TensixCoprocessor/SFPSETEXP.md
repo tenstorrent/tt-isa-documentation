@@ -36,7 +36,7 @@ if (VD < 8 || VD == 16) {
         uint32_t b = LReg[VB].u32;
         if (Mod1 & SFPSETEXP_MOD1_ARG_EXPONENT) {
           // New exponent bits come from existing FP32 exponent bits.
-          Exp = (b >> 23) & 0xff;
+          Exp = b.Bits[30:23];
         } else {
           // New exponent bits come from low bits of existing integer.
           Exp = b & 0xff;

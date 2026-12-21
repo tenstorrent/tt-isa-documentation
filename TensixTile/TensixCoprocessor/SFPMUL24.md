@@ -34,7 +34,7 @@ lanewise {
       uint32_t b = LReg[VB].u32;
       uint32_t c = LReg[VC].u32;
       uint32_t d = Mul23(a, b, Mod1 & SFPMUL24_MOD1_UPPER);
-      if (TTArchitecture == Blackhole && ((c >> 23) & 0xff)) {
+      if (TTArchitecture == Blackhole && c.Bits[30:23]) {
         // The floating-point datapath, reused, adds c to the product; no known usage
         NonContractualBehavior();
         d = Mul24ShiftAdd(d, c);
@@ -69,7 +69,7 @@ uint32_t Mul23(uint32_t a, uint32_t b, bool Upper) {
 }
 
 uint32_t Mul24ShiftAdd(uint32_t p_m, uint32_t z) {
-  uint32_t z_e = (z >> 23) & 0xff;
+  uint32_t z_e = z.Bits[30:23];
   if (z_e) {
     uint32_t p_e = 129;
     uint32_t r_e = p_e > z_e ? p_e : z_e;

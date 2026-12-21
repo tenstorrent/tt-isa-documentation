@@ -67,7 +67,7 @@ uint32_t ApproxRecip(uint32_t x) {
   if (x < 0x00800000) { // x < 2^-126
     return 0x7f800000; // Inf
   } else if (x < 0x7e800000) { // x < 2^126
-    return ((253 - (x >> 23)) << 23) | (LUT[(x >> 16) & 0x7f] << 16);
+    return ((253 - (x >> 23)) << 23) | (LUT[x.Bits[22:16]] << 16);
   } else {
     return 0;
   }

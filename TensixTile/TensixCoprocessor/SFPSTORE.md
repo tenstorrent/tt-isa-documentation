@@ -193,7 +193,7 @@ Supporting definitions:
 
 uint16_t ToFP16(uint32_t x) {
   uint32_t Sign = x >> 31;
-  int32_t Exp = int32_t((x >> 23) & 0xff) - 112;
+  int32_t Exp = int32_t(x.Bits[30:23]) - 112;
   uint32_t Man = x & 0x7fffff;
   if (Exp <= 0) { // Flush underflow and denormals to signed zero.
     Exp = 0;
@@ -314,7 +314,7 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
     if (Is32b && Addr >= 512) {
       UndefinedBehavior(); // Not a Dst32b row
     }
-    uint1_t Bank = Is32b ? (Addr >> 8) & 1 : Addr >> 9;
+    uint1_t Bank = Is32b ? Addr.Bit[8] : Addr >> 9;
 
     // Record the format in the bank written, whatever the lane enables.
     // Under ALU_FORMAT_SPEC_REG_Dstacc_override, MOD0_FMT_SRCB records the format it resolved to.
@@ -329,7 +329,7 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
       if ((VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) && (LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL)) {
         uint10_t Row = (Addr & ~3) + (Lane / 8);
         uint4_t Column = (Lane & 7) * 2;
-        if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_WR_COL_EXCHANGE) {
+        if (Addr.Bit[1] != LaneConfig[Lane].DEST_WR_COL_EXCHANGE) {
           Column += 1;
         }
         uint32_t Cells = QuasarStoreDatum(Mode, LReg[VD][Lane].u32, LaneConfig[Lane].ENABLE_FP16A_INF);
@@ -412,7 +412,7 @@ void QuasarStoreSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint1
       // A 32-bit row's high half and, four 16-bit rows on, its low half (SrcS.md).
       uint5_t Row = Is32b ? 8 * (Addr >> 2) + (Lane / 8) : (Addr & ~3) + (Lane / 8);
       uint4_t Column = (Lane & 7) * 2;
-      if (((Addr >> 1) & 1) != LaneConfig[Lane].DEST_WR_COL_EXCHANGE) {
+      if (Addr.Bit[1] != LaneConfig[Lane].DEST_WR_COL_EXCHANGE) {
         Column += 1;
       }
       uint32_t Cells = QuasarStoreDatum(Mode, LReg[VD][Lane].u32, LaneConfig[Lane].ENABLE_FP16A_INF);
@@ -465,8 +465,8 @@ uint8_t QuasarStoreRecord(uint4_t Mod0, uint8_t SrcbRecord) {
 uint16_t QuasarToFP16(uint32_t x, bool ENABLE_FP16A_INF) {
   // To Dst's Sign,Man(10b),Exp(5b)
   uint32_t Sign = x >> 31;
-  uint32_t Exp = (x >> 23) & 0xff;
-  uint32_t Man = (x >> 13) & 0x3ff;
+  uint32_t Exp = x.Bits[30:23];
+  uint32_t Man = x.Bits[22:13];
   if (Exp <= 112) {
     Exp = 0, Man = 0; // Underflow and denormals become signed zero
   } else if (Exp >= 112 + 32 || (Exp == 112 + 31 && !ENABLE_FP16A_INF)) {

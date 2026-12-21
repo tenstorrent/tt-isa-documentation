@@ -64,7 +64,7 @@ uint32_t ApproxRecipQuasar(uint32_t x) {
     8, 8, 7, 7, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0
   };
   uint32_t Sign = x & 0x80000000u;
-  uint32_t Exp = (x >> 23) & 0xff;
+  uint32_t Exp = x.Bits[30:23];
   if (Exp == 0) {
     return Sign | 0x7f800000u; // Zero or denormal: Infinity of the same sign
   } else if (Exp == 255) {
@@ -72,11 +72,11 @@ uint32_t ApproxRecipQuasar(uint32_t x) {
   } else if (Exp >= 253) {
     return Sign; // Zero of the same sign
   }
-  return Sign | ((253 - Exp) << 23) | (uint32_t(LUT[(x >> 16) & 0x7f]) << 16);
+  return Sign | ((253 - Exp) << 23) | (uint32_t(LUT[x.Bits[22:16]]) << 16);
 }
 
 uint32_t ApproxReLU(uint32_t x) {
-  bool IsNaN = ((x >> 23) & 0xff) == 255 && (x & 0x7fffff) != 0;
+  bool IsNaN = x.Bits[30:23] == 255 && (x & 0x7fffff) != 0;
   return ((x >> 31) && !IsNaN) ? 0 : x; // A negative NaN passes
 }
 
@@ -91,7 +91,7 @@ uint32_t ApproxSqrt(uint32_t x) {
     0, 0, 0, 0, 0, 0, 0, 0, 512, 483, 458, 437, 418, 401, 387, 374,
     362, 351, 341, 332, 324, 316, 309, 302, 296, 290, 284, 279, 274, 269, 265, 260
   };
-  uint32_t Exp = (x >> 23) & 0xff;
+  uint32_t Exp = x.Bits[30:23];
   if (x >> 31) {
     return Exp == 0 ? 0x80000000u : 0xff800001u; // Negative zero or denormal: -0; any other negative input
   } else if (Exp == 255) {
@@ -99,7 +99,7 @@ uint32_t ApproxSqrt(uint32_t x) {
   } else if (Exp == 0) {
     return 0; // Zero and denormals
   }
-  uint32_t M = (x >> 14) & 0x1ff;
+  uint32_t M = x.Bits[22:14];
   M = (Exp & 1) ? (0x200 | M) : (0x400 | (M << 1)); // Halving the exponent shifts an even exponent's mantissa
   uint32_t Segment = M >> 6;
   uint32_t P = ((((M * Slope[Segment]) & 0xfffff) >> 9) + Base[Segment]) & 0x7ff;
@@ -126,7 +126,7 @@ uint32_t ApproxExpQuasar(uint32_t x) {
     3749, 3770, 3791, 3813, 3834, 3856, 3877, 3899, 3920, 3942, 3964, 3986, 4008, 4030, 4052, 4074
   };
   bool Neg = x >> 31;
-  uint32_t Exp = (x >> 23) & 0xff;
+  uint32_t Exp = x.Bits[30:23];
   if (Exp < 117) {
     return 0x3f800000u; // |x| < 2^-10, zeros and denormals included: 1.0
   } else if (Exp > 133) {
@@ -134,9 +134,9 @@ uint32_t ApproxExpQuasar(uint32_t x) {
     return Exp == 255 ? x : 0x7f800000u; // x >= 2^7: +Infinity; NaN passes
   }
   // x * log2(e) in fixed point (11819 is log2(e) * 2^13), from the top 15 bits of the mantissa.
-  uint32_t P = ((0x4000 | ((x >> 9) & 0x3fff)) * 11819) >> 13;
+  uint32_t P = ((0x4000 | x.Bits[22:9]) * 11819) >> 13;
   uint32_t T = Exp > 127 ? (P << (Exp - 127)) & 0x3fffff : P >> (127 - Exp);
-  T = (T >> 5) & 0x1ffff;
+  T = T.Bits[21:5];
   T = (T >> 1) + (T & 1); // 8 integer and 8 fraction bits, rounded
   uint32_t K = T >> 8;
   uint32_t R = T & 0xff;
@@ -174,18 +174,18 @@ uint32_t ApproxTanh(uint32_t x) {
     1565, 734, 685, 636, 587, 540, 495, 451, 782, 639, 517, 415, 331, 263, 208, 164
   };
   uint32_t Sign = x & 0x80000000u;
-  uint32_t Exp = (x >> 23) & 0xff;
+  uint32_t Exp = x.Bits[30:23];
   if ((Exp == 255 && (x & 0x7fffff) != 0) || Exp < 123) {
     return x; // NaN, and |x| < 2^-4 (zeros and denormals included), pass
   } else if (Exp > 128) {
     return Sign | 0x3f800000u; // |x| >= 2^2 and Infinity: ±1.0
   }
-  uint32_t i = (x >> 20) & 0x3f;
-  uint32_t KM = (Slope[i] * ((x >> 13) & 0x7f)) & 0x3ffff;
+  uint32_t i = x.Bits[25:20];
+  uint32_t KM = (Slope[i] * x.Bits[19:13]) & 0x3ffff;
   uint32_t M = (OutMan[i] + (KM >> 10)) & 0x7ff;
   uint32_t E = (OutExp[i] + (M >> 10)) & 7;
-  uint32_t Hi = (M & 0x400) ? (M >> 1) & 0x1ff : M & 0x3ff;
-  uint32_t Lo = (M & 0x400) ? ((M & 1) << 9) | ((KM >> 1) & 0x1ff) : KM & 0x3ff;
+  uint32_t Hi = (M & 0x400) ? M.Bits[9:1] : M & 0x3ff;
+  uint32_t Lo = (M & 0x400) ? ((M & 1) << 9) | KM.Bits[9:1] : KM & 0x3ff;
   return Sign | 0x3c000000u | (E << 23) | (Hi << 13) | (Lo << 3);
 }
 ```

@@ -11,9 +11,9 @@ A Wormhole NaN has the least significant bit of its mantissa set; the model give
 ```c
 uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
   // Operand classes: an exponent of 0 is zero (so a denormal is zero), an exponent of 255 an infinity or a NaN
-  uint8_t ExpA = (a >> 23) & 0xff;
-  uint8_t ExpB = (b >> 23) & 0xff;
-  uint8_t ExpC = (c >> 23) & 0xff;
+  uint8_t ExpA = a.Bits[30:23];
+  uint8_t ExpB = b.Bits[30:23];
+  uint8_t ExpC = c.Bits[30:23];
   bool AZero = ExpA == 0;
   bool BZero = ExpB == 0;
   bool CZero = ExpC == 0;
@@ -77,7 +77,7 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
     bool StickyR = (Magnitude & 1) || ((Magnitude >> 27) & (Magnitude >> 1) & 1) ||
                    ((Magnitude >> 28) & (Magnitude >> 2) & 1);
     uint29_t Norm = (Magnitude >> 26) ? (((Magnitude >> 1) >> ShiftR) << 1) | StickyR : Magnitude << ShiftL;
-    bool RoundUp = ((Norm >> 2) & 1) && (Norm & 0xb);
+    bool RoundUp = Norm.Bit[2] && (Norm & 0xb);
     Rounded = (Norm >> 3) + RoundUp;
     ExpCorr = MaxExp + ShiftR - ShiftL + (Rounded >> 24);
   } else {
@@ -85,9 +85,9 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
     int32_t ShiftL = Magnitude == 0 ? 0 : std::countl_zero(uint32_t(Magnitude)) - 3;
     bool Subnormal = MaxExp + 2 == ShiftL;
     uint29_t Norm = Magnitude << (Subnormal ? ShiftL - 1 : ShiftL);
-    bool RoundUp = ((Norm >> 4) & 1) && (Norm & 0x2f);
+    bool RoundUp = Norm.Bit[4] && (Norm & 0x2f);
     Rounded = (Norm >> 5) + RoundUp;
-    ExpCorr = MaxExp + 2 - ShiftL + ((Rounded >> (Subnormal ? 23 : 24)) & 1);
+    ExpCorr = MaxExp + 2 - ShiftL + Rounded.Bit[Subnormal ? 23 : 24];
   }
 
   // The result
