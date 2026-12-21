@@ -84,6 +84,8 @@ On Quasar, as for [`MOVB2A`](MOVB2A.md), software uses [`STALLWAIT`](STALLWAIT.m
 
 ## Instruction scheduling
 
-This section describes Wormhole and Blackhole.
+This section describes Wormhole and Blackhole, but for the last paragraph.
 
 If `SHIFTXB` is used, then on the next cycle, the Matrix Unit (FPU) is not able to accept any instruction. If a thread presents any Matrix Unit (FPU) instruction, then hardware will automatically stall the thread for one cycle.
+
+On Quasar, due to a hardware bug, a `SHIFTXB` held at the Matrix Unit while a [`ZEROSRC`](ZEROSRC.md) is still clearing moves its row once more for each cycle it is held, so with fewer than two instructions between a `ZEROSRC` and a `SHIFTXB` on the same thread, the row can be rotated or shifted twice; a `SHIFTXB` on another thread can be held in the same way. Software puts at least two instructions (`NOP`s will do) between a `ZEROSRC` and a `SHIFTXB` on one thread, and does not issue a `SHIFTXB` on one thread while another thread can be issuing a `ZEROSRC`.
