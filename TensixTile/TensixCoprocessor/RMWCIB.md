@@ -33,7 +33,7 @@ On Quasar, the encoding differs: `NewValue` is bits 7 through 0, `Mask` bits 15 
 ## Functional model
 
 ```c
-if (Index4 >= (CFG_STATE_SIZE*4)) {
+if (Index4 >= (CFG_STATE_SIZE * 4)) {
   NonContractualBehavior();
   return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }

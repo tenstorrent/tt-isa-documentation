@@ -14,8 +14,8 @@ such a change. Software must not rely on such behavior for correctness or compat
 Example:
 ```c
 if (!IsValidRegisterOffset(Offset)) {
-    NonContractualBehavior();
-    return 0xFFFFFFFF; // value or behavior could change in future silicon
+  NonContractualBehavior();
+  return 0xFFFFFFFF; // value or behavior could change in future silicon
 }
 ```
 
@@ -38,7 +38,7 @@ but software must assume no protection or containment.
 Example:
 ```c
 if (voltage > MAX_VOLTAGE) {
-    UndefinedBehavior(); // up to and including possible physical damage
+  UndefinedBehavior(); // up to and including possible physical damage
 }
 ```
 
@@ -68,7 +68,7 @@ value nondeterminism only and excludes hangs or physical damage.
 Example:
 ```c
 if (IsUnsupportedMode(Mode)) {
-    return UnpredictableValue(); // software must never depend on the value returned
+  return UnpredictableValue(); // software must never depend on the value returned
 }
 ```
 
@@ -95,8 +95,8 @@ described, and may stop doing so in a future revision with no mechanism to detec
 Example:
 ```c
 if (IsIncompletelyValidated(Feature)) {
-    UnsupportedFunctionality();
-    // the best current description of the feature may optionally follow
+  UnsupportedFunctionality();
+  // the best current description of the feature may optionally follow
 }
 ```
 

@@ -170,9 +170,9 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
     }
     for (unsigned i = 0; i < 16; i++) {
       if (UseDst32b) {
-        DstRowValid[Adj32NoSwizzle(Face*16 + i)] = Valid;
+        DstRowValid[Adj32NoSwizzle(Face * 16 + i)] = Valid;
       } else {
-        DstRowValid[Adj16(Face*16 + i)] = Valid;
+        DstRowValid[Adj16(Face * 16 + i)] = Valid;
       }
     }
   } else if (Mode == ZEROACC_MODE_16_ROWS) {
@@ -182,14 +182,14 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
     }
     if (UseDst32b) {
       if (Imm10 < 32) {
-        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10*32 + (i & 8)*2 + (i & 7)] = Valid;
+        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10 * 32 + (i & 8) * 2 + (i & 7)] = Valid;
       } else {
         NonContractualBehavior();
         // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
       }
     } else {
       if (Imm10 < 64) {
-        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10*16 + i] = Valid;
+        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10 * 16 + i] = Valid;
       } else {
         NonContractualBehavior();
         // Out of bounds values are a nop in current silicon (not architecturally guaranteed)

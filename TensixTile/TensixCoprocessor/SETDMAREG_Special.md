@@ -66,7 +66,7 @@ case 1:
 case 2: case 3: case 4: case 5: {
   unsigned i = InputSource - 2;
   uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
-  TileHeader *ValuesTH = (TileHeader*)&Values;
+  TileHeader* ValuesTH = (TileHeader*)&Values;
   ValuesTH->TileSize = (Packers[i].LastThread == CurrentThread ? Packers[i].LastTileSize : 0) + 1;
   ValuesTH->DataFormat = Packers[i].Config[StateID].Out_data_format;
   if (Config[StateID].THCON_SEC0_REG1_All_pack_disable_zero_compress_ovrd) {
@@ -110,8 +110,8 @@ case 2: // 128-bit (write values to four consecutive GPRs)
   memcpy(&GPRs[CurrentThread][(ResultHalfReg >> 1) & 0x3c], Values, 16);
   break;
 case 3: { // 128-bit, but leaving reserved fields of tile header unchanged
-  TileHeader *ResultTH = (TileHeader*)&GPRs[CurrentThread][(ResultHalfReg >> 1) & 0x3c];
-  TileHeader *ValuesTH = (TileHeader*)&Values;
+  TileHeader* ResultTH = (TileHeader*)&GPRs[CurrentThread][(ResultHalfReg >> 1) & 0x3c];
+  TileHeader* ValuesTH = (TileHeader*)&Values;
   ResultTH->TileSize = ValuesTH->TileSize;
   ResultTH->DataFormat = ValuesTH->DataFormat;
   ResultTH->DisableZeroCompression = ValuesTH->DisableZeroCompression;

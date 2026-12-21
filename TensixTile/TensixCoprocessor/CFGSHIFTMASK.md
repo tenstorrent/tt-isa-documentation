@@ -35,7 +35,7 @@ On Quasar, the encoding differs: `ScratchIndex` is bits 1 and 0, `RotateAmt` bit
 ## Functional model
 
 ```c
-if (CfgIndex >= (CFG_STATE_SIZE*4)) {
+if (CfgIndex >= (CFG_STATE_SIZE * 4)) {
   NonContractualBehavior();
   return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }

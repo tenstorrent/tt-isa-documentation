@@ -582,7 +582,7 @@ if ((TTArchitecture == Blackhole) && DatumSizeBytes == 1) {
 
 // Main unpack loop:
 unsigned X8BurstEnd = 0, X8BurstStartRow = 0;
-for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums; ) {
+for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
   if ((X8BurstDrop || SrcBX8) && i == X8BurstEnd) {
     // Blackhole at x8 writes SrcA in bursts, each of 128 datums if it starts at an X that is a multiple of 128 with
     // a multiple of 128 datums left, else of 64.

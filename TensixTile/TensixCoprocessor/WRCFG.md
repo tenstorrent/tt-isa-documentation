@@ -19,7 +19,7 @@ TT_WRCFG(/* u6 */ InputReg, /* bool */ Is128Bit, /* u11 */ CfgIndex)
 ## Functional model
 
 ```c
-if (CfgIndex >= (CFG_STATE_SIZE*4)) {
+if (CfgIndex >= (CFG_STATE_SIZE * 4)) {
   NonContractualBehavior();
   return; // Current silicon writes nothing and has no other effect (not architecturally guaranteed)
 }
