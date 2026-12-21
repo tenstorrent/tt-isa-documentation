@@ -225,7 +225,7 @@ TT_ELWADDDI(((/* bool */ FlipSrcB) << 1) +
 void ExecuteELWADDDI(bool FlipSrcA, bool FlipSrcB, bool AddDst, bool BroadcastSrcBRow, bool BroadcastSrcBCol0,
                      uint4_t SrcBAddr, uint4_t SrcAAddr, uint3_t AddrMod, uint8_t DstRow) {
   QuasarElementwise(/* Mul */ false, /* Sub */ false, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow, BroadcastSrcBCol0,
-                    AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4, ((SrcAAddr >> 1) & 3) == 1);
+                    AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4, SrcAAddr.Bits[2:1] == 1);
 }
 ```
 
@@ -242,8 +242,8 @@ On Quasar, `ELWADD`, `ELWSUB` and `ELWMUL` share one model, `QuasarElementwise`,
 // SrcA's slice by bit 0 of the phase and SrcB's by bit 1, or with Int8 each magnitude's low byte.
 // SrcB's whole mantissa reaches the lane rebuilt from its slice and its low three bits.
 QuasarPair QuasarPairOf(QuasarLaneControl c, uint20_t A, bool AZero, uint20_t B, bool BZero) {
-  uint10_t ManA = (A >> 8) & 0x3ff;
-  uint10_t ManB = (B >> 8) & 0x3ff;
+  uint10_t ManA = A.Bits[17:8];
+  uint10_t ManB = B.Bits[17:8];
   QuasarPair p;
   p.ExpA = A & 0xff;
   p.ExpB = B & 0xff;
@@ -251,8 +251,8 @@ QuasarPair QuasarPairOf(QuasarLaneControl c, uint20_t A, bool AZero, uint20_t B,
   p.SliceB = c.Int8 ? ManB & 0xff : QuasarMulSlice(ManB, c.FidelityPhase >> 1);
   p.ManA = ManA;
   p.ManB = ((p.SliceB & 0x7f) << 3) | (ManB & 7);
-  p.SignA = (A >> 18) & 1;
-  p.SignB = (B >> 18) & 1;
+  p.SignA = A.Bit[18];
+  p.SignB = B.Bit[18];
   p.ZeroA = AZero;
   p.ZeroB = BZero;
   p.ExpZeroA = AZero;
@@ -361,7 +361,7 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   if (UseDst32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = UseDst32b ? (Row >> 8) & 1 : Row >> 9;
+  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row >> 9;
   uint6_t SrcARow = (SrcAOffset + RWCs[CurrentThread].SrcA) & 0x38;
   uint6_t SrcBAddressed = (SrcBOffset + RWCs[CurrentThread].SrcB) & 0x3f;
   uint6_t SrcBRow = SrcBAddressed & (BroadcastSrcBRow ? 0x3f : 0x38);
@@ -395,15 +395,15 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
       QuasarDst d;
       d.Sign = Hi >> 15;
       d.Exp = UseDst32b ? Hi & 0xff : (Exp8 ? Hi & 0xe0 : 0) | (Hi & 0x1f);
-      d.Man = (((Hi >> 8) & 0x7f) << 3) | (UseDst32b ? Lo >> 13 : Man10 ? (Hi >> 5) & 7 : 0);
+      d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo >> 13 : Man10 ? Hi.Bits[7:5] : 0);
       d.Lo = Lo & 0x1fff;
       uint32_t v = QuasarElementwiseDatum(c, SrcAFmt, A, AZero, B, BZero, Sub, d);
       if (UseDst32b) {
-        DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | ((v >> 23) & 0xff);
+        DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
         DstBits[Adj32Low(Row + i)][j] = v & 0xffff;
       } else {
-        uint3_t Shared = (Exp8 ? (v >> 28) & 7 : 0) | (Man10 ? (v >> 13) & 7 : 0);
-        DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | (Shared << 5) | ((v >> 23) & 0x1f);
+        uint3_t Shared = (Exp8 ? v.Bits[30:28] : 0) | (Man10 ? v.Bits[15:13] : 0);
+        DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
       }
     }
   }

@@ -25,7 +25,7 @@ Bits 23 through 20 are reserved: setting any of them is `NonContractualBehavior`
 ```c
 NonContractualBehavior(); // No known usage
 for (unsigned r = 0; r < 20; ++r) {
-  if ((ForceCommit >> r) & 1) {
+  if (ForceCommit.Bit[r]) {
     for (unsigned j = 4 * r; j < 4 * r + 4; ++j) {
       Config[0][j] = ShadowConfig[j];
     }

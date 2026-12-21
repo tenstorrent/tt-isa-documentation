@@ -52,7 +52,7 @@ void RvWriteConfigWord(uint11_t Index, uint32_t Value, uint4_t Bytes) {
   // Byte i of the word takes byte i of Value for each set bit i of Bytes.
   uint32_t Mask = 0;
   for (unsigned i = 0; i < 4; ++i) {
-    if ((Bytes >> i) & 1) {
+    if (Bytes.Bit[i]) {
       Mask |= 0xffu << (i * 8);
     }
   }

@@ -55,7 +55,7 @@ case 2: // 16 bit
   else { Value = 0; }
   break;
 case 3: // 8 bit
-  Value = (Value >> (Shift8 * 8)) & 0xff;
+  Value = Value.Bits(Shift8 * 8, 8);
   break;
 }
 

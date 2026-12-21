@@ -66,7 +66,7 @@ if (TTArchitecture == Quasar) {
   // data-valid bits DestDvalidReset names cleared in both banks, then the bank pointers
   // DestClientBankReset names set to bank 0.
   for (unsigned c = 0; c < 4; ++c) {
-    if ((DestPulseLast >> c) & 1) {
+    if (DestPulseLast.Bit[c]) {
       uint4_t ToggleMask = c == 0 ? ConfigState.UNPACK_TO_DEST_DVALID_CTRL_toggle_mask
                          : c == 1 ? ConfigState.MATH_DEST_DVALID_CTRL_toggle_mask
                          : c == 2 ? ConfigState.SFPU_DEST_DVALID_CTRL_toggle_mask
@@ -82,7 +82,7 @@ if (TTArchitecture == Quasar) {
     DstBanks[b].DataValid &= ~DestDvalidReset;
   }
   for (unsigned Client = 0; Client < 4; ++Client) {
-    if ((DestClientBankReset >> Client) & 1) {
+    if (DestClientBankReset.Bit[Client]) {
       DstClients[Client].Bank = 0;
     }
   }

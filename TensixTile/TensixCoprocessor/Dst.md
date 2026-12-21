@@ -320,11 +320,11 @@ uint8_t Load8(uint32_t Addr) {
   case 5: // int8_t   Dst16b[1024][16]
     if (no_swizzle || unsigned_int) {
       // Low eight bits of Integer "8" magnitude.
-      Value = (Value16 >> 5) & 0xff;
+      Value = Value16.Bits[12:5];
     } else {
       // Unwrap Integer "8" to sign bit and low seven bits of magnitude, then
       // convert from sign-magnitude to two's complement (-0 becomes +0).
-      uint8_t Mag = (Value16 >> 5) & 0x7f;
+      uint8_t Mag = Value16.Bits[11:5];
       Value = Value16 & 0x8000 ? -Mag : Mag;
     }
     break;
@@ -464,24 +464,24 @@ The following pseudocode routines are shared across the various units that acces
 ```c
 uint16_t DstDecodeBF16(uint16_t x) {
   uint16_t e = x & 255;
-  uint16_t m = (x >> 8) & 127;
+  uint16_t m = x.Bits[14:8];
   return (x & 0x8000) | (e << 7) | m;
 }
 
 uint16_t DstEncodeBF16(uint16_t x) {
-  uint16_t e = (x >> 7) & 255;
+  uint16_t e = x.Bits[14:7];
   uint16_t m = x & 127;
   return (x & 0x8000) | (m << 8) | e;
 }
 
 uint16_t DstDecodeFP16(uint16_t x) {
   uint16_t e = x & 31;
-  uint16_t m = (x >> 5) & 1023;
+  uint16_t m = x.Bits[14:5];
   return (x & 0x8000) | (e << 10) | m;
 }
 
 uint16_t DstEncodeFP16(uint16_t x) {
-  uint16_t e = (x >> 10) & 31;
+  uint16_t e = x.Bits[14:10];
   uint16_t m = x & 1023;
   return (x & 0x8000) | (m << 5) | e;
 }

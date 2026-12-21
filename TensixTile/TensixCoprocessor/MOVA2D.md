@@ -101,8 +101,8 @@ if (TTArchitecture == Quasar) {
   if (Wait32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = Wait32b ? (Row >> 8) & 1 : Row >> 9;
-  if ((Wide ? (WRow >> 8) & 1 : WRow >> 9) != Bank) {
+  uint1_t Bank = Wait32b ? Row.Bit[8] : Row >> 9;
+  if ((Wide ? WRow.Bit[8] : WRow >> 9) != Bank) {
     UndefinedBehavior(); // The rows written leave the bank the move waits on
   }
   if ((Wide || UseDst32bLo) && WRow >= 512) {
@@ -125,7 +125,7 @@ if (TTArchitecture == Quasar) {
         Val = 0;
       }
       uint1_t Sign = Val >> 18;
-      uint10_t Man = (Val >> 8) & 0x3ff;
+      uint10_t Man = Val.Bits[17:8];
       uint8_t Exp = Val & 0xff;
       uint3_t Shared = (Exp8 ? Exp >> 5 : 0) | (Man10 ? Man & 7 : 0);
       uint10_t HiRow = (Wide || UseDst32bLo) ? Adj32(WRow + i) : WRow + i;
@@ -253,7 +253,7 @@ for (unsigned i = 0; i < NumRows; ++i) {
     SrcAVal = TruncateSrc(SrcAVal, SrcAFmt);
     uint16_t Val16b = Use8bExponent ? RemoveLowMantissa(SrcAVal) : RemoveHighExponent(SrcAVal);
     if (UseDst32b) {
-      uint16_t LowMantissa = ((SrcAVal >> 8) & 7) << 13; // The bits removed by RemoveLowMantissa.
+      uint16_t LowMantissa = SrcAVal.Bits[10:8] << 13; // The bits removed by RemoveLowMantissa.
       if (UseDst32bLo) {
         LowMantissa |= Val16b; // HW erratum TEN-4245 (see above)
       }

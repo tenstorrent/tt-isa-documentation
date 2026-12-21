@@ -36,7 +36,7 @@ if (TTArchitecture == Quasar) {
   }
   uint32_t Uninitialized = 0;
   for (unsigned i = 0; i < 32; ++i) {
-    if (((Selected >> i) & 1) && !Semaphores[i].Initialized) {
+    if (Selected.Bit[i] && !Semaphores[i].Initialized) {
       Uninitialized |= 1u << i;
     }
   }

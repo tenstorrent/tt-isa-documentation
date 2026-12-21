@@ -83,7 +83,7 @@ if (TTArchitecture == Quasar) {
   if (SrcB[MatrixUnit.SrcBBank].AllowedClient != SrcClient::MatrixUnit) {
     UndefinedBehavior();
   }
-  uint8_t Rec = DstBanks[UseDst32b ? (Row >> 8) & 1 : Row >> 9].FormatRecord;
+  uint8_t Rec = DstBanks[UseDst32b ? Row.Bit[8] : Row >> 9].FormatRecord;
   if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
     uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
     if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
@@ -284,7 +284,7 @@ uint19_t Int32ToSrcInt8(uint16_t Hi, uint16_t Lo, bool Unsigned) {
   // Quasar: a sign-magnitude int32 Dst datum (Dst32b's high half Hi, low half Lo) as an integer "8"
   // SrcB datum, its magnitude saturated to 127, or for a UINT8 SrcB format to 255 without the sign.
   uint1_t Sign = Hi >> 15;
-  uint32_t Mag = (uint32_t(Hi & 0xff) << 23) | (uint32_t((Hi >> 8) & 0x7f) << 16) | Lo;
+  uint32_t Mag = (uint32_t(Hi & 0xff) << 23) | (uint32_t(Hi.Bits[14:8]) << 16) | Lo;
   uint19_t Result;
   if (Unsigned) {
     Result = Mag == 0 ? 0 : ((Mag >= 256 ? 0xff : Mag) << 8) | 16;
@@ -299,7 +299,7 @@ uint19_t Fp32ToSrcFp16(uint16_t Hi, uint16_t Lo) {
   // +-infinity (or NaN for an fp32 NaN), else rebiased with the mantissa's top ten bits.
   uint1_t Sign = Hi >> 15;
   uint8_t Exp = Hi & 0xff;
-  uint10_t Man = (((Hi >> 8) & 0x7f) << 3) | (Lo >> 13);
+  uint10_t Man = (Hi.Bits[14:8] << 3) | (Lo >> 13);
   bool NaN = Exp == 255 && ((Hi & 0x7f00) || Lo);
   uint19_t Result = (Sign << 18) | (Man << 8) | (Exp - 112);
   if (Exp <= 112) {

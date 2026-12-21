@@ -46,18 +46,18 @@ void MOPExpander() {
 }
 
 void ExpandMOP(uint32_t Bits, uint32_t MaskHi, uint32_t MopCfg[9]) {
-  if ((Bits >> 23) & 1) { // Template 1
-    if (TTArchitecture == Quasar && ((Bits >> 19) & 7)) {
+  if (Bits.Bit[23]) { // Template 1
+    if (TTArchitecture == Quasar && Bits.Bits[21:19]) {
       UnsupportedFunctionality(); // Bits 21 through 19 are not used by template 1
     }
     ExpandTemplate1(Bits, MopCfg);
   } else if (TTArchitecture == Quasar) {
-    if ((Bits >> 8) & 0x7F) {
+    if (Bits.Bits[14:8]) {
       UnsupportedFunctionality(); // Bits 14 through 8 are not used by template 0
     }
-    ExpandTemplate0((MaskHi << 8) | (Bits & 0xFF), (Bits >> 15) & 0x7F, MopCfg);
+    ExpandTemplate0((MaskHi << 8) | (Bits & 0xFF), Bits.Bits[21:15], MopCfg);
   } else {
-    ExpandTemplate0((MaskHi << 16) | (Bits & 0xFFFF), (Bits >> 16) & 0x7F, MopCfg);
+    ExpandTemplate0((MaskHi << 16) | (Bits & 0xFFFF), Bits.Bits[22:16], MopCfg);
   }
 }
 
@@ -99,7 +99,7 @@ void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
   if (TTArchitecture == Quasar) {
     OuterCount = MopCfg[0] & 1023;
     InnerCount = MopCfg[1] & 1023;
-    uint10_t OuterOverride = (((Bits >> 15) & 15) << 6) | ((Bits >> 9) & 63); // instruction bits [18:15] and [14:9]
+    uint10_t OuterOverride = (Bits.Bits[18:15] << 6) | Bits.Bits[14:9]; // instruction bits [18:15] and [14:9]
     if (OuterOverride) {
       OuterCount = OuterOverride;
     }
@@ -110,7 +110,7 @@ void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
   } else if (TTArchitecture == Blackhole) {
     OuterCount = MopCfg[0] & 1023;
     InnerCount = MopCfg[1] & 1023;
-    uint10_t OuterOverride = (Bits >> 10) & 1023; // instruction bits [19:10]
+    uint10_t OuterOverride = Bits.Bits[19:10]; // instruction bits [19:10]
     if (OuterOverride) {
       NonContractualBehavior(); // No known usage
       OuterCount = OuterOverride;
@@ -268,7 +268,7 @@ void MopCfgStore(uint32_t Thread, uint32_t Offset, uint32_t Value) {
     if (Value >> 2) {
       UnsupportedFunctionality();
     }
-    Control.SwControl = (Value >> 1) & 1;
+    Control.SwControl = Value.Bit[1];
     if ((Value & 1) && !Control.SwControl) { // cfg_done: hand TriscBank over to the MOP Expander
       Control.WriteReady[Control.TriscBank] = false;
       Control.ReadReady[Control.TriscBank] = true;

@@ -35,7 +35,7 @@ if (TTArchitecture == Quasar) {
     // Current silicon stores both as given, as below (not architecturally guaranteed)
   }
   for (unsigned i = 0; i < 32; ++i) {
-    if ((Selected >> i) & 1) {
+    if (Selected.Bit[i]) {
       Semaphores[i].Value = NewValue;
       Semaphores[i].Max = NewMax;
       Semaphores[i].Initialized = true;

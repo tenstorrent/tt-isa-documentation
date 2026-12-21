@@ -213,7 +213,7 @@ for (unsigned j = 0; j < 16; ++j) {
   } else {
     DstVal = WriteDst(Max, DstStyle);
     if (DstStyle == TF32 && SrcAFmt == TF32) {
-      DstVal |= ((DstVal >> 13) & 7) << 10; // The low three mantissa bits again, at bits 12 through 10
+      DstVal |= DstVal.Bits[15:13] << 10; // The low three mantissa bits again, at bits 12 through 10
     }
   }
   if (UseDst32b) {
@@ -258,22 +258,22 @@ Datum ReadDst(uint32_t DstVal, uint4_t DstStyle) {
     // Compute Mag = MagHi,MagMiddle,MagLo; then MagOrMan gets
     // low 10 bits of Mag and Exponent gets next 9.
     d.MagOrMan = DstVal & 0x3ff;
-    d.Exponent = (DstVal >> 10) & 0x3f;
-    d.Exponent += ((DstVal >> 24) & 7) << 6;
+    d.Exponent = DstVal.Bits[15:10];
+    d.Exponent += DstVal.Bits[26:24] << 6;
     break;
   case FP16:
     // High 16 bits of Dst has Sign,Man(10b),Exp(5b)
-    d.Exponent = ((DstVal >> 16) & 0x1f) + 15;
-    d.MagOrMan = (DstVal >> 21) & 0x3ff;
+    d.Exponent = DstVal.Bits[20:16] + 15;
+    d.MagOrMan = DstVal.Bits[30:21];
     break;
   case BF16:
   case TF32:
     // High 16 bits of Dst has Sign,Man(7b),Exp(8b)
-    d.Exponent = ((DstVal >> 16) & 0xff) + 127;
-    d.MagOrMan = ((DstVal >> 24) & 0x7f) << 3;
+    d.Exponent = DstVal.Bits[23:16] + 127;
+    d.MagOrMan = DstVal.Bits[30:24] << 3;
     if (DstStyle == TF32) {
       // Next three bits of Dst have more of Man.
-      d.MagOrMan += (DstVal >> 13) & 7;
+      d.MagOrMan += DstVal.Bits[15:13];
     }
     break;
   }
@@ -331,7 +331,7 @@ Datum ReadAndScaleSrc(uint19_t SrcAVal, uint4_t SrcAStyle, uint19_t SrcBVal, boo
     Result.Exponent = 0;
     Result.MagOrMan = 0;
   } else {
-    uint10_t SrcAMagOrMan = (SrcAVal >> 8) & 0x3ff;
+    uint10_t SrcAMagOrMan = SrcAVal.Bits[17:8];
     Result.Sign = SrcAVal >> 18;
     switch (SrcAStyle) {
     case INT8:
@@ -407,7 +407,7 @@ uint20_t QuasarMaxKey(uint20_t x, uint20_t y) {
 // infinity codes an infinity, and a NaN the canonical NaN.
 uint32_t QuasarMaxResult(QuasarLaneControl c, uint20_t k, bool NaN) {
   uint1_t Sign = k >> 19;
-  uint9_t e = (k >> 10) & 0x1ff;
+  uint9_t e = k.Bits[18:10];
   bool Fp16Into16b = !c.Exp8 && !c.Fp32;
   bool Zero = Fp16Into16b ? (e & 0x3f) == 0 : e == 0;
   uint9_t Adj = c.Exp8 ? 512 - 127 : c.Fp32 ? 97 : 512 - 15;
@@ -548,7 +548,7 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
   if (UseDst32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = UseDst32b ? (Row >> 8) & 1 : Row >> 9;
+  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row >> 9;
   Row &= 0x3f8;
   uint6_t SrcARow = RWCs[CurrentThread].SrcA & 0x30;
   uint6_t SrcBRow = RWCs[CurrentThread].SrcB & 0x38;
@@ -592,15 +592,15 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
     QuasarDst d;
     d.Sign = Hi >> 15;
     d.Exp = UseDst32b ? Hi & 0xff : (Exp8 ? Hi & 0xe0 : 0) | (Hi & 0x1f);
-    d.Man = (((Hi >> 8) & 0x7f) << 3) | (UseDst32b ? Lo >> 13 : Man10 ? (Hi >> 5) & 7 : 0);
+    d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo >> 13 : Man10 ? Hi.Bits[7:5] : 0);
     d.Lo = Lo & 0x1fff;
     uint32_t v = QuasarMaxPoolDatum(c, SrcAFmt == TF32, p, d, MatrixUnit.Fp32LowBits);
     if (UseDst32b) {
-      DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | ((v >> 23) & 0xff);
+      DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
       DstBits[Adj32Low(Row)][j] = v & 0xffff;
     } else {
-      uint3_t Shared = (Exp8 ? (v >> 28) & 7 : 0) | (Man10 ? (v >> 13) & 7 : 0);
-      DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | (Shared << 5) | ((v >> 23) & 0x1f);
+      uint3_t Shared = (Exp8 ? v.Bits[30:28] : 0) | (Man10 ? v.Bits[15:13] : 0);
+      DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
     }
   }
 

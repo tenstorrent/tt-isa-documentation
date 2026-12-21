@@ -46,7 +46,7 @@ uint32_t Sel = Operand0 & 3;
 if (Sel >= 2) {
   UndefinedBehavior(); // A reserved packer
 }
-bool Untilize = (Operand0 >> 23) & 1;
+bool Untilize = Operand0.Bit[23];
 if (Untilize) {
   QuasarPackUntilize(Sel, 0, 0, 0, 0, Operand2 & 1, true, Operand0, Operand1, Operand2);
 } else {

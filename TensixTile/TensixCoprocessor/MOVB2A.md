@@ -103,7 +103,7 @@ if (TTArchitecture == Quasar) {
       } else if (FidelityPhase & 2) {
         // SrcB reaches the move through the multipliers' SrcB path, which takes the mantissa slice of the phase:
         // mantissa bits 1 and 0 become bits 9 and 8, bits 7 to 3 become 0.
-        Val = (Val & 0x407ff) | (((Val >> 8) & 3) << 16);
+        Val = (Val & 0x407ff) | (Val.Bits[9:8] << 16);
       }
       uint6_t Row = SrcARow + i;
       if (Packed) {

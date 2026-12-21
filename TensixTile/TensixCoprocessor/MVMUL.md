@@ -284,7 +284,7 @@ void ExecuteMVMULDI(bool FlipSrcA, bool FlipSrcB, uint3_t Mode, uint4_t SrcBAddr
     UnsupportedFunctionality();
   }
   QuasarMatrixMultiply(FlipSrcA, FlipSrcB, Mode & 1, (Mode & 3) == 2, AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4,
-                       ((SrcAAddr >> 1) & 3) == 1);
+                       SrcAAddr.Bits[2:1] == 1);
 }
 ```
 
@@ -313,10 +313,10 @@ QuasarFp4Half QuasarSrcAHalf(uint20_t x, bool Zero, bool UpperZero, bool Packed,
   if (Packed) {
     uint10_t v = Upper ? x >> 10 : x & 0x3ff;
     bool z = FlushSrc && (Upper ? UpperZero : Zero);
-    h = {v >> 9, (v >> 8) & 1, v & 0xff, z, z};
+    h = {v >> 9, v.Bit[8], v & 0xff, z, z};
   } else if (!Upper) {
     bool z = FlushSrc && Zero;
-    h = {(x >> 18) & 1, (x >> 8) & 1, x & 0xff, z, z};
+    h = {x.Bit[18], x.Bit[8], x & 0xff, z, z};
   }
   return h;
 }
@@ -329,7 +329,7 @@ QuasarFp4Half QuasarSrcBHalf(uint20_t x, bool Zero, bool UpperZero, bool Upper, 
   if (z && !FlushSrc) {
     UndefinedBehavior(); // The lanes get bits an earlier SrcB read left
   }
-  QuasarFp4Half h = {v >> 9, (v >> 8) & 1, v & 0xff, false, false};
+  QuasarFp4Half h = {v >> 9, v.Bit[8], v & 0xff, false, false};
   if (z) {
     h = {0, 0, 0, true, true};
   }
@@ -413,7 +413,7 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   if (UseDst32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = UseDst32b ? (Row >> 8) & 1 : Row >> 9;
+  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row >> 9;
   uint6_t SrcARow = (SrcAOffset + RWCs[CurrentThread].SrcA) & 0x30;
   uint6_t SrcBRow = (SrcBOffset + RWCs[CurrentThread].SrcB) & 0x3f;
   // With SwapSrcBHalves, an even Dst row whose bit 2 differs from SrcBRow's reads SrcB's 4-row halves swapped.
@@ -446,14 +446,14 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
             if (!SrcB[MatrixUnit.SrcBBank].MetadataWritten[m]) {
               x = UnpredictableValue(); // The store has no reset
             }
-            ARow = ((x >> (2 * (k & 3))) & 3) * 16 + k;
+            ARow = x.Bits(2 * (k & 3), 2) * 16 + k;
           }
           if (!Mx) {
             uint20_t A = SrcA[MatrixUnit.SrcABank][ARow][j];
             bool AZero = FlushSrc && SrcA[MatrixUnit.SrcABank].ZeroFlag[ARow][j];
             if (SrcA[MatrixUnit.SrcABank].Packed) {
               // The lower half as a datum: its sign, its mantissa bit as mantissa bit 0, its exponent.
-              A = (((A >> 9) & 1) << 18) | (((A >> 8) & 1) << 8) | (A & 0xff);
+              A = (A.Bit[9] << 18) | (A.Bit[8] << 8) | (A & 0xff);
             }
             uint20_t B = SrcB[MatrixUnit.SrcBBank][BRow][k];
             bool BZero = SrcB[MatrixUnit.SrcBBank].ZeroFlag[BRow][k];
@@ -501,15 +501,15 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
         QuasarDst d;
         d.Sign = Hi >> 15;
         d.Exp = UseDst32b ? Hi & 0xff : (DstExp8 ? Hi & 0xe0 : 0) | (Hi & 0x1f);
-        d.Man = (((Hi >> 8) & 0x7f) << 3) | (UseDst32b ? Lo >> 13 : DstMan10 ? (Hi >> 5) & 7 : 0);
+        d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo >> 13 : DstMan10 ? Hi.Bits[7:5] : 0);
         d.Lo = Lo & 0x1fff;
         uint32_t v = QuasarMatrixDatum(c, p, q, d);
         if (UseDst32b) {
-          DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | ((v >> 23) & 0xff);
+          DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
           DstBits[Adj32Low(R)][j] = v & 0xffff;
         } else {
-          uint3_t Shared = (DstExp8 ? (v >> 28) & 7 : 0) | (DstMan10 ? (v >> 13) & 7 : 0);
-          DstBits[HiRow][j] = ((v >> 31) << 15) | (((v >> 16) & 0x7f) << 8) | (Shared << 5) | ((v >> 23) & 0x1f);
+          uint3_t Shared = (DstExp8 ? v.Bits[30:28] : 0) | (DstMan10 ? v.Bits[15:13] : 0);
+          DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
         }
       }
     }

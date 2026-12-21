@@ -229,8 +229,8 @@ uint19_t ReadBF16Hi(uint32_t x) {
   // High 16 bits contain Sign(1b),Exp(8b),Man(7b)
   // Src holds BF16 as Sign(1b),Man(10b),Exp(8b)
   uint32_t Sign = x >> 31;
-  uint32_t Exp  = (x >> 23) & 0xff;
-  uint32_t Man  = (x >> 16) & 0x7f;
+  uint32_t Exp  = x.Bits[30:23];
+  uint32_t Man  = x.Bits[22:16];
   return (Sign << 18) | (Man << 11) | Exp;
 }
 ```

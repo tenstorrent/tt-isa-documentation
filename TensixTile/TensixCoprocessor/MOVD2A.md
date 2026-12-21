@@ -94,7 +94,7 @@ if (TTArchitecture == Quasar) {
     // The half written is the one unpacker 0's last write into SrcA used, not one the move's rows name.
     NonContractualBehavior();
   }
-  uint8_t Rec = DstBanks[UseDst32b ? (Row >> 8) & 1 : Row >> 9].FormatRecord;
+  uint8_t Rec = DstBanks[UseDst32b ? Row.Bit[8] : Row >> 9].FormatRecord;
   if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
     Rec = Fp32Enabled ? FP32 : INT8MathEnabled ? INT32 : SrcAFmt == MXFP4_2x_A ? FP16 : SrcAFmt == MXFP4_2x_B ? BF16 : SrcAFmt;
   }

@@ -228,7 +228,7 @@ TT_ELWMULDI(((/* bool */ FlipSrcB) << 1) +
 void ExecuteELWMULDI(bool FlipSrcA, bool FlipSrcB, bool AddDst, bool BroadcastSrcBRow, bool BroadcastSrcBCol0,
                      uint4_t SrcBAddr, uint4_t SrcAAddr, uint3_t AddrMod, uint8_t DstRow) {
   QuasarElementwise(/* Mul */ true, /* Sub */ false, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow, BroadcastSrcBCol0,
-                    AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4, ((SrcAAddr >> 1) & 3) == 1);
+                    AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4, SrcAAddr.Bits[2:1] == 1);
 }
 ```
 

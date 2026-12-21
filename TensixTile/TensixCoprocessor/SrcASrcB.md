@@ -206,7 +206,7 @@ uint6_t PackedSrcRow(bool IsSrcB, uint6_t n) {
   return IsSrcB ? ((n >> 5) << 4) | (n & 15) : n & 31;
 }
 bool PackedSrcUpper(bool IsSrcB, uint6_t n) {
-  return IsSrcB ? (n >> 4) & 1 : n >= 32;
+  return IsSrcB ? n.Bit[4] : n >= 32;
 }
 ```
 

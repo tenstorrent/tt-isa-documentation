@@ -107,8 +107,8 @@ if (TTArchitecture == Quasar) {
   if (Wait32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = Wait32b ? (Row >> 8) & 1 : Row >> 9;
-  if ((Wide ? (WRow >> 8) & 1 : WRow >> 9) != Bank) {
+  uint1_t Bank = Wait32b ? Row.Bit[8] : Row >> 9;
+  if ((Wide ? WRow.Bit[8] : WRow >> 9) != Bank) {
     UndefinedBehavior(); // The rows written leave the bank the move waits on
   }
   if ((Wide || UseDst32bLo) && WRow >= 512) {
@@ -132,7 +132,7 @@ if (TTArchitecture == Quasar) {
       if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SRow][SCol]) { Val = 0; }
       if (INT8MathEnabled) { Val &= ~0x30000; }
       uint1_t Sign = Val >> 18;
-      uint10_t Man = (Val >> 8) & 0x3ff;
+      uint10_t Man = Val.Bits[17:8];
       if ((FidelityPhase & 2) && !INT8MathEnabled) {
         // SrcB reaches the move through the multipliers' SrcB path, which takes the mantissa slice of the phase.
         Man = ((Man & 3) << 8) | (Man & 7);
@@ -252,7 +252,7 @@ for (unsigned i = 0; i < NumRows; ++i) {
     SrcBVal = TruncateSrc(SrcBVal, SrcBFmt);
     uint16_t Val16b = Use8bExponent ? RemoveLowMantissa(SrcBVal) : RemoveHighExponent(SrcBVal);
     if (UseDst32b) {
-      uint16_t LowMantissa = ((SrcBVal >> 8) & 7) << 13; // The bits removed by RemoveLowMantissa.
+      uint16_t LowMantissa = SrcBVal.Bits[10:8] << 13; // The bits removed by RemoveLowMantissa.
       if (UseDst32bLo) {
         LowMantissa |= Val16b; // HW erratum TEN-4245 (see above)
       }

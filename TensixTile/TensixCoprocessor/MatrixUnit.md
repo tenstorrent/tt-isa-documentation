@@ -127,7 +127,7 @@ int32_t ReadSrcInt8(uint19_t x, bool FlushDenormals) {
   // nonconforming INT8 datum value is UnsupportedFunctionality.
   if (FlushDenormals && !(x & 0xFF)) { return 0; }
   uint1_t Sign = x >> 18;
-  uint10_t Mag = (x >> 8) & 0x3ff;
+  uint10_t Mag = x.Bits[17:8];
   return Sign ? -int32_t(Mag) : int32_t(Mag);
 }
 
@@ -212,7 +212,7 @@ float ReadDstFP16(uint16_t x) {
   // Approximate; does not handle zero, denormals, infinities, or NaNs.
   uint16_t bits = DstDecodeFP16(x);
   uint32_t Sign = uint32_t(bits & 0x8000) << 16;
-  uint32_t Exp  = (uint32_t((bits >> 10) & 0x1f) + (127 - 15)) << 23;
+  uint32_t Exp  = (uint32_t(bits.Bits[14:10]) + (127 - 15)) << 23;
   uint32_t Man  = uint32_t(bits & 0x3ff) << 13;
   return std::bit_cast<float>(Sign | Exp | Man);
 }
@@ -223,8 +223,8 @@ uint16_t WriteDstFP16(float f) {
   // denormals/infinities/NaNs differently.
   uint32_t bits = std::bit_cast<uint32_t>(f);
   uint16_t Sign = (bits >> 16) & 0x8000;
-  uint16_t Exp  = (((bits >> 23) & 0xff) - (127 - 15)) << 10;
-  uint16_t Man  = (bits >> 13) & 0x3ff;
+  uint16_t Exp  = (uint32_t(bits.Bits[30:23]) - (127 - 15)) << 10;
+  uint16_t Man  = bits.Bits[22:13];
   return DstEncodeFP16(Sign | Exp | Man);
 }
 
@@ -235,7 +235,7 @@ float SrcDecodeTF32(uint19_t x) {
   // Src holds TF32 as Sign(1),Man(10),Exp(8) with bias 127.
   uint32_t Sign = uint32_t(x >> 18) << 31;
   uint32_t Exp  = uint32_t(x & 0xff) << 23;
-  uint32_t Man  = uint32_t((x >> 8) & 0x3ff) << 13;
+  uint32_t Man  = uint32_t(x.Bits[17:8]) << 13;
   return std::bit_cast<float>(Sign | Exp | Man);
 }
 
@@ -249,7 +249,7 @@ float SrcDecodeFP16(uint19_t x) {
   // Approximate; does not handle zero, denormals, infinities, or NaNs.
   uint32_t Sign = uint32_t(x >> 18) << 31;
   uint32_t Exp  = (uint32_t(x & 0x1f) + (127 - 15)) << 23;
-  uint32_t Man  = uint32_t((x >> 8) & 0x3ff) << 13;
+  uint32_t Man  = uint32_t(x.Bits[17:8]) << 13;
   return std::bit_cast<float>(Sign | Exp | Man);
 }
 

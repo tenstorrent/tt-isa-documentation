@@ -208,7 +208,7 @@ void ReplayMmioStore(uint32_t Offset, uint32_t Value) {
     ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)] = Value;
     Recorded[CurrentThread][ReplayMmioEntry(Offset)] = true;
   } else {
-    uint32_t Which = (!State.Banked || (Offset & 8)) ? (Offset >> 2) & 1 : State.MmioBank;
+    uint32_t Which = (!State.Banked || (Offset & 8)) ? Offset.Bit[2] : State.MmioBank;
     if (Which == 0 || State.Banked) {
       State.Mutex[Which] = Value & 1;
     }
@@ -232,8 +232,8 @@ uint32_t ReplayMmioLoad(uint32_t Offset) {
     }
     return ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)];
   }
-  uint32_t Which = (!State.Banked || (Offset & 8)) ? (Offset >> 2) & 1 : State.MmioBank;
-  switch ((Offset >> 2) & 7) {
+  uint32_t Which = (!State.Banked || (Offset & 8)) ? Offset.Bit[2] : State.MmioBank;
+  switch (Offset.Bits[4:2]) {
   case 0: return State.Mutex[Which];
   case 1: return State.Mutex[1 - Which];
   case 2: return State.Mutex[0];
