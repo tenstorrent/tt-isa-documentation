@@ -237,7 +237,7 @@ Bits 0, 1, and 7 collectively serve as soft reset for both unpackers. If any of 
 
 Each packer has a single reset bit associated with it. Note that bit 17 also affects all packers.
 
-**Upon entering soft reset:** Any in-flight [`PACR`](TensixCoprocessor/PACR.md) and [`PACR_SETREG`](TensixCoprocessor/PACR_SETREG.md) instructions on the relevant packer(s) will be aborted, and any non-empty output buffers sitting before L1 will have their contents discarded. `AccTileSize` and `LastTileSize` will be set to zero on the relevant packer(s) (these are observable via [`SETDMAREG`](TensixCoprocessor/SETDMAREG_Special.md) and via [TDMA-RISC](TDMA-RISC.md)). The metadata output FIFO of the relevant packer(s) will be emptied.
+**Upon entering soft reset:** Any in-flight [`PACR`](TensixCoprocessor/PACR.md) and [`PACR_SETREG`](TensixCoprocessor/PACR_SETREG.md) instructions on the relevant packer(s) will be aborted, and any non-empty output buffers sitting before L1 will have their contents discarded. `AccTileSize` and `LastTileSize` will be set to zero on the relevant packer(s) (these are observable via [`SETDMAREG`](TensixCoprocessor/SETDMAREG.md#reading-packer-configuration-or-state) and via [TDMA-RISC](TDMA-RISC.md)). The metadata output FIFO of the relevant packer(s) will be emptied.
 
 **Whilst held in soft reset:** New [`PACR`](TensixCoprocessor/PACR.md) instructions are discarded on the relevant packer(s): nothing they would write reaches L1, they don't wait for the packer to leave soft reset, and neither does the thread that issued them. A `PACR` using several packers still runs on the packers not held in soft reset. A [`PACR_SETREG`](TensixCoprocessor/PACR_SETREG.md) on a packer held in soft reset is `UnsupportedFunctionality`.
 

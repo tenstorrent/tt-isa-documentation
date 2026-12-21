@@ -47,7 +47,7 @@ For RISCV T<sub>i</sub>, `GPRs[i][g]` is at address `REGFILE_BASE + 4 * g`. Bits
 On Quasar, no RISCV core has every thread's GPRs mapped: each RISCV T<sub>i</sub> (i from 0 to 3) has the `GPRs[i]` sub-array mapped into its address space, starting at address `0x0080D000`, with `GPRs[i][g]` at `0x0080D000 + 4 * g`. Bits 11:8 of the offset are ignored, so `0x0080D100` through `0x0080DFFF` access the same GPRs as the offset with those bits clear; this aliasing is `NonContractualBehavior`. The rest of this section describes Wormhole and Blackhole.
 
 If a RISCV core writes to a Tensix GPR immediately prior to pushing a Tensix instruction which consumes that GPR, there is _usually_ enough latency in the instruction path for the GPR write to complete before the instruction starts executing. However, to guarantee race-free operation, one of the following approaches is recommended:
-* Push a pair of [`SETDMAREG`](SETDMAREG_Immediate.md) instructions (each writing 16 bits) instead of writing 32 bits directly to `GPRs`.
+* Push a pair of [`SETDMAREG`](SETDMAREG.md#setting-16-bits-of-one-gpr) instructions (each writing 16 bits) instead of writing 32 bits directly to `GPRs`.
 * Push a [`STALLWAIT`](STALLWAIT.md) instruction after writing to `GPRs` and before pushing the instruction of interest, where the `STALLWAIT` specifies condition C13 and specifies a block mask which will cause the instruction of interest to wait for that condition.
 * Use RISCV [memory ordering](../BabyRISCV/MemoryOrdering.md) techniques to ensure that the write to `GPRs` has _finished_ before the write to push a Tensix instruction _starts_. One possible sequence of instructions for this is:
 ```

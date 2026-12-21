@@ -29,7 +29,7 @@ void Update(Datum d) {
 }
 ```
 
-The `Reset` function is called (for every packer) by the `CLREXPHIST` instruction. The contents of `ExponentHistogram` can be copied to Tensix GPRs using mode 6 or mode 7 of [`SETDMAREG`](../SETDMAREG_Special.md), and packer 0's `ExponentHistogramMaxExponent` can be obtained using mode 9 (it cannot be obtained for packers 1 through 3). The `Update` function is called for every datum fetched from `Dst`, _after_ the early format conversion, edge masking, and ReLU.
+The `Reset` function is called (for every packer) by the `CLREXPHIST` instruction. The contents of `ExponentHistogram` can be copied to Tensix GPRs using mode 6 or mode 7 of [`SETDMAREG`](../SETDMAREG.md#reading-packer-configuration-or-state), and packer 0's `ExponentHistogramMaxExponent` can be obtained using mode 9 (it cannot be obtained for packers 1 through 3). The `Update` function is called for every datum fetched from `Dst`, _after_ the early format conversion, edge masking, and ReLU.
 
 The meaning of `d.Exponent` depends on the format produced by the early format conversion:
   * Floating-point types with 5 bits of exponent (FP16, E5M7, E5M6, FP8): the five bits of exponent, in their raw form.
