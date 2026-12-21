@@ -70,8 +70,8 @@ The IPC and latency columns describe Wormhole and Blackhole. A row marked with c
 | [`SFPLE`](SFPLE.md)&nbsp;(†)&nbsp;(Blackhole) | 1 | 1 cycle | <code>VD = VD <= VC ? -(2<sup>31</sup>-1) : +0</code>, where -0 &lt; +0 (‡) |
 | [`SFPMOV`](SFPMOV.md)&nbsp;(†) | 1 | 1 cycle | `VD = -VC` |
 | [`SFPSETSGN`](SFPSETSGN.md)&nbsp;(†) | 1 | 1 cycle | `VD = Abs(VC)` or `VD = -Abs(VC)` |
-| [`SFPSTOCHRND`](SFPSTOCHRND_IntInt.md)&nbsp;(†) | 1 | 1 cycle | `VD = Min(Round(Abs(VC) >> (VB % 32)), 255)` or<br/>`VD = Min(Round(Abs(VC) >> Imm5), 255)` |
-| [`SFPSTOCHRND`](SFPSTOCHRND_IntInt.md)&nbsp;(†) | 1 | 1 cycle | `VD = Clamp(Round(VC >> (VB % 32)), ±127)` or<br/>`VD = Clamp(Round(VC >> Imm5), ±127)` |
+| [`SFPSTOCHRND`](SFPSTOCHRND.md#reduce-range-of-sign-magnitude-integer)&nbsp;(†) | 1 | 1 cycle | `VD = Min(Round(Abs(VC) >> (VB % 32)), 255)` or<br/>`VD = Min(Round(Abs(VC) >> Imm5), 255)` |
+| [`SFPSTOCHRND`](SFPSTOCHRND.md#reduce-range-of-sign-magnitude-integer)&nbsp;(†) | 1 | 1 cycle | `VD = Clamp(Round(VC >> (VB % 32)), ±127)` or<br/>`VD = Clamp(Round(VC >> Imm5), ±127)` |
 | [`SFPLZ`](SFPLZ.md)&nbsp;(†) | 1 | 1 cycle | Set per-lane flags based on `VC != 0` or `VC == 0` |
 | [`SFPSETCC`](SFPSETCC.md)&nbsp;(†) | 1 | 1 cycle | Provided that `VC` is not negative zero:<br/>Set per-lane flags based on `VC < 0` or `VC != 0` or `VC >= 0` or `VC == 0` |
 | [`SFPSWAP`](SFPSWAP.md)&nbsp;(†)&nbsp;(Wormhole,&nbsp;Blackhole) | ≤ 1 | 2 cycles | `VD = Min(VC, VD)` and<br/>`VC = Max(VC, VD)` (simultaneous assignments) |
@@ -98,9 +98,9 @@ The IPC and latency columns describe Wormhole and Blackhole. A row marked with c
 | [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Quasar) |  |  | `VD = SignMag32ToInt32(VC)`, or `VD = 0` when `VC` is -0 |
 | [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Quasar) |  |  | `VD = Int32ToSignMag32(VC)`, or <code>VD = -(2<sup>31</sup>-1)</code> when `VC` is -2<sup>31</sup> |
 | [`SFPCAST`](SFPCAST.md)&nbsp;(†)&nbsp;(Quasar) |  |  | `VD = Fp32ToSignMag32(Round(VC))`, saturating at ±(2<sup>31</sup>-1), rounding to nearest with ties to even or stochastically |
-| [`SFPSTOCHRND`](SFPSTOCHRND_FloatFloat.md)&nbsp;(†) | 1 | 1 cycle | `VD = Fp32ToBf16(VC) << 16` or<br/>`VD = Fp32ToTf32(VC)` |
-| [`SFPSTOCHRND`](SFPSTOCHRND_FloatInt.md)&nbsp;(†) | 1 | 1 cycle | `VD = Fp32ToInt32(Min(Abs(VC), 255))` or<br/>`VD = Fp32ToInt32(Min(Abs(VC), 65535))` |
-| [`SFPSTOCHRND`](SFPSTOCHRND_FloatInt.md)&nbsp;(†) | 1 | 1 cycle | `VD = Fp32ToSignMag32(Clamp(VC, ±127))` or<br/>`VD = Fp32ToSignMag32(Clamp(VC, ±32767))` |
+| [`SFPSTOCHRND`](SFPSTOCHRND.md#reduce-floating-point-precision)&nbsp;(†) | 1 | 1 cycle | `VD = Fp32ToBf16(VC) << 16` or<br/>`VD = Fp32ToTf32(VC)` |
+| [`SFPSTOCHRND`](SFPSTOCHRND.md#convert-floating-point-to-integer)&nbsp;(†) | 1 | 1 cycle | `VD = Fp32ToInt32(Min(Abs(VC), 255))` or<br/>`VD = Fp32ToInt32(Min(Abs(VC), 65535))` |
+| [`SFPSTOCHRND`](SFPSTOCHRND.md#convert-floating-point-to-integer)&nbsp;(†) | 1 | 1 cycle | `VD = Fp32ToSignMag32(Clamp(VC, ±127))` or<br/>`VD = Fp32ToSignMag32(Clamp(VC, ±32767))` |
 | [`SFPLOADI`](SFPLOADI.md) | 1 | 1 cycle | `VD = Bf16ToFp32(Imm16)` or<br/>`VD = Fp16ToFp32(Imm16)` or<br/>`VD = Imm16` or<br/>`VD = ±Imm15` or<br/>`VD.High16 = Imm16` or<br/>`VD.Low16 = Imm16` |
 
 **Data movement instructions**
@@ -311,7 +311,7 @@ Instructions only set flags. In each lane that is enabled as the instruction beg
 |[`SFPIADD`](SFPIADD.md)|The addition or subtraction overflows as a signed 32-bit integer||||
 |[`SFPDIVP2`](SFPDIVP2.md), [`SFPSETEXP`](SFPSETEXP.md), [`SFPSETMAN`](SFPSETMAN.md), [`SFPSETSGN`](SFPSETSGN.md)||The result's exponent field is 0 and its mantissa nonzero|The result is infinite|The result is NaN|
 |[`SFPNONLINEAR`](SFPNONLINEAR.md)|||The result is infinite|The result is NaN|
-|[`SFPABS`](SFPABS.md) with `SFPABS_MOD1_FLOAT`, [`SFPCAST`](SFPCAST.md) with `SFPCAST_MOD1_FP32_TO_SM32_RNE` or `SFPCAST_MOD1_FP32_TO_SM32_STOCH`, [`SFPSTOCHRND`](SFPSTOCHRND.md) from FP32 ([to FP16](SFPSTOCHRND_FloatFloat.md) or [to an integer](SFPSTOCHRND_FloatInt.md))|||`VC` is infinite|`VC` is NaN|
+|[`SFPABS`](SFPABS.md) with `SFPABS_MOD1_FLOAT`, [`SFPCAST`](SFPCAST.md) with `SFPCAST_MOD1_FP32_TO_SM32_RNE` or `SFPCAST_MOD1_FP32_TO_SM32_STOCH`, [`SFPSTOCHRND`](SFPSTOCHRND.md) from FP32 ([to FP16](SFPSTOCHRND.md#reduce-floating-point-precision) or [to an integer](SFPSTOCHRND.md#convert-floating-point-to-integer))|||`VC` is infinite|`VC` is NaN|
 |[`SFPLE`](SFPLE.md), [`SFPGT`](SFPGT.md) with `Fp32`|||`VC` or `VD` is infinite, and neither is NaN|`VC` or `VD` is NaN|
 
 No other instruction sets a flag: neither `SFPSWAP` nor `SFPMUL24`, though both use the MAD sub-unit, nor `SFPABS` of -2<sup>31</sup> in integer mode, nor `SFPCAST`'s saturation with `SFPCAST_MOD1_INT32_TO_SM32`.
