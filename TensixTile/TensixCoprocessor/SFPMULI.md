@@ -30,7 +30,7 @@ lanewise {
     if (LaneEnabled) {
       unsigned vc = Mod1 & SFPMULI_MOD1_INDIRECT_VC ? LReg[7].u32 & 15 : VD;
       uint32_t c = LReg[vc].u32;
-      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c ^= 0x80000000; // Never set on Wormhole
+      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) { c ^= 0x80000000; } // Never set on Wormhole
       uint32_t a = BF16ToFP32(Imm16);
       uint32_t d = MAD(a, c, 0, TTArchitecture == Quasar); // compute a * c + 0.0; on Quasar, with the sign of a * c
       unsigned vd;

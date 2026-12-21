@@ -56,8 +56,8 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
   uint27_t PaddedC = ManC << 3;
   uint28_t AlignedMul = ProdCut >> MulShift;
   uint27_t AlignedC = PaddedC >> CShift;
-  if ((ProdCut & ((1u << MulShift) - 1)) != 0 && AlignedMul != 0) AlignedMul |= 1;
-  if ((PaddedC & ((1u << CShift) - 1)) != 0 && AlignedC != 0) AlignedC |= 1;
+  if ((ProdCut & ((1u << MulShift) - 1)) != 0 && AlignedMul != 0) { AlignedMul |= 1; }
+  if ((PaddedC & ((1u << CShift) - 1)) != 0 && AlignedC != 0) { AlignedC |= 1; }
 
   // One addition
   int32_t SignedMul = MulSign ? -int32_t(AlignedMul) : int32_t(AlignedMul);
@@ -106,7 +106,7 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
   } else {
     // A NaN is 0x7fc00000. A zero is -0 only if the product and c are both negative, and a result below the normal
     // range is a zero of its sign. With SignOfProduct, the result has the product's sign.
-    if (MadNaN) Man = 0x400000;
+    if (MadNaN) { Man = 0x400000; }
     Sign = MadNaN ? 0 : MadInf ? InfSign : SignOfProduct ? MulSign : AddZero ? MulSign & CSign : Negative;
   }
   return (uint32_t(Sign) << 31) | (uint32_t(Exp) << 23) | Man;

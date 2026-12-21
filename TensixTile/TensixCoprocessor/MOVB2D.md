@@ -129,8 +129,8 @@ if (TTArchitecture == Quasar) {
       uint6_t SRow = RowBroadcast ? SrcBRow : SrcBRow + i;
       unsigned SCol = BroadcastCol0 ? 0 : Column;
       uint19_t Val = SrcB[MatrixUnit.SrcBBank][SRow][SCol] & 0x7ffff;
-      if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SRow][SCol]) Val = 0;
-      if (INT8MathEnabled) Val &= ~0x30000;
+      if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SRow][SCol]) { Val = 0; }
+      if (INT8MathEnabled) { Val &= ~0x30000; }
       uint1_t Sign = Val >> 18;
       uint10_t Man = (Val >> 8) & 0x3ff;
       if ((FidelityPhase & 2) && !INT8MathEnabled) {
@@ -246,9 +246,9 @@ if (Broadcast1RowTo8) {
 // Actually copy the row(s).
 for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned Column = 0; Column < 16; ++Column) {
-    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
+    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcBVal = SrcB[MatrixUnit.SrcBBank][Broadcast1RowTo8 ? SrcRow : SrcRow + i][BroadcastCol0 ? 0 : Column];
-    if (FlushDenormals && !(SrcBVal & 0xff)) SrcBVal = 0;
+    if (FlushDenormals && !(SrcBVal & 0xff)) { SrcBVal = 0; }
     SrcBVal = TruncateSrc(SrcBVal, SrcBFmt);
     uint16_t Val16b = Use8bExponent ? RemoveLowMantissa(SrcBVal) : RemoveHighExponent(SrcBVal);
     if (UseDst32b) {

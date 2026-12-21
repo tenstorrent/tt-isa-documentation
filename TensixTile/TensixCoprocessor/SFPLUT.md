@@ -67,7 +67,7 @@ Supporting definitions:
 #define SFPLUT_MOD0_INDIRECT_VD 8
 
 uint32_t Lut8ToFp32(uint8_t x) {
-  if (x == 0xff) return 0;
+  if (x == 0xff) { return 0; }
   uint32_t Sign = x >> 7;
   uint32_t Exp = (x >> 4) & 7;
   uint32_t Man = x & 0xf;

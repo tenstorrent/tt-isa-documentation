@@ -142,7 +142,7 @@ if (TTArchitecture == Quasar) {
           SrcA[MatrixUnit.SrcABank].ZeroFlag[WRow][Column] = false;
         }
       } else {
-        if (Unpackers[0].MoveStride == 1) WRow = 16 * (WRow % 4) + WRow / 4;
+        if (Unpackers[0].MoveStride == 1) { WRow = 16 * (WRow % 4) + WRow / 4; }
         SrcA[MatrixUnit.SrcABank][WRow][Column] = Val;
         SrcA[MatrixUnit.SrcABank].ZeroFlag[WRow][Column] = false;
       }
@@ -206,9 +206,9 @@ if (Move4Rows) {
 
 // Actually copy the row(s): none past the aligned group of 16 SrcA rows that contains the first.
 for (unsigned i = 0; i < NumRows; ++i) {
-  if (((SrcRow + i) & ~15) != (SrcRow & ~15)) continue;
+  if (((SrcRow + i) & ~15) != (SrcRow & ~15)) { continue; }
   for (unsigned Column = 0; Column < 16; ++Column) {
-    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
+    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcAVal;
     if (UseDst32b) {
       // Read from Dst in 32-bit mode.

@@ -35,29 +35,29 @@ void ApplyAddrMod(uint3_t AddrMod, bool UpdateFidelityPhase = true) {
   auto& AB = ThreadConfig[CurrentThread].ADDR_MOD_AB_SEC[Index];
   auto& Dst = ThreadConfig[CurrentThread].ADDR_MOD_DST_SEC[Index];
 
-  if (AB.SrcAClear) RWC.SrcA = 0, RWC.SrcA_Cr = 0;
-  else if (AB.SrcACR) RWC.SrcA_Cr += AB.SrcAIncr, RWC.SrcA = RWC.SrcA_Cr;
-  else RWC.SrcA += AB.SrcAIncr;
+  if (AB.SrcAClear) { RWC.SrcA = 0, RWC.SrcA_Cr = 0; }
+  else if (AB.SrcACR) { RWC.SrcA_Cr += AB.SrcAIncr, RWC.SrcA = RWC.SrcA_Cr; }
+  else { RWC.SrcA += AB.SrcAIncr; }
 
-  if (AB.SrcBClear) RWC.SrcB = 0, RWC.SrcB_Cr = 0;
-  else if (AB.SrcBCR) RWC.SrcB_Cr += AB.SrcBIncr, RWC.SrcB = RWC.SrcB_Cr;
-  else RWC.SrcB += AB.SrcBIncr;
+  if (AB.SrcBClear) { RWC.SrcB = 0, RWC.SrcB_Cr = 0; }
+  else if (AB.SrcBCR) { RWC.SrcB_Cr += AB.SrcBIncr, RWC.SrcB = RWC.SrcB_Cr; }
+  else { RWC.SrcB += AB.SrcBIncr; }
 
-  if (Dst.DestClear) RWC.Dst = 0, RWC.Dst_Cr = 0;
-  else if (Dst.DestCToCR) RWC.Dst += Dst.DestIncr, RWC.Dst_Cr = RWC.Dst;
-  else if (Dst.DestCR) RWC.Dst_Cr += Dst.DestIncr, RWC.Dst = RWC.Dst_Cr;
-  else RWC.Dst += Dst.DestIncr;
+  if (Dst.DestClear) { RWC.Dst = 0, RWC.Dst_Cr = 0; }
+  else if (Dst.DestCToCR) { RWC.Dst += Dst.DestIncr, RWC.Dst_Cr = RWC.Dst; }
+  else if (Dst.DestCR) { RWC.Dst_Cr += Dst.DestIncr, RWC.Dst = RWC.Dst_Cr; }
+  else { RWC.Dst += Dst.DestIncr; }
 
   if (UpdateFidelityPhase) {
     // SFPLOAD / SFPSTORE / SFPLOADMACRO do not update FidelityPhase, all other instructions do.
-    if (Dst.FidelityClear) RWC.FidelityPhase = 0;
-    else RWC.FidelityPhase += Dst.FidelityIncr;
+    if (Dst.FidelityClear) { RWC.FidelityPhase = 0; }
+    else { RWC.FidelityPhase += Dst.FidelityIncr; }
   }
 
   if (TTArchitecture == Wormhole) {
     auto& Bias = ThreadConfig[CurrentThread].ADDR_MOD_BIAS_SEC[Index];
-    if (Bias.BiasIncr & 3) RWC.ExtraAddrModBit += 1;
-    else if (Bias.BiasClear) RWC.ExtraAddrModBit = 0;
+    if (Bias.BiasIncr & 3) { RWC.ExtraAddrModBit += 1; }
+    else if (Bias.BiasClear) { RWC.ExtraAddrModBit = 0; }
   }
 }
 

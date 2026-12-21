@@ -31,7 +31,7 @@ if (VD < 8) {
       uint32_t x = LReg[VC].u32; // FP32
       switch (Mod1) {
       case SFPNONLINEAR_MOD1_RECIP:     x = ApproxRecipQuasar(x); break;
-      case SFPNONLINEAR_MOD1_NEG_RECIP: if (x >> 31) x = ApproxRecipQuasar(x); break; // -0 gives -Infinity
+      case SFPNONLINEAR_MOD1_NEG_RECIP: if (x >> 31) { x = ApproxRecipQuasar(x); } break; // -0 gives -Infinity
       case SFPNONLINEAR_MOD1_RELU:      x = ApproxReLU(x); break;
       case SFPNONLINEAR_MOD1_SQRT:      x = ApproxSqrt(x); break;
       case SFPNONLINEAR_MOD1_EXP:       x = ApproxExpQuasar(x); break;
@@ -130,7 +130,7 @@ uint32_t ApproxExpQuasar(uint32_t x) {
   if (Exp < 117) {
     return 0x3f800000u; // |x| < 2^-10, zeros and denormals included: 1.0
   } else if (Exp > 133) {
-    if (Neg) return 0; // x <= -2^7, -Infinity and negative NaN: zero
+    if (Neg) { return 0; } // x <= -2^7, -Infinity and negative NaN: zero
     return Exp == 255 ? x : 0x7f800000u; // x >= 2^7: +Infinity; NaN passes
   }
   // x * log2(e) in fixed point (11819 is log2(e) * 2^13), from the top 15 bits of the mantissa.
@@ -142,7 +142,7 @@ uint32_t ApproxExpQuasar(uint32_t x) {
   uint32_t R = T & 0xff;
   bool Borrow = Neg && R != 0;
   int32_t Exp2 = Neg ? 127 - int32_t(K) - Borrow : 127 + int32_t(K);
-  if (Borrow) R = 256 - R;
+  if (Borrow) { R = 256 - R; }
   uint32_t E = uint32_t(Exp2) & 0x1ff;
   if (E > 254) {
     return Neg ? 0 : 0x7f800000u;

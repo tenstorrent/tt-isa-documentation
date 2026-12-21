@@ -53,7 +53,7 @@ if (TTArchitecture <= Blackhole) {
   StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 }
 uint32_t CfgValue = Config[StateID][CfgIndex];
-if (MaskMode == 0) CfgValue &= ~std::rotr(MaskValue, RotateAmt);
+if (MaskMode == 0) { CfgValue &= ~std::rotr(MaskValue, RotateAmt); }
 switch (AluMode) {
 case 0: CfgValue |=  ScratchValue; break;
 case 1: CfgValue &=  ScratchValue; break;

@@ -56,10 +56,10 @@ lanewise {
         d = Sign + ((157 - LZ) << 23) + (Norm >> 8); // FP32.
         if (Mod1 & SFPCAST_MOD1_RND_STOCH) {
           // Stochastic rounding using seven bits of PRNG.
-          if ((Norm & 0xfe) > ((AdvancePRNG() >> 9) & 0xfe)) d += 1;
+          if ((Norm & 0xfe) > ((AdvancePRNG() >> 9) & 0xfe)) { d += 1; }
         } else {
           // Round to nearest, ties to even.
-          if ((Norm & 0x80) && (Norm & 0x17f)) d += 1;
+          if ((Norm & 0x80) && (Norm & 0x17f)) { d += 1; }
         }
       } else if (Mod1 == SFPCAST_MOD1_SM32_TO_INT32) { // Quasar
         d = Sign ? -Mag : Mag; // -0 becomes 0
@@ -67,7 +67,7 @@ lanewise {
         d = c == 0x80000000u ? 0xffffffffu : Sign | (Sign ? -c : c); // -2^31 becomes -(2^31 - 1)
       } else if (Mod1 <= SFPCAST_MOD1_FP32_TO_SM32_STOCH) { // Quasar: FP32 to sign-magnitude integer
         uint32_t PRNGBits = 0;
-        if (Mod1 == SFPCAST_MOD1_FP32_TO_SM32_STOCH) PRNGBits = AdvancePRNG();
+        if (Mod1 == SFPCAST_MOD1_FP32_TO_SM32_STOCH) { PRNGBits = AdvancePRNG(); }
         uint32_t Exp = (c >> 23) & 0xff;
         if (Exp > 157) {
           Mag = 0x7fffffff; // Saturates, infinities and NaNs included

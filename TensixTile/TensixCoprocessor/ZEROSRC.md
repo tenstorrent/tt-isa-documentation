@@ -44,8 +44,8 @@ if (TTArchitecture == Quasar) {
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
 
-  if (!ClearSrcA && !ClearSrcB) NonContractualBehavior(); // Clears nothing: most likely a software bug
-  if (BothBanks && SingleBankMatrixUnit) NonContractualBehavior(); // Contradictory: both banks are cleared
+  if (!ClearSrcA && !ClearSrcB) { NonContractualBehavior(); } // Clears nothing: most likely a software bug
+  if (BothBanks && SingleBankMatrixUnit) { NonContractualBehavior(); } // Contradictory: both banks are cleared
 
   // The value written: zero, or negative infinity in the format PackedFmt, IntFmt and ExpBias name.
   uint20_t Val = 0;
@@ -93,10 +93,10 @@ if (TTArchitecture == Quasar) {
   }
   return;
 }
-if (NegativeInfSrcA) NonContractualBehavior(); // No known usage
-if (!ClearSrcA && !ClearSrcB) NonContractualBehavior(); // Clears nothing: most likely a software bug
-if (BothBanks && (SingleBankMatrixUnit || !ClearSrcA || !ClearSrcB)) NonContractualBehavior(); // No known usage
-if (!BothBanks && !SingleBankMatrixUnit) NonContractualBehavior(); // No known usage
+if (NegativeInfSrcA) { NonContractualBehavior(); } // No known usage
+if (!ClearSrcA && !ClearSrcB) { NonContractualBehavior(); } // Clears nothing: most likely a software bug
+if (BothBanks && (SingleBankMatrixUnit || !ClearSrcA || !ClearSrcB)) { NonContractualBehavior(); } // No known usage
+if (!BothBanks && !SingleBankMatrixUnit) { NonContractualBehavior(); } // No known usage
 
 // Determine what to clear: both banks, or the Matrix Unit's bank, or the Unpackers' bank.
 uint1_t SrcABank = SingleBankMatrixUnit ? MatrixUnit.SrcABank : Unpackers[0].SrcBank;
@@ -109,7 +109,7 @@ for (unsigned Bank = 0; Bank < 2; ++Bank) {
       if (ClearSrcA && (BothBanks || Bank == SrcABank)) {
         SrcA[Bank][i][j] = (NegativeInfSrcA && TTArchitecture != Blackhole) ? ~0u : 0u;
       }
-      if (ClearSrcB && (BothBanks || Bank == SrcBBank)) SrcB[Bank][i][j] = 0u;
+      if (ClearSrcB && (BothBanks || Bank == SrcBBank)) { SrcB[Bank][i][j] = 0u; }
     }
   }
 }

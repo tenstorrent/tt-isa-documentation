@@ -64,7 +64,7 @@ if (MultiContextMode) {
       UndefinedBehavior(); // Can hang the unpacker
     }
   }
-  if (WhichADC == 3) UndefinedBehavior(); // There is no ADC 3: X, X end and Y come from counters that don't exist
+  if (WhichADC == 3) { UndefinedBehavior(); } // There is no ADC 3: X, X end and Y come from counters that don't exist
 } else {
   WhichContext = 0;
   WhichADC = CurrentThread;
@@ -222,10 +222,10 @@ if (IsUncompressed) {
     unsigned RowLength = 0;
     for (unsigned d = InAddr_RowStart[Row]; d < InAddr_RowStart[Row + 1]; ++d) {
       uint4_t Zeroes = ReadL1Bytes(InAddr + (d / 32) * (32 * DatumSizeBytes + 16) + 32 * DatumSizeBytes + (d % 32) * 0.5, 0.5);
-      if (d == InAddr_RowStart[Row] && Zeroes != 0) UndefinedBehavior();
+      if (d == InAddr_RowStart[Row] && Zeroes != 0) { UndefinedBehavior(); }
       RowLength += Zeroes + 1;
     }
-    if (RowLength != XDim) UndefinedBehavior();
+    if (RowLength != XDim) { UndefinedBehavior(); }
   }
   FirstDatum = InAddr_RowStart[FirstRow];
   InputNumDatums = UINT32_MAX; // Using DecompressNumDatums instead.
@@ -333,10 +333,10 @@ unsigned OutAddr = ConfigState.UNP[WhichUnpacker].ADDR_BASE_REG_1_Base
      + ADC_Out.Z * ConfigState.UNP[WhichUnpacker].ADDR_CTRL_ZW_REG_1_Zstride
      + ADC_Out.W * ConfigState.UNP[WhichUnpacker].ADDR_CTRL_ZW_REG_1_Wstride;
 if (OutDataFormat in {FP32, TF32, INT32}) {
-  if (OutAddr & 3) UnsupportedFunctionality();
+  if (OutAddr & 3) { UnsupportedFunctionality(); }
   OutAddr >>= 2;
 } else if (OutDataFormat in {FP16, BF16, INT16}) {
-  if (OutAddr & 1) UnsupportedFunctionality();
+  if (OutAddr & 1) { UnsupportedFunctionality(); }
   OutAddr >>= 1;
 }
 if (MultiContextMode && WhichUnpacker == 0) {
@@ -369,7 +369,7 @@ if ((OutAddr & 15) && WhichUnpacker == 0 && !UnpackToDst && InputNumDatums != UI
   // From partway into a row, a run whose SrcA rows reach the next group of 16 (output rows 3 and 4, 19 and 20, ...)
   // loses some of its datums past the boundary.
   unsigned FirstRow = OutAddr / 16, LastRow = (OutAddr + InputNumDatums * (UpsampleZeroes + 1) - 1) / 16;
-  if (((FirstRow + 60) % 64) / 16 != ((LastRow + 60) % 64) / 16) UndefinedBehavior();
+  if (((FirstRow + 60) % 64) / 16 != ((LastRow + 60) % 64) / 16) { UndefinedBehavior(); }
 }
 
 // The datums' starting offset within a 16 byte word of L1 (a fraction of a byte for BFP4 and BFP2 datums).
@@ -552,7 +552,7 @@ if (FlipSrc && !UnpackToDst && DatumSizeBytes >= 1 && Misalignment != 0) {
   }
   uint32_t GroupBytes = 0; // L1 bytes per read group, which is also the size of its write to SrcA or SrcB
   if (TTArchitecture == Wormhole) {
-    if (GroupThrottle == 2) GroupBytes = 64;
+    if (GroupThrottle == 2) { GroupBytes = 64; }
   } else if (GroupThrottle >= 2) {
     GroupBytes = (DatumSizeBytes == 1) ? 64 : 128;
   }
@@ -641,7 +641,7 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
     Datum = (j == DecompressionZeroes) ? InputDatum : 0;
     if (DecompressDrop) {--DecompressDrop; continue;}
     for (unsigned k = 0; k <= UpsampleZeroes; ++k, Datum = 0, ++OutAddr) {
-      if (UpsampleInterleave && k != 0) continue;
+      if (UpsampleInterleave && k != 0) { continue; }
       uint1_t Bank = CurrentUnpacker.SrcBank;
       unsigned Row = (OutAddr / 16);
       uint4_t Col = OutAddr & 15;
@@ -663,7 +663,7 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
             UnsupportedFunctionality(); // Some datums at the start of the wrapped rows are lost too
           }
           NonContractualBehavior(); // No known usage
-          if (BurstFirstRow < 64) continue; // A burst that began below row 64 drops its datums past row 63
+          if (BurstFirstRow < 64) { continue; } // A burst that began below row 64 drops its datums past row 63
           Row &= 63; // One that began at row 64 or past wraps around
         }
         SrcB[Bank][Row][Col] = MayBeLost ? UnpredictableValue() : Datum;
@@ -673,25 +673,27 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
         }
         if (!UnpackToDst) {
           // Write to SrcA:
-          if (Col < ColShift) continue;
+          if (Col < ColShift) { continue; }
           Row = Row < 4 ? Row + 60 : Row - 4; // Output rows 0 to 3 are SrcA rows 60 to 63
           Col -= ColShift;
           if (BurstDropRows) {
             // Rows are written in bursts of BurstDropRows rows, starting at BurstDropStartRow; a datum whose burst
             // began in a different group of 16 rows is not written.
             unsigned BurstFirstRow = BurstDropStartRow + (Row - BurstDropStartRow) / BurstDropRows * BurstDropRows;
-            if (BurstFirstRow / 16 != Row / 16) continue;
+            if (BurstFirstRow / 16 != Row / 16) { continue; }
           }
-          if (X8BurstDrop && X8BurstStartRow / 16 != Row / 16) continue; // Burst began in a different group of 16 rows
+          if (X8BurstDrop && X8BurstStartRow / 16 != Row / 16) { // Burst began in a different group of 16 rows
+            continue;
+          }
           if (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
             if (TTArchitecture == Blackhole) { // allowed for BH fast tilize
               Row &= 63;
             } else {
-              if (Row >= 64) UnsupportedFunctionality();
+              if (Row >= 64) { UnsupportedFunctionality(); }
             }
           } else {
             if (Row >= 16) {
-              if (TTArchitecture == Wormhole) UnsupportedFunctionality();
+              if (TTArchitecture == Wormhole) { UnsupportedFunctionality(); }
               NonContractualBehavior(); // No known usage; the datum is not written
               continue;
             }
@@ -721,7 +723,7 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
         }
       }
     }
-    if (--DecompressNumDatums == 0) break;
+    if (--DecompressNumDatums == 0) { break; }
   }
 }
 
@@ -793,7 +795,7 @@ bool PreviousUnpacrMayStillBeWriting();
 bool PreviousUnpacrMayStillBeRunning();
 
 uint32_t ReadL1Bytes(double Addr, double NumBytes) {
-  if (Addr < 0 || Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1
+  if (Addr < 0 || Addr >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); } // Address must be in L1
   uint32_t BitAddr = Addr * 8.;
   uint32_t NumBits = NumBytes * 8.;
   uint32_t Result = 0;
@@ -819,7 +821,7 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
         return WriteSrcTF32(DatumBits >> 13);
       }
     case BF16:
-      if (!(DatumBits & 0x7f800000)) DatumBits &= 0x80000000u; // Flush denormals to zero.
+      if (!(DatumBits & 0x7f800000)) { DatumBits &= 0x80000000u; } // Flush denormals to zero.
       DatumBits >>= 16;
       InDataFormat = BF16;
       break;
@@ -833,7 +835,7 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
   } else {
     // Exactly one conversion is permitted for all other input types. In these
     // cases, OutDataFormat has no meaning, but must be equal to InDataFormat.
-    if (InDataFormat != OutDataFormat) UndefinedBehavior();
+    if (InDataFormat != OutDataFormat) { UndefinedBehavior(); }
 
     // Start by normalizing to a format which is either 16 or 32 bits wide.
     switch (InDataFormat) {
@@ -889,7 +891,7 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
                                              : ConfigState.ALU_FORMAT_SPEC_REG0_SrcAUnsigned;
       unsigned Sign = Int8MeansUnsigned ? 0 : DatumBits & 0x80;
       DatumBits -= Sign;
-      if (DatumBits) DatumBits |= 16 << 10; // Dummy exponent as part of FP16 overlay.
+      if (DatumBits) { DatumBits |= 16 << 10; } // Dummy exponent as part of FP16 overlay.
       DatumBits |= Sign << 8;
       InDataFormat = FP16;
       break; }
@@ -944,7 +946,7 @@ uint16_t BFP8aToFP16(uint8_t DatumBits, uint8_t ExpBits) {
     unsigned LZ = std::countl_zero(Mag);
     Mag <<= LZ;
     ExpBits -= LZ;
-    if (ExpBits & 0xe0) UndefinedBehavior();
+    if (ExpBits & 0xe0) { UndefinedBehavior(); }
     return (Sign << 15) | (ExpBits << 10) | ((Mag & 0x7e) << 3);
   }
 }
@@ -977,7 +979,7 @@ uint32_t BFP8aWrappedBH(uint8_t DatumBits, uint8_t ExpBits, unsigned Shift, bool
     // All magnitude bits ones (LZ is 0) with the low five bits of the block exponent all ones
     Man = (X4 && ExpBits != 255) ? 0x380 : 0x3ff;
   }
-  if (UnpackToDst) return (Sign << 15) | (Man << 5) | (ExpBits & 31);
+  if (UnpackToDst) { return (Sign << 15) | (Man << 5) | (ExpBits & 31); }
   return (Sign << 18) | (Man << 8) | (X4 ? ExpBits : ExpBits & 31);
 }
 

@@ -31,9 +31,9 @@ if (ThreadOverride) {
   NonContractualBehavior();
 }
 uint2_t WhichThread = ThreadOverride == 0 ? CurrentThread : ThreadOverride - 1;
-if (U0) ApplyTo(ADCs[WhichThread].Unpacker[0]);
-if (U1) ApplyTo(ADCs[WhichThread].Unpacker[1]);
-if (PK) ApplyTo(ADCs[WhichThread].Packers);
+if (U0) { ApplyTo(ADCs[WhichThread].Unpacker[0]); }
+if (U1) { ApplyTo(ADCs[WhichThread].Unpacker[1]); }
+if (PK) { ApplyTo(ADCs[WhichThread].Packers); }
 
 void ApplyTo(ADC& ADC_) {
   auto& Ch = ADC_.Channel[Channel];

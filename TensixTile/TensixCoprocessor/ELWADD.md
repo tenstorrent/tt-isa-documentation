@@ -140,7 +140,7 @@ for (unsigned i = 0; i < 8; ++i) {
       int32_t SrcBValInt = ReadSrcInt8(SrcBVal, FlushDenormals);
       int32_t Result = SrcAValInt + SrcBValInt;
       // Dst is INT32.
-      if (AddDst) Result = SaturateAddInt32(Result, DstDecodeInt32(Dst32b[DstRow + i][j]));
+      if (AddDst) { Result = SaturateAddInt32(Result, DstDecodeInt32(Dst32b[DstRow + i][j])); }
       Dst32b[DstRow + i][j] = DstEncodeInt32(Result);
     } else {
       float SrcAValFP, SrcBValFP;
@@ -152,15 +152,15 @@ for (unsigned i = 0; i < 8; ++i) {
       float Result = SrcAValFP + SrcBValFP;
       if (UseDst32b) {
         // Dst is FP32, regardless of SrcAStyle.
-        if (AddDst) Result += ReadDstFP32(Dst32b[DstRow + i][j]);
+        if (AddDst) { Result += ReadDstFP32(Dst32b[DstRow + i][j]); }
         Dst32b[DstRow + i][j] = WriteDstFP32(Result);
       } else if (SrcAStyle == FP16) {
         // Dst is FP16, just like SrcAStyle.
-        if (AddDst) Result += ReadDstFP16(Dst16b[DstRow + i][j]);
+        if (AddDst) { Result += ReadDstFP16(Dst16b[DstRow + i][j]); }
         Dst16b[DstRow + i][j] = WriteDstFP16(Result);
       } else {
         // Dst is BF16 (SrcAStyle is either BF16 or TF32).
-        if (AddDst) Result += ReadDstBF16(Dst16b[DstRow + i][j]);
+        if (AddDst) { Result += ReadDstBF16(Dst16b[DstRow + i][j]); }
         Dst16b[DstRow + i][j] = WriteDstBF16(Result);
       }
     }

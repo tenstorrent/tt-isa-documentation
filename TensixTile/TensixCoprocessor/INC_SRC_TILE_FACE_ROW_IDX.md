@@ -30,10 +30,10 @@ bool Face = TileFaceRowSel == 1 || TileFaceRowSel == 3;
 bool Row = TileFaceRowSel == 2 || TileFaceRowSel == 3;
 for (unsigned e = 0; e < 5; ++e) {
   bool Selected = EngineSel == e || (EngineSel == 5 && e <= 2) || (EngineSel == 6 && e >= 3) || EngineSel == 7;
-  if (Tile && Selected) AddressCounters[e].Src.Tile += Value;
+  if (Tile && Selected) { AddressCounters[e].Src.Tile += Value; }
   uint7_t Step = (1 << (Value & 7)) >> 1; // 0, 1, 2, 4, 8, 16, 32 or 64
-  if (Face) AddressCounters[e].Src.Face += Step;
-  if (Row) AddressCounters[e].Src.Row += Step;
+  if (Face) { AddressCounters[e].Src.Face += Step; }
+  if (Row) { AddressCounters[e].Src.Row += Step; }
 }
 ```
 

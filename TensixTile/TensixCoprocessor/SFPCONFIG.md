@@ -26,7 +26,7 @@ Assuming all 32 lanes active and the value coming from `LReg[0]`:
 
 ```c
 if (TTArchitecture == Quasar) {
-  if ((Mod1 & 6) && VD >= 9 && VD <= 14) UnsupportedFunctionality();
+  if ((Mod1 & 6) && VD >= 9 && VD <= 14) { UnsupportedFunctionality(); }
   if ((Mod1 & 6) && VD <= 7) {
     // Changes nothing: these cases ignore MOD1_BITWISE_OR and the like.
     NonContractualBehavior();
@@ -40,10 +40,10 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
     // Software should generally avoid taking this branch if also
     // setting MOD1_IMM16_IS_VALUE, as that can cause Imm16 to be
     // used for both purposes simultaneously.
-    if (!Imm16.Bit[(Lane & 7) * 2]) continue;
+    if (!Imm16.Bit[(Lane & 7) * 2]) { continue; }
   }
   if (UseLaneFlagsForLaneEnable[Lane & 7]) {
-    if (!LaneFlags[Lane & 7]) continue;
+    if (!LaneFlags[Lane & 7]) { continue; }
   }
 
   switch (VD) {

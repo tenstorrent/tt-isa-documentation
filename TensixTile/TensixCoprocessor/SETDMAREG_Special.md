@@ -46,7 +46,7 @@ if (TTArchitecture == Quasar) {
   if (InputSource != 0 || WhichPackers != 0 || ResultSize == 3) {
     NonContractualBehavior(); // Current hardware ignores InputSource and WhichPackers, and treats ResultSize 3 as 0
   }
-  if (ResultSize == 3) ResultSize = 0;
+  if (ResultSize == 3) { ResultSize = 0; }
   unsigned p = (InputHalfReg >> 1) & 1;
   Values[0] = (InputHalfReg & 1) ? Packers[p].MinExponent : Packers[p].MaxExponent;
   // So a 16-bit result is nonzero only for InputHalfReg 0, and a 32-bit one only for InputHalfReg 0 to 3.

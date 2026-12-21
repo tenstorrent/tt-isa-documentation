@@ -34,12 +34,12 @@ case 0: // 128 bit (not valid)
   Value = 0;
   break;
 case 1: // 32 bit
-  if (Shift8 != 0) Value = 0;
+  if (Shift8 != 0) { Value = 0; }
   break;
 case 2: // 16 bit
-  if (Shift8 == 0) Value &= 0xffff;
-  else if (Shift8 == 2) Value >>= 16;
-  else Value = 0;
+  if (Shift8 == 0) { Value &= 0xffff; }
+  else if (Shift8 == 2) { Value >>= 16; }
+  else { Value = 0; }
   break;
 case 3: // 8 bit
   Value = (Value >> (Shift8 * 8)) & 0xff;
@@ -49,7 +49,7 @@ case 3: // 8 bit
 uint2_t WhichThread = CurrentThread;
 if (OverrideThread) {
   WhichThread = ThreadSel;
-  if (WhichThread >= 3) return;
+  if (WhichThread >= 3) { return; }
 }
 ADC* ADC_;
 switch (ADCSel) {

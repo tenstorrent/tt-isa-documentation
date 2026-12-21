@@ -96,8 +96,8 @@ lanewise {
           } else { // To nearest, ties to even
             RoundUp = Rem > Half || (Rem == Half && (Mag & 1));
           }
-          if (RoundUp) Mag += 1;
-          if (Mag > MaxMagnitude) Mag = MaxMagnitude;
+          if (RoundUp) { Mag += 1; }
+          if (Mag > MaxMagnitude) { Mag = MaxMagnitude; }
         }
       } else {
         switch (RoundingMode) {
@@ -115,8 +115,8 @@ lanewise {
           Mag = 0x800000 | (c & 0x7fffff);
           Mag = (Exp >= 0) ? Mag << Exp : Mag >> -Exp;
           Mag = (Mag >> 23) + ((Mag & 0x7fffff) >= PRNGBits);
-          if (Mag > MaxMagnitude) Mag = MaxMagnitude;
-          if (Mag == 0) Sign = 0;
+          if (Mag > MaxMagnitude) { Mag = MaxMagnitude; }
+          if (Mag == 0) { Sign = 0; }
         }
       }
       if (VD < 8 || VD == 16) {

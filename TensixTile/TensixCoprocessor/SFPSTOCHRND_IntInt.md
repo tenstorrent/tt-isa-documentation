@@ -71,12 +71,12 @@ lanewise {
           uint32_t Half = 1u << (Shift - 1);
           RoundUp = Rem > Half || (Rem == Half && ((c >> Shift) & 1));
         }
-        if (RoundUp) Mag += 1;
+        if (RoundUp) { Mag += 1; }
         if (Mod1 == SFPSTOCHRND_MOD1_INT32_TO_UINT8) {
-          if (Mag > 255) Mag = 255;
+          if (Mag > 255) { Mag = 255; }
           Sign = 0;
         } else /* Mod1 == SFPSTOCHRND_MOD1_INT32_TO_INT8 */ {
-          if (Mag > 127) Mag = 127; // The sign is kept whatever the magnitude, zero included.
+          if (Mag > 127) { Mag = 127; } // The sign is kept whatever the magnitude, zero included.
         }
       } else {
         switch (RoundingMode) {
@@ -90,11 +90,11 @@ lanewise {
           Mag = (Mag >> 23) + ((Mag & 0x7fffff) >= PRNGBits);
         }
         if (Mod1 == SFPSTOCHRND_MOD1_INT32_TO_UINT8) {
-          if (Mag > 255) Mag = 255;
+          if (Mag > 255) { Mag = 255; }
           Sign = 0;
         } else /* Mod1 == SFPSTOCHRND_MOD1_INT32_TO_INT8 */ {
-          if (Mag > 127) Mag = 127;
-          if (Mag == 0) Sign = 0;
+          if (Mag > 127) { Mag = 127; }
+          if (Mag == 0) { Sign = 0; }
         }
       }
       if (VD < 8 || VD == 16) {

@@ -30,14 +30,14 @@ uint32_t Threshold = IsFP16 ? ConfigState.STACC_RELU_ReluThreshold        // FP1
 // ReLU compares bit patterns, not values: the exponent field, then the sign bit, then the top ten
 // bits of the mantissa, as one unsigned number (MIN_THRESHOLD_RELU also looks at the rest of the mantissa).
 uint19_t ReLUKey(uint32_t x) {
-  if (IsFP16) return ((x >> 10) & 0x1f) << 11 | ((x >> 15) & 1) << 10 | (x & 0x3ff);
-  else        return ((x >> 23) & 0xff) << 11 | ((x >> 31) & 1) << 10 | ((x >> 13) & 0x3ff);
+  if (IsFP16) { return ((x >> 10) & 0x1f) << 11 | ((x >> 15) & 1) << 10 | (x & 0x3ff); }
+  else        { return ((x >> 23) & 0xff) << 11 | ((x >> 31) & 1) << 10 | ((x >> 13) & 0x3ff); }
 }
 
 uint32_t ReLUStage(uint32_t x) { // x is FP16 bits if IsFP16, else FP32 bits
   uint2_t Mode = ConfigState.STACC_RELU_ApplyRelu & 3;
-  if (Mode == 0) return x; // NO_RELU
-  if (x >> (IsFP16 ? 15 : 31)) return 0; // Every other mode makes a datum whose sign bit is set +0
+  if (Mode == 0) { return x; } // NO_RELU
+  if (x >> (IsFP16 ? 15 : 31)) { return 0; } // Every other mode makes a datum whose sign bit is set +0
   switch (Mode) {
   case 1: // ZERO_RELU
     return x;
@@ -85,34 +85,34 @@ QuasarPackValue QuasarPackOps(uint8_t InFormat, uint2_t ReluMode, uint32_t ReluT
 
   // The threshold and the datum as 32-bit patterns in the register format's layout
   uint32_t T = ReluThreshold;
-  if (InFormat == FP16) T = (((T >> 15) & 1) << 31) | ((T & 0x7fff) << 13);
-  else if (InFormat == BF16) T = (T & 0xffff) << 16;
-  else if (InFormat == INT8) T = (((T >> 7) & 1) << 31) | ((T & 0x7f) << 13);
-  else if (InFormat == UINT8) T = (T & 0xff) << 13;
+  if (InFormat == FP16) { T = (((T >> 15) & 1) << 31) | ((T & 0x7fff) << 13); }
+  else if (InFormat == BF16) { T = (T & 0xffff) << 16; }
+  else if (InFormat == INT8) { T = (((T >> 7) & 1) << 31) | ((T & 0x7f) << 13); }
+  else if (InFormat == UINT8) { T = (T & 0xff) << 13; }
   uint32_t x;
-  if (InFormat == FP32) x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | v.Man;
-  else if (InFormat == FP16) x = ((uint32_t)v.Sign << 31) | ((uint32_t)(v.Exp & 0x1f) << 23) | (v.Man & 0x7fe000);
-  else if (InFormat == BF16) x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | (v.Man & 0x7f0000);
-  else if (InFormat == INT8) x = ((uint32_t)v.Sign << 31) | (v.Man & 0xfe000);
-  else if (InFormat == UINT8) x = v.Man & 0x1fe000;
-  else x = v.Word;
+  if (InFormat == FP32) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | v.Man; }
+  else if (InFormat == FP16) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)(v.Exp & 0x1f) << 23) | (v.Man & 0x7fe000); }
+  else if (InFormat == BF16) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | (v.Man & 0x7f0000); }
+  else if (InFormat == INT8) { x = ((uint32_t)v.Sign << 31) | (v.Man & 0xfe000); }
+  else if (InFormat == UINT8) { x = v.Man & 0x1fe000; }
+  else { x = v.Word; }
 
   bool Negative = ReluMode != 0 && v.Sign && InFormat != UINT8 && !NaN;
   bool BelowThreshold = Float && ExpThresholdEn && v.Exp < ExpThreshold && !NaN;
-  if (Negative || BelowThreshold) x = 0;
+  if (Negative || BelowThreshold) { x = 0; }
   if (Float && (ReluMode & 2) && (T >> 31)) {
     NonContractualBehavior(); // A negative float threshold in mode 2 or 3: compared as above
   }
   if (!NaN) {
-    if (ReluMode == 1 && (x >> 31)) x = 0;
-    else if (ReluMode == 2 && x <= T) x = 0;
-    else if (ReluMode == 3 && x > T) x = T;
+    if (ReluMode == 1 && (x >> 31)) { x = 0; }
+    else if (ReluMode == 2 && x <= T) { x = 0; }
+    else if (ReluMode == 3 && x > T) { x = T; }
   }
   if (EdgeMasked) {
-    if (!EdgeMaskMode) x = 0;
-    else if (InFormat == FP16) x = 0x8f800000; // -Infinity
-    else if (InFormat in {FP32, BF16}) x = 0xff800000; // -Infinity
-    else x = 0xffffffff;
+    if (!EdgeMaskMode) { x = 0; }
+    else if (InFormat == FP16) { x = 0x8f800000; } // -Infinity
+    else if (InFormat in {FP32, BF16}) { x = 0xff800000; } // -Infinity
+    else { x = 0xffffffff; }
   }
 
   v.Sign = x >> 31;

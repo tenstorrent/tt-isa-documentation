@@ -412,7 +412,7 @@ void QuasarPackReadBlock(unsigned p, uint8_t InFormat, uint32_t Block0, uint32_t
     Hi[i] = 0;
     Lo[i] = 0;
     EdgeMasked[i] = false;
-    if (Row == 0xFFFFFFFF) continue;
+    if (Row == 0xFFFFFFFF) { continue; }
     if (p == 0) {
       // Dst16b, or Dst32b for a 32-bit register format, with the packer's bank XORed into the row's top bit; a row
       // whose zero flag is set reads as zero.
@@ -533,11 +533,11 @@ void QuasarPackWriteByte(unsigned p, BufferDescriptor Desc, uint32_t Address, ui
       New |= (uint32_t)QuasarPackLane[k] << (8 * k);
     }
     uint32_t Sum;
-    if (f in {FP16, BF16}) Sum = QuasarL1Accumulate16(f == FP16, Old, New);
-    else if (f == INT32) Sum = QuasarL1AccumulateINT32(Old, New);
-    else if (f == INT8) Sum = QuasarL1AccumulateINT8(Old, New);
-    else if (f == UINT8) Sum = L1AccumulateUINT8(Old, New);
-    else Sum = L1AccumulateFP32(Old, New);
+    if (f in {FP16, BF16}) { Sum = QuasarL1Accumulate16(f == FP16, Old, New); }
+    else if (f == INT32) { Sum = QuasarL1AccumulateINT32(Old, New); }
+    else if (f == INT8) { Sum = QuasarL1AccumulateINT8(Old, New); }
+    else if (f == UINT8) { Sum = L1AccumulateUINT8(Old, New); }
+    else { Sum = L1AccumulateFP32(Old, New); }
     for (unsigned k = 0; k < LaneBytes; ++k) {
       *(uint8_t*)(First + k) = Sum >> (8 * k);
     }

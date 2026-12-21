@@ -125,7 +125,7 @@ if (Mod0 == MOD0_FMT_INT32_ALL) {
 }
 
 for (unsigned Lane = 0; Lane < 32; ++Lane) {
-  if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) continue;
+  if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) { continue; }
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled[Lane] || Mod0 == MOD0_FMT_INT32_ALL) {
       uint32_t Datum = LReg[VD][Lane].u32;
@@ -325,7 +325,7 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
     DstBanks[Bank].FormatRecord = QuasarStoreRecord(RecordMode, DstBanks[DstClients[2].Bank].FormatRecord);
 
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
-      if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) continue;
+      if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) { continue; }
       if ((VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) && (LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL)) {
         uint10_t Row = (Addr & ~3) + (Lane / 8);
         uint4_t Column = (Lane & 7) * 2;
@@ -407,7 +407,7 @@ void QuasarStoreSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint1
   }
 
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
-    if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) continue;
+    if (LaneConfig[Lane].BLOCK_DEST_WR_FROM_SFPU) { continue; }
     if ((VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) && (LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL)) {
       // A 32-bit row's high half and, four 16-bit rows on, its low half (SrcS.md).
       uint5_t Row = Is32b ? 8 * (Addr >> 2) + (Lane / 8) : (Addr & ~3) + (Lane / 8);

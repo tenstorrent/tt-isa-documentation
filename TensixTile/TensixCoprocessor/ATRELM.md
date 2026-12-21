@@ -46,8 +46,8 @@ if (Index == 1 || Index > (TTArchitecture == Blackhole ? 4 : 7)) {
 
 // Maybe wait for a cycle or two. These waits can happen if other threads
 // are also trying to either acquire or release the mutex in question.
-if (maybe) wait;
-if (maybe) wait;
+if (maybe) { wait; }
+if (maybe) { wait; }
 
 // Once the wait is complete, if the current thread holds the mutex, it releases it.
 if (Mutex[Index].HeldBy == CurrentThread) {

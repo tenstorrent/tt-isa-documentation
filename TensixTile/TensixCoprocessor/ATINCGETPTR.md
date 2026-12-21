@@ -57,8 +57,8 @@ uint32_t OriginalValue;
 
 retry:
 uint32_t Addr = GPRs[CurrentThread][AddrReg] * 16;
-if (Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1 (4 MiB on Quasar)
-if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) UndefinedBehavior();
+if (Addr >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); } // Address must be in L1 (4 MiB on Quasar)
+if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) { UndefinedBehavior(); }
 FIFOControl* L1Address = (FIFOControl*)Addr;
 
 atomic {

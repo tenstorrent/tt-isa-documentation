@@ -88,7 +88,7 @@ case SFPSHFT2_MOD1_SUBVEC_CHAINED_COPY4: {
   // Within each lane, move LReg[1..3] into LReg[0..2], then set LReg[3] from the
   // original LReg[0] eight lanes later, or to 0 in the last eight lanes.
   uint32_t v0[32];
-  for (unsigned Lane = 0; Lane < 32; ++Lane) v0[Lane] = LReg[0][Lane].u32;
+  for (unsigned Lane = 0; Lane < 32; ++Lane) { v0[Lane] = LReg[0][Lane].u32; }
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
     if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
       if (LaneEnabled[Lane]) {
@@ -104,10 +104,10 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4: {
   // Within each lane, move LReg[1..3] into LReg[0..2], then within each group of
   // eight lanes of the original VC, rotate lanes right by one lane and assign to L3.
   if (TTArchitecture == Wormhole) {
-    for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = LReg[VC][Group * 8 + 7].u32;
+    for (unsigned Group = 0; Group < 4; ++Group) { RingStage[Group] = LReg[VC][Group * 8 + 7].u32; }
   }
   uint32_t vc[32];
-  for (unsigned Lane = 0; Lane < 32; ++Lane) vc[Lane] = LReg[VC][Lane].u32;
+  for (unsigned Lane = 0; Lane < 32; ++Lane) { vc[Lane] = LReg[VC][Lane].u32; }
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
     if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
       if (LaneEnabled[Lane]) {
@@ -122,11 +122,11 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4: {
 case SFPSHFT2_MOD1_SUBVEC_SHFLROR1:
   // Write LReg[VD] from LReg[VC] rotated right by one lane within each group of eight lanes.
   if (TTArchitecture == Wormhole) {
-    for (unsigned Group = 0; Group < 4; ++Group) RingStage[Group] = LReg[VC][Group * 8 + 7].u32;
+    for (unsigned Group = 0; Group < 4; ++Group) { RingStage[Group] = LReg[VC][Group * 8 + 7].u32; }
   }
   if (VD < 8 || VD == 16) {
     uint32_t vc[32];
-    for (unsigned Lane = 0; Lane < 32; ++Lane) vc[Lane] = LReg[VC][Lane].u32;
+    for (unsigned Lane = 0; Lane < 32; ++Lane) { vc[Lane] = LReg[VC][Lane].u32; }
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneEnabled[Lane]) {
         LReg[VD][Lane].u32 = Lane & 7 ? vc[Lane - 1] : vc[Lane + 7];
@@ -146,7 +146,7 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLSHR1:
   // by RingStage).
   if (VD < 8 || VD == 16) {
     uint32_t vc[32];
-    for (unsigned Lane = 0; Lane < 32; ++Lane) vc[Lane] = LReg[VC][Lane].u32;
+    for (unsigned Lane = 0; Lane < 32; ++Lane) { vc[Lane] = LReg[VC][Lane].u32; }
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneEnabled[Lane]) {
         LReg[VD][Lane].u32 = Lane & 7 ? vc[Lane - 1] : (TTArchitecture == Wormhole ? RingStage[Lane >> 3] : 0);

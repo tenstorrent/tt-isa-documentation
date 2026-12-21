@@ -29,7 +29,7 @@ wait;
 auto AnySelectedKeepsWaiting = [&] {
   for (unsigned c = 0; c < 4; ++c) {
     // KeepWaiting(c) is row Cc of the condition mask table below.
-    if (ConditionMask.Bit[c] && KeepWaiting(c)) return true;
+    if (ConditionMask.Bit[c] && KeepWaiting(c)) { return true; }
   }
   return false;
 };

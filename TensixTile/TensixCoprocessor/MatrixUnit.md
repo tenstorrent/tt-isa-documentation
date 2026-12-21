@@ -125,7 +125,7 @@ int32_t ReadSrcInt8(uint19_t x, bool FlushDenormals) {
   // the result is scaled relative to what this function describes, and can be zero if the exponents
   // are far enough apart. Software must therefore only present INT8 datums in this form, and any
   // nonconforming INT8 datum value is UnsupportedFunctionality.
-  if (FlushDenormals && !(x & 0xFF)) return 0;
+  if (FlushDenormals && !(x & 0xFF)) { return 0; }
   uint1_t Sign = x >> 18;
   uint10_t Mag = (x >> 8) & 0x3ff;
   return Sign ? -(int32_t)Mag : (int32_t)Mag;

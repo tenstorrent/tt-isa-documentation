@@ -92,17 +92,17 @@ if (TTArchitecture == Quasar) {
     // 256 and up with UseDst32b) unless DEST_ACCESS_CFG_zeroacc_absolute_tile_mode is set.
     bool Upper = UseDst32b ? Row >= 256 : Row >= 512;
     uint6_t Face = Imm14 + ((Upper && !ConfigState.DEST_ACCESS_CFG_zeroacc_absolute_tile_mode) ? 32 : 0);
-    for (unsigned i = 0; i < 16; ++i) DstRowValid[Face * 16 + i] = Valid;
+    for (unsigned i = 0; i < 16; ++i) { DstRowValid[Face * 16 + i] = Valid; }
   } else if (Mode == ZEROACC_MODE_HALF_OF_DST) {
     if (Imm14 >> 1) {
       UnsupportedFunctionality(); // Bits this mode does not read
     }
-    for (unsigned i = 0; i < 512; ++i) DstRowValid[(Imm14 & 1) * 512 + i] = Valid;
+    for (unsigned i = 0; i < 512; ++i) { DstRowValid[(Imm14 & 1) * 512 + i] = Valid; }
   } else {
     if (Imm14) {
       UnsupportedFunctionality(); // Bits this mode does not read
     }
-    for (unsigned i = 0; i < 1024; ++i) DstRowValid[i] = Valid;
+    for (unsigned i = 0; i < 1024; ++i) { DstRowValid[i] = Valid; }
   }
   if (Mode == ZEROACC_MODE_ONE_ROW || Mode == ZEROACC_MODE_16_ROWS) {
     ApplyAddrMod(AddrMod);
@@ -182,14 +182,14 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
     }
     if (UseDst32b) {
       if (Imm10 < 32) {
-        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10 * 32 + (i & 8) * 2 + (i & 7)] = Valid;
+        for (unsigned i = 0; i < 16; i++) { DstRowValid[Imm10 * 32 + (i & 8) * 2 + (i & 7)] = Valid; }
       } else {
         NonContractualBehavior();
         // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
       }
     } else {
       if (Imm10 < 64) {
-        for (unsigned i = 0; i < 16; i++) DstRowValid[Imm10 * 16 + i] = Valid;
+        for (unsigned i = 0; i < 16; i++) { DstRowValid[Imm10 * 16 + i] = Valid; }
       } else {
         NonContractualBehavior();
         // Out of bounds values are a nop in current silicon (not architecturally guaranteed)
@@ -198,13 +198,13 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
   } else if (Mode == ZEROACC_MODE_HALF_OF_DST) {
     if (Imm10 & 1) {
       // High half
-      for (unsigned i = 512; i < 1024; i++) DstRowValid[i] = Valid;
+      for (unsigned i = 512; i < 1024; i++) { DstRowValid[i] = Valid; }
     } else {
       // Low half
-      for (unsigned i = 0; i < 512; i++) DstRowValid[i] = Valid;
+      for (unsigned i = 0; i < 512; i++) { DstRowValid[i] = Valid; }
     }
   } else /* Mode == ZEROACC_MODE_ALL_OF_DST */ {
-    for (unsigned i = 0; i < 1024; i++) DstRowValid[i] = Valid;
+    for (unsigned i = 0; i < 1024; i++) { DstRowValid[i] = Valid; }
   }
 }
 

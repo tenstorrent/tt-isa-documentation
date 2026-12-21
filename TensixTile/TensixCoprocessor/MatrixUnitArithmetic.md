@@ -47,13 +47,13 @@ Operand ReadOperand(uint19_t x, bool CanBeZero = true) {
 // The multiplier inputs (see "Fidelity phases" in SrcASrcB.md): 5 bits of SrcA,
 // read as a fixed-point number with 4 fractional bits, and 7 bits of SrcB, with 6.
 uint5_t SrcAMultiplierBits(Operand a, uint2_t FidelityPhase) {
-  if (FidelityPhase & 1) return (a.Man >> 1) & 0x1f; // Mantissa bits 5 through 1.
-  else return 0x10 | (a.Man >> 6); // Implicit 1, then mantissa bits 9 through 6.
+  if (FidelityPhase & 1) { return (a.Man >> 1) & 0x1f; } // Mantissa bits 5 through 1.
+  else { return 0x10 | (a.Man >> 6); } // Implicit 1, then mantissa bits 9 through 6.
 }
 
 uint7_t SrcBMultiplierBits(Operand b, uint2_t FidelityPhase) {
-  if (FidelityPhase & 2) return (b.Man & 0xf) << 3; // Mantissa bits 3 through 0, then three 0s.
-  else return 0x40 | (b.Man >> 4); // Implicit 1, then mantissa bits 9 through 4.
+  if (FidelityPhase & 2) { return (b.Man & 0xf) << 3; } // Mantissa bits 3 through 0, then three 0s.
+  else { return 0x40 | (b.Man >> 4); } // Implicit 1, then mantissa bits 9 through 4.
 }
 
 // One lane's sum of products: a fixed-point number with 10 fractional bits, scaled by
@@ -69,7 +69,7 @@ LaneSum LaneSumOfProducts(LaneControl c, Operand a[8], Operand b[8]) {
   uint9_t ExpSum[8], MaxExpSum = 0;
   for (unsigned i = 0; i < 8; ++i) {
     ExpSum[i] = (a[i].Zero || b[i].Zero) ? 0 : a[i].Exp + b[i].Exp;
-    if (ExpSum[i] > MaxExpSum) MaxExpSum = ExpSum[i];
+    if (ExpSum[i] > MaxExpSum) { MaxExpSum = ExpSum[i]; }
   }
 
   // Each product, aligned to the maximum exponent and rounded to 10 fractional bits
@@ -79,9 +79,9 @@ LaneSum LaneSumOfProducts(LaneControl c, Operand a[8], Operand b[8]) {
     uint12_t Product; // 10 fractional bits
     if (c.Add) {
       // Pair 0 is (SrcA, 1) and pair 1 is (1, SrcB): the full significands, unrounded.
-      if (i == 0) Product = a[0].Zero ? 0 : 0x400 | a[0].Man;
-      else if (i == 1) Product = b[1].Zero ? 0 : 0x400 | b[1].Man;
-      else Product = 0;
+      if (i == 0) { Product = a[0].Zero ? 0 : 0x400 | a[0].Man; }
+      else if (i == 1) { Product = b[1].Zero ? 0 : 0x400 | b[1].Man; }
+      else { Product = 0; }
     } else if (a[i].Zero || b[i].Zero) {
       Product = 0;
     } else {
@@ -89,8 +89,8 @@ LaneSum LaneSumOfProducts(LaneControl c, Operand a[8], Operand b[8]) {
     }
     unsigned Shift = MaxExpSum - ExpSum[i];
     uint32_t Aligned = Shift >= 16 ? 0 : (((Product << 1) >> Shift) + 1) >> 1;
-    if (a[i].Sign != b[i].Sign) Sum -= Aligned;
-    else Sum += Aligned;
+    if (a[i].Sign != b[i].Sign) { Sum -= Aligned; }
+    else { Sum += Aligned; }
   }
 
   // Rebias the exponent for Dst: a sum of two biased exponents carries the bias twice, so
@@ -100,7 +100,7 @@ LaneSum LaneSumOfProducts(LaneControl c, Operand a[8], Operand b[8]) {
   int Bias = c.Exp8 ? -127 : c.Fp32 ? 127 - 30 : -15;
   int PhaseAdjust = ((c.FidelityPhase & 1) ? 5 : 0) + ((c.FidelityPhase & 2) ? 7 : 0);
   uint10_t Exp = (MaxExpSum + Bias - PhaseAdjust) & 0x3ff;
-  if (Exp == 0 || Exp >= 512) return {0, 0};
+  if (Exp == 0 || Exp >= 512) { return {0, 0}; }
   return {Exp, Sum};
 }
 
@@ -116,8 +116,8 @@ struct DstOperand {
 
 // x / 2^n rounded to an integer, to nearest with ties towards positive infinity.
 int64_t ShiftRound(int64_t x, unsigned n) {
-  if (n == 0) return x;
-  if (n >= 63) return 0;
+  if (n == 0) { return x; }
+  if (n >= 63) { return 0; }
   return (x + (int64_t(1) << (n - 1))) >> n; // Arithmetic shift, i.e. rounding down.
 }
 
@@ -134,7 +134,7 @@ uint13_t DstLow() {
 // 7 or 10 mantissa bits of the result (the rest are 0), with an FP16 result's 5-bit
 // exponent in the exponent field, ready for the narrowing to Dst16b's layout.
 uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
-  if (c.StochasticRounding) NonContractualBehavior();
+  if (c.StochasticRounding) { NonContractualBehavior(); }
 
   // The Dst term: 24 significant bits, 23 of them fractional. In a 16-bit Dst, the low
   // 13 bits are DstLow().
@@ -142,12 +142,12 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   uint8_t DstExp = (c.Add && !c.AddDst) ? 0 : d.Exp;
   uint1_t DstSign = DstIsZero ? 0 : d.Sign;
   uint24_t DstMan = DstIsZero ? 0 : 0x800000 | d.Man;
-  if (!c.Fp32 && !c.StochasticRounding) DstMan |= DstLow();
+  if (!c.Fp32 && !c.StochasticRounding) { DstMan |= DstLow(); }
 
   // The common exponent.
   uint9_t Exp = r0.Exp;
-  if (c.SumOfProducts && r1.Exp > Exp) Exp = r1.Exp;
-  if (DstExp > Exp) Exp = DstExp;
+  if (c.SumOfProducts && r1.Exp > Exp) { Exp = r1.Exp; }
+  if (DstExp > Exp) { Exp = DstExp; }
 
   // Align every term to the common exponent, as a fixed-point number with 23 fractional
   // bits, rounding as it is aligned: to a multiple of 2^13 (i.e. to 10 fractional bits)
@@ -164,7 +164,7 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   // Normalize (|Acc| is always less than 2^29).
   uint1_t Sign = Acc < 0;
   uint32_t Mag = Sign ? -Acc : Acc;
-  if (Exp == 0 || Mag == 0) return 0; // +0
+  if (Exp == 0 || Mag == 0) { return 0; } // +0
   unsigned Top = std::bit_width(Mag) - 1; // The position of the most significant 1 bit of Mag.
   int ResultExp = Exp + Top - 23;
   uint29_t Normalized = Mag << (28 - Top); // Implicit 1 at bit 28.
@@ -190,16 +190,16 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   uint23_t Man = (Rounded << (Dropped - 5)) & 0x7fffff;
 
   if (c.Fp32 || c.Exp8) {
-    if (ResultExp <= 0 || ResultExp >= 512) return 0; // +0 (512 or more: only from FP16 exponent fields above 31)
-    if (ResultExp >= 255) return (Sign << 31) | (255 << 23); // Infinity
+    if (ResultExp <= 0 || ResultExp >= 512) { return 0; } // +0 (512 or more: only from FP16 exponent fields above 31)
+    if (ResultExp >= 255) { return (Sign << 31) | (255 << 23); } // Infinity
     return (Sign << 31) | (ResultExp << 23) | Man;
   } else {
     // FP16 result in a 16-bit Dst. With FP16 operands (exponent fields 0 through 31),
     // ResultExp is always less than 64; only exponent fields above 31 give more, and then
     // only bits 6:0 of ResultExp count.
-    if (ResultExp <= 0 || ResultExp >= 512) return 0; // +0
-    if (((ResultExp >> 5) & 3) == 1) return (Sign << 31) | (31 << 23) | (0x3ff << 13); // Largest magnitude
-    if ((ResultExp & 31) == 0) return 0; // +0
+    if (ResultExp <= 0 || ResultExp >= 512) { return 0; } // +0
+    if (((ResultExp >> 5) & 3) == 1) { return (Sign << 31) | (31 << 23) | (0x3ff << 13); } // Largest magnitude
+    if ((ResultExp & 31) == 0) { return 0; } // +0
     return (Sign << 31) | ((ResultExp & 31) << 23) | Man;
   }
 }
@@ -291,7 +291,7 @@ QuasarProductExponent QuasarProductExp(uint8_t ExpA, uint8_t ExpB, bool ZeroA, b
 unsigned QuasarLeadingSignsLessOne(uint31_t v) {
   uint32_t x = ((v >> 1) ^ v) & 0x3fffffff;
   unsigned z = std::countl_zero(x) - 2;
-  if (v == 0x7fffffff) return 29;
+  if (v == 0x7fffffff) { return 29; }
   return (z <= 1 || z >= 30) ? 0 : z - 1;
 }
 
@@ -371,17 +371,17 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
       // The lane keeps its previous product exponent for this pair
       UnsupportedFunctionality();
     }
-    if (e.Sum > EMax) EMax = e.Sum;
+    if (e.Sum > EMax) { EMax = e.Sum; }
     InfTimesZero = InfTimesZero || e.InfTimesZero;
     QuasarProductExponent m = QuasarProductExp(q[i].ExpA, q[i].ExpB, q[i].ExpZeroA, q[i].ExpZeroB, c.Exp8);
     if (c.Mx) {
-      if (m.Sum > MxEMax) MxEMax = m.Sum;
+      if (m.Sum > MxEMax) { MxEMax = m.Sum; }
       InfTimesZero = InfTimesZero || m.InfTimesZero;
     }
   }
-  if (c.Mx && MxEMax >= EMax) EMax = MxEMax;
-  if (InfTimesZero) EMax = 0x1ff;
-  if (Int8Mul) EMax = 32;
+  if (c.Mx && MxEMax >= EMax) { EMax = MxEMax; }
+  if (InfTimesZero) { EMax = 0x1ff; }
+  if (Int8Mul) { EMax = 32; }
 
   // Each product (or ELWADD addend, as 2.14), shifted to the lane's maximum with one bit below, rounded
   // half up, and added with its sign. A product is zero if its exponent is 0 or an operand is
@@ -410,13 +410,13 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
     AnyNan = AnyNan || (InfNanA && (SliceA & 0x7f)) || (InfNanB && (SliceB & 0x7f));
     AnyNanWhole = AnyNanWhole || (InfNanA && ManA) || (InfNanB && ManB);
     if (InfNanA || InfNanB) {
-      if (Negative) SomeNeg = true; else SomePos = true;
-      if (SignA != SignB) SomeNegWhole = true; else SomePosWhole = true;
+      if (Negative) { SomeNeg = true; } else { SomePos = true; }
+      if (SignA != SignB) { SomeNegWhole = true; } else { SomePosWhole = true; }
     }
     AllNegZero = AllNegZero && NegZero;
     AllFlagged = AllFlagged && Flagged;
-    if (i == 0) NegZero0 = NegZero;
-    if (i == 1) NegZero1 = NegZero;
+    if (i == 0) { NegZero0 = NegZero; }
+    if (i == 1) { NegZero1 = NegZero; }
     uint16_t m;
     if (c.Add && !c.Int8) {
       m = (Zero || i >= 2) ? 0 : 0x4000 | ((i == 0 ? ManA : ManB) << 4);
@@ -445,7 +445,7 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
       bool Negative = SignA != SignB && !Zero;
       AnyNan = AnyNan || (InfNanA && (ManA & 1)) || (InfNanB && (ManB & 1));
       if (InfNanA || InfNanB) {
-        if (Negative) SomeNeg = true; else SomePos = true;
+        if (Negative) { SomeNeg = true; } else { SomePos = true; }
       }
       AllNegZero = AllNegZero && Zero && SignA != SignB;
       uint9_t m = Zero ? 0 : (ManA * ManB) << 5;
@@ -454,8 +454,8 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
       MxSum = Negative ? MxSum - r : MxSum + r;
     }
   }
-  if (AllFlagged) Sum = 0;
-  if (c.Mx) Sum += MxSum << 7;
+  if (AllFlagged) { Sum = 0; }
+  if (c.Mx) { Sum += MxSum << 7; }
 
   // Infinities and NaN. ELWADD and ELWSUB: inf - inf, or a NaN by its whole mantissa. Otherwise: a NaN
   // by the multiplied slice, inf * 0, or infinite products of both signs.
@@ -591,7 +591,7 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
   unsigned Ls = HasExp ? QuasarLeadingSignsLessOne(Sum & 0x7fffffff) : 0;
   uint30_t Sm = (HasExp ? Mag & 0x3fffffff : 0) << Ls;
   bool Short = HasExp && !(Sm >> 29);
-  if (Short) Sm <<= 1;
+  if (Short) { Sm <<= 1; }
   int Eadj = 6 - Ls - Short;
   unsigned Pos = Fp32 ? 6 : Exp8 ? 22 : 19;
   uint30_t One = 1 << Pos;

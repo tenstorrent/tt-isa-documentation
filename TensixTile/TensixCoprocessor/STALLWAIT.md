@@ -79,8 +79,8 @@ bool QuasarIndexIsReserved(uint5_t Index) {
 }
 
 uint21_t QuasarConditionOfIndex(uint5_t Index) {
-  if (Index == 0 || QuasarIndexIsReserved(Index)) return 0;
-  if (Index <= 12) return 1u << (Index >> 1); // 1 selects C0, 2 C1, 4 C2, 6 C3, 8 C4, 10 C5, 12 C6
+  if (Index == 0 || QuasarIndexIsReserved(Index)) { return 0; }
+  if (Index <= 12) { return 1u << (Index >> 1); } // 1 selects C0, 2 C1, 4 C2, 6 C3, 8 C4, 10 C5, 12 C6
   return 1u << (Index - 4);                  // 13 selects C9, 14 C10, ... 23 C19
 }
 ```

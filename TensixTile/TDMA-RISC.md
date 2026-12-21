@@ -212,11 +212,11 @@ void TDMA_RISC_Command_Processor() {
       }
       break;
     case 0x66: // L1 write command (32b or 64b)
-      if (Cmd >> 31) UndefinedBehavior();
-      else if ((Cmd & 0x600) != 0x600) UndefinedBehavior();
+      if (Cmd >> 31) { UndefinedBehavior(); }
+      else if ((Cmd & 0x600) != 0x600) { UndefinedBehavior(); }
       else {
         uint32_t Dst = Params[0];
-        if (Dst >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Dst must be an address in L1
+        if (Dst >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); } // Dst must be an address in L1
         if (Cmd & 0x100) {
           *(uint64_t*)Dst = (uint64_t(Params[3]) << 32) | uint64_t(Params[2]); // Runs asynchronously, as the mover does
         } else {
@@ -270,7 +270,7 @@ uint32_t ScalarsAndStatus(uint32_t which_unpacker) {
     // These are the same control signals as STALLWAIT would use for
     // conditions C3 through C6, if the STALLWAIT was issued by Tensix
     // thread T2.
-    if (Packers[i].IsBusyForThread(2)) result |= (1u << (27 + i));
+    if (Packers[i].IsBusyForThread(2)) { result |= (1u << (27 + i)); }
   }
   if (Unpackers[which_unpacker].SetRegAcc & 0x10000) {
     // See UnpackerPackerAcc for the low 16 bits of SetRegAcc.
@@ -301,8 +301,8 @@ uint32_t MetadataFIFOStatus() {
   uint32_t result = PackRegAddrRaw << 8;
   for (unsigned i = 0; i < 4; ++i) {
     auto& fifo = Packers[i].MetadataFIFO;
-    if (fifo.IsEmpty()) result |= 1u << (2 * i);
-    if (fifo.IsFull()) result |= 2u << (2 * i);
+    if (fifo.IsEmpty()) { result |= 1u << (2 * i); }
+    if (fifo.IsFull()) { result |= 2u << (2 * i); }
   }
   return result;
 }

@@ -247,9 +247,9 @@ if (SrcAReadsZero) {
 // Actually copy the row(s).
 for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned Column = 0; Column < 16; ++Column) {
-    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
+    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcAVal = SrcAReadsZero ? 0 : SrcA[MatrixUnit.SrcABank][SrcRow + i][Column];
-    if (FlushDenormals && !(SrcAVal & 0xff)) SrcAVal = 0;
+    if (FlushDenormals && !(SrcAVal & 0xff)) { SrcAVal = 0; }
     SrcAVal = TruncateSrc(SrcAVal, SrcAFmt);
     uint16_t Val16b = Use8bExponent ? RemoveLowMantissa(SrcAVal) : RemoveHighExponent(SrcAVal);
     if (UseDst32b) {

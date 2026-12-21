@@ -184,8 +184,8 @@ uint16_t TileCountForWait(uint5_t i, bool Tiles) {
   // Tiles: WAIT_TILES, which compares tiles available; otherwise WAIT_FREE, which compares space available
   unsigned Queued = 0;
   for (unsigned k = 0; k < 2; ++k) {
-    if (Tiles && PopQueue[k].InUse && PopQueue[k].TileCounter == i) Queued += PopQueue[k].NumTiles;
-    if (!Tiles && PushQueue[k].InUse && PushQueue[k].TileCounter == i) Queued += PushQueue[k].NumTiles;
+    if (Tiles && PopQueue[k].InUse && PopQueue[k].TileCounter == i) { Queued += PopQueue[k].NumTiles; }
+    if (!Tiles && PushQueue[k].InUse && PushQueue[k].TileCounter == i) { Queued += PushQueue[k].NumTiles; }
   }
   uint16_t Count = Tiles ? TilesAvailable(i) : SpaceAvailable(i);
   if (Queued >= 1024 || Queued > Count) {

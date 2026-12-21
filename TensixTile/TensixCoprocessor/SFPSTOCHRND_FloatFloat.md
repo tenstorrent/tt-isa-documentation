@@ -67,12 +67,12 @@ lanewise {
         if (Exp == 255) {
           // Infinity stays infinity; NaN becomes a NaN with only the top mantissa bit set. Both keep their sign.
           x = Sign | 0x7f800000u;
-          if (Man != 0) x |= 0x400000;
+          if (Man != 0) { x |= 0x400000; }
         } else {
           // Keep 10 (FP16A) or 7 (FP16B) bits of mantissa precision; a denormal or zero has no hidden bit.
           uint32_t Discard = Mod1 == SFPSTOCHRND_MOD1_FP32_TO_FP16A ? 13 : 16;
           uint32_t Mag = Man;
-          if (Exp != 0) Mag |= 0x800000;
+          if (Exp != 0) { Mag |= 0x800000; }
           uint32_t DiscardedBits = Mag & ((1u << Discard) - 1);
           uint32_t Half = 1u << (Discard - 1);
           bool RoundUp;
@@ -84,7 +84,7 @@ lanewise {
             RoundUp = DiscardedBits > Half || (DiscardedBits == Half && ((Mag >> Discard) & 1));
           }
           uint32_t Kept = ((Exp << 24) | Mag) - DiscardedBits;
-          if (RoundUp) Kept += 1u << Discard;
+          if (RoundUp) { Kept += 1u << Discard; }
           if (Exp == 0) {
             // Zero of the same sign, or the smallest normal number if rounding carried into the hidden bit.
             x = Sign | (Kept & 0x800000);
@@ -111,12 +111,12 @@ lanewise {
           // Keep 10 bits of mantissa precision, discard 13 bits (use them for rounding).
           uint32_t DiscardedBits = x & 0x1fff;
           x -= DiscardedBits;
-          if (DiscardedBits >= (PRNGBits >> 10)) x += 0x2000;
+          if (DiscardedBits >= (PRNGBits >> 10)) { x += 0x2000; }
         } else /* Mod1 == SFPSTOCHRND_MOD1_FP32_TO_FP16B */ {
           // Keep 7 bits of mantissa precision, discard 16 bits (use them for rounding).
           uint32_t DiscardedBits = x & 0xffff;
           x -= DiscardedBits;
-          if (DiscardedBits >= (PRNGBits >> 7)) x += 0x10000;
+          if (DiscardedBits >= (PRNGBits >> 7)) { x += 0x10000; }
         }
       }
       if (VD < 8 || VD == 16) {

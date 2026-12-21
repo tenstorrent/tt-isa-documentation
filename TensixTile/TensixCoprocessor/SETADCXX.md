@@ -23,9 +23,9 @@ TT_SETADCXX(((/* bool */ PK) << 2) +
 ## Functional model
 
 ```c
-if (U0) ApplyTo(ADCs[CurrentThread].Unpacker[0]);
-if (U1) ApplyTo(ADCs[CurrentThread].Unpacker[1]);
-if (PK) ApplyTo(ADCs[CurrentThread].Packers);
+if (U0) { ApplyTo(ADCs[CurrentThread].Unpacker[0]); }
+if (U1) { ApplyTo(ADCs[CurrentThread].Unpacker[1]); }
+if (PK) { ApplyTo(ADCs[CurrentThread].Packers); }
 
 void ApplyTo(ADC& ADC_) {
   ADC_.Channel[0].X = X0Val, ADC_.Channel[0].X_Cr = X0Val;

@@ -35,7 +35,7 @@ Once the particular mailbox has been determined (`Mailbox` below is `Mailboxes[W
 ```c
 auto HeldByWriter = [&] { // Values held, in total, by the four mailboxes the issuing RISCV writes
   unsigned Count = 0;
-  for (auto& M : Mailboxes[IssuingCore]) Count += M.Size();
+  for (auto& M : Mailboxes[IssuingCore]) { Count += M.Size(); }
   return Count;
 };
 unsigned Capacity = TTArchitecture == Quasar ? 8 : 4;

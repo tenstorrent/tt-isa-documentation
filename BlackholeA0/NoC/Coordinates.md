@@ -101,18 +101,18 @@ std::pair<unsigned, unsigned> TranslateCoords(unsigned x, unsigned y) {
   ParseTable(ddr_table, DDR_COORD_TRANSLATE_TABLE_0, DDR_COORD_TRANSLATE_TABLE_1, DDR_COORD_TRANSLATE_TABLE_2,
                         DDR_COORD_TRANSLATE_TABLE_3, DDR_COORD_TRANSLATE_TABLE_4, DDR_COORD_TRANSLATE_TABLE_5);
   bool ddr_x[32] = {};
-  if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 10)) ddr_x[9] = true;
-  if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 11)) ddr_x[0] = true;
+  if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 10)) { ddr_x[9] = true; }
+  if (DDR_COORD_TRANSLATE_TABLE_5 & (1u << 11)) { ddr_x[0] = true; }
   unsigned x31 = x & 31;
   unsigned y31 = y & 31;
   // X
-  if ((DDR_COORD_TRANSLATE_COL_SWAP & (1u << y31)) && ddr_x[x31 ^ 9]) x = x31 ^ 9;
-  else if (NOC_ID_TRANSLATE_ROW_MASK & (1u << y31)) x = x;
-  else x = x_table[x31];
+  if ((DDR_COORD_TRANSLATE_COL_SWAP & (1u << y31)) && ddr_x[x31 ^ 9]) { x = x31 ^ 9; }
+  else if (NOC_ID_TRANSLATE_ROW_MASK & (1u << y31)) { x = x; }
+  else { x = x_table[x31]; }
   // Y
-  if (ddr_x[x31]) y = ddr_table[y31];
-  else if (NOC_ID_TRANSLATE_COL_MASK & (1u << x31)) y = y;
-  else y = y_table[y31];
+  if (ddr_x[x31]) { y = ddr_table[y31]; }
+  else if (NOC_ID_TRANSLATE_COL_MASK & (1u << x31)) { y = y; }
+  else { y = y_table[y31]; }
   // Finished
   return {x, y};
 }

@@ -43,7 +43,7 @@ lanewise {
     }
     if (LaneEnabled) {
       if (Mod1 & SFPLE_MOD1_SET_VD) {
-        if (VD < 8 || VD == 16) LReg[VD].i32 = IsVcGreaterEqual ? -1 : 0;
+        if (VD < 8 || VD == 16) { LReg[VD].i32 = IsVcGreaterEqual ? -1 : 0; }
       }
       if (Mod1 & SFPLE_MOD1_SET_CC) {
         LaneFlags = IsVcGreaterEqual;
@@ -83,8 +83,8 @@ bool SignMagIsSmaller(uint32_t C, uint32_t D) {
 
   // For purposes of exposition, remap sign-mag -0 ... -(2^31-1)
   // to two's-comp -1 ... -2^31, then perform two's-comp comparison.
-  if (C & 0x80000000) C ^= 0x7fffffff;
-  if (D & 0x80000000) D ^= 0x7fffffff;
+  if (C & 0x80000000) { C ^= 0x7fffffff; }
+  if (D & 0x80000000) { D ^= 0x7fffffff; }
   return (int32_t)C < (int32_t)D;
 }
 

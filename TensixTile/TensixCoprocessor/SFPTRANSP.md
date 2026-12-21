@@ -49,8 +49,8 @@ void Transpose4(unsigned Base) {
       for (unsigned j = 0; j < i; ++j) {
         uint32_t ij = LReg[Base + i][j * 8 + Column].u32;
         uint32_t ji = LReg[Base + j][i * 8 + Column].u32;
-        if (LaneEnabled[j * 8 + Column]) LReg[Base + i][j * 8 + Column].u32 = ji;
-        if (LaneEnabled[i * 8 + Column]) LReg[Base + j][i * 8 + Column].u32 = ij;
+        if (LaneEnabled[j * 8 + Column]) { LReg[Base + i][j * 8 + Column].u32 = ji; }
+        if (LaneEnabled[i * 8 + Column]) { LReg[Base + j][i * 8 + Column].u32 = ij; }
       }
     }
   }

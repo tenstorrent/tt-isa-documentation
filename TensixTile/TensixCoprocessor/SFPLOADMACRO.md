@@ -266,7 +266,7 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
 
     // The load, as SFPLOAD's.
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
-      if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
+      if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) { continue; }
       if (LaneEnabled[Lane]) {
         uint10_t Row = (Addr & ~3) + (Lane / 8);
         uint4_t Column = (Lane & 7) * 2;
@@ -346,27 +346,27 @@ void QuasarLoadMacroShift(bool Issued) { // Issued: a Vector Unit instruction wa
   bool Hold = false;
   for (unsigned u = 0; u < 4; ++u) {
     bool Pending = false;
-    for (unsigned k = 1; k < 8; ++k) Pending |= LoadMacroSlots[u][k].Sel != 0;
-    if (Pending && LoadMacroConfig[0].Misc.UnitDelayKind.Bit[u] && !Issued) Hold = true;
+    for (unsigned k = 1; k < 8; ++k) { Pending |= LoadMacroSlots[u][k].Sel != 0; }
+    if (Pending && LoadMacroConfig[0].Misc.UnitDelayKind.Bit[u] && !Issued) { Hold = true; }
   }
   for (unsigned u = 0; u < 4; ++u) {
     LoadMacroEntry e = LoadMacroInsert[u];
     unsigned d = LoadMacroInsertDelay[u];
     if (LoadMacroInsertValid && e.Sel != 0) {
       LoadMacroEntry There = {}; // The entry the shift leaves in slot d
-      if (Hold && d != 0) There = LoadMacroSlots[u][d];
-      if (!Hold && d != 7) There = LoadMacroSlots[u][d + 1];
+      if (Hold && d != 0) { There = LoadMacroSlots[u][d]; }
+      if (!Hold && d != 7) { There = LoadMacroSlots[u][d + 1]; }
       if (There.Sel != 0) {
         UndefinedBehavior(); // Two SFPLOADMACROs scheduling one sub-unit for the same cycle (the later one's runs)
       }
     }
     for (unsigned k = 0; k < 8; ++k) {
       LoadMacroEntry Next = {};
-      if (k != 7) Next = LoadMacroSlots[u][k + 1];
+      if (k != 7) { Next = LoadMacroSlots[u][k + 1]; }
       if (LoadMacroInsertValid && d == k && (k != 0 || e.Sel != 0)) {
         LoadMacroSlots[u][k] = e; // Even with Sel == 0, which cancels what was there
       } else if (Hold) {
-        if (k == 0) LoadMacroSlots[u][k] = {};
+        if (k == 0) { LoadMacroSlots[u][k] = {}; }
       } else {
         LoadMacroSlots[u][k] = Next;
       }

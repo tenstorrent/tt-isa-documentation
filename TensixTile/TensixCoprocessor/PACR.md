@@ -86,7 +86,7 @@ The packer has four `Dst` read interfaces, and each enabled read interface reads
 
 ```c
 uint4_t ReadIntfMask = CurrentInstruction.ReadIntfSel;
-if (ReadIntfMask == 0) ReadIntfMask = 0b1111; // as a special case, 0 enables all four
+if (ReadIntfMask == 0) { ReadIntfMask = 0b1111; } // as a special case, 0 enables all four
 if ((ReadIntfMask << (StartRow & 3)) > 0b1111) {
   UnsupportedFunctionality(); // every enabled read interface has to stay within the group of four
 }
@@ -130,7 +130,7 @@ With `DstAccessMode` set, the read interfaces read rows 8 apart instead of adjac
 unsigned Stride = Config.DEST_ACCESS_CFG_remap_addrs ? 16 : 8;
 unsigned Pos = (StartRow / Stride) & 3; // the read interface of StartRow itself
 uint4_t ReadIntfMask = CurrentInstruction.ReadIntfSel;
-if (ReadIntfMask == 0) ReadIntfMask = 0b1111;
+if (ReadIntfMask == 0) { ReadIntfMask = 0b1111; }
 if ((ReadIntfMask << Pos) > 0b1111) {
   UnsupportedFunctionality(); // every enabled read interface has to stay within the group of four
 }
@@ -166,7 +166,7 @@ uint8_t AutoInc = ConfigState.PACK_COUNTERS_SEC[Ctx].auto_ctxt_inc_xys_cnt;
 if ((CurrentInstruction.CtxtCtrl & 1) == 0) {
   CurrentPacker.ContextCounter[StateID] = 0;
 } else if (AutoInc == 0) {
-  if (Last) CurrentPacker.ContextCounter[StateID] += 1; // wraps from 3 to 0
+  if (Last) { CurrentPacker.ContextCounter[StateID] += 1; } // wraps from 3 to 0
 } else {
   NonContractualBehavior(); // No known usage
   if (Last && CurrentInstruction.CtxtCtrl == 0b01) {

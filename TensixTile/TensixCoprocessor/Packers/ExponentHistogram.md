@@ -23,7 +23,7 @@ void Update(Datum d) {
   ||  ThreadConfig[1].ENABLE_ACC_STATS_Enable
   ||  ThreadConfig[2].ENABLE_ACC_STATS_Enable) {
     uint5_t BinNumber = Exponent & 31;
-    if (ExponentHistogram[BinNumber] != 255) ExponentHistogram[BinNumber] += 1;
+    if (ExponentHistogram[BinNumber] != 255) { ExponentHistogram[BinNumber] += 1; }
   }
   ExponentHistogramMaxExponent = max(ExponentHistogramMaxExponent, Exponent);
 }

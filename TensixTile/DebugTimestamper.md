@@ -88,7 +88,7 @@ This function executes every cycle:
 
 ```c
 void EveryCycle() {
-  if (following_counter) counter_high_at = counter >> 32;
+  if (following_counter) { counter_high_at = counter >> 32; }
   counter += 1;
   if (reset_streams) {
     for (auto& buf : bufs) {
@@ -185,10 +185,10 @@ StatusBits StatusRead() {
 
 void StatusWrite(StatusBits new_val) {
   // Clear indicated sticky bits
-  if (new_val.bufs0_full) bufs[0].full = false, bufs[0].position = 0;
-  if (new_val.bufs1_full) bufs[1].full = false, bufs[1].position = 0;
-  if (new_val.bufs0_overflow) bufs[0].overflow = false;
-  if (new_val.bufs1_overflow) bufs[1].overflow = false;
+  if (new_val.bufs0_full) { bufs[0].full = false, bufs[0].position = 0; }
+  if (new_val.bufs1_full) { bufs[1].full = false, bufs[1].position = 0; }
+  if (new_val.bufs0_overflow) { bufs[0].overflow = false; }
+  if (new_val.bufs1_overflow) { bufs[1].overflow = false; }
 }
 
 void SetEventSize(uint32_t new_event_size) {

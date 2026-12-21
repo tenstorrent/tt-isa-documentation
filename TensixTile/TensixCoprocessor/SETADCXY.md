@@ -35,14 +35,14 @@ if (ThreadOverride) {
   NonContractualBehavior();
 }
 uint2_t WhichThread = ThreadOverride == 0 ? CurrentThread : ThreadOverride - 1;
-if (U0) ApplyTo(ADCs[WhichThread].Unpacker[0]);
-if (U1) ApplyTo(ADCs[WhichThread].Unpacker[1]);
-if (PK) ApplyTo(ADCs[WhichThread].Packers);
+if (U0) { ApplyTo(ADCs[WhichThread].Unpacker[0]); }
+if (U1) { ApplyTo(ADCs[WhichThread].Unpacker[1]); }
+if (PK) { ApplyTo(ADCs[WhichThread].Packers); }
 
 void ApplyTo(ADC& ADC_) {
-  if (X0) ADC_.Channel[0].X = X0Val, ADC_.Channel[0].X_Cr = X0Val;
-  if (Y0) ADC_.Channel[0].Y = Y0Val, ADC_.Channel[0].Y_Cr = Y0Val;
-  if (X1) ADC_.Channel[1].X = X1Val, ADC_.Channel[1].X_Cr = X1Val;
-  if (Y1) ADC_.Channel[1].Y = Y1Val, ADC_.Channel[1].Y_Cr = Y1Val;
+  if (X0) { ADC_.Channel[0].X = X0Val, ADC_.Channel[0].X_Cr = X0Val; }
+  if (Y0) { ADC_.Channel[0].Y = Y0Val, ADC_.Channel[0].Y_Cr = Y0Val; }
+  if (X1) { ADC_.Channel[1].X = X1Val, ADC_.Channel[1].X_Cr = X1Val; }
+  if (Y1) { ADC_.Channel[1].Y = Y1Val, ADC_.Channel[1].Y_Cr = Y1Val; }
 }
 ```

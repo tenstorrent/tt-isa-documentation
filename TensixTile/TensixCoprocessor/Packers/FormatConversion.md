@@ -34,9 +34,9 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
     uint32_t Sign = x & 0x80000000;
     unsigned Drop = 23 - ManBits;
     uint32_t Mag = x & 0x7fffffff & ~((1u << Drop) - 1);
-    if (((x >> (Drop - 8)) & 0xff) >= Count) Mag += 1u << Drop; // Round up; with Count = 0x80, to nearest, ties away from zero; can carry into the exponent
-    if (Mag >= 0x7f800000) return Sign | 0x7f800000;      // Exponent 255: infinity, including from NaN
-    if (Mag < 0x00800000) return 0;                       // Exponent 0: positive zero, including from denormals and minus zero
+    if (((x >> (Drop - 8)) & 0xff) >= Count) { Mag += 1u << Drop; } // Round up; with Count = 0x80, to nearest, ties away from zero; can carry into the exponent
+    if (Mag >= 0x7f800000) { return Sign | 0x7f800000; }      // Exponent 255: infinity, including from NaN
+    if (Mag < 0x00800000) { return 0; }                       // Exponent 0: positive zero, including from denormals and minus zero
     return Sign | Mag;                                    // The result is in the high 1 + 8 + ManBits bits
   }
   ```
@@ -50,9 +50,9 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
     uint16_t Sign = x & 0x8000;
     unsigned Drop = 10 - ManBits;
     uint32_t Mag = x & 0x7fff & ~((1u << Drop) - 1);
-    if (((uint32_t(x) << 8 >> Drop) & 0xff) >= Count) Mag += 1u << Drop; // The eight bits below the kept ones end in zeros; with Count = 0x80, to nearest, ties away from zero
-    if (Mag >= 0x8000) return Sign | (0x7fff & ~((1u << Drop) - 1));   // Carried out of exponent 31: the largest magnitude
-    if (Mag < 0x0400) return 0;                                         // Exponent 0: positive zero
+    if (((uint32_t(x) << 8 >> Drop) & 0xff) >= Count) { Mag += 1u << Drop; } // The eight bits below the kept ones end in zeros; with Count = 0x80, to nearest, ties away from zero
+    if (Mag >= 0x8000) { return Sign | (0x7fff & ~((1u << Drop) - 1)); }   // Carried out of exponent 31: the largest magnitude
+    if (Mag < 0x0400) { return 0; }                                         // Exponent 0: positive zero
     return Sign | Mag;                                                  // The result is in the high 1 + 5 + ManBits bits
   }
   ```
@@ -64,8 +64,8 @@ uint16_t NarrowToFP16(uint19_t x) { // Sign, 8-bit exponent, 10-bit mantissa
   uint1_t Sign = x >> 18;
   int32_t Exp = ((x >> 10) & 0xff) - 112;
   uint10_t Man = x & 0x3ff;
-  if (Exp < 0) return Sign << 15;              // Zero, keeping the sign
-  if (Exp > 31) return (Sign << 15) | 0x7fff;  // Saturate, including infinity and NaN
+  if (Exp < 0) { return Sign << 15; }              // Zero, keeping the sign
+  if (Exp > 31) { return (Sign << 15) | 0x7fff; }  // Saturate, including infinity and NaN
   return (Sign << 15) | (Exp << 10) | Man;
 }
 ```
@@ -117,7 +117,7 @@ void BF16ToBFP8(const uint16_t Datums[16], const uint8_t Counts[16], uint8_t* Sh
   uint8_t MaxExp = 0;
   for (unsigned i = 0; i < 16; ++i) {
     uint8_t Exp = (Datums[i] >> 7) & 0xff;
-    if (Exp > MaxExp) MaxExp = Exp; // NB: Exp == 255 is not special
+    if (Exp > MaxExp) { MaxExp = Exp; } // NB: Exp == 255 is not special
   }
   *SharedExp = MaxExp;
   for (unsigned i = 0; i < 16; ++i) {
@@ -126,11 +126,11 @@ void BF16ToBFP8(const uint16_t Datums[16], const uint8_t Counts[16], uint8_t* Sh
     uint8_t Man = (Datums[i] & 0x7f) | (Exp ? 0x80 : 0);
     unsigned Shift = MaxExp - Exp;
     uint32_t Bits = Shift < 24 ? (uint32_t(Man) << 16) >> Shift : 0; // The magnitude in bits 23:17, the bits below it in 16:0
-    if (Shift == 0 && (Bits >> 17) == 0x7f) Bits &= ~0x10000u; // Clamp 128 to 127 rather than renormalize; a count below 0x80 can still carry out
+    if (Shift == 0 && (Bits >> 17) == 0x7f) { Bits &= ~0x10000u; } // Clamp 128 to 127 rather than renormalize; a count below 0x80 can still carry out
     uint8_t Mag = 0;
     if (Bits != 0) {
       Mag = Bits >> 17;
-      if (((Bits >> 9) & 0xff) >= Counts[i]) Mag = (Mag + 1) & 0x7f; // Round up; with Count = 0x80, to nearest, ties away from zero
+      if (((Bits >> 9) & 0xff) >= Counts[i]) { Mag = (Mag + 1) & 0x7f; } // Round up; with Count = 0x80, to nearest, ties away from zero
     }
     BFP8[i] = Mag ? ((Sign << 7) | Mag) : 0; // Never 0x80
   }
@@ -164,8 +164,8 @@ uint8_t FP16ToE4M3(uint16_t x) {
   uint1_t Sign = x >> 15;
   uint5_t Exp = (x >> 10) & 0x1f;
   uint10_t Man = x & 0x3ff;
-  if (Exp < 8) return Sign << 7;                         // Zero, keeping the sign
-  if (Exp >= 24) return (Sign << 7) | 0x7f;              // Saturate
+  if (Exp < 8) { return Sign << 7; }                         // Zero, keeping the sign
+  if (Exp >= 24) { return (Sign << 7) | 0x7f; }              // Saturate
   return (Sign << 7) | ((Exp - 8) << 3) | (Man >> 7);    // Truncate
 }
 ```
@@ -241,12 +241,12 @@ if (ConfigState.INT_DESCALE_Enable) {
 
 // The rounding counts (see "Rounding" in the early format conversion, and the BFP conversions), for each datum.
 uint8_t EarlyCount() {
-  if (!ConfigState.ALU_ROUNDING_MODE_Gasket_srnd_en) return 0x80;
+  if (!ConfigState.ALU_ROUNDING_MODE_Gasket_srnd_en) { return 0x80; }
   NonContractualBehavior(); // Stochastic rounding
   return UnpredictableValue();
 }
 uint8_t BFPCount() {
-  if (!ConfigState.ALU_ROUNDING_MODE_Packer_srnd_en) return 0x80;
+  if (!ConfigState.ALU_ROUNDING_MODE_Packer_srnd_en) { return 0x80; }
   NonContractualBehavior(); // Stochastic rounding
   return UnpredictableValue();
 }
@@ -270,22 +270,25 @@ std::optional<EarlyConversion> SelectEarlyConversion() {
     switch (IntermediateFormat) {
     case INT32: return {FP32, Identity}; // Or {INT32, Bitcast}: the bits pass unchanged either way
     case FP32:
-      if (Read_raw || !Round_10b_mant) return {FP32, Identity}; // Or {INT32, Bitcast}: the bits pass unchanged either way
-      else return {TF32, Rounding};
+      if (Read_raw || !Round_10b_mant) { return {FP32, Identity}; } // Or {INT32, Bitcast}: the bits pass unchanged either way
+      else { return {TF32, Rounding}; }
     case TF32:
-      if (Read_raw) return {FP32, Identity}; // Or {INT32, Bitcast}: the bits pass unchanged either way
-      else return {TF32, Rounding};
+      if (Read_raw) { return {FP32, Identity}; } // Or {INT32, Bitcast}: the bits pass unchanged either way
+      else { return {TF32, Rounding}; }
     case BF16:
-      if (Read_raw) return {BF16, Truncation};
-      else if (Round_10b_mant) return {TF32, Rounding}; // Can only be used if the late conversion is from TF32 to FP16
-      else return {BF16, Rounding};
+      if (Read_raw) { return {BF16, Truncation}; }
+      else if (Round_10b_mant) { // Can only be used if the late conversion is from TF32 to FP16
+        return {TF32, Rounding};
+      } else {
+        return {BF16, Rounding};
+      }
     case BFP8:
-      if (Read_raw) return {BF16, Truncation};
-      else return {E8M6, Rounding};
+      if (Read_raw) { return {BF16, Truncation}; }
+      else { return {E8M6, Rounding}; }
     case FP16:
       if (TTArchitecture == Blackhole && Round_10b_mant) {
-        if (Read_raw) return {FP16, TruncationToTF32ThenExponentNarrowing};
-        else return {FP16, RoundingToTF32ThenExponentNarrowing};
+        if (Read_raw) { return {FP16, TruncationToTF32ThenExponentNarrowing}; }
+        else { return {FP16, RoundingToTF32ThenExponentNarrowing}; }
       }
       // On Wormhole, Round_10b_mant has no effect here, and the exponent is not narrowed: the datum keeps only the low
       // five bits of its 8-bit exponent field, so this does not give FP16 values. Keep the datum as FP32 instead (or
@@ -298,10 +301,10 @@ std::optional<EarlyConversion> SelectEarlyConversion() {
   } else { // Dst holds BF16, FP16 or INT16 datums
     switch (IntermediateFormat) {
     case TF32: // From BF16
-      if (!Read_raw) return {TF32, Rounding};
+      if (!Read_raw) { return {TF32, Rounding}; }
       return NotDescribed;
     case FP32: // From BF16
-      if (!Read_raw && Round_10b_mant) return {TF32, Rounding};
+      if (!Read_raw && Round_10b_mant) { return {TF32, Rounding}; }
       if (Round_10b_mant) {
         UnsupportedFunctionality();
         return NotDescribed;
@@ -311,28 +314,28 @@ std::optional<EarlyConversion> SelectEarlyConversion() {
       NonContractualBehavior();
       return {FP32, Widened};
     case INT32: // From BF16, FP16 or INT16
-      if (Round_10b_mant) return NotDescribed;
+      if (Round_10b_mant) { return NotDescribed; }
       NonContractualBehavior(); // As for FP32 above
       return {FP32, Widened}; // Or {INT32, Widened}: the bits pass unchanged either way
     case BF16: // From BF16
-      if (Read_raw) return {BF16, Identity};
-      else if (Round_10b_mant) return {TF32, Rounding}; // Can only be used if the late conversion is from TF32 to FP16, and if available, is the preferred choice for efficiency reasons
-      else return {BF16, Rounding};
+      if (Read_raw) { return {BF16, Identity}; }
+      else if (Round_10b_mant) { return {TF32, Rounding}; } // Can only be used if the late conversion is from TF32 to FP16, and if available, is the preferred choice for efficiency reasons
+      else { return {BF16, Rounding}; }
     case BFP8: // From BF16
-      if (Read_raw) return {BF16, Identity}; // Except that it turns -0 into -infinity, so not actually an identity
-      else return {E8M6, Rounding};
+      if (Read_raw) { return {BF16, Identity}; } // Except that it turns -0 into -infinity, so not actually an identity
+      else { return {E8M6, Rounding}; }
     case FP16:
-      if (TTArchitecture == Blackhole && Round_10b_mant) return {FP16, ExponentNarrowing}; // From BF16, with no rounding
-      else if (Read_raw) return {FP16, Identity}; // From FP16
-      else return {FP16, Rounding}; // From FP16
+      if (TTArchitecture == Blackhole && Round_10b_mant) { return {FP16, ExponentNarrowing}; } // From BF16, with no rounding
+      else if (Read_raw) { return {FP16, Identity}; } // From FP16
+      else { return {FP16, Rounding}; } // From FP16
     case BFP8a: // From FP16
-      if (Read_raw) return {E5M7, Truncation};
-      else return {E5M6, Rounding};
+      if (Read_raw) { return {E5M7, Truncation}; }
+      else { return {E5M6, Rounding}; }
     case FP8: // From FP16
-      if (Read_raw) return {FP8, Truncation};
+      if (Read_raw) { return {FP8, Truncation}; }
       return NotDescribed;
     case INT8: // From BF16 or FP16
-      if (Read_raw && !Read_unsigned) return {INT8, SignBitOnly};
+      if (Read_raw && !Read_unsigned) { return {INT8, SignBitOnly}; }
       return NotDescribed;
     case INT16: return {INT16, Identity}; // From INT16
     default: return NotDescribed;
@@ -350,20 +353,20 @@ For `IntermediateFormat = INT8` with `Read_32b_data = true`, each 32-bit datum `
 ```c
 uint8_t PackInt8(uint32_t x, uint8_t Count) { // x is a sign-magnitude INT32 datum, or the bits of an FP32 datum; Count is EarlyCount()
   if (Read_raw) {
-    if (Read_unsigned) return x & 0xff;         // Low 8 bits (of the magnitude, or of the mantissa)
-    else return ((x >> 31) << 7) | (x & 0x7f);  // Sign bit and low 7 bits
+    if (Read_unsigned) { return x & 0xff; }         // Low 8 bits (of the magnitude, or of the mantissa)
+    else { return ((x >> 31) << 7) | (x & 0x7f); }  // Sign bit and low 7 bits
   }
   // From INT32 only:
   uint1_t Sign = x >> 31;
   uint32_t Mag = x & 0x7fffffff;
   uint5_t Shift = ShiftAmount & 0x1f;
   if (Shift) {
-    if (ConfigState.ALU_ROUNDING_MODE_Gasket_srnd_en) UnsupportedFunctionality(); // Stochastic rounding with a shift is not described here
+    if (ConfigState.ALU_ROUNDING_MODE_Gasket_srnd_en) { UnsupportedFunctionality(); } // Stochastic rounding with a shift is not described here
     Mag = (Mag + (1u << (Shift - 1))) >> Shift; // Round to nearest, ties away from zero
   } else if (Count == 0 && x != 0) {
     Mag += 1; // No bits below the magnitude, so only a count of zero rounds up, even -0
   }
-  if (Read_unsigned) return min(Mag, 255u);   // The sign is dropped: e.g. -5 becomes 5
+  if (Read_unsigned) { return min(Mag, 255u); }   // The sign is dropped: e.g. -5 becomes 5
   Mag = min(Mag, 127u);
   return Mag ? ((Sign << 7) | Mag) : 0;       // A zero magnitude is +0, even if the input was negative
 }
@@ -488,7 +491,7 @@ bool QuasarPackFlushes(uint8_t InFormat, uint8_t OutFormat, QuasarPackIn d) {
 uint8_t QuasarPackBlockExp(uint8_t Exp[32], bool RoundToInf) {
   uint8_t Largest = 0;
   for (unsigned i = 0; i < 32; ++i) {
-    if (Exp[i] > Largest) Largest = Exp[i];
+    if (Exp[i] > Largest) { Largest = Exp[i]; }
   }
   return RoundToInf && Largest != 0 && Largest < 254 ? Largest + 1 : Largest;
 }
@@ -580,10 +583,10 @@ QuasarPackFormat QuasarPackFormatOf(uint8_t Format) {
 uint8_t QuasarPackScale(uint8_t OutFormat, uint8_t BlockExp, uint32_t NaN, uint32_t Inf, uint32_t ZeroOrFlushed) {
   QuasarPackFormat f = QuasarPackFormatOf(OutFormat);
   uint8_t Floor = f.MaxExp - 127;
-  if (NaN == 0xffffffff) return 255;
-  if (Inf != 0 && (Inf | NaN | ZeroOrFlushed) == 0xffffffff) return 254;
-  if (f.MXInt) return BlockExp;
-  if (BlockExp > Floor) return BlockExp - f.MaxExp + 127;
+  if (NaN == 0xffffffff) { return 255; }
+  if (Inf != 0 && (Inf | NaN | ZeroOrFlushed) == 0xffffffff) { return 254; }
+  if (f.MXInt) { return BlockExp; }
+  if (BlockExp > Floor) { return BlockExp - f.MaxExp + 127; }
   return 0;
 }
 
@@ -757,19 +760,19 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
 // The bits the pack writes for a datum of L1 format Format, in the low bits of the result: an MXFP6 element in the
 // high six bits of its byte, INT8 as a sign and magnitude.
 uint32_t QuasarPackL1Bits(uint8_t Format, QuasarPackParts p) {
-  if (Format in {FP32, TF32, INT32}) return ((uint32_t)p.Sign << 31) | ((uint32_t)p.Exp << 23) | p.Man;
-  if (Format == BF16) return (p.Sign << 15) | (p.Exp << 7) | (p.Man >> 16);
-  if (Format == FP16) return (p.Sign << 15) | ((p.Exp & 0x1f) << 10) | (p.Man >> 13);
-  if (Format == INT16) return p.Man & 0xffff;
-  if (Format in {INT8, MXINT8}) return (p.Sign << 7) | ((p.Man >> (Format == INT8 ? 13 : 16)) & 0x7f);
-  if (Format == UINT8) return (p.Man >> 13) & 0xff;
-  if (Format == MXINT4) return (p.Sign << 3) | (p.Man >> 20);
-  if (Format == MXINT2) return (p.Sign << 1) | (p.Man >> 22);
-  if (Format in {FP8_E5M2, MXFP8_E5M2}) return (p.Sign << 7) | ((p.Exp & 0x1f) << 2) | (p.Man >> 21);
-  if (Format in {FP8_E4M3, MXFP8_E4M3}) return (p.Sign << 7) | ((p.Exp & 0xf) << 3) | (p.Man >> 20);
-  if (Format == MXFP6_E3M2) return (p.Sign << 7) | ((p.Exp & 7) << 4) | (p.Man >> 19);
-  if (Format == MXFP6_E2M3) return (p.Sign << 7) | ((p.Exp & 3) << 5) | (p.Man >> 18);
-  if (Format == MXFP4) return (p.Sign << 3) | ((p.Exp & 3) << 1) | (p.Man >> 22);
+  if (Format in {FP32, TF32, INT32}) { return ((uint32_t)p.Sign << 31) | ((uint32_t)p.Exp << 23) | p.Man; }
+  if (Format == BF16) { return (p.Sign << 15) | (p.Exp << 7) | (p.Man >> 16); }
+  if (Format == FP16) { return (p.Sign << 15) | ((p.Exp & 0x1f) << 10) | (p.Man >> 13); }
+  if (Format == INT16) { return p.Man & 0xffff; }
+  if (Format in {INT8, MXINT8}) { return (p.Sign << 7) | ((p.Man >> (Format == INT8 ? 13 : 16)) & 0x7f); }
+  if (Format == UINT8) { return (p.Man >> 13) & 0xff; }
+  if (Format == MXINT4) { return (p.Sign << 3) | (p.Man >> 20); }
+  if (Format == MXINT2) { return (p.Sign << 1) | (p.Man >> 22); }
+  if (Format in {FP8_E5M2, MXFP8_E5M2}) { return (p.Sign << 7) | ((p.Exp & 0x1f) << 2) | (p.Man >> 21); }
+  if (Format in {FP8_E4M3, MXFP8_E4M3}) { return (p.Sign << 7) | ((p.Exp & 0xf) << 3) | (p.Man >> 20); }
+  if (Format == MXFP6_E3M2) { return (p.Sign << 7) | ((p.Exp & 7) << 4) | (p.Man >> 19); }
+  if (Format == MXFP6_E2M3) { return (p.Sign << 7) | ((p.Exp & 3) << 5) | (p.Man >> 18); }
+  if (Format == MXFP4) { return (p.Sign << 3) | ((p.Exp & 3) << 1) | (p.Man >> 22); }
   return 0;
 }
 ```
@@ -779,7 +782,7 @@ An INT32 datum packed to INT8 or UINT8 can first be shifted right (`Descale`), b
 ```c
 uint5_t QuasarPackDescale(bool Enable, uint3_t Mode, uint8_t Values[64], uint8_t TileY, uint8_t TileZ, uint10_t Row,
                           uint4_t Col) {
-  if (!Enable) return 0;
+  if (!Enable) { return 0; }
   unsigned k = 0;
   if (Mode == 1) {
     unsigned Shift = (TileZ == 4 || TileY == 16) ? 4 : TileY == 8 ? 3 : TileY == 4 ? 2 : TileY == 2 ? 1 : 0;

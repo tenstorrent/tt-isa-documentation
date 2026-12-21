@@ -95,7 +95,7 @@ as pseudocode run once per cycle:
 bool Selected(uint32_t mhpmevent, uint16_t events[8]) {
   for (unsigned g = 0; g < 8; ++g) {
     uint4_t i = (mhpmevent >> (g * 4)) & 15;
-    if (i != 0 && ((events[g] >> i) & 1)) return true;
+    if (i != 0 && ((events[g] >> i) & 1)) { return true; }
   }
   return false;
 }
@@ -104,10 +104,10 @@ bool Selected(uint32_t mhpmevent, uint16_t events[8]) {
 bool enabled = (mhpmevent3 != 0 || mhpmevent4 != 0) && !(mcountinhibit & (1u << 3));
 if (enabled && Selected(mhpmevent3, events)) {
   // A carry out of the low 64 bits sets bit64; a carry out of bit64 wraps the whole 65 bits to zero
-  if (!(cfg0.DisPmcWrapArnd && mhpmcounter3.bit64)) mhpmcounter3 += 1;
+  if (!(cfg0.DisPmcWrapArnd && mhpmcounter3.bit64)) { mhpmcounter3 += 1; }
 }
 if (enabled && !(mcountinhibit & (1u << 4)) && Selected(mhpmevent4, events)) {
-  if (!(cfg0.DisPmcWrapArnd && mhpmcounter4.bit64)) mhpmcounter4 += 1;
+  if (!(cfg0.DisPmcWrapArnd && mhpmcounter4.bit64)) { mhpmcounter4 += 1; }
 }
 ```
 

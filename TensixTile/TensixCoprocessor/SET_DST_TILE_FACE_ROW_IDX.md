@@ -31,9 +31,9 @@ bool Row = TileFaceRowSel == 2 || TileFaceRowSel == 3;
 for (unsigned e = 0; e < 5; ++e) {
   bool Selected = EngineSel == e || (EngineSel == 5 && e <= 2) || (EngineSel == 6 && e >= 3) || EngineSel == 7;
   if (Selected) {
-    if (Tile) AddressCounters[e].Dst.Tile = Value;
-    if (Face) AddressCounters[e].Dst.Face = Value & 0x7FF;
-    if (Row) AddressCounters[e].Dst.Row = Value & 0x7FF;
+    if (Tile) { AddressCounters[e].Dst.Tile = Value; }
+    if (Face) { AddressCounters[e].Dst.Face = Value & 0x7FF; }
+    if (Row) { AddressCounters[e].Dst.Row = Value & 0x7FF; }
   }
 }
 ```

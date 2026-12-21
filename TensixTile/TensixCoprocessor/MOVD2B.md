@@ -207,9 +207,9 @@ if (Move4Rows) {
 
 // Actually copy the row(s): none past SrcB row 63.
 for (unsigned i = 0; i < NumRows; ++i) {
-  if (SrcRow + i > 63) continue;
+  if (SrcRow + i > 63) { continue; }
   for (unsigned Column = 0; Column < 16; ++Column) {
-    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
+    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcBVal;
     if (UseDst32b) {
       // Read from Dst in 32-bit mode.

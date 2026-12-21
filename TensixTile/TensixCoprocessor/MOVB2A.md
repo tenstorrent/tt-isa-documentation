@@ -97,7 +97,7 @@ if (TTArchitecture == Quasar) {
   for (unsigned i = 0; i < NumRows; ++i) {
     for (unsigned Column = 0; Column < 16; ++Column) {
       uint19_t Val = SrcB[MatrixUnit.SrcBBank][SrcBRow + i][Column] & 0x7ffff;
-      if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcBRow + i][Column]) Val = 0;
+      if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcBRow + i][Column]) { Val = 0; }
       if (INT8MathEnabled) {
         Val &= ~0x30000;
       } else if (FidelityPhase & 2) {
@@ -118,7 +118,7 @@ if (TTArchitecture == Quasar) {
           SrcA[MatrixUnit.SrcABank].ZeroFlag[Row][Column] = false;
         }
       } else {
-        if (Unpackers[0].MoveStride == 1) Row = 16 * (Row % 4) + Row / 4;
+        if (Unpackers[0].MoveStride == 1) { Row = 16 * (Row % 4) + Row / 4; }
         SrcA[MatrixUnit.SrcABank][Row][Column] = Val;
         SrcA[MatrixUnit.SrcABank].ZeroFlag[Row][Column] = false;
       }
@@ -162,11 +162,11 @@ if (Move4Rows) {
 
 // Actually copy the row(s): none past the aligned group of 16 SrcA rows that contains the first.
 for (unsigned i = 0; i < NumRows; ++i) {
-  if (((SrcARow + i) & ~15) != (SrcARow & ~15)) continue;
+  if (((SrcARow + i) & ~15) != (SrcARow & ~15)) { continue; }
   for (unsigned Column = 0; Column < 16; ++Column) {
-    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
+    if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcVal = SrcB[MatrixUnit.SrcBBank][SrcBRow + i][Column];
-    if (FlushDenormals && !(SrcVal & 0xff)) SrcVal = 0;
+    if (FlushDenormals && !(SrcVal & 0xff)) { SrcVal = 0; }
     SrcVal = TruncateSrc(SrcVal, SrcBFmt);
     SrcA[MatrixUnit.SrcABank][SrcARow + i][Column] = SrcVal;
   }
@@ -181,10 +181,10 @@ if (TTArchitecture == Blackhole) {
   // don't read Dst (e.g. ELWADD without accumulation, MOVA2D, MOVB2D, MOVB2A, TRNSPSRCB, ZEROACC)
   // don't change which.
   for (unsigned i = 4; i < 8; ++i) {
-    if (((SrcARow + i) & ~15) != (SrcARow & ~15)) continue;
+    if (((SrcARow + i) & ~15) != (SrcARow & ~15)) { continue; }
     for (unsigned Column = 0; Column < 16; ++Column) {
-      if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) continue;
-      if (UnpredictableValue()) SrcA[MatrixUnit.SrcABank][SrcARow + i][Column] = 0;
+      if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
+      if (UnpredictableValue()) { SrcA[MatrixUnit.SrcABank][SrcARow + i][Column] = 0; }
     }
   }
 }

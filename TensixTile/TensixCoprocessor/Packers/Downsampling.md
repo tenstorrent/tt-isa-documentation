@@ -11,8 +11,8 @@ Downsampling functionality can be used to pack a non-contiguous range of input d
 ```c
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 uint16_t mask = CurrentPacker.Config[StateID].Downsample_mask;
-if (mask != 0) NonContractualBehavior(); // No known usage
-if (mask == 0) mask = 0xffff;
+if (mask != 0) { NonContractualBehavior(); } // No known usage
+if (mask == 0) { mask = 0xffff; }
 for (unsigned i = 0; i < CurrentPacker.InputNumDatums; ++i) {
   auto Datum = CurrentPacker.FetchInputDatum(CurrentPacker.InputSourceAddr + i * CurrentPacker.InputSourceStride, i == 0);
   if (mask & 1) {
@@ -63,8 +63,8 @@ The kept datums alone are the tile's input: the completion of a tile's last 32-b
 ```c
 uint2_t DsXPos(uint2_t Counter, unsigned k) {
   uint2_t s = (Counter + k) & 3;
-  if (Rate == 1) return s == 2 ? 0 : s;
-  if (Rate == 2) return s;
+  if (Rate == 1) { return s == 2 ? 0 : s; }
+  if (Rate == 2) { return s; }
   return 0;
 }
 ```
@@ -95,7 +95,7 @@ void ReadDstRowDownsampled(unsigned Row, unsigned k, unsigned XStart, unsigned X
     EdgeMask = Wide & Mask;
   }
   for (unsigned X = XStart; X <= XEnd; ++X) {
-    if (Enabled && !((Mask >> (X - XStart)) & 1)) continue; // Datum discarded
+    if (Enabled && !((Mask >> (X - XStart)) & 1)) { continue; } // Datum discarded
     bool Keep = (EdgeMask >> X) & 1;
     CurrentPacker.PackDatum(Keep ? CurrentPacker.ReadDstDatum(Row, X) : 0);
   }

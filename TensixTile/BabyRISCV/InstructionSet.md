@@ -96,11 +96,11 @@ The `B` Extension for Bit Manipulation, Version 1.0.0, is comprised of "Zba" and
 The `B` Extension for Bit Manipulation, Version 1.0.0, does _not_ specify a `grevi` instruction. Such an instruction was present in draft versions of the standard (such as Bitmanip 0.94-draft), but did not make it to version 1.0.0 of the standard; the babies implement it as per the draft version. `grevi rd, rs1, shamt` sets `rd` to `GeneralizedReverse(rs1, shamt)`:
 ```c
 uint32_t GeneralizedReverse(uint32_t x, uint5_t shamt) {
-  if (shamt & 1)  x = ((x & 0x55555555) << 1) | ((x >> 1) & 0x55555555);
-  if (shamt & 2)  x = ((x & 0x33333333) << 2) | ((x >> 2) & 0x33333333);
-  if (shamt & 4)  x = ((x & 0x0F0F0F0F) << 4) | ((x >> 4) & 0x0F0F0F0F);
-  if (shamt & 8)  x = ((x & 0x00FF00FF) << 8) | ((x >> 8) & 0x00FF00FF);
-  if (shamt & 16) x = (x << 16) | (x >> 16);
+  if (shamt & 1)  { x = ((x & 0x55555555) << 1) | ((x >> 1) & 0x55555555); }
+  if (shamt & 2)  { x = ((x & 0x33333333) << 2) | ((x >> 2) & 0x33333333); }
+  if (shamt & 4)  { x = ((x & 0x0F0F0F0F) << 4) | ((x >> 4) & 0x0F0F0F0F); }
+  if (shamt & 8)  { x = ((x & 0x00FF00FF) << 8) | ((x >> 8) & 0x00FF00FF); }
+  if (shamt & 16) { x = (x << 16) | (x >> 16); }
   return x;
 }
 ```

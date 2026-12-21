@@ -42,8 +42,8 @@ if (TTArchitecture == Quasar && OffsetHalfReg == 0) {
   }
 }
 uint32_t L1Address = (GPRs[CurrentThread][AddrReg] * 16) + OffsetVal;
-if (L1Address >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1 (4 MiB on Quasar)
-if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) UndefinedBehavior();
+if (L1Address >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); } // Address must be in L1 (4 MiB on Quasar)
+if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) { UndefinedBehavior(); }
 
 uint32_t Data[4];
 if (TTArchitecture == Quasar) {

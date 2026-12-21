@@ -92,8 +92,8 @@ A tile is `TileZ` faces of `TileY` rows of `TileX` datums. Six shapes exist:
 
 ```c
 bool TileShapeIsLegal(BufferDescriptor d) {
-  if (d.TileX != 16) return false;
-  if (d.TileZ == 4) return d.TileY == 16;
+  if (d.TileX != 16) { return false; }
+  if (d.TileZ == 4) { return d.TileY == 16; }
   return d.TileZ == 1 && d.TileY in {1, 2, 4, 8, 16};
 }
 
@@ -114,7 +114,7 @@ The buffer is a sequence of tiles from byte address `16 * L1Base`. Each tile is 
 
 ```c
 unsigned ScaleSectionBytes(BufferDescriptor d) {
-  if (!IsMXFormat(d.Format)) return 0;
+  if (!IsMXFormat(d.Format)) { return 0; }
   return DatumsPerTile(d) > 512 ? 32 : 16;
 }
 

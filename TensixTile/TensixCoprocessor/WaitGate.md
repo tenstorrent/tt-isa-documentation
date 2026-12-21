@@ -54,27 +54,27 @@ uint9_t BlockMaskBits(uint8_t Opcode) {
 bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
   if (TTArchitecture == Quasar) {
     for (unsigned i = 0; i < 32; ++i) {
-      if (!Wait.SemaphoreMask.Bit[i]) continue;
-      if (Wait.ConditionMask.Bit[7] && Semaphores[i].Value == 0) return false;
-      if (Wait.ConditionMask.Bit[8] && Semaphores[i].Value >= Semaphores[i].Max) return false;
+      if (!Wait.SemaphoreMask.Bit[i]) { continue; }
+      if (Wait.ConditionMask.Bit[7] && Semaphores[i].Value == 0) { return false; }
+      if (Wait.ConditionMask.Bit[8] && Semaphores[i].Value >= Semaphores[i].Max) { return false; }
     }
     for (unsigned c = 0; c < 21; ++c) {
-      if (c == 7 || c == 8) continue;
+      if (c == 7 || c == 8) { continue; }
       // KeepWaiting(c) is row Cc of STALLWAIT's Quasar condition table.
-      if (Wait.ConditionMask.Bit[c] && KeepWaiting(c)) return false;
+      if (Wait.ConditionMask.Bit[c] && KeepWaiting(c)) { return false; }
     }
     return true;
   }
   if (Wait.Opcode == SEMWAIT) {
     for (unsigned i = 0; i < 8; ++i) {
-      if (!Wait.SemaphoreMask.Bit[i]) continue;
-      if (Wait.ConditionMask.Bit[0] && Semaphores[i].Value == 0) return false;
-      if (Wait.ConditionMask.Bit[1] && Semaphores[i].Value >= Semaphores[i].Max) return false;
+      if (!Wait.SemaphoreMask.Bit[i]) { continue; }
+      if (Wait.ConditionMask.Bit[0] && Semaphores[i].Value == 0) { return false; }
+      if (Wait.ConditionMask.Bit[1] && Semaphores[i].Value >= Semaphores[i].Max) { return false; }
     }
   } else {
     for (unsigned c = 0; c < 15; ++c) {
       // KeepWaiting(c) is row Cc of STALLWAIT's condition mask table.
-      if (Wait.ConditionMask.Bit[c] && KeepWaiting(c)) return false;
+      if (Wait.ConditionMask.Bit[c] && KeepWaiting(c)) { return false; }
     }
   }
   return true;

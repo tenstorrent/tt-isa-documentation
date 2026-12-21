@@ -33,8 +33,8 @@ if (TTArchitecture <= Blackhole) {
   UnsupportedFunctionality(); // No known usage
 }
 uint32_t Addr = GPRs[CurrentThread][AddrReg] * 16 + Ofs * 4;
-if (Addr >= TENSIX_SRAM_SIZE) UndefinedBehavior(); // Address must be in L1 (4 MiB on Quasar)
-if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) UndefinedBehavior();
+if (Addr >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); } // Address must be in L1 (4 MiB on Quasar)
+if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) { UndefinedBehavior(); }
 uint32_t* L1Address = (uint32_t*)Addr;
 uint32_t* GPR = &GPRs[CurrentThread][InOutReg];
 uint32_t IncrementBy = *GPR;

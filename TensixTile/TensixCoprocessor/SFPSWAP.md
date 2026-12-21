@@ -81,16 +81,16 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
           uint32_t VDAVal = LReg[VDA][Lane].u32;
           // If VC/VD in LReg[0] ... LReg[3], write min+max results there as
           // part of doing argmin+argmax.
-          if (VC < 4) LReg[VC][Lane].u32 = VDVal;
-          if (VD < 4) LReg[VD][Lane].u32 = VCVal;
+          if (VC < 4) { LReg[VC][Lane].u32 = VDVal; }
+          if (VD < 4) { LReg[VD][Lane].u32 = VCVal; }
           // Then the argmin+argmax part: perform a conditional swap in
           // LReg[4] ... LReg[7] based on the VC/VD comparison.
           LReg[VCA][Lane].u32 = VDAVal;
-          if (VD < 8) LReg[VDA][Lane].u32 = VCAVal; // Rides on the write of VD, which VD >= 8 doesn't make
+          if (VD < 8) { LReg[VDA][Lane].u32 = VCAVal; } // Rides on the write of VD, which VD >= 8 doesn't make
         } else {
           // Unconditional swap or write min+max results.
-          if (VC < 8) LReg[VC][Lane].u32 = VDVal;
-          if (VD < 8) LReg[VD][Lane].u32 = VCVal;
+          if (VC < 8) { LReg[VC][Lane].u32 = VDVal; }
+          if (VD < 8) { LReg[VD][Lane].u32 = VCVal; }
         }
       }
     }
@@ -118,8 +118,8 @@ bool SignMagIsSmaller(uint32_t C, uint32_t D) {
 
   // For purposes of exposition, remap sign-mag -0 ... -(2^31-1)
   // to two's-comp -1 ... -2^31, then perform two's-comp comparison.
-  if (C & 0x80000000) C ^= 0x7fffffff;
-  if (D & 0x80000000) D ^= 0x7fffffff;
+  if (C & 0x80000000) { C ^= 0x7fffffff; }
+  if (D & 0x80000000) { D ^= 0x7fffffff; }
   return (int32_t)C < (int32_t)D;
 }
 

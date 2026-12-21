@@ -11,14 +11,14 @@ bool ADCsToAdvance[3] = {false, false, false};
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
 for (unsigned i = 0; i < 4; ++i) {
-  if (!(CurrentInstruction.PackerMask.Bit[i])) continue;
+  if (!(CurrentInstruction.PackerMask.Bit[i])) { continue; }
 
   auto& PackerI = Packers[i];
   auto& PackerIConfig = PackerI.Config[StateID];
   uint2_t WhichADC = CurrentThread;
   if (CurrentInstruction.OvrdThreadId) {
     WhichADC = TTArchitecture == Blackhole ? CurrentInstruction.AddrCntContext : PackerIConfig.Addr_cnt_context;
-    if (WhichADC == 3) WhichADC = 0;
+    if (WhichADC == 3) { WhichADC = 0; }
   }
   auto& ADC = ADCs[WhichADC].Packers.Channel[0];
   uint32_t Addr = ConfigState.PCK0_ADDR_BASE_REG_0_Base
@@ -72,7 +72,7 @@ for (unsigned i = 0; i < 4; ++i) {
 
 auto AddrMod = ThreadConfig[CurrentThread].ADDR_MOD_PACK_SEC[CurrentInstruction.AddrMod];
 for (unsigned i = 0; i < 3; ++i) {
-  if (!ADCsToAdvance[i]) continue;
+  if (!ADCsToAdvance[i]) { continue; }
   auto& ADC = ADCs[i].Packers.Channel[0];
   // NB: Channel[1] is modified as part of the output address generator
 

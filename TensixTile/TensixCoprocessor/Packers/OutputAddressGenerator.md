@@ -15,17 +15,17 @@ for (unsigned i = 0; i < 4; ++i) {
   auto& PackerI = Packers[i];
   auto& PackerIConfig = ConfigState.Packers[i];
 
-  if (PackerIConfig.Sub_l1_tile_header_size) NonContractualBehavior(); // No known usage
+  if (PackerIConfig.Sub_l1_tile_header_size) { NonContractualBehavior(); } // No known usage
   uint32_t Addr = PackerIConfig.L1_Dest_addr + !PackerIConfig.Sub_l1_tile_header_size;
-  if (i == 0) Packer0InitialAddr = Addr;
-  else if (Packer0InitialAddr.Bit[31]) Addr += Packer0InitialAddr;
+  if (i == 0) { Packer0InitialAddr = Addr; }
+  else if (Packer0InitialAddr.Bit[31]) { Addr += Packer0InitialAddr; }
 
-  if (!(CurrentInstruction.PackerMask.Bit[i])) continue;
+  if (!(CurrentInstruction.PackerMask.Bit[i])) { continue; }
 
   uint2_t WhichADC = CurrentThread;
   if (CurrentInstruction.OvrdThreadId) {
     WhichADC = TTArchitecture == Blackhole ? CurrentInstruction.AddrCntContext : PackerIConfig.Addr_cnt_context;
-    if (WhichADC == 3) WhichADC = 0;
+    if (WhichADC == 3) { WhichADC = 0; }
   }
   auto& ADC = ADCs[WhichADC].Packers.Channel[1];
   if (TTArchitecture == Blackhole && ConfigState.PCK0_ADDR_CTRL_ZW_REG_1_Wstride) {
@@ -96,7 +96,7 @@ for (unsigned i = 0; i < 4; ++i) {
 
 auto AddrMod = ThreadConfig[CurrentThread].ADDR_MOD_PACK_SEC[CurrentInstruction.AddrMod];
 for (unsigned i = 0; i < 3; ++i) {
-  if (!ADCsToAdvance[i]) continue;
+  if (!ADCsToAdvance[i]) { continue; }
   auto& ADC = ADCs[i].Packers.Channel[1];
   // NB: Channel[0] is modified as part of the input address generator
 

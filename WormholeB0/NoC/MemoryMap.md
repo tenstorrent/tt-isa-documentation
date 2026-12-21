@@ -221,8 +221,8 @@ uint16_t ErrorCount[3]; // NUM_MEM_PARITY_ERR, NUM_HEADER_1B_ERR, NUM_HEADER_2B_
 
 void WriteEccCtrl(uint32_t new_val) {
   for (unsigned j = 0; j < 3; ++j) {
-    if (new_val.Bit[j]) ErrorCount[j] = 0;     // Clear
-    if (new_val.Bit[3 + j]) ErrorCount[j] += 1; // Count one forced error
+    if (new_val.Bit[j]) { ErrorCount[j] = 0; }     // Clear
+    if (new_val.Bit[3 + j]) { ErrorCount[j] += 1; } // Count one forced error
   }
 }
 ```

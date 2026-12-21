@@ -155,7 +155,7 @@ struct {
   bool IsEmpty() { return Ptr == 0; }
   unsigned Size() { return Ptr; }
   FlagStackEntry Top() {
-    if (Ptr == 0) return {.LaneFlags = false, .UseLaneFlagsForLaneEnable = false};
+    if (Ptr == 0) { return {.LaneFlags = false, .UseLaneFlagsForLaneEnable = false}; }
     return Entries[(Ptr + 7) % 8];
   }
   void ReplaceTop(FlagStackEntry e) { Entries[(Ptr + 7) % 8] = e; } // Ptr == 0 replaces Entries[7]

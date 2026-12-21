@@ -128,7 +128,7 @@ if (TTArchitecture == Wormhole) {
 
 if (VD < 8) {
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
-    if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
+    if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) { continue; }
     if (LaneEnabled[Lane] || Mod0 == MOD0_FMT_INT32_ALL) {
       uint32_t Datum;
       uint10_t Row = (Addr & ~3) + (Lane / 8);
@@ -142,9 +142,9 @@ if (VD < 8) {
       case MOD0_FMT_FP32:      Datum = DstDecodeFP32(Dst32b[Row][Column]); break;
       case MOD0_FMT_INT32:     Datum = DstDecodeFP32(Dst32b[Row][Column]); break;
       case MOD0_FMT_INT32_ALL: Datum = DstDecodeFP32(Dst32b[Row][Column]); break;
-      case MOD0_FMT_INT32_SM:  Datum = DstDecodeFP32(Dst32b[Row][Column]); if (TTArchitecture == Wormhole) Datum = SignMagToTwosComp(Datum); break;
+      case MOD0_FMT_INT32_SM:  Datum = DstDecodeFP32(Dst32b[Row][Column]); if (TTArchitecture == Wormhole) { Datum = SignMagToTwosComp(Datum); } break;
       case MOD0_FMT_INT8:      Datum = TTArchitecture == Wormhole ? SignMag8ToSignMag32(Dst16b[Row][Column]) : SignMag9ToSignMag32(Dst16b[Row][Column]); break;
-      case MOD0_FMT_INT8_COMP: Datum = SignMag11ToSignMag32(Dst16b[Row][Column]); if (TTArchitecture == Wormhole) Datum = SignMagToTwosComp(Datum); break;
+      case MOD0_FMT_INT8_COMP: Datum = SignMag11ToSignMag32(Dst16b[Row][Column]); if (TTArchitecture == Wormhole) { Datum = SignMagToTwosComp(Datum); } break;
       case MOD0_FMT_LO16_ONLY: Datum = (LReg[VD][Lane].u32 & 0xffff0000) | Dst16b[Row][Column]; break;
       case MOD0_FMT_HI16_ONLY: Datum = (Dst16b[Row][Column] << 16) | (LReg[VD][Lane].u32 & 0x0000ffff); break;
       case MOD0_FMT_INT16:     Datum = SignMag16ToSignMag32(Dst16b[Row][Column]); break;
@@ -306,7 +306,7 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
     }
 
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
-      if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
+      if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) { continue; }
       if ((LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL) && VD < 8) {
         uint10_t Row = (Addr & ~3) + (Lane / 8);
         uint4_t Column = (Lane & 7) * 2;
@@ -386,7 +386,7 @@ void QuasarLoadSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11
   }
 
   for (unsigned Lane = 0; Lane < 32; ++Lane) {
-    if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) continue;
+    if (LaneConfig[Lane].BLOCK_SFPU_RD_FROM_DEST) { continue; }
     if ((LaneEnabled[Lane] || Mode == MOD0_FMT_INT32_ALL) && VD < 8) {
       // A 32-bit row's high half and, four 16-bit rows on, its low half (SrcS.md).
       uint5_t Row = Is32b ? 8 * (Addr >> 2) + (Lane / 8) : (Addr & ~3) + (Lane / 8);
