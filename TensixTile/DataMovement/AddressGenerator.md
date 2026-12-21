@@ -30,7 +30,7 @@ Every register resets to zero. A store writes the register's bits; its other bit
 
 ## Instructions
 
-A data-movement core drives its own address generators with RoCC instructions: custom-1 (opcode `0x2B`) with `funct7` from 0 to 31 for the read address generator and from 32 to 63 for the write address generator, `funct7 % 32` selecting the operation below. As for every RoCC instruction, `funct3` bit 2 says whether the instruction writes `rd`, bit 1 whether it reads `rs1`, and bit 0 whether it reads `rs2` (`.insn r 0x2B, funct3, funct7, rd, rs1, rs2`). Steps and copies use the generator's command buffer: the read command buffer for the read address generator, the write command buffer for the write address generator.
+A data-movement core drives its own address generators with RoCC instructions: custom-1 (opcode `0x2B`) with `funct7` from 0 to 31 for the read address generator and from 32 to 63 for the write address generator, `funct7 % 32` selecting the operation below. As for every [RoCC instruction](RoCC.md#instructions), `funct3` bit 2 says whether the instruction writes `rd`, bit 1 whether it reads `rs1`, and bit 0 whether it reads `rs2` (`.insn r 0x2B, funct3, funct7, rd, rs1, rs2`). Steps and copies use the generator's command buffer: the read command buffer for the read address generator, the write command buffer for the write address generator.
 
 |`funct7 % 32`|Operation|
 |---|---|
