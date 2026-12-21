@@ -33,13 +33,13 @@ instruction - usually, but not always, as if they were a `nop` instruction - but
 
 ![](../../Diagrams/Out/BabyRISCV.svg)
 
-All instructions execute by flowing down the pipeline: every instruction spends at least one cycle in the Integer Unit, at least one cycle in the Load/Store Unit, and at least one cycle in Retire Unit. Everything is in-order, except for the innards of the Load/Store Unit: instructions enter the Load/Store Unit in order, and leave the Load/Store Unit in order, but significant re-ordering can occur within the Load/Store Unit. This unit is also where all interesting interactions with the outside world happen: the Load/Store Unit _can_ access [L1](../L1.md) and local data RAM, but every other entry on its large outgoing mux represents an interesting device which has been mapped into its address space.
+All instructions execute by flowing down the pipeline. Everything is in-order, except for the innards of the Load/Store Unit. The Load/Store Unit is also where all interesting interactions with the outside world happen: it _can_ access [L1](../L1.md) and local data RAM, but every other entry on its large outgoing mux represents an interesting device which has been mapped into its address space.
 
 ### Frontend
 
 The Frontend is responsible for fetching instructions from memory, and is capable of sending one instruction per cycle to the Integer Unit. The Frontend _predicts_ all control flow, so instructions leaving the Frontend are _speculative_: the Integer Unit is responsible for reconciling predicted control flow with actual control flow, notifying the Frontend of actual control flow, and discarding any incorrectly predicted instructions.
 
-Instructions can only be fetched and executed from L1 or from a core-local instruction RAM; instructions cannot be executed out of any other memory regions. Each RISCV has a little [instruction cache](InstructionCache.md) sitting between it and L1. Only RISCV NC has a core-local instruction RAM, and the Load/Store Unit is neither able to read nor write to this RAM; see [core-local instruction RAM](InstructionRAM.md) for details on how to populate it.
+Instructions can only be fetched and executed from L1 or from a core-local instruction RAM. Each RISCV has a little [instruction cache](InstructionCache.md) sitting between it and L1. Only RISCV NC has a core-local instruction RAM, and the Load/Store Unit is neither able to read nor write to this RAM; see [core-local instruction RAM](InstructionRAM.md) for details on how to populate it.
 
 ### Integer Unit
 
@@ -119,11 +119,10 @@ The baby RISCV cores cannot fault. Scenarios which might be expected to cause a 
 * Unaligned memory accesses are silently rounded down to the nearest aligned address. This is a `NonContractualBehavior`. The exception is the NoC 0 and NoC 1 registers that match the byte address in full (see above): an unaligned load from one of them returns zero, and an unaligned store to one of them changes nothing.
 * A load or store to an address that the [memory map](#memory-map) leaves unmapped for the core is never accepted, so the core stalls forever; this is `UndefinedBehavior`. The exception is the local-register ranges `0xFFB1_0000` to `0xFFB7_FFFF` and `0xFFB9_0000` to `0xFFBB_FFFF`: there, a load from an address no register occupies returns `0` and a store to one is discarded, which is `NonContractualBehavior`.
 * RISCV `ecall` / `ebreak` instructions will pause the core, [as if a pause was requested via the GDB/Debug interface](DebugInterface.md#ebreak-and-ecall-instructions).
-* Invalid/unsupported RISCV instructions result in `UndefinedBehavior`.
 
 ### Local data RAM
 
-Each baby RISCV has either 4 KiB (B, NC) or 2 KiB (T0, T1, T2) of local data RAM, starting at address `MEM_LOCAL_BASE`. Each one of these five RAMs is only accessible using load or store instructions from the one RISCV associated with it. Access to this RAM is low latency, and accesses never suffer from contention. A load from local RAM has a latency of two cycles, meaning that so long as the one instruction immediately after the load is independent of the load result, the latency of the load is entirely hidden. In contrast, a load from L1 has a latency of at least eight cycles: seven independent instructions are required to fully hide the latency. Software is _strongly_ encouraged to place the call stack in this RAM, along with any thread-local variables and any frequently-used read-only global variables.
+Each baby RISCV has either 4 KiB (B, NC) or 2 KiB (T0, T1, T2) of local data RAM, starting at address `MEM_LOCAL_BASE`. Each one of these five RAMs is only accessible using load or store instructions from the one RISCV associated with it. Access to this RAM is low latency, and accesses never suffer from contention. Software is _strongly_ encouraged to place the call stack in this RAM, along with any thread-local variables and any frequently-used read-only global variables.
 
 ## Blackhole
 
@@ -146,16 +145,16 @@ All instructions execute by flowing down the pipeline. Every instruction spends 
 * Integer multiply and floating-point arithmetic instructions spend one cycle in EX2
 * Other instructions proceed directly to the Retire Unit
 
-The frontend is in-order, as is EX1, but reordering can occur after that. Any such reordering is resolved by the Retire Unit, which buffers the results of instructions and then commits their results to the register file in program order. A strong forwarding network allows EX1 to pull results out of the Retire Unit before they've been written back to registers.
+The frontend is in-order, as is EX1, but reordering can occur after that. Any such reordering is resolved by the Retire Unit, which commits results to the register file in program order.
 
 All interesting interactions with the outside world happen through the Load/Store Unit: this unit _can_ access [L1](../L1.md) and local data RAM, but every other entry on its large outgoing mux represents an interesting device which has been mapped into its address space.
 
 RISCV T2 has a few modifications to its pipeline diagram to support vector instructions:
 * Register file gains 32x 128b vector registers.
-* Register file read ports increased from 3x 32b (which is what `fmadd.s` requires) to 4x 128b (which is what a masked `vfmadd.vv` requires). Note that the forwarding network is not increased; vector instructions have to obtain their inputs from the register file.
+* Register file read ports increased from 3x 32b (which is what `fmadd.s` requires) to 4x 128b (which is what a masked `vfmadd.vv` requires). The forwarding network is not increased; vector instructions have to obtain their inputs from the register file.
 * An additional EX3 execution stage, allowing vector instructions to spend time in each of EX1, EX2, and EX3.
 
-The modified pipeline diagram for RISCV T2 therefore looks like:
+The modified RISCV T2 pipeline diagram:
 
 ![](../../Diagrams/Out/BabyRISCV_BH_T2.svg)
 
@@ -163,7 +162,7 @@ The modified pipeline diagram for RISCV T2 therefore looks like:
 
 The Frontend is responsible for fetching instructions from memory, and is capable of sending one instruction per cycle to EX1. The Frontend _predicts_ all control flow, so instructions leaving the Frontend are _speculative_: EX1 is responsible for reconciling predicted control flow with actual control flow, notifying the Frontend of actual control flow, and discarding any incorrectly predicted instructions.
 
-Instructions can only be fetched and executed from L1; instructions cannot be executed out of any other memory regions. Each RISCV has a little [L0 instruction cache](InstructionCache.md) sitting between it and L1. In RISCV T<sub>i</sub>, the cache is able to fuse up to four adjacent [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension) instructions to form a 64/96/128-bit instruction, which can then be executed by the RISCV core in a single cycle (the Tensix frontend is capable of _enqueueing_ four Tensix instructions per cycle, but the maximum _dequeue_ rate is only one Tensix instruction per cycle). In all other cases, the maximum bandwidth of the instruction cache is one 32-bit instruction per cycle.
+Instructions can only be fetched and executed from L1. Each RISCV has a little [L0 instruction cache](InstructionCache.md) sitting between it and L1. In RISCV T<sub>i</sub>, the cache is able to fuse up to four adjacent [`.ttinsn`](PushTensixInstruction.md#ttinsn-instruction-set-extension) instructions to form a 64/96/128-bit instruction, which can then be executed by the RISCV core in a single cycle (the Tensix frontend is capable of _enqueueing_ four Tensix instructions per cycle, but the maximum _dequeue_ rate is only one Tensix instruction per cycle). In all other cases, the maximum bandwidth of the instruction cache is one 32-bit instruction per cycle.
 
 ### EX1
 
@@ -288,8 +287,8 @@ Stores to L1 cause the containing cache line to be flushed if it was previously 
 ### Local Data RAM
 
 Each baby RISCV has either 8 KiB (B, NC) or 4 KiB (T0, T1, T2) of local data RAM. Each of these RAMs is present in the address space at two locations:
-* At `MEM_LOCAL_BASE`, which is only accessible using load or store instructions from the one RISCV associated with it. Access to the RAM through this address is low latency, and never suffers from contention. A load from local RAM through this address has a latency of two cycles, meaning that so long as the one instruction immediately after the load is independent of the load result, the latency of the load is entirely hidden.
-* At some address between `0xFFB1_4000` and `0xFFB1_DFFF`, which is accessible from any RISCV and accessible over the NoC. Access to the RAM through this address is higher latency, and does suffer from contention. A load from local RAM through this address has a latency of at least eight cycles (which is the same latency as loading from L1), meaning that seven independent instructions are required to fully hide the latency.
+* At `MEM_LOCAL_BASE`, which is only accessible using load or store instructions from the one RISCV associated with it. Access through this address is low latency, and never suffers from contention.
+* At some address between `0xFFB1_4000` and `0xFFB1_DFFF`, which is accessible from any RISCV and accessible over the NoC. Access through this address is higher latency and does suffer from contention; its latency matches loading from L1.
 
 :warning: Due to a hardware bug in Blackhole (TEN-4534), an access over the NoC (including from the host) to this second mapping can hang the tile if a RISCV in that tile is accessing its NoC or NoC overlay registers at the same time, and the hang can spread to the NoC and to the host. Software should not access the local data RAM over the NoC while any RISCV in the tile might be running; the RISCV cores in the tile can still use this mapping.
 
@@ -314,7 +313,7 @@ This tiny memory region contains read-only snapshots of `pc` from each of the RI
 |`0xFFB1_3144`|RISCV T1 `pc` snapshot|
 |`0xFFB1_3148`|RISCV T2 `pc` snapshot|
 
-In all cases, the value of `pc` comes from instructions as they leave the frontend, which has some interesting implications:
+In all cases, the value of `pc` comes from instructions as they leave the frontend:
 * Execution of the instruction at the given `pc` might not yet have begun, let alone finished.
 * The given `pc` can be result of speculation (from the branch predictor), which EX1 might subsequently detect as invalid and therefore squash. Accordingly, execution of the instruction at the given `pc` might never happen.
 
