@@ -18,7 +18,7 @@ Each data-movement core sees the same memory map:
 |`0x0184_0000` to `0x0184_1FFF`|Global registers, among them the global semaphores (not described here)|
 |`0x0184_2000` to `0x0184_2203`|[Tile counter remapper](../TileCounterRemapper.md#registers)|
 |`0x0200_0000` to `0x0201_FFFF`|The NIU's registers and the NoC address translation tables (not described here)|
-|`0x0300_0000` to `0x0300_0353`|Cluster controller (not described here)|
+|`0x0300_0000` to `0x0300_0353`|[Cluster controller](ClusterController.md)|
 |`0x0300_3000 + 0x400 * n` to `0x0300_33FF + 0x400 * n`|The overlay's copy of Tensix coprocessor `n`'s [tile counters](TileCounters.md) 0 to 15|
 |`0x0300_4000` to `0x0300_9FFF`|The RoCC units' [register files](RoCC.md#register-files)|
 |`0x0300_A000` to `0x0300_A103`|The debug module's registers (not described here)|
