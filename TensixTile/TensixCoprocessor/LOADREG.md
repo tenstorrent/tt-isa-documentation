@@ -4,7 +4,7 @@
 
 On Wormhole and Blackhole, this instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
-On Quasar, the window is the local registers, as RISCV T0 through T3 see them (see the [memory map](../BabyRISCV/README.md#quasar)).
+On Quasar, the window is the coprocessor's [local registers](LocalRegisters.md), as RISCV T0 through T3 see them (see the [memory map](../BabyRISCV/README.md#quasar)).
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 

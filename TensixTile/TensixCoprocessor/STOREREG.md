@@ -6,7 +6,7 @@ See also [`STOREIND`](STOREIND.md#mmio-register-write) for a similar instruction
 
 On Wormhole and Blackhole, writes to addresses outside the NoC overlay's stream registers (`0xFFB40000` through `0xFFB7FFFF`) are `UnsupportedFunctionality`, and their use is strongly discouraged: they have no known usage.
 
-On Quasar, the window is the local registers, as RISCV T0 through T3 see them (see the [memory map](../BabyRISCV/README.md#quasar)).
+On Quasar, the window is the coprocessor's [local registers](LocalRegisters.md), as RISCV T0 through T3 see them (see the [memory map](../BabyRISCV/README.md#quasar)).
 
 **Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
 
