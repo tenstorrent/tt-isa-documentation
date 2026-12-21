@@ -53,16 +53,12 @@ The Load/Store Unit contains a four-entry store queue, and the Retire Unit conta
 
 > (†) Instructions other than load / store / atomic / fence do not enter the Load/Store Unit. They proceed from EX1 either onwards to EX2 or directly to the Retire Unit.
 
-The memory subsystem is shown on the pipeline diagram as the huge mux to the right of the Load/Store Unit, along with everything to the right of that mux. It can accept _either_ one read-request or one write-request or one atomic-request every cycle, and it can also return one read-response every cycle (NB: write-requests are fire-and-forget; write-acknowledgements are _not_ returned from the memory subsystem). The mux is another source of re-ordering; the mux _itself_ can't re-order requests, but each of its outgoing branches is independent, and each of them can take a different number of cycles to process requests and return responses. One final source of re-ordering can occur for mailboxes, as another downstream mux splits out mailbox read-requests from mailbox write-requests and also splits out requests to different mailboxes.
+The memory subsystem is as described for Wormhole, except that it can also accept one atomic-request every cycle.
 
-The store queue is drained automatically; whenever possible, entries are popped from the store queue and emitted as write-requests into the memory subsystem. Incoming loads _usually_ have priority, but hardware guarantees eventual forward progress of the store queue. Note that the store queue is drained completely independently of the retire-order queue: depending on other activity, a store could leave the retire-order queue before leaving the store queue, or could leave the store queue before leaving the retire-order queue.
+As on Wormhole, the store queue is drained automatically, with incoming loads _usually_ having priority and hardware guaranteeing eventual forward progress. It drains completely independently of the retire-order queue: depending on other activity, a store could leave the retire-order queue before leaving the store queue, or could leave the store queue before leaving the retire-order queue.
 
-Once a request has been _emitted_ into the memory subsystem, it will work its way through the various muxes and queues within the memory subsystem before eventually reaching the correct memory region, at which point the request will be _processed_:
-* For write-requests, processing means _actually_ writing the value to long-term storage. Subsequent read-requests will observe the stored value. For memory addresses that are actually FIFOs, processing means pushing onto the FIFO.
-* For read-requests, processing means reading the value from long-term storage and sending a read-response back to the issuer. The response will work its way back through the memory subsystem, and the issuer will _obtain_ the read-response some time later. For memory addresses that are actually FIFOs, processing means popping from the FIFO: the request will remain unprocessed until a read-response can be sent (and therefore cause subsequent requests against the same memory region to stall before they reach the memory region). A similar remark applies to memory addresses that are a more exotic kind of synchronization device: the request will only be processed when the relevant wait condition allows a read-response to be sent.
+Requests are emitted, processed and ordered within a memory region as described for Wormhole, with this addition:
 * For atomic-requests (L1 only), processing is a combination of a read-request and a write-request (plus a bit of computation in the middle, and some locking to prevent concurrent access). The read-response will give the value of the memory location from before the atomic operation, but the response is not returned until after the write is complete (this is observable as atomics having a higher latency than plain loads).
-
-Most memory regions can process at most one read-request or write-request per cycle, thus trivially allowing a strict total order of processing requests at the scope of a memory region. The notable exception to this is L1, which can handle 32 simultaneous requests per cycle: one per bank per cycle. Thankfully, each L1 access port ensures that no reordering happens as requests pass through that port: the request at the front of the queue will cause head-of-line blocking if the bank it wants to access is busy, even if a request behind it in that same port's queue wants to access an idle bank.
 
 For reference, the pipeline diagram is:
 
@@ -120,9 +116,9 @@ Though the approach is conservative, it has one gap: ensuring that the store que
 
 ## Enforcing stronger ordering
 
-On Wormhole, the RISCV `fence` instruction is treated as a no-op by the baby RISCV cores, so it **cannot** be used to enforce stronger ordering. Instead, the behaviors outlined in the mechanical description need to be exploited to obtain stronger ordering. On Blackhole, where the RISCV `fence` instruction is either too strong, or not strong enough, behaviors outlined in the mechanical description can be exploited to obtain desirable ordering.
+On Wormhole, the baby RISCV cores treat the RISCV `fence` instruction as a no-op, so it **cannot** enforce stronger ordering. On Blackhole, `fence` is either too strong or not strong enough. Instead, exploit the behaviors in the mechanical description to obtain the ordering you need.
 
-It is always the case that a load's read-request is emitted before a subsequent memory operation's request is emitted.
+A load's read-request is emitted before a subsequent memory operation's request is emitted.
 
 To ensure that a load's read-response has been obtained before a subsequent memory operation's request is emitted, any of the following are sufficient:
 * The result of the load is written to some register (other than `x0`), and the subsequent memory operation directly consumes that same register. This is exploiting the fact that the subsequent memory operation cannot enter the Integer Unit (on Blackhole, EX1) until correct values are available for its register operands.
@@ -151,19 +147,19 @@ The opposite order is a race as well. If a store to push a Tensix instruction is
 
 ## Other cores and clients
 
-The memory ordering rules on this page are mostly describing the semantics of a single baby RISCV core interacting with memory. Things get more complicated when multiple RISCV cores are interacting with memory, or when other clients (for example, the NoC, the unpackers, the packers, and so forth) are interacting with memory. Things can also get more complicated when a RISCV core is _instructing_ another client to interact with memory, as the RISCV core tends to issue those instructions by performing memory stores.
+The rules above describe one baby RISCV core interacting with memory. Multiple RISCV cores, other clients (the NoC, the unpackers, the packers, and so forth), and a core _instructing_ another client through memory stores make ordering more complicated.
 
 ### Interacting through L1, same access port
 
-If two clients are interacting through L1, and those two clients go through the same L1 access port, then each client will be emitting its own stream of read/write requests, and those streams will be combined into a single ordered stream as they reach the L1 access port. The L1 access port will process its requests in order: the request at the front of the queue will cause head-of-line blocking if the bank it wants to access is busy, even if a request behind it in that same port's queue wants to access an idle bank.
+If two clients interact through L1 on the same L1 access port, each emits its own stream of read/write requests, and those streams combine into a single ordered stream as they reach the L1 access port. The port processes that stream in order (see [Mechanical description](#mechanical-description)).
 
 ### Interacting through L1, different access port
 
-If two clients are interacting through L1, and those two clients go through different L1 access ports, then the point of synchronization becomes the L1 banks rather than the L1 access ports. Each bank can process at most one request per cycle, allowing a strict total order for processing of all the requests targeting any given bank.
+If two clients interact through L1 on different access ports, the L1 banks, not the access ports, are the point of synchronization: each bank processes at most one request per cycle, giving a strict total order for requests targeting that bank.
 
 ### Interacting through other memory regions
 
-If two clients are interacting through a memory region _other_ than L1, then each client will be emitting its own stream of read/write requests against that region, and those streams will be combined into a single ordered stream as they reach the memory region. Each memory region can process at most one request per cycle, allowing a strict total order for processing of all the requests targeting any given region.
+If two clients interact through a memory region _other_ than L1, each emits its own stream of read/write requests, and those streams combine into one ordered stream as they reach the region. The region processes at most one request per cycle, giving a strict total order for requests targeting it.
 
 ### Instructing the NoC
 
@@ -273,7 +269,12 @@ Both of RISCV B's write-requests are against L1, so they pass through RISCV B's 
 
 ### Aliasing of underlying storage (Blackhole)
 
-The following example, when executed on RISCV T0 / T1 / T2, relies on each Tensix GPR being mapped into the address space several times (e.g. at address `X` and also at `X + 256`). It is possible for the example to finish with `t2` containing the value `0` (as written by the earlier `sw`), whereas if a `fence` is inserted just before the `lw`, it always finishes with `t2` containing the value `1` (as written by the later `sw`). The reordering is possible because the byte address ranges do not overlap, even though the eventual underlying storage _does_ overlap.
+The following example, when executed on RISCV T0 / T1 / T2, relies on each Tensix GPR being mapped into the address space several times (e.g. at address `X` and also at `X + 256`). The reordering is possible because the byte address ranges do not overlap, even though the eventual underlying storage _does_ overlap. A `fence` just before the `lw` avoids the reordering:
+
+| `fence` before the `lw` | Value in `t2` |
+|---|---|
+| no | Can be `0`, written by the earlier `sw` |
+| yes | Always `1`, written by the later `sw` |
 
 ```
 li t0, 0xFFE00000 # REGFILE_BASE
