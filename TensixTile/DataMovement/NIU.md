@@ -4,7 +4,7 @@ This document describes Quasar.
 
 Each Quasar Tensix tile has a NoC interface unit (NIU), through which the tile sends and receives NoC requests. Its registers are at `0x0200_0000` to `0x0200_1FFF` in the [data-movement cores' memory map](README.md#memory-map), and its NoC address translation tables at `0x0201_0000` to `0x0201_FFFF`. The RISCV T cores reach both at the same addresses. Besides through the NIU's register sets, the data-movement cores issue NoC requests through their [RoCC units' command buffers](RoCC.md).
 
-What the NoC requests do, and what the registers configure, is not described here.
+[NoC requests from the register sets](NoCRequests.md) describes what a request does. What the configuration registers configure is not described here.
 
 ## Access
 
@@ -28,7 +28,7 @@ In the tables below, _Storage_ means a store writes the register's bits (all 32 
 
 Each of the four register sets has the registers below, register set `s`'s at `0x0200_0000 + 0x800 * s` plus the offset in the table. Each set holds its own values. A word from offset `0x0E8` to `0x0FF` reads as zero, and a store to it changes nothing.
 
-Offsets `0x000` to `0x05F` describe a NoC request, which a store to `CMD_CTRL` starts.
+Offsets `0x000` to `0x05F` describe a NoC request, which a store to `CMD_CTRL` starts. Offsets `0x088` to `0x0E7` hold the [request last sent](NoCRequests.md#the-registers-once-sent).
 
 |Offset|Register|Bits|Reset|Reads and writes|
 |---|---|---|---|---|
@@ -49,7 +49,7 @@ Offsets `0x000` to `0x05F` describe a NoC request, which a store to `CMD_CTRL` s
 |`0x038`|`INLINE_DATA_LO`|31:0|0|Storage|
 |`0x03C`|`INLINE_DATA_HI`|31:0|0|Storage|
 |`0x040` + 4 * `i`, `i` from 0 to 7|`BYTE_ENABLE[i]`|31:0|0|Storage|
-|`0x060`|`CMD_CTRL`|`cmd_pending` (0)|0|A store with bit 0 set starts a NoC request (not described here)|
+|`0x060`|`CMD_CTRL`|`cmd_pending` (0)|0|A store with bit 0 set starts a [NoC request](NoCRequests.md)|
 |`0x064`|`NODE_ID`|`noc_y_size` (25:19), `noc_x_size` (18:12), `local_nodeid_y` (11:6), `local_nodeid_x` (5:0)|-|Hardware state|
 |`0x068`|`ENDPOINT_ID`|31:0|-|Hardware state|
 |`0x06C`|`NUM_MEM_PARITY_ERR`|`num_mem_parity_err` (15:0)|-|Hardware state in set 0; reads as zero in sets 1 to 3|
@@ -61,14 +61,14 @@ Offsets `0x000` to `0x05F` describe a NoC request, which a store to `CMD_CTRL` s
 |`0x084`|`CMD_BUF_OVFL`|31:0|-|Hardware state|
 |`0x088`|`SENT_TARG_ADDR_LO`|31:0|-|Hardware state|
 |`0x08C`|`SENT_TARG_ADDR_MID`|31:0|-|Hardware state|
-|`0x090`|`SENT_TARG_ADDR_HI`|`bc_start_y_coord` (31:24), `bc_start_x_coord` (23:16), `y_coord` (15:8), `x_coord` (7:0)|-|Hardware state|
+|`0x090`|`SENT_TARG_ADDR_HI`|31:0|-|Hardware state|
 |`0x094`|`SENT_RET_ADDR_LO`|31:0|-|Hardware state|
 |`0x098`|`SENT_RET_ADDR_MID`|31:0|-|Hardware state|
-|`0x09C`|`SENT_RET_ADDR_HI`|`y_coord` (15:8), `x_coord` (7:0)|-|Hardware state|
+|`0x09C`|`SENT_RET_ADDR_HI`|31:0|-|Hardware state|
 |`0x0A0`|`SENT_CMD_LO`|`cmd_port_req_mask` (30:26), `resp_static_vc` (25:20), `cmd_static_vc` (19:14), `cmd_snoop_bit` (13), `cmd_flush_bit` (12), `cmd_l1_acc_at_en` (11), `cmd_dyna_routing_en` (10), `cmd_mem_rd_drop_ack` (9), `cmd_path_reserve` (8), `cmd_linked_bit` (7), `cmd_brcst_bit` (6), `cmd_resp_marked_bit` (5), `cmd_wr_inline_64_bit` (4), `cmd_wr_inline_bit` (3), `cmd_wr_be_bit` (2), `cmd_rw_bit` (1), `cmd_at_cpy_bit` (0)|-|Hardware state|
 |`0x0A4`|`SENT_CMD_HI`|`cmd_pkt_tag_id` (3:0)|-|Hardware state|
-|`0x0A8`|`SENT_BRCST_LO`|`quad_excl_dir_y` (31), `quad_excl_dir_x` (30), `quad_excl_coord_y` (29:22), `quad_excl_coord_x` (21:14), `quad_excl_enable` (13), `brcst_end_node` (12:5), `brcst_active_node` (4), `brcst_ctrl_state` (3:2), `brcst_src_include` (1), `brcst_xy_bit` (0)|-|Hardware state|
-|`0x0AC`|`SENT_BRCST_HI`|`strided_skip_y` (7:6), `strided_keep_y` (5:4), `strided_skip_x` (3:2), `strided_keep_x` (1:0)|-|Hardware state|
+|`0x0A8`|`SENT_BRCST_LO`|31:0|-|Hardware state|
+|`0x0AC`|`SENT_BRCST_HI`|31:0|-|Hardware state|
 |`0x0B0`|`SENT_AT_LEN`|31:0|-|Hardware state|
 |`0x0B4`|`SENT_L1_ACC_AT_INSTRN`|`at_instrn` (15:12), `disable_sat` (3), `data_format` (2:0)|-|Hardware state|
 |`0x0B8`|`SENT_SEC_CTRL`|`group_id` (7:4), `sec_ctrl_level` (3:0)|-|Hardware state|
