@@ -15,7 +15,7 @@ Each data-movement core sees the same memory map:
 |`0x0000_0000` to `0x003F_FFFF`|L1 (4 MiB)|
 |`0x0040_0000` to `0x007F_FFFF`|L1 again (not otherwise described here)|
 |`0x0180_0000 + 0x1_0000 * n` to `0x0180_B3FF + 0x1_0000 * n`|Tensix coprocessor `n`'s local registers, for `n` from 0 to 3: the [local registers](../TensixCoprocessor/LocalRegisters.md) its RISCV T cores reach at `0x0080_0000` to `0x0080_B3FF`|
-|`0x0184_0000` to `0x0184_1FFF`|Global registers, among them the global semaphores (not described here)|
+|`0x0184_0000` to `0x0184_1FFF`|[Global registers](../GlobalRegisters.md): global semaphores, general scratch registers, the error detection and correction (EDC) bus interface unit|
 |`0x0184_2000` to `0x0184_2203`|[Tile counter remapper](../TileCounterRemapper.md#registers)|
 |`0x0200_0000` to `0x0201_FFFF`|The registers of the [NoC interface unit (NIU)](NIU.md) and its NoC address translation tables|
 |`0x0300_0000` to `0x0300_0353`|[Cluster controller](ClusterController.md)|
