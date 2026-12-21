@@ -1,7 +1,128 @@
-# `REG2FLOP` (Move from GPRs to ADCs or THCON Configuration)
+# `REG2FLOP` (Move from GPRs to ADCs or THCON configuration)
 
-This instruction has two distinct modes:
-* [`REG2FLOP` (Move from GPRs to ADCs)](REG2FLOP_ADC.md)
-* [`REG2FLOP` (Move from GPRs to THCON Configuration)](REG2FLOP_Configuration.md)
+**Summary:** Move a value from GPRs to one of two places, depending on the mode:
+* Bit 21 `1`: [move between 8 and 32 bits of a GPR to an ADC value](#moving-to-adcs), where it can subsequently be used for unpacker or packer address computations.
+* Bits 21:20 `0b00`: [write to thread-agnostic backend configuration](#moving-to-thcon-configuration), but only for fields whose name starts with `THCON_`.
 
 Quasar does not have this instruction.
+
+**Backend execution unit:** [Scalar Unit (ThCon)](ScalarUnit.md)
+
+## Syntax
+
+```c
+// Move to ADCs
+TT_REG2FLOP(/* u2 */ SizeSel,
+            2 + /* bool */ OverrideThread,
+            /* u2 */ Shift8,
+            /* u2 */ ThreadSel,
+          ((/* u1 */ Channel) << 5) +
+          ((/* u2 */ ADCSel) << 3) +
+          ((/* bool */ Cr) << 2) +
+            /* u2 */ XYZW,
+            /* u6 */ InputReg)
+
+// Move to THCON configuration
+TT_REG2FLOP(/* u2 */ SizeSel, 0, 0, 0, /* u7 */ ThConCfgIndex, /* u6 */ InputReg)
+```
+
+## Encoding
+
+Moving to ADCs; moving to THCON configuration:
+
+![](../../Diagrams/Out/Bits32_REG2FLOP_ADC.svg)
+![](../../Diagrams/Out/Bits32_REG2FLOP_Configuration.svg)
+
+## Moving to ADCs
+
+To instead move a constant to an ADC value, see `SETADC` or `SETADCXX` or `SETADCXY` or `SETADCZW`. This mode is `NonContractualBehavior`.
+
+### Functional model
+
+```c
+NonContractualBehavior(); // No known usage
+uint32_t Value = GPRs[CurrentThread][InputReg];
+switch (SizeSel) {
+case 0: // 128 bit (not valid)
+  Value = 0;
+  break;
+case 1: // 32 bit
+  if (Shift8 != 0) { Value = 0; }
+  break;
+case 2: // 16 bit
+  if (Shift8 == 0) { Value &= 0xffff; }
+  else if (Shift8 == 2) { Value >>= 16; }
+  else { Value = 0; }
+  break;
+case 3: // 8 bit
+  Value = (Value >> (Shift8 * 8)) & 0xff;
+  break;
+}
+
+uint2_t WhichThread = CurrentThread;
+if (OverrideThread) {
+  WhichThread = ThreadSel;
+  if (WhichThread >= 3) { return; }
+}
+ADC* ADC_;
+switch (ADCSel) {
+case 0: ADC_ = &ADCs[WhichThread].Unpacker[0]; break;
+case 1: ADC_ = &ADCs[WhichThread].Unpacker[1]; break;
+case 2: ADC_ = &ADCs[WhichThread].Packers; break;
+case 3: return;
+}
+auto& Ch = ADC_->Channel[Channel];
+
+switch (XYZW) {
+case 0: Cr ? Ch.X_Cr = Value : Ch.X = Value; break;
+case 1: Cr ? Ch.Y_Cr = Value : Ch.Y = Value; break;
+case 2: Cr ? Ch.Z_Cr = Value : Ch.Z = Value; break;
+case 3: Cr ? Ch.W_Cr = Value : Ch.W = Value; break;
+}
+```
+
+### Performance
+
+This instruction usually takes two cycles, though on Wormhole it will take longer if [Configuration Unit](ConfigurationUnit.md) instructions (from any Tensix thread or any baby RISCV) are writing to THCON configuration. This is not a typo; it applies _even though_ this variant of `REG2FLOP` does not touch THCON configuration. The instruction occupies the [Scalar Unit (ThCon)](ScalarUnit.md) for the entire duration, and on Wormhole the issuing thread will be blocked from issuing subsequent instructions for the entire duration.
+
+## Moving to THCON configuration
+
+In most cases, the [`WRCFG`](WRCFG.md) instruction should be used instead, unless explicitly trying to avoid contention around the [Configuration Unit](ConfigurationUnit.md).
+
+### Functional model
+
+```c
+if (TTArchitecture == Blackhole) {
+  NonContractualBehavior(); // No known usage
+}
+if (ThConCfgIndex >= (GLOBAL_CFGREG_BASE_ADDR32 - THCON_CFGREG_BASE_ADDR32)) {
+  // Can only write to backend configuration whose field name starts with THCON_.
+  // See WRCFG for a similar instruction without this limitation.
+  UndefinedBehavior();
+}
+
+uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
+uint32_t* ThConCfgBase = &Config[StateID][THCON_CFGREG_BASE_ADDR32];
+
+if (SizeSel == 0) {
+  NonContractualBehavior(); // No known usage
+  // 128 bit configuration write
+  memcpy(&ThConCfgBase[ThConCfgIndex & ~3], &GPRs[CurrentThread][InputReg & ~3], 16);
+} else {
+  if (SizeSel == 3) {
+    NonContractualBehavior(); // No known usage
+  }
+  // 32 bit configuration write
+  ThConCfgBase[ThConCfgIndex] = GPRs[CurrentThread][InputReg];
+}
+```
+
+### Performance
+
+This instruction usually takes two cycles, though on Wormhole it will take longer if [Configuration Unit](ConfigurationUnit.md) instructions (from any Tensix thread or any baby RISCV) are contending for write bandwidth to THCON configuration. The instruction occupies the [Scalar Unit (ThCon)](ScalarUnit.md) for the entire duration, and on Wormhole the issuing thread will be blocked from issuing subsequent instructions for the entire duration.
+
+### Instruction scheduling
+
+Software must ensure that the instruction immediately after `REG2FLOP` is not trying to consume the configuration written by the `REG2FLOP` instruction. A NOP instruction can be inserted to ensure this (any kind of Tensix NOP suffices, though plain `NOP` is conventional). On Blackhole, `REG2FLOP` does not hold its thread (see [Scalar Unit](ScalarUnit.md)), so NOPs are not a reliable way to ensure this (an [`RDCFG`](RDCFG.md) of the word with one NOP between still reads the old value): place a [`STALLWAIT`](STALLWAIT.md) with condition C0 between them instead, as for the Scalar Unit's other instructions.
+
+On Wormhole, [`PACR`](PACR.md) is an exception: a `PACR` immediately after `REG2FLOP`, with or without `Flush`, sees the new value of any packer configuration the `REG2FLOP` wrote (e.g. `L1_Dest_addr`), as the `REG2FLOP` holds its thread until its write is done, and the packers read no configuration for a `PACR` before they accept it. In the other direction, a `PACR` before a `REG2FLOP` sees the old value even when the packers are still busy with earlier work, as the `REG2FLOP` can't start until the packers have accepted that `PACR`. So the usual way of moving the packers to their next tile, a `REG2FLOP` of `L1_Dest_addr` followed at once by a `PACR` with `Flush` and then the tile's `PACR`s, needs no NOP.

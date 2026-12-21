@@ -35,7 +35,7 @@ Different instructions are used to access these variables:
 |---|---|---|
 |**Tensix implicit read**|Various instructions|Various instructions|
 |**Tensix explicit read**|`RDCFG`; on Blackhole and Quasar also [`CFGSHIFTMASK`](CFGSHIFTMASK.md)|No explicit reads|
-|**Tensix write**|[`WRCFG`](WRCFG.md), [`RMWCIB`](RMWCIB.md), [`REG2FLOP`](REG2FLOP_Configuration.md) (‡); on Blackhole also [`STREAMWRCFG`](STREAMWRCFG.md) and [`CFGSHIFTMASK`](CFGSHIFTMASK.md); on Quasar also [`CFGSHIFTMASK`](CFGSHIFTMASK.md), [`RV_WRCFG`](RV_WRCFG.md) and [`COMMIT_SHADOW`](COMMIT_SHADOW.md)|[`SETC16`](SETC16.md)|
+|**Tensix write**|[`WRCFG`](WRCFG.md), [`RMWCIB`](RMWCIB.md), [`REG2FLOP`](REG2FLOP.md#moving-to-thcon-configuration) (‡); on Blackhole also [`STREAMWRCFG`](STREAMWRCFG.md) and [`CFGSHIFTMASK`](CFGSHIFTMASK.md); on Quasar also [`CFGSHIFTMASK`](CFGSHIFTMASK.md), [`RV_WRCFG`](RV_WRCFG.md) and [`COMMIT_SHADOW`](COMMIT_SHADOW.md)|[`SETC16`](SETC16.md)|
 |**RISCV read**|`lw`, `lh`, `lhu`, `lb`, `lbu`|`lw`, `lh`, `lhu`, `lb`, `lbu`|
 |**RISCV write**|`sw` only|No RISCV writes|
 
@@ -46,7 +46,7 @@ Different instructions are used to access these variables:
 Although RISCV cores can use `sw` instructions to write to `Config`, the programmer needs to be aware that RISCV execution and Tensix execution proceed asynchronously from each other: once a Tensix instruction has been pushed, it will _eventually_ execute, but a variable number of RISCV instructions might execute before the Tensix instruction executes. The programmer also needs to be aware that the RISCV cores can reorder memory writes if the writes are against different memory regions. On Wormhole, race conditions can arise if the programmer does not consider the dangers in the below paragraphs.
 
 **Danger one (Wormhole):** `sw` to write to `Config`, followed by `sw` to push a Tensix instruction intending to consume this configuration. By default, these two writes can be reordered, causing the Tensix instruction to execute without the new configuration. To guarantee race-free operation, one of the following approaches is recommended:
-* Push a Tensix [`WRCFG`](WRCFG.md) or [`RMWCIB`](RMWCIB.md) or [`REG2FLOP`](REG2FLOP_Configuration.md) instruction to perform the configuration write, instead of using a RISCV `sw` instruction.
+* Push a Tensix [`WRCFG`](WRCFG.md) or [`RMWCIB`](RMWCIB.md) or [`REG2FLOP`](REG2FLOP.md#moving-to-thcon-configuration) instruction to perform the configuration write, instead of using a RISCV `sw` instruction.
 * Push a [`STALLWAIT`](STALLWAIT.md) instruction after writing to `Config` and before pushing the instruction of interest, where the `STALLWAIT` specifies condition C13 and specifies a block mask which will cause the instruction of interest to wait for that condition.
 * Use RISCV [memory ordering](../BabyRISCV/MemoryOrdering.md) techniques to ensure that the write to `Config` has _finished_ before the write to push a Tensix instruction _starts_. One possible sequence of instructions for this is:
 ```
@@ -72,7 +72,7 @@ Words 0 through 79 (the ALU, unpacker and packer configuration) also have a shad
 
 RISCV cores cannot directly write to `ThreadConfig` using store instructions. Instead they need to push a [`SETC16`](SETC16.md) instruction.
 
-The [`REG2FLOP`](REG2FLOP_Configuration.md) instruction can only write to `Config[i][j]` when `THCON_CFGREG_BASE_ADDR32 ≤ j < GLOBAL_CFGREG_BASE_ADDR32`.
+The [`REG2FLOP`](REG2FLOP.md#moving-to-thcon-configuration) instruction can only write to `Config[i][j]` when `THCON_CFGREG_BASE_ADDR32 ≤ j < GLOBAL_CFGREG_BASE_ADDR32`.
 
 Writes to `Config[i][j]` with `j >= GLOBAL_CFGREG_BASE_ADDR32` will write to _both_ `Config[0][j]` and `Config[1][j]`. Instruction descriptions therefore often use the shorthand `Config.Field` when `Field_ADDR32 >= GLOBAL_CFGREG_BASE_ADDR32`, as there is only ever one value of the field.
 
