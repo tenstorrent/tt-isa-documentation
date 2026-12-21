@@ -95,7 +95,7 @@ Due to a hardware bug, if RISCV T<sub>i</sub> _starts_ executing a load from `Se
 Writes to `SemaphoreAccess[i] = new_val` behave as follows (on Blackhole, provided that the Tensix instruction frontend's clock gater, if enabled, has a hysteresis of at least 1; see [clock gating](../ClockGating.md#hysteresis-of-the-tensix-instruction-frontend)):
 ```c
 atomic {
-  if (new_val & 1) {
+  if (new_val.Bit[0]) {
     // This is like a SEMGET instruction.
     if (Semaphores[i].Value == 0) {
       NonContractualBehavior();

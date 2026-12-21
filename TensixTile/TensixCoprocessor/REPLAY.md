@@ -50,7 +50,7 @@ void ReplayExpander() {
 }
 
 void WormholeBlackholeReplay(uint32_t Bits, uint5_t Index, uint6_t CountField, bool Exec, bool Load) {
-  if ((Bits & 0x00F83C0C) || (Exec && !Load)) {
+  if ((Bits & 0x00F83C0C) != 0 || (Exec && !Load)) {
     // Current silicon ignores bits 2-3, 10-13 and 19-23, and Exec without Load (not architecturally guaranteed)
     NonContractualBehavior();
   }
@@ -108,7 +108,7 @@ ReplayBankState ReplayBanks[4]; // [Tensix thread]; Quasar only. WriteBank, Read
 // RISCV T<i>'s soft reset leaves ReplayBuffer[i], Recorded[i] and ReplayBanks[i] as they were
 
 uint32_t ReplayDepth(uint32_t Thread) {
-  return (Thread & 1) ? 64 : 32; // T0 and T2 have 32 entries, T1 and T3 have 64
+  return Thread.Bit[0] ? 64 : 32; // T0 and T2 have 32 entries, T1 and T3 have 64
 }
 
 void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool Exec, bool Load) {
@@ -116,7 +116,7 @@ void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool
   uint32_t Depth = ReplayDepth(CurrentThread);
   uint32_t Start = Index & (Depth - 1);
   uint32_t Length = Count & (2 * Depth - 1);
-  if ((Index & ~(Depth - 1)) || (Count & ~(2 * Depth - 1)) || (Exec && !Load) || (Last && !State.Banked)) {
+  if ((Index & ~(Depth - 1)) != 0 || (Count & ~(2 * Depth - 1)) != 0 || (Exec && !Load) || (Last && !State.Banked)) {
     NonContractualBehavior(); // Current silicon ignores these bits
   }
   uint32_t BankSize = State.Banked ? Depth / 2 : Depth;
@@ -201,14 +201,14 @@ uint32_t ReplayMmioEntry(uint32_t Offset) {
 
 void ReplayMmioStore(uint32_t Offset, uint32_t Value) {
   auto& State = ReplayBanks[CurrentThread];
-  if ((Offset & 3) || Offset >= 0x200) {
+  if ((Offset & 3) != 0 || Offset >= 0x200) {
     UnsupportedFunctionality(); // Not a word offset, or outside the entries and the mutexes
   }
   if (Offset < 0x100) {
     ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)] = Value;
     Recorded[CurrentThread][ReplayMmioEntry(Offset)] = true;
   } else {
-    uint32_t Which = (!State.Banked || (Offset & 8)) ? Offset.Bit[2] : State.MmioBank;
+    uint32_t Which = (!State.Banked || Offset.Bit[3]) ? Offset.Bit[2] : State.MmioBank;
     if (Which == 0 || State.Banked) {
       State.Mutex[Which] = Value & 1;
     }
@@ -223,7 +223,7 @@ void ReplayMmioStore(uint32_t Offset, uint32_t Value) {
 
 uint32_t ReplayMmioLoad(uint32_t Offset) {
   auto& State = ReplayBanks[CurrentThread];
-  if ((Offset & 3) || Offset >= 0x200) {
+  if ((Offset & 3) != 0 || Offset >= 0x200) {
     UnsupportedFunctionality(); // Not a word offset, or outside the entries and the mutexes
   }
   if (Offset < 0x100) {
@@ -232,7 +232,7 @@ uint32_t ReplayMmioLoad(uint32_t Offset) {
     }
     return ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)];
   }
-  uint32_t Which = (!State.Banked || (Offset & 8)) ? Offset.Bit[2] : State.MmioBank;
+  uint32_t Which = (!State.Banked || Offset.Bit[3]) ? Offset.Bit[2] : State.MmioBank;
   switch (Offset.Bits[4:2]) {
   case 0: return State.Mutex[Which];
   case 1: return State.Mutex[1 - Which];

@@ -514,7 +514,7 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
    || SrcBFmt == FP32
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
-   || (DstRow >> 10)) {
+   || DstRow.Bit[10]) {
     UnsupportedFunctionality();
   }
   if (SrcB[MatrixUnit.SrcBBank].Packed) {

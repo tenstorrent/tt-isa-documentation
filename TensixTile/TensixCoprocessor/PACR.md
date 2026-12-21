@@ -91,7 +91,7 @@ if ((ReadIntfMask << (StartRow & 3)) > 0b1111) {
   UnsupportedFunctionality(); // every enabled read interface has to stay within the group of four
 }
 for (unsigned k = 0; k < 4; ++k) {
-  if (ReadIntfMask & (1 << k)) {
+  if (ReadIntfMask.Bit[k]) {
     CurrentPacker.ReadDstRow(StartRow + k); // appended to the packed output
   }
 }
@@ -135,7 +135,7 @@ if ((ReadIntfMask << Pos) > 0b1111) {
   UnsupportedFunctionality(); // every enabled read interface has to stay within the group of four
 }
 for (unsigned k = 0; k < 4; ++k) {
-  if (ReadIntfMask & (1 << k)) {
+  if (ReadIntfMask.Bit[k]) {
     CurrentPacker.ReadDstRow(StartRow + k * Stride); // appended to the packed output
   }
 }
@@ -152,7 +152,7 @@ The packer has four configuration contexts, each its own copy of most of the pac
 ```c
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 uint2_t PacrConfigContext() {
-  return (CurrentInstruction.CtxtCtrl & 1) ? CurrentPacker.ContextCounter[StateID] : CurrentInstruction.CfgContext;
+  return CurrentInstruction.CtxtCtrl.Bit[0] ? CurrentPacker.ContextCounter[StateID] : CurrentInstruction.CfgContext;
 }
 uint2_t Ctx = PacrConfigContext();
 if (CurrentInstruction.CtxtCtrl == 0b10) {
@@ -240,7 +240,7 @@ case 2: Pads = !CurrentInstruction.Concat || CurrentInstruction.Last; break; // 
 case 3: Pads = CurrentInstruction.Last; break;
 }
 
-if (Pads && !(Rpz & 4) && BytesPerDatum == 4 && FirstColumn >= 12) {
+if (Pads && !Rpz.Bit[2] && BytesPerDatum == 4 && FirstColumn >= 12) {
   // A row pad of 32-bit datums whose first datum is in column 12 or later: the instruction packs
   // nothing, neither its rows' datums nor their padding (see below).
   NonContractualBehavior();
@@ -248,12 +248,12 @@ if (Pads && !(Rpz & 4) && BytesPerDatum == 4 && FirstColumn >= 12) {
 }
 
 // After each row the instruction packs (one per enabled read interface), D being the number of datums the row packed:
-if (Pads && !(Rpz & 4) && D != 0) {
+if (Pads && !Rpz.Bit[2] && D != 0) {
   CurrentPacker.PackZeroDatums(16 - D);
 }
 
 // After all of the instruction's rows:
-if (Pads && (Rpz & 4)) {
+if (Pads && Rpz.Bit[2]) {
   uint32_t N = 0;
   if (CurrentPacker.RunningCount % 16 != 0) {
     N = 16 - CurrentPacker.RunningCount % 16;

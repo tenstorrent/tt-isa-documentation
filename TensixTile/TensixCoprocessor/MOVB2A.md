@@ -73,7 +73,7 @@ if (TTArchitecture == Quasar) {
   uint32_t NumRows = Rows == 0 ? 1 : Rows == 1 ? 4 : 8;
   SrcARow = (SrcARow + RWCs[CurrentThread].SrcA) & 0x3f;
   SrcBRow = (SrcBRow + RWCs[CurrentThread].SrcB) & 0x3f;
-  if ((SrcARow & (NumRows - 1)) || (SrcBRow & (NumRows - 1))) {
+  if ((SrcARow & (NumRows - 1)) != 0 || (SrcBRow & (NumRows - 1)) != 0) {
     UnsupportedFunctionality(); // Misaligned
   }
   if (SrcA[MatrixUnit.SrcABank].AllowedClient != SrcClient::MatrixUnit) {
@@ -100,7 +100,7 @@ if (TTArchitecture == Quasar) {
       if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcBRow + i][Column]) { Val = 0; }
       if (INT8MathEnabled) {
         Val &= ~0x30000;
-      } else if (FidelityPhase & 2) {
+      } else if (FidelityPhase.Bit[1]) {
         // SrcB reaches the move through the multipliers' SrcB path, which takes the mantissa slice of the phase:
         // mantissa bits 1 and 0 become bits 9 and 8, bits 7 to 3 become 0.
         Val = (Val & 0x407ff) | (Val.Bits[9:8] << 16);
@@ -147,7 +147,7 @@ uint32_t NumRows;
 SrcARow += RWCs[CurrentThread].SrcA;
 SrcBRow += RWCs[CurrentThread].SrcB;
 if (Move4Rows) {
-  if (SrcARow & 3) {
+  if ((SrcARow & 3) != 0) {
     // The SrcA rows are not aligned down (the SrcB rows still are); no known usage
     NonContractualBehavior();
   }
@@ -166,7 +166,7 @@ for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcVal = SrcB[MatrixUnit.SrcBBank][SrcBRow + i][Column];
-    if (FlushDenormals && !(SrcVal & 0xff)) { SrcVal = 0; }
+    if (FlushDenormals && (SrcVal & 0xff) == 0) { SrcVal = 0; }
     SrcVal = TruncateSrc(SrcVal, SrcBFmt);
     SrcA[MatrixUnit.SrcABank][SrcARow + i][Column] = SrcVal;
   }

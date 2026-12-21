@@ -125,7 +125,7 @@ int32_t ReadSrcInt8(uint19_t x, bool FlushDenormals) {
   // the result is scaled relative to what this function describes, and can be zero if the exponents
   // are far enough apart. Software must therefore only present INT8 datums in this form, and any
   // nonconforming INT8 datum value is UnsupportedFunctionality.
-  if (FlushDenormals && !(x & 0xFF)) { return 0; }
+  if (FlushDenormals && (x & 0xFF) == 0) { return 0; }
   uint1_t Sign = x >> 18;
   uint10_t Mag = x.Bits[17:8];
   return Sign ? -int32_t(Mag) : int32_t(Mag);
@@ -134,7 +134,7 @@ int32_t ReadSrcInt8(uint19_t x, bool FlushDenormals) {
 int32_t DstDecodeInt32(uint32_t x) {
   x = DstDecodeFP32(x);
   int32_t result = x & 0x7FFFFFFF;
-  if (x & 0x80000000) {
+  if (x.Bit[31]) {
     result = -result;
   }
   return result;
@@ -142,7 +142,7 @@ int32_t DstDecodeInt32(uint32_t x) {
 
 // Caller must ensure x != INT32_MIN; the Dst INT32 range is +/-(2^31 - 1)
 uint32_t DstEncodeInt32(int32_t x) {
-  if (x & 0x80000000) {
+  if (x.Bit[31]) {
     x = 0x80000000 | -x; // two's complement to sign/magnitude
   }
   return DstEncodeFP32(x);

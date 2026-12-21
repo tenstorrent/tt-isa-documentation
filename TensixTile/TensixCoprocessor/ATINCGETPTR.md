@@ -64,7 +64,7 @@ FIFOControl* L1Address = (FIFOControl*)Addr;
 atomic {
   uint32_t FIFOSize = L1Address->Wr - L1Address->Rd;
   bool FIFOEmpty = (FIFOSize == 0);
-  if (Ofs & 1) {
+  if (Ofs.Bit[0]) {
     uint32_t FIFOCapacity = IntWidth ? (1u << (IntWidth - 1)) : 0x8000;
     bool FIFOFull = (((FIFOSize % FIFOCapacity) == 0) && !FIFOEmpty);
     if (FIFOFull) {

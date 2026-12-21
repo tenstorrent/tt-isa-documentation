@@ -126,7 +126,7 @@ if (TTArchitecture == Quasar) {
   if (Addr < 0x00800000 || Addr > 0x0080b3ff || (Addr >= 0x00802000 && Addr <= 0x00809fff)) {
     UnsupportedFunctionality(); // Outside the local registers, or a local data RAM window
   }
-  if (Addr & 3) {
+  if ((Addr & 3) != 0) {
     UndefinedBehavior();
   }
 } else {
@@ -172,7 +172,7 @@ case 1: *Offset += 2; break;
 case 2: *Offset += 4; break;
 case 3: *Offset += 16; break;
 }
-if (Addr & 0xf0000) {
+if ((Addr & 0xf0000) != 0) {
   UndefinedBehavior();
 }
 

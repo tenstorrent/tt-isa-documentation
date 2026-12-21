@@ -74,7 +74,7 @@ if (TTArchitecture == Quasar) {
   Row += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
   Row ^= UseDst32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9);
   uint6_t SrcBRow = (SrcRow + RWCs[CurrentThread].SrcB) & 0x3f;
-  if ((Row & (NumRows - 1)) || (SrcBRow & (NumRows - 1))) {
+  if ((Row & (NumRows - 1)) != 0 || (SrcBRow & (NumRows - 1)) != 0) {
     UnsupportedFunctionality(); // Misaligned
   }
   if ((UseDst32b || UseDst32bLo) && Row >= 512) {
@@ -133,7 +133,7 @@ if (TTArchitecture == Quasar) {
         uint6_t WRow = Transpose ? 16 * (PRow >> 4) + Column : PRow;
         uint32_t WCol = Transpose ? PRow & 15 : Column;
         uint10_t Half = ((Val >> 17) << 8) | (Val & 0xff);
-        if (SrcBRow & 16) {
+        if (SrcBRow.Bit[4]) {
           SrcB[MatrixUnit.SrcBBank][WRow][WCol] = (SrcB[MatrixUnit.SrcBBank][WRow][WCol] & 0x3ff) | (Half << 10);
           SrcB[MatrixUnit.SrcBBank].UpperZeroFlag[WRow][WCol] = false;
         } else {
@@ -192,7 +192,7 @@ DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 SrcRow += RWCs[CurrentThread].SrcB;
 if (Move4Rows) {
-  if (SrcRow & 3) {
+  if ((SrcRow & 3) != 0) {
     // The SrcB rows are not aligned down (the Dst rows still are); no known usage
     NonContractualBehavior();
   }
@@ -300,7 +300,7 @@ uint19_t Fp32ToSrcFp16(uint16_t Hi, uint16_t Lo) {
   uint1_t Sign = Hi >> 15;
   uint8_t Exp = Hi & 0xff;
   uint10_t Man = (Hi.Bits[14:8] << 3) | (Lo >> 13);
-  bool NaN = Exp == 255 && ((Hi & 0x7f00) || Lo);
+  bool NaN = Exp == 255 && ((Hi & 0x7f00) != 0 || Lo);
   uint19_t Result = (Sign << 18) | (Man << 8) | (Exp - 112);
   if (Exp <= 112) {
     Result = Sign << 18;

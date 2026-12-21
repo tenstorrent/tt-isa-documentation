@@ -77,7 +77,7 @@ if (TTArchitecture == Quasar) {
   Row += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
   Row ^= UseDst32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9);
   if (Mode == ZEROACC_MODE_ONE_ROW) {
-    if (Imm14 >> 10) {
+    if ((Imm14 >> 10) != 0) {
       UnsupportedFunctionality(); // Bits this mode does not read
     }
     if (UseDst32b && Row >= 512) {
@@ -85,7 +85,7 @@ if (TTArchitecture == Quasar) {
     }
     DstRowValid[UseDst32b ? Adj32(Row) : Row] = Valid;
   } else if (Mode == ZEROACC_MODE_16_ROWS) {
-    if (Imm14 >> 6) {
+    if ((Imm14 >> 6) != 0) {
       UnsupportedFunctionality(); // Bits this mode does not read
     }
     // Face Imm14 of the 16-bit rows, relative to the half of Dst that Row is in (rows 512 and up, or
@@ -94,7 +94,7 @@ if (TTArchitecture == Quasar) {
     uint6_t Face = Imm14 + ((Upper && !ConfigState.DEST_ACCESS_CFG_zeroacc_absolute_tile_mode) ? 32 : 0);
     for (unsigned i = 0; i < 16; ++i) { DstRowValid[Face * 16 + i] = Valid; }
   } else if (Mode == ZEROACC_MODE_HALF_OF_DST) {
-    if (Imm14 >> 1) {
+    if ((Imm14 >> 1) != 0) {
       UnsupportedFunctionality(); // Bits this mode does not read
     }
     for (unsigned i = 0; i < 512; ++i) { DstRowValid[(Imm14 & 1) * 512 + i] = Valid; }
@@ -148,7 +148,7 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
     uint10_t WriteRow = Is32b ? Adj32(Row) : Row;
     DstRowValid[WriteRow] = Valid;
     uint10_t OtherRow = UseDst32b ? Adj32(Row) : Row;
-    if ((WriteRow ^ OtherRow) & 0x300) {
+    if (((WriteRow ^ OtherRow) & 0x300) != 0) {
       // Wormhole erratum: when the row as UseDst32b places it is in a different quarter of Dst (256
       // rows each), it is marked as undefined too. E.g. with ALU_ACC_CTRL_Fp32_enabled and UseDst32b
       // clear, Row == 132 also clears the valid bit of row 132, i.e. of Dst32b[68] (as
@@ -196,7 +196,7 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
       }
     }
   } else if (Mode == ZEROACC_MODE_HALF_OF_DST) {
-    if (Imm10 & 1) {
+    if (Imm10.Bit[0]) {
       // High half
       for (unsigned i = 512; i < 1024; i++) { DstRowValid[i] = Valid; }
     } else {

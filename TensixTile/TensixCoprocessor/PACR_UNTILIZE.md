@@ -45,7 +45,7 @@ void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
   if (PackerConfig.STOCH_RND_EN) {
     NonContractualBehavior(); // Stochastic rounding (Packers/FormatConversion.md)
   }
-  if ((PackerConfig.READ_MODE & 1) || PackerConfig.L1_ACC) {
+  if (PackerConfig.READ_MODE.Bit[0] || PackerConfig.L1_ACC) {
     UnsupportedFunctionality(); // READ_MODE bit 0 and L1 accumulation are not described here
   }
 
@@ -166,8 +166,8 @@ void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
     NewDstTile -= WrapTileDim;
   }
   AddressCounters[3].Dst.Tile = NewDstTile;
-  AddressCounters[3].Src.Face = CntrResetMask & 1 ? 0 : AddressCounters[3].Src.Face + SrcFaceInc;
-  AddressCounters[3].Dst.Face = CntrResetMask & 2 ? 0 : AddressCounters[3].Dst.Face + DstFaceInc;
+  AddressCounters[3].Src.Face = CntrResetMask.Bit[0] ? 0 : AddressCounters[3].Src.Face + SrcFaceInc;
+  AddressCounters[3].Dst.Face = CntrResetMask.Bit[1] ? 0 : AddressCounters[3].Dst.Face + DstFaceInc;
   if (ClrDatValid) {
     // The next pack starts at the register's first row.
     AddressCounters[3].Src.Tile = 0;

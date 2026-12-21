@@ -139,8 +139,8 @@ for (unsigned i = 0; i < 8; ++i) {
     uint19_t SrcAVal = TruncateSrc(SrcA[MatrixUnit.SrcABank][SrcARow + i][j], SrcAFmt);
     uint19_t SrcBVal = TruncateSrc(SrcB[MatrixUnit.SrcBBank][SrcBRow + (BroadcastSrcBRow ? 0 : i)][BroadcastSrcBCol0 ? 0 : j], SrcBFmt);
     if (SrcAStyle == INT8) {
-      int32_t SrcAValInt = ReadSrcInt8(SrcAVal & (FidelityPhase & 1 ? 0x41fff : 0x4e0ff), true);
-      int32_t SrcBValInt = ReadSrcInt8(SrcBVal & (FidelityPhase & 2 ? 0x40fff : 0x7f0ff), FlushDenormals);
+      int32_t SrcAValInt = ReadSrcInt8(SrcAVal & (FidelityPhase.Bit[0] ? 0x41fff : 0x4e0ff), true);
+      int32_t SrcBValInt = ReadSrcInt8(SrcBVal & (FidelityPhase.Bit[1] ? 0x40fff : 0x7f0ff), FlushDenormals);
       int32_t Result = SrcAValInt * SrcBValInt;
       // Dst is INT32.
       Result = SaturateAddInt32(Result, DstDecodeInt32(Dst32b[DstRow + i][j]));

@@ -27,7 +27,7 @@ For the floating-point output formats, the addition is:
 ```c
 uint32_t FlushDenormal(uint32_t x) {
   // Denormals become zero, keeping their sign
-  return (x & 0x7f800000) ? x : (x & 0x80000000);
+  return (x & 0x7f800000) != 0 ? x : (x & 0x80000000);
 }
 
 uint32_t L1AccumulateFP32(uint32_t L1, uint32_t Datum) {
@@ -216,8 +216,8 @@ uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
     uint32_t Rest = Mag & ((1u << Shift) - 1);
     uint32_t Half = 1u << (Shift - 1);
     Sig = Mag >> Shift;
-    if (Rest > Half || (Rest == Half && (Sig & 1))) { Sig += 1; }
-    if (Sig >> (ManBits + 1)) {
+    if (Rest > Half || (Rest == Half && Sig.Bit[0])) { Sig += 1; }
+    if ((Sig >> (ManBits + 1)) != 0) {
       Sig >>= 1;
       Exp += 1;
     }

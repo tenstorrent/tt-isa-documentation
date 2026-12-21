@@ -37,7 +37,7 @@ uint19_t ReLUKey(uint32_t x) {
 uint32_t ReLUStage(uint32_t x) { // x is FP16 bits if IsFP16, else FP32 bits
   uint2_t Mode = ConfigState.STACC_RELU_ApplyRelu & 3;
   if (Mode == 0) { return x; } // NO_RELU
-  if (x >> (IsFP16 ? 15 : 31)) { return 0; } // Every other mode makes a datum whose sign bit is set +0
+  if ((x >> (IsFP16 ? 15 : 31)) != 0) { return 0; } // Every other mode makes a datum whose sign bit is set +0
   switch (Mode) {
   case 1: // ZERO_RELU
     return x;
@@ -100,11 +100,11 @@ QuasarPackValue QuasarPackOps(uint8_t InFormat, uint2_t ReluMode, uint32_t ReluT
   bool Negative = ReluMode != 0 && v.Sign && InFormat != UINT8 && !NaN;
   bool BelowThreshold = Float && ExpThresholdEn && v.Exp < ExpThreshold && !NaN;
   if (Negative || BelowThreshold) { x = 0; }
-  if (Float && (ReluMode & 2) && (T >> 31)) {
+  if (Float && ReluMode.Bit[1] && T.Bit[31]) {
     NonContractualBehavior(); // A negative float threshold in mode 2 or 3: compared as above
   }
   if (!NaN) {
-    if (ReluMode == 1 && (x >> 31)) { x = 0; }
+    if (ReluMode == 1 && x.Bit[31]) { x = 0; }
     else if (ReluMode == 2 && x <= T) { x = 0; }
     else if (ReluMode == 3 && x > T) { x = T; }
   }

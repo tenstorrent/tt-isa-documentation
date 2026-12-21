@@ -49,7 +49,7 @@ if (TTArchitecture == Quasar) {
   }
   // ClearSrcS bit 0 drops the SrcS bank Unpacker 2 handed over last, which the Vector Unit has not read, and
   // puts every SrcS client on that bank, so the next hand-over fills it again (SrcS.md).
-  if (ClearSrcS & 1) {
+  if (ClearSrcS.Bit[0]) {
     uint1_t r = SrcSClients[1].Bank;
     if (SrcSClients[0].Bank == r || SrcSClients[2].Bank != r || SrcSClients[3].Bank != r
      || !SrcSBanks[r].DataValid || SrcSBanks[r ^ 1].DataValid
@@ -88,7 +88,7 @@ if (TTArchitecture == Quasar) {
   }
 
   // ClearSrcS bit 1 gives Packer 1's SrcS bank back to the Vector Unit, as Packer 1's own hand-off does.
-  if (ClearSrcS & 2) {
+  if (ClearSrcS.Bit[1]) {
     SrcSPackerDone();
   }
 

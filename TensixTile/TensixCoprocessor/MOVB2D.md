@@ -103,7 +103,7 @@ if (TTArchitecture == Quasar) {
   uint10_t WRow = Base ^ (SrcBFmt == TF32 ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9));
   uint6_t SrcBRow = (SrcRow + RWCs[CurrentThread].SrcB) & 0x3f;
   // With four or eight rows and bit 0 of Row set, SrcB row SrcBRow goes to every row moved.
-  bool RowBroadcast = NumRows > 1 && (Row & 1);
+  bool RowBroadcast = NumRows > 1 && Row.Bit[0];
   if (Wait32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
@@ -114,7 +114,7 @@ if (TTArchitecture == Quasar) {
   if ((Wide || UseDst32bLo) && WRow >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  if (!RowBroadcast && ((Row & (NumRows - 1)) || (SrcBRow & (NumRows - 1)))) {
+  if (!RowBroadcast && ((Row & (NumRows - 1)) != 0 || (SrcBRow & (NumRows - 1)) != 0)) {
     UnsupportedFunctionality(); // Misaligned
   }
   if (SrcB[MatrixUnit.SrcBBank].Packed) {
@@ -133,7 +133,7 @@ if (TTArchitecture == Quasar) {
       if (INT8MathEnabled) { Val &= ~0x30000; }
       uint1_t Sign = Val >> 18;
       uint10_t Man = Val.Bits[17:8];
-      if ((FidelityPhase & 2) && !INT8MathEnabled) {
+      if (FidelityPhase.Bit[1] && !INT8MathEnabled) {
         // SrcB reaches the move through the multipliers' SrcB path, which takes the mantissa slice of the phase.
         Man = ((Man & 3) << 8) | (Man & 7);
       }
@@ -248,7 +248,7 @@ for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcBVal = SrcB[MatrixUnit.SrcBBank][Broadcast1RowTo8 ? SrcRow : SrcRow + i][BroadcastCol0 ? 0 : Column];
-    if (FlushDenormals && !(SrcBVal & 0xff)) { SrcBVal = 0; }
+    if (FlushDenormals && (SrcBVal & 0xff) == 0) { SrcBVal = 0; }
     SrcBVal = TruncateSrc(SrcBVal, SrcBFmt);
     uint16_t Val16b = Use8bExponent ? RemoveLowMantissa(SrcBVal) : RemoveHighExponent(SrcBVal);
     if (UseDst32b) {

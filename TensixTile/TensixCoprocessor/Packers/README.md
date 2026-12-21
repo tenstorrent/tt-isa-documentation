@@ -142,15 +142,15 @@ void QuasarPack(uint32_t p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
     }
     NonContractualBehavior(); // Stochastic rounding (FormatConversion.md)
   }
-  if (p == 0 && (PackerConfig.READ_MODE & 2)) {
+  if (p == 0 && PackerConfig.READ_MODE.Bit[1]) {
     UnsupportedFunctionality(); // READ_MODE bit 1 is not described here
   }
   if (p == 0 && QuasarOddMXUntilizes) {
     UndefinedBehavior(); // Behind an odd number of MX PACR_UNTILIZEs, below
   }
   // Packer 1 has no READ_MODE or DEST_REG_WRAP_MODE.
-  bool Strided = p == 0 && (PackerConfig.READ_MODE & 1);
-  bool WrapWide = p == 0 && (PackerConfig.DEST_REG_WRAP_MODE & 1);
+  bool Strided = p == 0 && PackerConfig.READ_MODE.Bit[0];
+  bool WrapWide = p == 0 && PackerConfig.DEST_REG_WRAP_MODE.Bit[0];
 
   // The buffer (BufferDescriptors.md) and the formats (FormatConversion.md). RV_PACR's has no FIFO, and starts at
   // Operand0 bits 19:2, or with raw addresses (Operand0 bit 24 clear) at the tile's own address, Operand2 bits 28:11.

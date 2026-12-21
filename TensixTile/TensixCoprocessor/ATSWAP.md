@@ -46,7 +46,7 @@ The values from the above are captured, and then at some later point in time, th
 ```c
 atomic {
   for (unsigned i = 0; i < 8; ++i) {
-    if (Mask & (1u << i)) {
+    if (Mask.Bit[i]) {
       L1Address[i] = ToWrite[i];
     }
   }

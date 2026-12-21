@@ -77,7 +77,7 @@ if (TTArchitecture == Quasar) {
   Row += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
   Row ^= UseDst32b ? (DstClients[1].Bank << 8) : (DstClients[1].Bank << 9);
   uint6_t SrcARow = (SrcRow + RWCs[CurrentThread].SrcA) & 0x3f;
-  if ((Row & (NumRows - 1)) || (SrcARow & (NumRows - 1))) {
+  if ((Row & (NumRows - 1)) != 0 || (SrcARow & (NumRows - 1)) != 0) {
     UnsupportedFunctionality(); // Misaligned
   }
   if ((UseDst32b || UseDst32bLo) && Row >= 512) {
@@ -191,7 +191,7 @@ DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 SrcRow += RWCs[CurrentThread].SrcA;
 if (Move4Rows) {
-  if (SrcRow & 3) {
+  if ((SrcRow & 3) != 0) {
     // The SrcA rows are not aligned down (the Dst rows still are); no known usage
     NonContractualBehavior();
   }

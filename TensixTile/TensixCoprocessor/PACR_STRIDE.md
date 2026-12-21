@@ -37,7 +37,7 @@ if (PackerConfig.STOCH_RND_EN) {
   }
   NonContractualBehavior(); // Stochastic rounding (Packers/FormatConversion.md)
 }
-if (p == 0 && (PackerConfig.READ_MODE & 2)) {
+if (p == 0 && PackerConfig.READ_MODE.Bit[1]) {
   UnsupportedFunctionality(); // READ_MODE bit 1 is not described here
 }
 if (p == 0 && QuasarOddMXUntilizes) {
@@ -94,8 +94,8 @@ if (PackerConfig.PACK_STRIDE_VAL_SOURCE && !Nothing) {
 // as for the tile, face and row forms (Packers/README.md): with READ_MODE bit 0 (packer 0 only) that row transposed
 // in 11 bits; then SRC_ADDR_OFFSET, and packer 1 starts two SrcS slices in. The four rows are Start to Start + 3, or
 // with READ_MODE bit 0 the four rows 16 apart in the aligned 64 holding Start, from Start on, wrapping in the 64.
-bool Strided = p == 0 && (PackerConfig.READ_MODE & 1);
-bool WrapWide = p == 0 && (PackerConfig.DEST_REG_WRAP_MODE & 1);
+bool Strided = p == 0 && PackerConfig.READ_MODE.Bit[0];
+bool WrapWide = p == 0 && PackerConfig.DEST_REG_WRAP_MODE.Bit[0];
 if (Strided) {
   NonContractualBehavior(); // A strided read, below: its masks split between two rows
 }

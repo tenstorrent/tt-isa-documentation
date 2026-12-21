@@ -58,10 +58,10 @@ if (TTArchitecture == Quasar) {
 if (ConditionMask == 0 || BlockMask == 0) {
   NonContractualBehavior(); // A mask of zero: no known usage
 }
-if ((TTArchitecture == Blackhole) && (ConditionMask & (1u << 6))) {
+if ((TTArchitecture == Blackhole) && ConditionMask.Bit[6]) {
   NonContractualBehavior(); // Blackhole's C6: no known usage
 }
-if ((TTArchitecture == Blackhole) && (ConditionMask & (1u << 9))) {
+if ((TTArchitecture == Blackhole) && ConditionMask.Bit[9]) {
   UnsupportedFunctionality(); // Blackhole's C9: no known usage
   // The model continues to describe this condition
 }
@@ -75,7 +75,7 @@ WaitGate[CurrentThread].LatchedWaitInstruction.SemaphoreMask = 0;
 Supporting definitions:
 ```c
 bool QuasarIndexIsReserved(uint5_t Index) {
-  return Index >= 24 || (Index <= 11 && Index != 1 && (Index & 1));
+  return Index >= 24 || (Index <= 11 && Index != 1 && Index.Bit[0]);
 }
 
 uint21_t QuasarConditionOfIndex(uint5_t Index) {

@@ -350,7 +350,7 @@ Like the [MMIO register write](#mmio-register-write), but for writing to very sp
 NonContractualBehavior(); // No known usage
 
 uint6_t StreamId;
-if (ClearCount >> 8) {
+if ((ClearCount >> 8) != 0) {
   StreamId = WhichStream;
 } else {
   StreamId = ThreadConfig[CurrentThread].NOC_OVERLAY_MSG_CLEAR_StreamId[WhichUnpacker];

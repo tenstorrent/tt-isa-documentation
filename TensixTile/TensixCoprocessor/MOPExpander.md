@@ -47,12 +47,12 @@ void MOPExpander() {
 
 void ExpandMOP(uint32_t Bits, uint32_t MaskHi, uint32_t MopCfg[9]) {
   if (Bits.Bit[23]) { // Template 1
-    if (TTArchitecture == Quasar && Bits.Bits[21:19]) {
+    if (TTArchitecture == Quasar && Bits.Bits[21:19] != 0) {
       UnsupportedFunctionality(); // Bits 21 through 19 are not used by template 1
     }
     ExpandTemplate1(Bits, MopCfg);
   } else if (TTArchitecture == Quasar) {
-    if (Bits.Bits[14:8]) {
+    if (Bits.Bits[14:8] != 0) {
       UnsupportedFunctionality(); // Bits 14 through 8 are not used by template 0
     }
     ExpandTemplate0((MaskHi << 8) | (Bits & 0xFF), Bits.Bits[21:15], MopCfg);
@@ -265,11 +265,11 @@ void MopCfgStore(uint32_t Thread, uint32_t Offset, uint32_t Value) {
     wait; // The bank is still the MOP Expander's
   }
   if (Offset == 0x80) { // MOP_CONFIG
-    if (Value >> 2) {
+    if ((Value >> 2) != 0) {
       UnsupportedFunctionality();
     }
     Control.SwControl = Value.Bit[1];
-    if ((Value & 1) && !Control.SwControl) { // cfg_done: hand TriscBank over to the MOP Expander
+    if (Value.Bit[0] && !Control.SwControl) { // cfg_done: hand TriscBank over to the MOP Expander
       Control.WriteReady[Control.TriscBank] = false;
       Control.ReadReady[Control.TriscBank] = true;
       Control.TriscBank ^= 1;

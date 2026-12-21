@@ -35,7 +35,7 @@ Logic within the Wait Gate then inspects this state every cycle, where `Instruct
 auto& Wait = WaitGate[CurrentThread].LatchedWaitInstruction;
 if (Wait.Opcode != NOP) {
   // On Quasar, B5 and B7 can drop out of Wait.BlockMask for a cycle (STALLWAIT's Quasar block mask notes)
-  if (Wait.BlockMask == 0x1FF || (BlockMaskBits(Instruction.Opcode) & Wait.BlockMask)) {
+  if (Wait.BlockMask == 0x1FF || (BlockMaskBits(Instruction.Opcode) & Wait.BlockMask) != 0) {
     // Instruction waits at the gate for this cycle.
   }
   if (WaitConditionsMet(Wait)) {

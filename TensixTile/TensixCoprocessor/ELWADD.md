@@ -323,7 +323,7 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
    || (INT8MathEnabled && (SrcAFmt == FP32 || SrcBFmt == FP32))
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
-   || (DstRow >> 10)) {
+   || DstRow.Bit[10]) {
     UnsupportedFunctionality();
   }
   if (SrcB[MatrixUnit.SrcBBank].Packed) {
@@ -366,7 +366,7 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   uint6_t SrcBAddressed = (SrcBOffset + RWCs[CurrentThread].SrcB) & 0x3f;
   uint6_t SrcBRow = SrcBAddressed & (BroadcastSrcBRow ? 0x3f : 0x38);
   // With SwapSrcBHalves, an even Dst row whose bit 2 differs from SrcBAddressed's reads SrcB's 4-row halves swapped.
-  bool SwapHalves = SwapSrcBHalves && !(Row & 1) && ((SrcBAddressed ^ Row) & 4);
+  bool SwapHalves = SwapSrcBHalves && !Row.Bit[0] && ((SrcBAddressed ^ Row) & 4) != 0;
   if (SwapHalves && !BroadcastSrcBRow) {
     NonContractualBehavior(); // A hardware erratum (see above)
   }

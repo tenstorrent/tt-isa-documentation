@@ -30,7 +30,7 @@ if (TTArchitecture <= Blackhole) {
 }
 
 if (Is128Bit) {
-  if ((CfgIndex & 3) || (InputReg & 3)) {
+  if ((CfgIndex & 3) != 0 || (InputReg & 3) != 0) {
     NonContractualBehavior(); // Current silicon ignores the low two bits of each (not architecturally guaranteed)
   }
   // Four consecutive GPRs to four consecutive words

@@ -161,7 +161,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
     NewSrcTile -= UnpackerConfig.WRAP_TILE_DIM;
   }
   AddressCounters[u].Src.Tile = NewSrcTile;
-  AddressCounters[u].Src.Face = (CntrResetMask & 1) ? 0 : AddressCounters[u].Src.Face + SrcFaceInc;
+  AddressCounters[u].Src.Face = CntrResetMask.Bit[0] ? 0 : AddressCounters[u].Src.Face + SrcFaceInc;
   if (SetDatValid) {
     // The next bank starts at its first row.
     AddressCounters[u].Dst.Tile = 0;
@@ -170,7 +170,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
     QuasarUnpackHandOff(Target, Desc.Format, OutFormat, R0 / 16, (R0 + 1023) / 16);
   } else {
     AddressCounters[u].Dst.Tile += RV && Operand0.Bit[25] ? 1 : (1 << DstTileStep) >> 1;
-    AddressCounters[u].Dst.Face = (CntrResetMask & 2) ? 0 : AddressCounters[u].Dst.Face + DstFaceInc;
+    AddressCounters[u].Dst.Face = CntrResetMask.Bit[1] ? 0 : AddressCounters[u].Dst.Face + DstFaceInc;
     AddressCounters[u].Dst.Row = 0;
   }
 }

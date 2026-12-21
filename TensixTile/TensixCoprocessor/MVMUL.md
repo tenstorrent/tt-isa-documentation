@@ -126,7 +126,7 @@ uint6_t SrcARow = RWCs[CurrentThread].SrcA & 0x30;
 uint6_t SrcBRow = RWCs[CurrentThread].SrcB & (BroadcastSrcBRow ? 0x3f : 0x38);
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
-if (BroadcastSrcBRow && (DstRow & 6)) {
+if (BroadcastSrcBRow && (DstRow & 6) != 0) {
   // The data path masks bits 2 and 1 of DstRow away, but the DstRowValid update below does not:
   // it instead marks row (DstRow & 0x3f8) + (DstRow & 3) as valid, or, if bit 2 of DstRow is set,
   // marks no row of the lower half of the block as valid at all.
@@ -147,7 +147,7 @@ for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned j = 0; j < 16; ++j) {
     uint19_t SrcBVal = TruncateSrc(SrcB[MatrixUnit.SrcBBank][SrcBRow + (BroadcastSrcBRow ? 0 : i)][j], SrcBFmt);
     switch (SrcAStyle) {
-    case INT8: SrcBMatrix[i][j].i = ReadSrcInt8(SrcBVal & (FidelityPhase & 2 ? 0x40fff : 0x7f0ff), FlushDenormals); break;
+    case INT8: SrcBMatrix[i][j].i = ReadSrcInt8(SrcBVal & (FidelityPhase.Bit[1] ? 0x40fff : 0x7f0ff), FlushDenormals); break;
     case BF16: SrcBMatrix[i][j].f = SrcBFidelityBits(SrcDecodeBF16(SrcBVal), FidelityPhase); break;
     case FP16: SrcBMatrix[i][j].f = SrcBFidelityBits(SrcDecodeFP16(SrcBVal), FidelityPhase); break;
     case TF32: SrcBMatrix[i][j].f = SrcBFidelityBits(SrcDecodeTF32(SrcBVal), FidelityPhase); break;
@@ -159,7 +159,7 @@ for (unsigned i = 0; i < 16; ++i) {
   for (unsigned j = 0; j < 16; ++j) {
     uint19_t SrcAVal = TruncateSrc(SrcA[MatrixUnit.SrcABank][SrcARow + i][j], SrcAFmt);
     switch (SrcAStyle) {
-    case INT8: SrcAMatrix[i][j].i = ReadSrcInt8(SrcAVal & (FidelityPhase & 1 ? 0x41fff : 0x4e0ff), true); break;
+    case INT8: SrcAMatrix[i][j].i = ReadSrcInt8(SrcAVal & (FidelityPhase.Bit[0] ? 0x41fff : 0x4e0ff), true); break;
     case BF16: SrcAMatrix[i][j].f = SrcAFidelityBits(SrcDecodeBF16(SrcAVal), FidelityPhase); break;
     case FP16: SrcAMatrix[i][j].f = SrcAFidelityBits(SrcDecodeFP16(SrcAVal), FidelityPhase); break;
     case TF32: SrcAMatrix[i][j].f = SrcAFidelityBits(SrcDecodeTF32(SrcAVal), FidelityPhase); break;
@@ -280,7 +280,7 @@ Setting bit 2 of `Mode` is `UnsupportedFunctionality`.
 ```c
 void ExecuteMVMULDI(bool FlipSrcA, bool FlipSrcB, uint3_t Mode, uint4_t SrcBAddr, uint4_t SrcAAddr, uint3_t AddrMod,
                     uint8_t DstRow) {
-  if (Mode & 4) {
+  if (Mode.Bit[2]) {
     UnsupportedFunctionality();
   }
   QuasarMatrixMultiply(FlipSrcA, FlipSrcB, Mode & 1, (Mode & 3) == 2, AddrMod, DstRow * 4, SrcAAddr * 4, SrcBAddr * 4,
@@ -374,7 +374,7 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
    || (INT8MathEnabled && SrcA[MatrixUnit.SrcABank].Packed)
    || ConfigState.SRC_ACCESS_CFG_math_view_srca_as_one_bank
    || ConfigState.SRC_ACCESS_CFG_math_view_srcb_as_one_bank
-   || (DstRow >> 10)) {
+   || DstRow.Bit[10]) {
     UnsupportedFunctionality();
   }
   if (!Mx && SrcB[MatrixUnit.SrcBBank].Packed) {
@@ -417,7 +417,7 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   uint6_t SrcARow = (SrcAOffset + RWCs[CurrentThread].SrcA) & 0x30;
   uint6_t SrcBRow = (SrcBOffset + RWCs[CurrentThread].SrcB) & 0x3f;
   // With SwapSrcBHalves, an even Dst row whose bit 2 differs from SrcBRow's reads SrcB's 4-row halves swapped.
-  bool SwapHalves = SwapSrcBHalves && !(Row & 1) && ((SrcBRow ^ Row) & 4);
+  bool SwapHalves = SwapSrcBHalves && !Row.Bit[0] && ((SrcBRow ^ Row) & 4) != 0;
   if (SwapHalves && !OneRow) {
     NonContractualBehavior(); // A hardware erratum (see above)
   }

@@ -69,7 +69,7 @@ for (unsigned i = 0; i < 4; ++i) {
     // 32x 4b RLEZero counts, and so forth.
   }
 
-  bool OutputFormatLessThan16Bits = !!(PackerIConfig.Out_data_format & 2);
+  bool OutputFormatLessThan16Bits = PackerIConfig.Out_data_format.Bit[1];
   if (OutputFormatLessThan16Bits) {
     // Note that this captures all BFP output formats, but also FP8 and I8,
     // even though FP8 and I8 don't produce an exponent stream.

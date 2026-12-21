@@ -123,7 +123,7 @@ for (unsigned i = 0; i < 8; ++i) {
         StrideSets = 0;
       }
     }
-    if ((RowMask >> i) & (ColMask >> c) & 1) {
+    if (((RowMask >> i) & (ColMask >> c) & 1) != 0) {
       if (!UnpackerConfig.UNPACK_STRIDE_NO_WRITE) {
         QuasarUnpackWriteMaskValue(Target, Desc, OutFormat, 16 * RegRow + RegCol, StrideSets);
       }

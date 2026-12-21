@@ -39,7 +39,7 @@ Setting 16 bits of one GPR; reading packer configuration or state:
 ```c
 uint32_t OldValue = GPRs[CurrentThread][ResultHalfReg >> 1];
 uint32_t NewValue32 = NewValue;
-if (ResultHalfReg & 1) {
+if (ResultHalfReg.Bit[0]) {
   // High 16 bits of the GPR
   GPRs[CurrentThread][ResultHalfReg >> 1] = (NewValue32 << 16) | (OldValue & 0xffff);
 } else {
@@ -83,7 +83,7 @@ if (TTArchitecture == Quasar) {
   }
   if (ResultSize == 3) { ResultSize = 0; }
   uint32_t p = InputHalfReg.Bit[1];
-  Values[0] = (InputHalfReg & 1) ? Packers[p].MinExponent : Packers[p].MaxExponent;
+  Values[0] = InputHalfReg.Bit[0] ? Packers[p].MinExponent : Packers[p].MaxExponent;
   // So a 16-bit result is nonzero only for InputHalfReg 0, and a 32-bit one only for InputHalfReg 0 to 3.
 } else switch (InputSource) {
 case 0:

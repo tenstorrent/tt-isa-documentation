@@ -333,10 +333,10 @@ uint32_t OutAddr = ConfigState.UNP[WhichUnpacker].ADDR_BASE_REG_1_Base
      + ADC_Out.Z * ConfigState.UNP[WhichUnpacker].ADDR_CTRL_ZW_REG_1_Zstride
      + ADC_Out.W * ConfigState.UNP[WhichUnpacker].ADDR_CTRL_ZW_REG_1_Wstride;
 if (OutDataFormat in {FP32, TF32, INT32}) {
-  if (OutAddr & 3) { UnsupportedFunctionality(); }
+  if ((OutAddr & 3) != 0) { UnsupportedFunctionality(); }
   OutAddr >>= 2;
 } else if (OutDataFormat in {FP16, BF16, INT16}) {
-  if (OutAddr & 1) { UnsupportedFunctionality(); }
+  if (OutAddr.Bit[0]) { UnsupportedFunctionality(); }
   OutAddr >>= 1;
 }
 if (MultiContextMode && WhichUnpacker == 0) {
@@ -347,7 +347,7 @@ if (MultiContextMode && WhichUnpacker == 0) {
     OutAddr = CtxOutAddr;
   }
 }
-if ((OutAddr & 15) || ((WhichUnpacker == 0) && (OutAddr < 64))) {
+if ((OutAddr & 15) != 0 || ((WhichUnpacker == 0) && (OutAddr < 64))) {
   NonContractualBehavior(); // No known usage
 }
 if (ConfigState.THCON_SEC[WhichUnpacker].Unpack_Src_Reg_Set_Upd) {
@@ -365,7 +365,7 @@ if (DiscontiguousInputRows || WhichUnpacker == 1) {
 if (UpsampleZeroes || UpsampleInterleave || ColShift) {
   NonContractualBehavior(); // No known usage
 }
-if ((OutAddr & 15) && WhichUnpacker == 0 && !UnpackToDst && InputNumDatums != UINT32_MAX) {
+if ((OutAddr & 15) != 0 && WhichUnpacker == 0 && !UnpackToDst && InputNumDatums != UINT32_MAX) {
   // From partway into a row, a run whose SrcA rows reach the next group of 16 (output rows 3 and 4, 19 and 20, ...)
   // loses some of its datums past the boundary.
   uint32_t FirstRow = OutAddr / 16, LastRow = (OutAddr + InputNumDatums * (UpsampleZeroes + 1) - 1) / 16;
@@ -403,7 +403,7 @@ if (BfpExpStream) {
   }
 }
 uint32_t ExtraDatum = 0;
-if (IsUncompressed && DatumSizeBytes == 0.25 && (InputNumDatums & 1)) {
+if (IsUncompressed && DatumSizeBytes == 0.25 && InputNumDatums.Bit[0]) {
   // BFP2a/BFP2 datums are unpacked in pairs, so an odd count also unpacks the next datum from L1 into the position
   // after the last one.
   NonContractualBehavior(); // No known usage
@@ -512,7 +512,7 @@ if (!UnpackToDst && (WhichUnpacker == 0 || TTArchitecture == Blackhole) && (Inpu
     SrcBBurstStartRow = StartRow;
     SrcBX8 = (ThrottleMode == 3);
   }
-  if (StartRow & (BurstRows - 1)) {
+  if ((StartRow & (BurstRows - 1)) != 0) {
     if (TTArchitecture == Blackhole && WhichUnpacker == 1) {
       NonContractualBehavior(); // No known usage; SrcB bursts drop nothing, but can lose writes to clock gating (see the SrcB write)
     } else if (OutAddr >= 64) {
@@ -821,7 +821,7 @@ uint32_t FormatConversion(uint4_t InDataFormat, uint4_t OutDataFormat, uint32_t 
         return WriteSrcTF32(DatumBits >> 13);
       }
     case BF16:
-      if (!(DatumBits & 0x7f800000)) { DatumBits &= 0x80000000u; } // Flush denormals to zero.
+      if ((DatumBits & 0x7f800000) == 0) { DatumBits &= 0x80000000u; } // Flush denormals to zero.
       DatumBits >>= 16;
       InDataFormat = BF16;
       break;
@@ -946,7 +946,7 @@ uint16_t BFP8aToFP16(uint8_t DatumBits, uint8_t ExpBits) {
     uint32_t LZ = std::countl_zero(Mag);
     Mag <<= LZ;
     ExpBits -= LZ;
-    if (ExpBits & 0xe0) { UndefinedBehavior(); }
+    if ((ExpBits & 0xe0) != 0) { UndefinedBehavior(); }
     return (Sign << 15) | (ExpBits << 10) | ((Mag & 0x7e) << 3);
   }
 }
@@ -954,7 +954,7 @@ uint16_t BFP8aToFP16(uint8_t DatumBits, uint8_t ExpBits) {
 bool BFP8aExpOutOfRange(uint8_t DatumBits, uint8_t ExpBits) {
   // Whether BFP8aToFP16's exponent leaves the five bits FP16 has
   uint8_t Mag = DatumBits << 1;
-  return Mag != 0 && (uint8_t(ExpBits - std::countl_zero(Mag)) & 0xe0);
+  return Mag != 0 && (uint8_t(ExpBits - std::countl_zero(Mag)) & 0xe0) != 0;
 }
 
 uint19_t BFP8aToSrcWrapped(uint8_t DatumBits, uint8_t ExpBits, bool KeepEightBits) {

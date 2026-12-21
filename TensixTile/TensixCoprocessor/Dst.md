@@ -325,7 +325,7 @@ uint8_t Load8(uint32_t Addr) {
       // Unwrap Integer "8" to sign bit and low seven bits of magnitude, then
       // convert from sign-magnitude to two's complement (-0 becomes +0).
       uint8_t Mag = Value16.Bits[11:5];
-      Value = Value16 & 0x8000 ? -Mag : Mag;
+      Value = Value16.Bit[15] ? -Mag : Mag;
     }
     break;
   case 0: case 1: case 2: case 3: case 4: // Not the element's width, see above

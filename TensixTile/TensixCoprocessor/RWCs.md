@@ -56,7 +56,7 @@ void ApplyAddrMod(uint3_t AddrMod, bool UpdateFidelityPhase = true) {
 
   if (TTArchitecture == Wormhole) {
     auto& Bias = ThreadConfig[CurrentThread].ADDR_MOD_BIAS_SEC[Index];
-    if (Bias.BiasIncr & 3) { RWC.ExtraAddrModBit += 1; }
+    if ((Bias.BiasIncr & 3) != 0) { RWC.ExtraAddrModBit += 1; }
     else if (Bias.BiasClear) { RWC.ExtraAddrModBit = 0; }
   }
 }

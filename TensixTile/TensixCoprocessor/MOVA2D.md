@@ -108,7 +108,7 @@ if (TTArchitecture == Quasar) {
   if ((Wide || UseDst32bLo) && WRow >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  if ((Row & (NumRows - 1)) || (SrcARow & (NumRows - 1))) {
+  if ((Row & (NumRows - 1)) != 0 || (SrcARow & (NumRows - 1)) != 0) {
     UnsupportedFunctionality(); // Misaligned
   }
 
@@ -223,7 +223,7 @@ if (Move8Rows) {
   DstRow &= 0x3f8;
   SrcRow &= 0x38;
 } else {
-  if ((TTArchitecture == Blackhole) && (AddrMod & 1)) {
+  if ((TTArchitecture == Blackhole) && AddrMod.Bit[0]) {
     // On Blackhole, the low bit of AddrMod also selects a four-row mode: the move copies the aligned
     // group of four rows of SrcA to the aligned group of four rows of Dst (and AddrMod still advances
     // the RWCs). No known usage.
@@ -239,7 +239,7 @@ if (Move8Rows) {
 }
 // Erratum (Wormhole and Blackhole): the one-row and four-row forms move SrcA rows 16 through 31 and
 // 48 through 63 as zeros. The eight-row form is unaffected.
-bool SrcAReadsZero = !Move8Rows && (SrcRow & 0x10);
+bool SrcAReadsZero = !Move8Rows && SrcRow.Bit[4];
 if (SrcAReadsZero) {
   NonContractualBehavior();
 }
@@ -249,7 +249,7 @@ for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned Column = 0; Column < 16; ++Column) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcAVal = SrcAReadsZero ? 0 : SrcA[MatrixUnit.SrcABank][SrcRow + i][Column];
-    if (FlushDenormals && !(SrcAVal & 0xff)) { SrcAVal = 0; }
+    if (FlushDenormals && (SrcAVal & 0xff) == 0) { SrcAVal = 0; }
     SrcAVal = TruncateSrc(SrcAVal, SrcAFmt);
     uint16_t Val16b = Use8bExponent ? RemoveLowMantissa(SrcAVal) : RemoveHighExponent(SrcAVal);
     if (UseDst32b) {
