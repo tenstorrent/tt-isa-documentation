@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import itertools
+
 from drawing import *
 
 
@@ -12,7 +14,7 @@ def overlay_stream():
 
     def v_chain(components, direction="v"):
         x = None
-        for frm, to in zip(components, components[1:]):
+        for frm, to in itertools.pairwise(components):
             x = (max(frm.x, to.x) + min(frm.right, to.right)) * 0.5
             if direction == "v":
                 multi_line(out, [x, frm.bottom + 1, "v", to.y - 2])
@@ -21,7 +23,7 @@ def overlay_stream():
         return x
 
     def h_chain(components, direction=">"):
-        for frm, to in zip(components, components[1:]):
+        for frm, to in itertools.pairwise(components):
             y = (max(frm.y, to.y) + min(frm.bottom, to.bottom)) * 0.5
             if to.rhombus:
                 y = to.y_middle
@@ -33,7 +35,7 @@ def overlay_stream():
                 multi_line(out, [to.x - 1, y, "<", frm.right + 2])
 
     def data_chain(components):
-        for frm, to in zip(components, components[1:]):
+        for frm, to in itertools.pairwise(components):
             y = (max(frm.y, to.y) + min(frm.bottom, to.bottom)) * 0.5
             if to.mux:
                 thick_arrow(out, frm.right + 0.5, y, "--", to.x - 0.5, y, INSN_COLOR, 1)

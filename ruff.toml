@@ -1,2 +1,7 @@
 # Diagrams/Src: ruff format and ruff check at 120 columns.
 line-length = 120
+src = ["Diagrams/Src"]
+
+[lint]
+# The diagrams give boxes as dict(x=..., w=...) and write SVG text printf-style, as Svg.putf does.
+ignore = ["C408", "UP031"]

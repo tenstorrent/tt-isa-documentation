@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import itertools
 import math
 
 from drawing import *
@@ -120,7 +121,7 @@ def tensix_frontend(arch):
             (b_text_x, [b_text_y, b_mux]),
             (dbg_text_x, [b_text_y, b_mux]),
         ):
-            for frm, to in zip(pipeline, pipeline[1:]):
+            for frm, to in itertools.pairwise(pipeline):
                 head = ">>"
                 if to is b_mux:
                     head = ">-"
@@ -328,7 +329,7 @@ def tensix_frontend_quasar():
 
         px = mop_buf.x_middle
         pipeline = [text_y, mop_buf, mop_expander, fifo, replay_expander, ibuf, wait_gate]
-        for frm, to in zip(pipeline, pipeline[1:]):
+        for frm, to in itertools.pairwise(pipeline):
             if not isinstance(frm, (int, float)):
                 frm = frm.bottom + 1
             thick_arrow(body, px, frm, ">>", px, to.y - 1, INSN_COLOR, 1.5)

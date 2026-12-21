@@ -4,25 +4,23 @@
 
 """Shared drawing primitives for the SVG diagrams: boxes with text, muxes, arrows and wires."""
 
-import math
-
 __all__ = [
-    "MUX_COLOR",
     "DATA_COLOR",
-    "XU_COLOR",
     "FE_COLOR",
     "INSN_COLOR",
-    "num",
-    "Svg",
-    "svg_start",
+    "MUX_COLOR",
+    "XU_COLOR",
     "Box",
+    "Svg",
     "fixup",
-    "rect_text",
-    "mux",
     "line_text_above",
-    "thick_arrow",
     "multi_line",
     "multi_line_with_gaps",
+    "mux",
+    "num",
+    "rect_text",
+    "svg_start",
+    "thick_arrow",
 ]
 
 MUX_COLOR = "#e9ddaf"

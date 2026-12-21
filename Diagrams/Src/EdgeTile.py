@@ -20,6 +20,11 @@ REQ_COLOR = "#6889E9"
 NOC_COLORS = ["#5c009e", "#06829e"]
 
 
+def hop_color(noc_color, active):
+    """A NoC's color for a hop, faded when the hop is not the one in use."""
+    return noc_color if active else noc_color + '" fill-opacity="40%'
+
+
 def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
     """num NIUs in pairs (NoC 0 then NoC 1) with their routers, each pair in a tile box, and the clock domain
     boundary around them. Returns the NIU boxes, the tile boxes and the boundary's x."""
@@ -63,11 +68,6 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
             )
             tiles.append(Box(y=y0, bottom=y1))
         noc_color = NOC_COLORS[i % 2]
-        noc_inactive_color = noc_color + '" fill-opacity="40%'
-
-        def hop_color(active):
-            return noc_color if active else noc_inactive_color
-
         niu_layer.putf(
             '<rect x="%g" y="%g" width="%g" height="%g" stroke="transparent" fill="%s" rx="5" ry="5"/>',
             nx,
@@ -97,7 +97,7 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
                     hop_dir,
                     router_x + r2 + j * niu_hop_pad,
                     router_y + r2 - j * niu_hop_pad,
-                    hop_color(hop_dir == niu_rtr_arrow_dir),
+                    hop_color(noc_color, hop_dir == niu_rtr_arrow_dir),
                     1,
                 )
             hop_dir = "->"
@@ -113,7 +113,7 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
                     hop_dir,
                     router_x - r2 + j * niu_hop_pad,
                     router_y - r2 - j * niu_hop_pad,
-                    hop_color(hop_dir == niu_rtr_arrow_dir),
+                    hop_color(noc_color, hop_dir == niu_rtr_arrow_dir),
                     1,
                 )
             hop_dir = "<-"
@@ -136,7 +136,7 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
             hop_dir,
             router_x - r1,
             router_y,
-            hop_color(hop_dir != niu_rtr_arrow_dir),
+            hop_color(noc_color, hop_dir != niu_rtr_arrow_dir),
             1,
         )
         thick_arrow(
@@ -146,7 +146,7 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
             hop_dir,
             router_x + r1 + hop_length,
             router_y,
-            hop_color(hop_dir == niu_rtr_arrow_dir),
+            hop_color(noc_color, hop_dir == niu_rtr_arrow_dir),
             1,
         )
         thick_arrow(
@@ -156,7 +156,7 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
             hop_dir,
             router_x,
             router_y - r1,
-            hop_color(hop_dir != niu_rtr_arrow_dir),
+            hop_color(noc_color, hop_dir != niu_rtr_arrow_dir),
             1,
         )
         thick_arrow(
@@ -166,7 +166,7 @@ def nius(out, x=None, y=None, num=2, niu_rtr_arrow_dir=None, tile_label=None):
             hop_dir,
             router_x,
             router_y + r1 + hop_length,
-            hop_color(hop_dir == niu_rtr_arrow_dir),
+            hop_color(noc_color, hop_dir == niu_rtr_arrow_dir),
             1,
         )
         result.append(
@@ -216,7 +216,7 @@ def pcie(direction, arch):
     nul = Svg()
     svg_start(out, 790, 535)
 
-    niu, tiles, cdc_x = nius(out, None, 85, 2, "->" if direction == "H2D" else "<-", "P")
+    niu, _tiles, cdc_x = nius(out, None, 85, 2, "->" if direction == "H2D" else "<-", "P")
     mux_pad = 15
     m = mux(
         nul if (arch == "BH" and direction == "H2D") else out,
@@ -459,7 +459,7 @@ def arc(direction):
     above_cdc = Svg()
     svg_start(out, 790, 450)
 
-    niu, tiles, cdc_x = nius(out, None, None, 2, "->" if direction == "H2D" else "<-", "A")
+    niu, _tiles, cdc_x = nius(out, None, None, 2, "->" if direction == "H2D" else "<-", "A")
     mux_pad = 15
     h2d = out if direction == "H2D" else nul
     noc_tlbs = []
@@ -677,7 +677,7 @@ def gddr():
         thick_arrow(out, mem.right + 1, mem.y_middle, "<>", ctrl.x - 1, mem.y_middle, REQ_COLOR, 1)
         return ctrl, mem
 
-    c0, m0 = channel(0, m.y + 15)
+    c0, _m0 = channel(0, m.y + 15)
     c1, m1 = channel(1, c0.bottom + 20)
     for c in (c0, c1):
         thick_arrow(out, c.right + 1, c.y_middle, "<-", m.x - 0.5, c.y_middle, "black", 1)
@@ -786,7 +786,7 @@ def l2cpu(direction):
             thick_arrow(out, l1.right + 0.5, l1.y_middle, "--", mmu.x - 0.5, l1.y_middle, tl_color, 1)
         return Box(x280=x280, mmu=mmu, l2=l2)
 
-    niu, tiles, cdc_x = nius(out, None, 85, 2, "->" if direction == "H2D" else "<-", "C")
+    niu, _tiles, cdc_x = nius(out, None, 85, 2, "->" if direction == "H2D" else "<-", "C")
     mux_pad = 15
     niu_mux = mux(
         out, dict(right=niu[0].x - 40, w=10, y=niu[0].y_middle - mux_pad, bottom=niu[-1].y_middle + mux_pad), "<"

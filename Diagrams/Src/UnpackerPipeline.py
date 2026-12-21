@@ -2,19 +2,21 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+import itertools
+
 from drawing import *
 
 MONO = '<tspan font-family="monospace">%s</tspan>'
 
 
 def v_chain(out, boxes):
-    for a, b in zip(boxes, boxes[1:]):
+    for a, b in itertools.pairwise(boxes):
         x = (max(a.x, b.x) + min(a.right, b.right)) * 0.5
         multi_line(out, [x, a.bottom + 1, "v", b.y - 2])
 
 
 def v_chain3(out, boxes):
-    for a, b in zip(boxes, boxes[1:]):
+    for a, b in itertools.pairwise(boxes):
         x = (max(a.x, b.x) + min(a.right, b.right)) * 0.5
         for dx in (-1, 0, 1):
             multi_line(out, [x + dx * 15, a.bottom + 1, "v", b.y - 2])

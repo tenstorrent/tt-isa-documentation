@@ -349,9 +349,7 @@ def noc_coords(noc_id=0, style=None, arch="wh"):
             x0 = x * cell_w + tpad
             y0 = y * cell_h + tpad
             label = tile_label(x, y)
-            if (x in harv_x or y in harv_y) and label[:1] == "T":
-                label = "X"
-            elif label in harv_label:
+            if ((x in harv_x or y in harv_y) and label[:1] == "T") or label in harv_label:
                 label = "X"
             out.putf(
                 '<rect x="%g" y="%g" width="%g" height="%g" stroke="black" fill="%s" stroke-width="1" rx="5" ry="5"/>',
