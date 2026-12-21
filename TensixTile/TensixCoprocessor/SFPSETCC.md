@@ -38,14 +38,14 @@ lanewise {
     if (LaneEnabled) {
       if (!UseLaneFlagsForLaneEnable) {
         LaneFlags = false;
-      } else if (Mod1 & SFPSETCC_MOD1_CLEAR) {
+      } else if ((Mod1 & SFPSETCC_MOD1_CLEAR) != 0) {
         LaneFlags = false;
-      } else if (Mod1 & SFPSETCC_MOD1_IMM_BIT0) {
+      } else if ((Mod1 & SFPSETCC_MOD1_IMM_BIT0) != 0) {
         LaneFlags = (Imm1 != 0);
       } else {
         int32_t c = LReg[VC].i32;
         bool IsZero = (c == 0);
-        if (TTArchitecture == Quasar && (Imm12 & 0x800) && LReg[VC].u32 == 0x80000000) {
+        if (TTArchitecture == Quasar && Imm12.Bit[11] && LReg[VC].u32 == 0x80000000) {
           IsZero = true; // Negative zero
         }
         switch (Mod1) {

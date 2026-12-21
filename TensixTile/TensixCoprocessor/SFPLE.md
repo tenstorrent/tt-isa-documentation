@@ -42,14 +42,14 @@ lanewise {
       IsVcGreaterEqual = !SignMagIsSmaller(LReg[VC].u32, LReg[VB].u32);
     }
     if (LaneEnabled) {
-      if (Mod1 & SFPLE_MOD1_SET_VD) {
+      if ((Mod1 & SFPLE_MOD1_SET_VD) != 0) {
         if (VD < 8 || VD == 16) { LReg[VD].i32 = IsVcGreaterEqual ? -1 : 0; }
       }
-      if (Mod1 & SFPLE_MOD1_SET_CC) {
+      if ((Mod1 & SFPLE_MOD1_SET_CC) != 0) {
         LaneFlags = IsVcGreaterEqual;
       }
     }
-    if (Mod1 & SFPLE_MOD1_MUTATE_STACK) {
+    if ((Mod1 & SFPLE_MOD1_MUTATE_STACK) != 0) {
       // On an empty stack, this writes Entries[7] (as ReplaceTop does), which only a stack moved past its ends reads.
       if (FlagStack.Size() > 8) {
         NonContractualBehavior(); // Only reached after a push onto a full stack or a pop from an empty one
@@ -57,7 +57,7 @@ lanewise {
         NonContractualBehavior(); // Software should avoid mutating an empty stack
       }
       FlagStackEntry Top = FlagStack.Top();
-      if (Mod1 & SFPLE_MOD1_MUTATE_OR) {
+      if ((Mod1 & SFPLE_MOD1_MUTATE_OR) != 0) {
         Top.LaneFlags |= IsVcGreaterEqual;
       } else {
         Top.LaneFlags &= IsVcGreaterEqual;
@@ -83,8 +83,8 @@ bool SignMagIsSmaller(uint32_t C, uint32_t D) {
 
   // For purposes of exposition, remap sign-mag -0 ... -(2^31-1)
   // to two's-comp -1 ... -2^31, then perform two's-comp comparison.
-  if (C & 0x80000000) { C ^= 0x7fffffff; }
-  if (D & 0x80000000) { D ^= 0x7fffffff; }
+  if (C.Bit[31]) { C ^= 0x7fffffff; }
+  if (D.Bit[31]) { D ^= 0x7fffffff; }
   return int32_t(C) < int32_t(D);
 }
 

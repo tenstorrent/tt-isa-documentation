@@ -22,25 +22,25 @@ TT_SFPMUL24(/* u4 */ VA, /* u4 */ VB, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
-if (Mod1 & 2) { // Reserved instruction modifier
+if (Mod1.Bit[1]) { // Reserved instruction modifier
   NonContractualBehavior();
   Mod1 &= ~2; // Current silicon behavior (not architecturally guaranteed)
 }
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
-      uint32_t va = Mod1 & SFPMUL24_MOD1_INDIRECT_VA ? LReg[7].u32 & 15 : VA;
+      uint32_t va = (Mod1 & SFPMUL24_MOD1_INDIRECT_VA) != 0 ? LReg[7].u32 & 15 : VA;
       uint32_t a = LReg[va].u32;
       uint32_t b = LReg[VB].u32;
       uint32_t c = LReg[VC].u32;
       uint32_t d = Mul23(a, b, Mod1 & SFPMUL24_MOD1_UPPER);
-      if (TTArchitecture == Blackhole && c.Bits[30:23]) {
+      if (TTArchitecture == Blackhole && (c.Bits[30:23]) != 0) {
         // The floating-point datapath, reused, adds c to the product; no known usage
         NonContractualBehavior();
         d = Mul24ShiftAdd(d, c);
       }
       uint32_t vd;
-      if ((Mod1 & SFPMUL24_MOD1_INDIRECT_VD) && VD != 16) {
+      if ((Mod1 & SFPMUL24_MOD1_INDIRECT_VD) != 0 && VD != 16) {
         vd = LReg[7].u32 & 15;
       } else {
         vd = VD;

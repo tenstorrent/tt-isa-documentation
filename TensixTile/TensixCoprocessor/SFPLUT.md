@@ -22,7 +22,7 @@ TT_SFPLUT(/* u4 */ VD, /* u4 */ Mod0, 0)
 if (TTArchitecture != Quasar && (Mod0 != SFPLUT_MOD0_SGN_RETAIN || VD >= 8)) {
   NonContractualBehavior(); // No known usage
 }
-if (Mod0 & 3) { // Reserved instruction modifiers
+if ((Mod0 & 3) != 0) { // Reserved instruction modifiers
   NonContractualBehavior();
   Mod0 &= ~3; // Current silicon behavior (not architecturally guaranteed)
 }
@@ -44,11 +44,11 @@ lanewise {
       uint32_t a = Lut8ToFp32(coeffs.Bits[15:8]);
       uint32_t c = Lut8ToFp32( coeffs       & 0xFF);
       uint32_t d = MAD(a, b, c, false); // compute a * b + c
-      if (Mod0 & SFPLUT_MOD0_SGN_RETAIN) {
+      if ((Mod0 & SFPLUT_MOD0_SGN_RETAIN) != 0) {
         d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }
       uint32_t vd;
-      if ((Mod0 & SFPLUT_MOD0_INDIRECT_VD) && VD != 16) {
+      if ((Mod0 & SFPLUT_MOD0_INDIRECT_VD) != 0 && VD != 16) {
         vd = LReg[7].u32 & 15;
       } else {
         vd = VD;

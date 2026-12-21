@@ -36,12 +36,12 @@ if (TTArchitecture == Blackhole && Mod1 > 1) { // Reserved instruction modifiers
   NonContractualBehavior();
   Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)
 }
-uint32_t vb = (TTArchitecture >= Blackhole && (Mod1 & SFPAND_MOD1_USE_VB)) ? VB : VD;
+uint32_t vb = (TTArchitecture >= Blackhole && (Mod1 & SFPAND_MOD1_USE_VB) != 0) ? VB : VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
       LReg[VD].u32 = LReg[vb].u32 & LReg[VC].u32;
-      if (TTArchitecture == Blackhole && VD < 8 && (Mod1 & SFPAND_MOD1_USE_VB) && vb < 8) {
+      if (TTArchitecture == Blackhole && VD < 8 && (Mod1 & SFPAND_MOD1_USE_VB) != 0 && vb < 8) {
         if (LateWritten.Bit[vb]) {
           // Hardware bug: the automatic stalling misses this read of VB; see "Instruction scheduling" in SFPMAD.md
           LReg[VD].u32 = UnpredictableValue();

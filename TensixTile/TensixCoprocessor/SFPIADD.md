@@ -21,31 +21,31 @@ uint32_t VB = VD;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
-      if (Mod1 & SFPIADD_MOD1_ARG_IMM) {
-        if (TTArchitecture == Quasar && (Mod1 & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST)) {
+      if ((Mod1 & SFPIADD_MOD1_ARG_IMM) != 0) {
+        if (TTArchitecture == Quasar && (Mod1 & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST) != 0) {
           LReg[VD].u32 = LReg[VC].u32 - Imm12; // Imm12 is signed
         } else {
           LReg[VD].u32 = LReg[VC].u32 + Imm12; // Imm12 is signed
         }
-      } else if (Mod1 & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST) {
+      } else if ((Mod1 & SFPIADD_MOD1_ARG_2SCOMP_LREG_DST) != 0) {
         LReg[VD].u32 = LReg[VC].u32 - LReg[VB].u32;
       } else {
         LReg[VD].u32 = LReg[VC].u32 + LReg[VB].u32;
       }
       if (VD < 8) {
-        if (Mod1 & SFPIADD_MOD1_CC_NONE) {
+        if ((Mod1 & SFPIADD_MOD1_CC_NONE) != 0) {
           // Leave LaneFlags as-is.
         } else {
           LaneFlags = LReg[VD].i32 < 0;
         }
-        if (Mod1 & SFPIADD_MOD1_CC_GTE0) {
+        if ((Mod1 & SFPIADD_MOD1_CC_GTE0) != 0) {
           LaneFlags = !LaneFlags;
         }
       }
-      if (TTArchitecture == Blackhole && VD < 8 && !(Mod1 & SFPIADD_MOD1_ARG_IMM) && LateWritten.Bit[VB]) {
+      if (TTArchitecture == Blackhole && VD < 8 && (Mod1 & SFPIADD_MOD1_ARG_IMM) == 0 && LateWritten.Bit[VB]) {
         // Hardware bug: the automatic stalling misses this read of VB; see "Instruction scheduling" in SFPMAD.md
         LReg[VD].u32 = UnpredictableValue();
-        if (!(Mod1 & SFPIADD_MOD1_CC_NONE)) {
+        if ((Mod1 & SFPIADD_MOD1_CC_NONE) == 0) {
           LaneFlags = UnpredictableValue();
         }
       }

@@ -26,8 +26,8 @@ Assuming all 32 lanes active and the value coming from `LReg[0]`:
 
 ```c
 if (TTArchitecture == Quasar) {
-  if ((Mod1 & 6) && VD >= 9 && VD <= 14) { UnsupportedFunctionality(); }
-  if ((Mod1 & 6) && VD <= 7) {
+  if ((Mod1 & 6) != 0 && VD >= 9 && VD <= 14) { UnsupportedFunctionality(); }
+  if ((Mod1 & 6) != 0 && VD <= 7) {
     // Changes nothing: these cases ignore MOD1_BITWISE_OR and the like.
     NonContractualBehavior();
   }
@@ -36,7 +36,7 @@ if (TTArchitecture == Quasar) {
   NonContractualBehavior();
 }
 for (unsigned Lane = 0; Lane < 32; ++Lane) {
-  if (Mod1 & MOD1_IMM16_IS_LANE_MASK) {
+  if ((Mod1 & MOD1_IMM16_IS_LANE_MASK) != 0) {
     // Software should generally avoid taking this branch if also
     // setting MOD1_IMM16_IS_VALUE, as that can cause Imm16 to be
     // used for both purposes simultaneously.
@@ -58,12 +58,12 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
     break;
   case 4: case 5: case 6: case 7: {
     // Write to LoadMacroConfig::Sequence.
-    uint32_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7].u32;
+    uint32_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) != 0 ? Imm16 : LReg[0][Lane & 7].u32;
     LoadMacroConfig[Lane].Sequence[VD - 4] = Value;
     break; }
   case 8: {
     // Write or manipulate LoadMacroConfig::Misc.
-    uint12_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7].u32;
+    uint12_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) != 0 ? Imm16 : LReg[0][Lane & 7].u32;
     switch (Mod1 & 6) {
     case 0:                LoadMacroConfig[Lane].Misc  = Value; break;
     case MOD1_BITWISE_OR:  LoadMacroConfig[Lane].Misc |= Value; break;
@@ -81,7 +81,7 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
   case 11: case 12: case 13: case 14: {
     // Write to LReg[VD].
     uint32_t Value;
-    if (Mod1 & MOD1_IMM16_IS_VALUE) {
+    if ((Mod1 & MOD1_IMM16_IS_VALUE) != 0) {
       // Not enough Imm16 bits to specify a 32-bit float, so
       // use a "default" value rather than trying to use Imm16.
       switch (VD) {
@@ -98,14 +98,14 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
   case 15: {
     // Write or manipulate LaneConfig.
     uint18_t Original = LaneConfig[Lane];
-    uint18_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) ? Imm16 : LReg[0][Lane & 7].u32;
+    uint18_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) != 0 ? Imm16 : LReg[0][Lane & 7].u32;
     switch (Mod1 & 6) {
     case 0:                LaneConfig[Lane]  = Value; break;
     case MOD1_BITWISE_OR:  LaneConfig[Lane] |= Value; break;
     case MOD1_BITWISE_AND: LaneConfig[Lane] &= Value; break;
     case MOD1_BITWISE_XOR: LaneConfig[Lane] ^= Value; break;
     }
-    if (Mod1 & MOD1_IMM16_IS_VALUE) {
+    if ((Mod1 & MOD1_IMM16_IS_VALUE) != 0) {
       // Not enough Imm16 bits to reach the high bits of LaneConfig, so put
       // the high bits back to what they were to start with.
       LaneConfig[Lane] |= Original & ~0xffff;

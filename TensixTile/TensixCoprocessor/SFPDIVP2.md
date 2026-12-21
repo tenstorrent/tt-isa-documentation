@@ -39,7 +39,7 @@ if (VD < 8 || VD == 16) {
       if (TTArchitecture == Quasar) {
         if (Exp != 255) { // Infinity and NaN left unchanged
           bool Clamped = false;
-          if (Mod1 & SFPDIVP2_MOD1_ADD) {
+          if ((Mod1 & SFPDIVP2_MOD1_ADD) != 0) {
             // Add a 9-bit signed immediate, clamping the result to 0 through 255.
             int32_t Offset = Imm12 & 0x1ff;
             if (Offset >= 256) {
@@ -63,7 +63,7 @@ if (VD < 8 || VD == 16) {
             Man = 0;
           }
         }
-      } else if (Mod1 & SFPDIVP2_MOD1_ADD) {
+      } else if ((Mod1 & SFPDIVP2_MOD1_ADD) != 0) {
         if (Exp == 255) {
           // Infinity and NaN left unchanged.
         } else {

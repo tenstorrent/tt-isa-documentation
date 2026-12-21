@@ -120,7 +120,7 @@ for (auto [i, SubUnit] : std::views::enumerate({SimpleSubUnit, MADSubUnit, Round
   if (i != 3) {
     // This branch applies to SimpleSubUnit, MADSubUnit, and RoundSubUnit. The instruction's
     // VD (result LReg index) is overridden, as is either VB or VC (input LReg indices).
-    if (SequenceBits & 0x80) {
+    if (SequenceBits.Bit[7]) {
       Insn.VB = VD;
       if (!Insn.VC.has_value()) { // The template has no VC field
         Insn.VC = Insn.VD;
@@ -131,7 +131,7 @@ for (auto [i, SubUnit] : std::views::enumerate({SimpleSubUnit, MADSubUnit, Round
         Insn.VB = Insn.VD;
       }
     }
-    if (SequenceBits & 0x40) {
+    if (SequenceBits.Bit[6]) {
       Insn.VD = 16; // LReg[16] is a bonus extra LReg only writable via SFPLOADMACRO.
     } else {
       Insn.VD = VD;
@@ -139,9 +139,9 @@ for (auto [i, SubUnit] : std::views::enumerate({SimpleSubUnit, MADSubUnit, Round
   } else {
     // This branch applies to StoreSubUnit. The instruction's VD (input LReg index) is
     // overridden, as are Mod0 and Imm10.
-    if (SequenceBits & 0x40) {
+    if (SequenceBits.Bit[6]) {
       Insn.VD = 16; // LReg[16] is a bonus extra LReg only readable via SFPLOADMACRO.
-    } else if (SequenceBits & 0x80) {
+    } else if (SequenceBits.Bit[7]) {
       // Leave Insn.VD as-is.
     } else {
       Insn.VD = VD;
@@ -188,17 +188,17 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
   uint4_t Mode = Mod0;
   bool Named = Mode != MOD0_FMT_SRCB; // Whether the issue stage passes a mode on to the Vector Unit
   if (Mode == MOD0_FMT_SRCB) {
-    if (Imm11 & 0x400) {
+    if (Imm11.Bit[10]) {
       UndefinedBehavior(); // A hardware bug: a load of SrcS takes no format
     }
     if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
       // The format record is not read; see above.
       uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base
                                                                      : ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
-      Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Fmt & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+      Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : Fmt.Bit[2] ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
     } else {
       uint8_t Rec = DstBanks[DstClients[2].Bank].FormatRecord;
-      Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Rec & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+      Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : Rec.Bit[2] ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
       switch (Rec) {
       case FP32:  Mode = MOD0_FMT_FP32; Named = true; break;
       case FP16:  Mode = MOD0_FMT_FP16; Named = true; break;
@@ -232,7 +232,7 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
                                                MOD0_FMT_LO16, MOD0_FMT_HI16}
                                  || (StoreMode == MOD0_FMT_SRCB && ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled));
 
-  if (Imm11 & 0x400) {
+  if (Imm11.Bit[10]) {
     // Form the SrcS row as a load of SrcS does, for VD.
     uint10_t Addr = (Imm11 & 0x3ff) + ((RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base) & 3);
     Addr += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
@@ -326,7 +326,7 @@ void QuasarLoadMacroSchedule(uint2_t MacroIndex, uint3_t Ld, uint11_t StoreAddr,
     uint8_t SequenceBits = LoadMacroConfig[0].Sequence[MacroIndex] >> (u * 8);
     uint3_t Sel = SequenceBits & 7;
     uint11_t Offset = 0;
-    if (u == 3 && (SequenceBits & 0x80) && Sel >= 4) {
+    if (u == 3 && SequenceBits.Bit[7] && Sel >= 4) {
       Offset = LoadMacroConfig[0].InstructionTemplate[Sel - 4].Bits[11:1]; // Template bits 11:1
     }
     LoadMacroInsert[u] = {Sel, Ld, (SequenceBits & 0x40) != 0, (SequenceBits & 0x80) != 0, StoreAddr + Offset, StoreMode, Bank};

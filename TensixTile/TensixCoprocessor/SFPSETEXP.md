@@ -29,12 +29,12 @@ if (VD < 8 || VD == 16) {
       uint32_t Sign = c >> 31;
       uint32_t Exp;
       uint32_t Man = c & 0x7fffff;
-      if (Mod1 & SFPSETEXP_MOD1_ARG_IMM) {
+      if ((Mod1 & SFPSETEXP_MOD1_ARG_IMM) != 0) {
         // New exponent bits come from Imm8.
         Exp = Imm8;
       } else {
         uint32_t b = LReg[VB].u32;
-        if (Mod1 & SFPSETEXP_MOD1_ARG_EXPONENT) {
+        if ((Mod1 & SFPSETEXP_MOD1_ARG_EXPONENT) != 0) {
           // New exponent bits come from existing FP32 exponent bits.
           Exp = b.Bits[30:23];
         } else {
@@ -43,7 +43,7 @@ if (VD < 8 || VD == 16) {
         }
       }
       LReg[VD].u32 = (Sign << 31) | (Exp << 23) | Man; // FP32.
-      if (TTArchitecture == Blackhole && VD < 8 && !(Mod1 & SFPSETEXP_MOD1_ARG_IMM) && LateWritten.Bit[VB]) {
+      if (TTArchitecture == Blackhole && VD < 8 && (Mod1 & SFPSETEXP_MOD1_ARG_IMM) == 0 && LateWritten.Bit[VB]) {
         // Hardware bug: the automatic stalling misses this read of VB; see "Instruction scheduling" in SFPMAD.md
         LReg[VD].u32 = UnpredictableValue();
       }

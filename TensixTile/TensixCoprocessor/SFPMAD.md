@@ -22,22 +22,22 @@ TT_SFPMAD(/* u4 */ VA, /* u4 */ VB, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
-if (TTArchitecture == Wormhole && (Mod1 & 3)) { // Reserved instruction modifiers on Wormhole
+if (TTArchitecture == Wormhole && (Mod1 & 3) != 0) { // Reserved instruction modifiers on Wormhole
   NonContractualBehavior();
   Mod1 &= ~3; // Current silicon behavior (not architecturally guaranteed)
 }
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
-      unsigned va = Mod1 & SFPMAD_MOD1_INDIRECT_VA ? LReg[7].u32 & 15 : VA;
+      uint32_t va = (Mod1 & SFPMAD_MOD1_INDIRECT_VA) != 0 ? LReg[7].u32 & 15 : VA;
       uint32_t a = LReg[va].u32;
       uint32_t b = LReg[VB].u32;
       uint32_t c = LReg[VC].u32;
-      if (Mod1 & SFPMAD_MOD1_NEGATE_VA) a ^= 0x80000000; // Never set on Wormhole
-      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) c ^= 0x80000000; // Never set on Wormhole
+      if ((Mod1 & SFPMAD_MOD1_NEGATE_VA) != 0) { a ^= 0x80000000; } // Never set on Wormhole
+      if ((Mod1 & SFPMAD_MOD1_NEGATE_VC) != 0) { c ^= 0x80000000; } // Never set on Wormhole
       uint32_t d = MAD(a, b, c, false); // compute a * b + c
       unsigned vd;
-      if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) && VD != 16) {
+      if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) != 0 && VD != 16) {
         vd = LReg[7].u32 & 15;
       } else {
         vd = VD;

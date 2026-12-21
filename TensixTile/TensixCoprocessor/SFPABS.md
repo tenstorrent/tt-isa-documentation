@@ -27,7 +27,7 @@ if (VD < 8 || VD == 16) {
       uint32_t x = LReg[VC].u32;
       if (x >= 0x80000000u) {
         // Sign bit is set, i.e. value is negative.
-        if (Mod1 & SFPABS_MOD1_FLOAT) {
+        if ((Mod1 & SFPABS_MOD1_FLOAT) != 0) {
           if (x > 0xff800000u) {
             // Value is -NaN; leave it as -NaN.
           } else {

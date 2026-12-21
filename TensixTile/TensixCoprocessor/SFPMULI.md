@@ -20,7 +20,7 @@ TT_SFPMULI(/* u16 */ Imm16, /* u4 */ VD, /* u4 */ Mod1)
 
 ```c
 uint4_t ReservedMod1 = TTArchitecture == Wormhole ? 7 : TTArchitecture == Blackhole ? 5 : 3;
-if (Mod1 & ReservedMod1) { // Reserved instruction modifiers
+if ((Mod1 & ReservedMod1) != 0) { // Reserved instruction modifiers
   NonContractualBehavior();
   // Current silicon behavior (not architecturally guaranteed); on Quasar, SFPMAD_MOD1_NEGATE_VC still negates
   Mod1 &= ~(TTArchitecture == Quasar ? 1 : ReservedMod1);
@@ -28,13 +28,13 @@ if (Mod1 & ReservedMod1) { // Reserved instruction modifiers
 lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
-      uint32_t vc = Mod1 & SFPMULI_MOD1_INDIRECT_VC ? LReg[7].u32 & 15 : VD;
+      uint32_t vc = (Mod1 & SFPMULI_MOD1_INDIRECT_VC) != 0 ? LReg[7].u32 & 15 : VD;
       uint32_t c = LReg[vc].u32;
-      if (Mod1 & SFPMAD_MOD1_NEGATE_VC) { c ^= 0x80000000; } // Never set on Wormhole
+      if ((Mod1 & SFPMAD_MOD1_NEGATE_VC) != 0) { c ^= 0x80000000; } // Never set on Wormhole
       uint32_t a = BF16ToFP32(Imm16);
       uint32_t d = MAD(a, c, 0, TTArchitecture == Quasar); // compute a * c + 0.0; on Quasar, with the sign of a * c
       uint32_t vd;
-      if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) && VD != 16) {
+      if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) != 0 && VD != 16) {
         vd = LReg[7].u32 & 15;
       } else {
         vd = VD;

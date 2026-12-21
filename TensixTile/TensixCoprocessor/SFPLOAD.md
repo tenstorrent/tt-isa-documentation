@@ -133,7 +133,7 @@ if (VD < 8) {
       uint32_t Datum;
       uint10_t Row = (Addr & ~3) + (Lane / 8);
       uint4_t Column = (Lane & 7) * 2;
-      if ((Addr & 2) || LaneConfig[Lane & 7].DEST_RD_COL_EXCHANGE) {
+      if (Addr.Bit[1] || LaneConfig[Lane & 7].DEST_RD_COL_EXCHANGE) {
         Column += 1;
       }
       switch (Mod0) {
@@ -254,10 +254,10 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
   }
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
-  if (Imm11 & 1) {
+  if (Imm11.Bit[0]) {
     UnsupportedFunctionality(); // Reserved
   }
-  if (Imm11 & 0x400) {
+  if (Imm11.Bit[10]) {
     QuasarLoadSrcS(VD, Mod0, AddrMod, Done, Imm11);
   } else {
     // Resolve MOD0_FMT_SRCB from the format record of the Vector Unit's Dst bank.
@@ -267,10 +267,10 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
         // The format record is not read; see above.
         uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base
                                                                        : ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
-        Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Fmt & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+        Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : Fmt.Bit[2] ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
       } else {
         uint8_t Rec = DstBanks[DstClients[2].Bank].FormatRecord;
-        Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : (Rec & 4) ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
+        Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : Rec.Bit[2] ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
         switch (Rec) {
         case FP32:  Mode = MOD0_FMT_FP32; break;
         case FP16:  Mode = MOD0_FMT_FP16; break;

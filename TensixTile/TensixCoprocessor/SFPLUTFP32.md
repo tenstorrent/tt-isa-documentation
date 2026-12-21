@@ -36,7 +36,7 @@ if (TTArchitecture == Quasar) {
   if ((Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) == SFPLUTFP32_MOD1_INDIRECT_VD) {
     UnsupportedFunctionality(); // Mod1 equal to 8, 9, 12 or 13
   }
-  if ((Mod1 & 1) && (Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) != SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1) {
+  if (Mod1.Bit[0] && (Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) != SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1) {
     // Only the six-entry tables read Mod1 bit 0
     NonContractualBehavior();
   }
@@ -62,7 +62,7 @@ lanewise {
         ka = LReg[0 + i].u32;
         kc = LReg[4 + i].u32;
       }
-      if (Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1) {
+      if ((Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1) != 0) {
         if ((Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) == SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) {
           a = Lut16ToFp32(ka.Bits[31:16]);
           c = Lut16ToFp32(ka.Bits[15:0]);
@@ -84,11 +84,11 @@ lanewise {
         c = kc;
       }
       uint32_t d = MAD(a, b, c, false); // compute a * b + c
-      if (Mod1 & SFPLUTFP32_MOD1_SGN_RETAIN) {
+      if ((Mod1 & SFPLUTFP32_MOD1_SGN_RETAIN) != 0) {
         d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
       }
       uint32_t vd;
-      if ((Mod1 & SFPLUTFP32_MOD1_INDIRECT_VD) && VD != 16) {
+      if ((Mod1 & SFPLUTFP32_MOD1_INDIRECT_VD) != 0 && VD != 16) {
         vd = LReg[7].u32.Bits[3:0];
       } else {
         vd = VD;

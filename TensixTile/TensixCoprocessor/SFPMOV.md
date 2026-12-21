@@ -30,7 +30,7 @@ TT_SFPMOV(/* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ```c
 bool AllLanes = Mod1 == SFPMOV_MOD1_ALL_LANES_ENABLED;
-if (Mod1 & 4) { // Reserved instruction modifier
+if (Mod1.Bit[2]) { // Reserved instruction modifier
   NonContractualBehavior();
   Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed); Mod1 == 6 still only writes enabled lanes
 }
@@ -38,7 +38,7 @@ lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled || AllLanes) {
       uint32_t x;
-      if (Mod1 & SFPMOV_MOD1_FROM_SPECIAL) {
+      if ((Mod1 & SFPMOV_MOD1_FROM_SPECIAL) != 0) {
         // The interpretation of VC here mostly matches SFPCONFIG's interpretation of VD.
         switch (VC) {
         case  0: case 1: case 2: case 3: x = LoadMacroConfig.InstructionTemplate[VC]; break;
@@ -50,7 +50,7 @@ lanewise {
         }
       } else {
         x = LReg[VC].u32;
-        if (Mod1 & SFPMOV_MOD1_NEGATE) {
+        if ((Mod1 & SFPMOV_MOD1_NEGATE) != 0) {
           x ^= 0x80000000; // Inverts sign bit (FP32 or sign-magnitude integer).
         }
       }

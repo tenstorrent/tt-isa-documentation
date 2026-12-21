@@ -44,7 +44,7 @@ if (TTArchitecture == Quasar) {
   if ((Mod1 & 6) == 6) { // Mod1 6, 7, 14 or 15
     UnsupportedFunctionality();
   }
-  if (Mod1 & 8) { // Reserved instruction modifier
+  if (Mod1.Bit[3]) { // Reserved instruction modifier
     NonContractualBehavior();
     Mod1 &= 7; // Current silicon behavior (not architecturally guaranteed)
   }
@@ -69,12 +69,12 @@ lanewise {
         uint32_t LZ = Mag ? std::countl_zero(Mag) : 157;
         uint32_t Norm = Mag << (LZ & 31);
         d = Sign + ((157 - LZ) << 23) + (Norm >> 8); // FP32.
-        if (Mod1 & SFPCAST_MOD1_RND_STOCH) {
+        if ((Mod1 & SFPCAST_MOD1_RND_STOCH) != 0) {
           // Stochastic rounding using seven bits of PRNG.
           if ((Norm & 0xfe) > ((AdvancePRNG() >> 9) & 0xfe)) { d += 1; }
         } else {
           // Round to nearest, ties to even.
-          if ((Norm & 0x80) && (Norm & 0x17f)) { d += 1; }
+          if (Norm.Bit[7] && (Norm & 0x17f) != 0) { d += 1; }
         }
       } else if (TTArchitecture == Blackhole) {
         if (Mod1 == SFPCAST_MOD1_INT32_ABS) {
@@ -101,7 +101,7 @@ lanewise {
           if (Mod1 == SFPCAST_MOD1_FP32_TO_SM32_STOCH) {
             RoundUp = (Fix & 0xfe) > ((PRNGBits >> 9) & 0xfe);
           } else {
-            RoundUp = (Fix & 0x80) && (Fix & 0x17f);
+            RoundUp = Fix.Bit[7] && (Fix & 0x17f) != 0;
           }
           Mag = uint32_t(Fix >> 8) + RoundUp;
         }

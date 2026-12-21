@@ -17,11 +17,11 @@ TT_SFPEXEXP(0, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
-if (Mod1 & 4) { // Reserved instruction modifier
+if (Mod1.Bit[2]) { // Reserved instruction modifier
   NonContractualBehavior();
   Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed)
 }
-int32_t Bias = Mod1 & SFPEXEXP_MOD1_NODEBIAS ? 0 : 127;
+int32_t Bias = (Mod1 & SFPEXEXP_MOD1_NODEBIAS) != 0 ? 0 : 127;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
@@ -29,10 +29,10 @@ if (VD < 8 || VD == 16) {
       int32_t Exp = c.Bits[30:23];
       LReg[VD].i32 = Exp - Bias; // Two's complement integer.
       if (VD < 8) {
-        if (Mod1 & SFPEXEXP_MOD1_SET_CC_SGN_EXP) {
+        if ((Mod1 & SFPEXEXP_MOD1_SET_CC_SGN_EXP) != 0) {
           LaneFlags = LReg[VD].i32 < 0;
         }
-        if (Mod1 & SFPEXEXP_MOD1_SET_CC_COMP_EXP) {
+        if ((Mod1 & SFPEXEXP_MOD1_SET_CC_COMP_EXP) != 0) {
           LaneFlags = !LaneFlags;
         }
       }

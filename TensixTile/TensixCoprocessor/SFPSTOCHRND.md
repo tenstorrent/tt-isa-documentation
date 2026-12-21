@@ -128,7 +128,7 @@ lanewise {
             uint32_t DiscardedBits = Mag & ((1u << Discard) - 1);
             uint32_t Half = 1u << (Discard - 1);
             bool RoundUp;
-            if (RoundingMode & 1) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
+            if (RoundingMode.Bit[0]) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
               RoundUp = DiscardedBits > (PRNGBits >> (23 - Discard));
             } else if (RoundingMode == SFPSTOCHRND_RND_ZERO) {
               RoundUp = false;
@@ -178,7 +178,7 @@ lanewise {
           uint32_t Rem = c & 0x7fffffffu & ((1u << Shift) - 1);
           bool RoundUp;
           Mag = (c & 0x7fffffffu) >> Shift;
-          if (RoundingMode & 1) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
+          if (RoundingMode.Bit[0]) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
             RoundUp = (((uint64_t(Rem) << 23) >> Shift) & 0x7fffff) > PRNGBits;
           } else if (RoundingMode == SFPSTOCHRND_RND_ZERO || Shift == 0) {
             RoundUp = false;
@@ -229,7 +229,7 @@ lanewise {
           // The sign is kept whatever the magnitude, zero included.
           if (Exp == 128) {
             // Infinity becomes maximum magnitude; NaN becomes zero.
-            Mag = (c & 0x7fffff) ? 0 : MaxMagnitude;
+            Mag = (c & 0x7fffff) != 0 ? 0 : MaxMagnitude;
           } else if (Exp < -1) {
             // |x| < 0.5 always becomes zero.
             Mag = 0;
@@ -243,12 +243,12 @@ lanewise {
             uint32_t Half = 1u << (Shift - 1);
             bool RoundUp;
             Mag = Value >> Shift;
-            if (RoundingMode & 1) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
+            if (RoundingMode.Bit[0]) { // Stochastic (3 behaves as SFPSTOCHRND_RND_STOCH)
               RoundUp = ((uint64_t(Rem) << 23) >> Shift) > PRNGBits;
             } else if (RoundingMode == SFPSTOCHRND_RND_ZERO) {
               RoundUp = false;
             } else { // To nearest, ties to even
-              RoundUp = Rem > Half || (Rem == Half && (Mag & 1));
+              RoundUp = Rem > Half || (Rem == Half && Mag.Bit[0]);
             }
             if (RoundUp) { Mag += 1; }
             if (Mag > MaxMagnitude) { Mag = MaxMagnitude; }

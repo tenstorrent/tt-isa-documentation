@@ -31,7 +31,7 @@ if (VD < 8) {
       uint32_t x = LReg[VC].u32; // FP32
       switch (Mod1) {
       case SFPNONLINEAR_MOD1_RECIP:     x = ApproxRecipQuasar(x); break;
-      case SFPNONLINEAR_MOD1_NEG_RECIP: if (x >> 31) { x = ApproxRecipQuasar(x); } break; // -0 gives -Infinity
+      case SFPNONLINEAR_MOD1_NEG_RECIP: if (x.Bit[31]) { x = ApproxRecipQuasar(x); } break; // -0 gives -Infinity
       case SFPNONLINEAR_MOD1_RELU:      x = ApproxReLU(x); break;
       case SFPNONLINEAR_MOD1_SQRT:      x = ApproxSqrt(x); break;
       case SFPNONLINEAR_MOD1_EXP:       x = ApproxExpQuasar(x); break;
@@ -68,7 +68,7 @@ uint32_t ApproxRecipQuasar(uint32_t x) {
   if (Exp == 0) {
     return Sign | 0x7f800000u; // Zero or denormal: Infinity of the same sign
   } else if (Exp == 255) {
-    return (x & 0x7fffff) ? x : Sign; // NaN passes; Infinity gives zero of the same sign
+    return (x & 0x7fffff) != 0 ? x : Sign; // NaN passes; Infinity gives zero of the same sign
   } else if (Exp >= 253) {
     return Sign; // Zero of the same sign
   }
@@ -77,7 +77,7 @@ uint32_t ApproxRecipQuasar(uint32_t x) {
 
 uint32_t ApproxReLU(uint32_t x) {
   bool IsNaN = x.Bits[30:23] == 255 && (x & 0x7fffff) != 0;
-  return ((x >> 31) && !IsNaN) ? 0 : x; // A negative NaN passes
+  return (x.Bit[31] && !IsNaN) ? 0 : x; // A negative NaN passes
 }
 
 uint32_t ApproxSqrt(uint32_t x) {
@@ -92,7 +92,7 @@ uint32_t ApproxSqrt(uint32_t x) {
     362, 351, 341, 332, 324, 316, 309, 302, 296, 290, 284, 279, 274, 269, 265, 260
   };
   uint32_t Exp = x.Bits[30:23];
-  if (x >> 31) {
+  if (x.Bit[31]) {
     return Exp == 0 ? 0x80000000u : 0xff800001u; // Negative zero or denormal: -0; any other negative input
   } else if (Exp == 255) {
     return x; // +Infinity and NaN pass
@@ -100,7 +100,7 @@ uint32_t ApproxSqrt(uint32_t x) {
     return 0; // Zero and denormals
   }
   uint32_t M = x.Bits[22:14];
-  M = (Exp & 1) ? (0x200 | M) : (0x400 | (M << 1)); // Halving the exponent shifts an even exponent's mantissa
+  M = Exp.Bit[0] ? (0x200 | M) : (0x400 | (M << 1)); // Halving the exponent shifts an even exponent's mantissa
   uint32_t Segment = M >> 6;
   uint32_t P = ((((M * Slope[Segment]) & 0xfffff) >> 9) + Base[Segment]) & 0x7ff;
   return (((Exp + 127) >> 1) << 23) | ((P & 0x3ff) << 13);
@@ -184,8 +184,8 @@ uint32_t ApproxTanh(uint32_t x) {
   uint32_t KM = (Slope[i] * x.Bits[19:13]) & 0x3ffff;
   uint32_t M = (OutMan[i] + (KM >> 10)) & 0x7ff;
   uint32_t E = (OutExp[i] + (M >> 10)) & 7;
-  uint32_t Hi = (M & 0x400) ? M.Bits[9:1] : M & 0x3ff;
-  uint32_t Lo = (M & 0x400) ? ((M & 1) << 9) | KM.Bits[9:1] : KM & 0x3ff;
+  uint32_t Hi = M.Bit[10] ? M.Bits[9:1] : M & 0x3ff;
+  uint32_t Lo = M.Bit[10] ? ((M & 1) << 9) | KM.Bits[9:1] : KM & 0x3ff;
   return Sign | 0x3c000000u | (E << 23) | (Hi << 13) | (Lo << 3);
 }
 ```

@@ -21,7 +21,7 @@ if (Mod1 > 1) { // Reserved instruction modifiers
   NonContractualBehavior();
   Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)
 }
-uint32_t HiddenBit = Mod1 & SFPEXMAN_MOD1_PAD9 ? 0 : 1u << 23;
+uint32_t HiddenBit = (Mod1 & SFPEXMAN_MOD1_PAD9) != 0 ? 0 : 1u << 23;
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {

@@ -38,8 +38,8 @@ if (VD < 8 || VD == 16) {
     if (LaneEnabled) {
       uint32_t x = LReg[VB].u32;
       int32_t ShiftAmount = LReg[VC].i32;
-      if (Mod1 & SFPSHFT_MOD1_ARG_IMM) {
-        if (Mod1 & SFPSHFT_MOD1_ARG_IMM_USE_VC) { // Never set on Wormhole
+      if ((Mod1 & SFPSHFT_MOD1_ARG_IMM) != 0) {
+        if ((Mod1 & SFPSHFT_MOD1_ARG_IMM_USE_VC) != 0) { // Never set on Wormhole
           x = uint32_t(ShiftAmount);
         }
         ShiftAmount = Imm12;
@@ -51,13 +51,13 @@ if (VD < 8 || VD == 16) {
           LReg[VD].u32 = x << (ShiftAmount & 31);
         }
       } else if (TTArchitecture == Quasar && ShiftAmount <= -32) {
-        LReg[VD].u32 = ((Mod1 & SFPSHFT_MOD1_ARITHMETIC) && int32_t(x) < 0) ? 0xffffffffu : 0;
-      } else if (Mod1 & SFPSHFT_MOD1_ARITHMETIC) { // Never set on Wormhole
+        LReg[VD].u32 = ((Mod1 & SFPSHFT_MOD1_ARITHMETIC) != 0 && int32_t(x) < 0) ? 0xffffffffu : 0;
+      } else if ((Mod1 & SFPSHFT_MOD1_ARITHMETIC) != 0) { // Never set on Wormhole
         LReg[VD].i32 = int32_t(x) >> ((-ShiftAmount) & 31);
       } else {
         LReg[VD].u32 = x >> ((-ShiftAmount) & 31);
       }
-      bool ReadsVB = !((Mod1 & SFPSHFT_MOD1_ARG_IMM) && (Mod1 & SFPSHFT_MOD1_ARG_IMM_USE_VC));
+      bool ReadsVB = !((Mod1 & SFPSHFT_MOD1_ARG_IMM) != 0 && (Mod1 & SFPSHFT_MOD1_ARG_IMM_USE_VC) != 0);
       if (TTArchitecture == Blackhole && VD < 8 && ReadsVB && LateWritten.Bit[VB]) {
         // Hardware bug: the automatic stalling misses this read of VB; see "Instruction scheduling" in SFPMAD.md
         LReg[VD].u32 = UnpredictableValue();

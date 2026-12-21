@@ -25,21 +25,21 @@ On Quasar, bits 23 through 12 are `Imm12`, whose low two bits are `Imm2` and who
 ## Functional model
 
 ```c
-if ((Mod1 & 4) || (TTArchitecture == Quasar && ((Mod1 & 3) == 3 || VD != 0))) { // Reserved instruction modifiers or fields
+if (Mod1.Bit[2] || (TTArchitecture == Quasar && ((Mod1 & 3) == 3 || VD != 0))) { // Reserved instruction modifiers or fields
   NonContractualBehavior();
   Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed)
 }
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
-    if (Mod1 & SFPENCC_MOD1_EI) {
+    if ((Mod1 & SFPENCC_MOD1_EI) != 0) {
       UseLaneFlagsForLaneEnable = (Imm2 & SFPENCC_IMM2_E) != 0;
-    } else if (Mod1 & SFPENCC_MOD1_EC) {
+    } else if ((Mod1 & SFPENCC_MOD1_EC) != 0) {
       UseLaneFlagsForLaneEnable = !UseLaneFlagsForLaneEnable;
     } else {
       // UseLaneFlagsForLaneEnable left as-is.
     }
 
-    if (Mod1 & SFPENCC_MOD1_RI) {
+    if ((Mod1 & SFPENCC_MOD1_RI) != 0) {
       LaneFlags = (Imm2 & SFPENCC_IMM2_R) != 0;
     } else {
       LaneFlags = true;

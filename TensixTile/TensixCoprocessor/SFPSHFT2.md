@@ -114,7 +114,7 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4: {
         LReg[0][Lane] = LReg[1][Lane];
         LReg[1][Lane] = LReg[2][Lane];
         LReg[2][Lane] = LReg[3][Lane];
-        LReg[3][Lane].u32 = Lane & 7 ? vc[Lane - 1] : vc[Lane + 7];
+        LReg[3][Lane].u32 = (Lane & 7) != 0 ? vc[Lane - 1] : vc[Lane + 7];
       }
     }
   }
@@ -129,7 +129,7 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLROR1:
     for (unsigned Lane = 0; Lane < 32; ++Lane) { vc[Lane] = LReg[VC][Lane].u32; }
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneEnabled[Lane]) {
-        LReg[VD][Lane].u32 = Lane & 7 ? vc[Lane - 1] : vc[Lane + 7];
+        LReg[VD][Lane].u32 = (Lane & 7) != 0 ? vc[Lane - 1] : vc[Lane + 7];
       }
     }
   }
@@ -149,7 +149,7 @@ case SFPSHFT2_MOD1_SUBVEC_SHFLSHR1:
     for (unsigned Lane = 0; Lane < 32; ++Lane) { vc[Lane] = LReg[VC][Lane].u32; }
     for (unsigned Lane = 0; Lane < 32; ++Lane) {
       if (LaneEnabled[Lane]) {
-        LReg[VD][Lane].u32 = Lane & 7 ? vc[Lane - 1] : (TTArchitecture == Wormhole ? RingStage[Lane >> 3] : 0);
+        LReg[VD][Lane].u32 = (Lane & 7) != 0 ? vc[Lane - 1] : (TTArchitecture == Wormhole ? RingStage[Lane >> 3] : 0);
       }
     }
   }

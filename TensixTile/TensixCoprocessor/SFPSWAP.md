@@ -64,7 +64,7 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
         if (TTArchitecture == Quasar) {
           ShouldSwap = QuasarIsSmaller(VCVal, VDVal, Fp32);
         } else {
-          ShouldSwap = SignMagIsSmaller(VCVal, VDVal) || ((VCVal == VDVal) && (VCVal & 0x80000000));
+          ShouldSwap = SignMagIsSmaller(VCVal, VDVal) || ((VCVal == VDVal) && VCVal.Bit[31]);
         }
         if (!VDGetsMin.Bit[Lane]) {
           ShouldSwap = !ShouldSwap;
@@ -118,8 +118,8 @@ bool SignMagIsSmaller(uint32_t C, uint32_t D) {
 
   // For purposes of exposition, remap sign-mag -0 ... -(2^31-1)
   // to two's-comp -1 ... -2^31, then perform two's-comp comparison.
-  if (C & 0x80000000) { C ^= 0x7fffffff; }
-  if (D & 0x80000000) { D ^= 0x7fffffff; }
+  if (C.Bit[31]) { C ^= 0x7fffffff; }
+  if (D.Bit[31]) { D ^= 0x7fffffff; }
   return int32_t(C) < int32_t(D);
 }
 
