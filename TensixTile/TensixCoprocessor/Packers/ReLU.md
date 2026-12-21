@@ -30,8 +30,8 @@ uint32_t Threshold = IsFP16 ? ConfigState.STACC_RELU_ReluThreshold        // FP1
 // ReLU compares bit patterns, not values: the exponent field, then the sign bit, then the top ten
 // bits of the mantissa, as one unsigned number (MIN_THRESHOLD_RELU also looks at the rest of the mantissa).
 uint19_t ReLUKey(uint32_t x) {
-  if (IsFP16) { return ((x >> 10) & 0x1f) << 11 | ((x >> 15) & 1) << 10 | (x & 0x3ff); }
-  else        { return ((x >> 23) & 0xff) << 11 | ((x >> 31) & 1) << 10 | ((x >> 13) & 0x3ff); }
+  if (IsFP16) { return x.Bits[14:10] << 11 | x.Bit[15] << 10 | x.Bits[9:0]; }
+  else        { return x.Bits[30:23] << 11 | x.Bit[31] << 10 | x.Bits[22:13]; }
 }
 
 uint32_t ReLUStage(uint32_t x) { // x is FP16 bits if IsFP16, else FP32 bits
@@ -42,7 +42,7 @@ uint32_t ReLUStage(uint32_t x) { // x is FP16 bits if IsFP16, else FP32 bits
   case 1: // ZERO_RELU
     return x;
   case 2: { // MIN_THRESHOLD_RELU
-    uint13_t Low = IsFP16 ? 0 : x & 0x1fff; // The FP32 mantissa bits below the key
+    uint13_t Low = IsFP16 ? 0 : x.Bits[12:0]; // The FP32 mantissa bits below the key
     bool Below = ReLUKey(x) < ReLUKey(Threshold) || (ReLUKey(x) == ReLUKey(Threshold) && Low == 0);
     return Below ? 0 : x; }
   case 3: // MAX_THRESHOLD_RELU
@@ -85,13 +85,13 @@ QuasarPackValue QuasarPackOps(uint8_t InFormat, uint2_t ReluMode, uint32_t ReluT
 
   // The threshold and the datum as 32-bit patterns in the register format's layout
   uint32_t T = ReluThreshold;
-  if (InFormat == FP16) { T = (((T >> 15) & 1) << 31) | ((T & 0x7fff) << 13); }
-  else if (InFormat == BF16) { T = (T & 0xffff) << 16; }
-  else if (InFormat == INT8) { T = (((T >> 7) & 1) << 31) | ((T & 0x7f) << 13); }
-  else if (InFormat == UINT8) { T = (T & 0xff) << 13; }
+  if (InFormat == FP16) { T = (uint32_t)T.Bit[15] << 31 | T.Bits[14:0] << 13; }
+  else if (InFormat == BF16) { T = (uint32_t)T.Bits[15:0] << 16; }
+  else if (InFormat == INT8) { T = (uint32_t)T.Bit[7] << 31 | T.Bits[6:0] << 13; }
+  else if (InFormat == UINT8) { T = T.Bits[7:0] << 13; }
   uint32_t x;
   if (InFormat == FP32) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | v.Man; }
-  else if (InFormat == FP16) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)(v.Exp & 0x1f) << 23) | (v.Man & 0x7fe000); }
+  else if (InFormat == FP16) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp.Bits[4:0] << 23) | (v.Man & 0x7fe000); }
   else if (InFormat == BF16) { x = ((uint32_t)v.Sign << 31) | ((uint32_t)v.Exp << 23) | (v.Man & 0x7f0000); }
   else if (InFormat == INT8) { x = ((uint32_t)v.Sign << 31) | (v.Man & 0xfe000); }
   else if (InFormat == UINT8) { x = v.Man & 0x1fe000; }
@@ -116,8 +116,8 @@ QuasarPackValue QuasarPackOps(uint8_t InFormat, uint2_t ReluMode, uint32_t ReluT
   }
 
   v.Sign = x >> 31;
-  v.Exp = (x >> 23) & 0xff;
-  v.Man = x & 0x7fffff;
+  v.Exp = x.Bits[30:23];
+  v.Man = x.Bits[22:0];
   v.Word = x;
   return v;
 }

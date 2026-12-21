@@ -86,19 +86,19 @@ bool RemapRValid(uint6_t p, uint2_t j) {
 }
 
 uint3_t RemapLClient(uint6_t p) {
-  return RemapPairs[p].ClientL & 7;
+  return RemapPairs[p].ClientL.Bits[2:0];
 }
 
 uint5_t RemapLCounter(uint6_t p) {
-  return (RemapPairs[p].ClientL >> 3) & 0x1f;
+  return RemapPairs[p].ClientL.Bits[7:3];
 }
 
 uint3_t RemapRClient(uint6_t p, uint2_t j) {
-  return (RemapPairs[p].ClientR >> (8 * j)) & 7;
+  return RemapPairs[p].ClientR.Bits(8 * j, 3);
 }
 
 uint5_t RemapRCounter(uint6_t p, uint2_t j) {
-  return (RemapPairs[p].ClientR >> (8 * j + 3)) & 0x1f;
+  return RemapPairs[p].ClientR.Bits(8 * j + 3, 5);
 }
 
 bool RemapGroup(uint6_t p) {
@@ -199,7 +199,7 @@ void RemapSendPair(uint6_t p, uint3_t s, uint5_t n, uint3_t r, uint16_t data) {
         if (data + h > 255) {
           UndefinedBehavior(); // A group consumer's acknowledgement takes what it holds past 255
         }
-        RemapHeld[4 * p + j] = h + (data & 0xff);
+        RemapHeld[4 * p + j] = h + data.Bits[7:0];
       } else if (RemapGroup(p) && r in {1, 4}) {
         // Current hardware can drop other consumers' acknowledgements taken in the same cycle
         UndefinedBehavior(); // A group consumer's reset or capacity
@@ -219,9 +219,9 @@ void RemapCsrWrite(uint10_t a, uint32_t data) {
   if (a == 512) {
     RemapCsrWriteControl(data);
   } else if (!a.Bit[2]) {
-    RemapCsrWriteClientR((a >> 3) & 0x3f, data);
+    RemapCsrWriteClientR(a.Bits[8:3], data);
   } else {
-    RemapCsrWriteClientL((a >> 3) & 0x3f, data & 0x7fff);
+    RemapCsrWriteClientL(a.Bits[8:3], data.Bits[14:0]);
   }
 }
 
@@ -254,7 +254,7 @@ void RemapCsrWriteClientL(uint6_t p, uint15_t v) {
 }
 
 uint32_t RemapCsrRead(uint10_t a) {
-  uint6_t p = (a >> 3) & 0x3f;
+  uint6_t p = a.Bits[8:3];
   return !a.Bit[2] ? RemapPairs[p].ClientR : RemapPairs[p].ClientL;
 }
 ```

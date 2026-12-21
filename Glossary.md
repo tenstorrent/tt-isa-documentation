@@ -153,3 +153,24 @@ template <typename T> struct Fifo {
   T Pop();        // Removes and returns the oldest value
 };
 ```
+
+## Bit selects
+
+An integer `x` of a type with a stated width (`uintN_t`, `intN_t`, or a field declared with its width) has three
+pseudocode forms that select its bits:
+* `x.Bit[i]` is bit `i` of `x`, as a `bool` (1 or 0 in arithmetic).
+* `x.Bits[hi:lo]` is bits `hi` down to `lo`, for constants `hi >= lo`, as a `uintN_t` with N = `hi - lo + 1`.
+  `x.Bits[hi:lo] = v;` sets those bits of `x` and leaves the others; `v` must fit in N bits.
+* `x.Bits(start, n)` is bits `start + n - 1` down to `start`, for a constant `n` and any `start`, as a `uintN_t` with
+  N = `n`.
+
+Every selected bit must be one of `x`'s; a `.Bit[i]` or `.Bits(start, n)` that reaches past the top of `x` is
+UndefinedBehavior.
+
+```c
+uint16_t x = 0x3c05;
+uint5_t e = x.Bits[14:10]; // 0xf
+bool s = x.Bit[15];        // false
+uint4_t m = x.Bits(8, 4);  // 0xc
+x.Bits[3:0] = 0xa;         // x is now 0x3c0a
+```

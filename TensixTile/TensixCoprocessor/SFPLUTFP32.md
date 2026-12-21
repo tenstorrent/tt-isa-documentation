@@ -64,8 +64,8 @@ lanewise {
       }
       if (Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE1) {
         if ((Mod1 & SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) == SFPLUTFP32_MOD1_FP16_3ENTRY_TABLE) {
-          a = Lut16ToFp32((ka >> 16) & 0xffff);
-          c = Lut16ToFp32( ka        & 0xffff);
+          a = Lut16ToFp32(ka.Bits[31:16]);
+          c = Lut16ToFp32(ka.Bits[15:0]);
         } else {
           uint32_t cut = ((Mod1 & SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2) == SFPLUTFP32_MOD1_FP16_6ENTRY_TABLE2)
                        ? 0x40800000  // 4.0f
@@ -76,8 +76,8 @@ lanewise {
                      : b < 0x40000000 ? 16 // b < 2.0f
                      : b < cut        ?  0
                      :                  16;
-          a = Lut16ToFp32((ka >> j) & 0xffff);
-          c = Lut16ToFp32((kc >> j) & 0xffff);
+          a = Lut16ToFp32(ka.Bits(j, 16));
+          c = Lut16ToFp32(kc.Bits(j, 16));
         }
       } else {
         a = ka;
@@ -89,7 +89,7 @@ lanewise {
       }
       uint32_t vd;
       if ((Mod1 & SFPLUTFP32_MOD1_INDIRECT_VD) && VD != 16) {
-        vd = LReg[7].u32 & 15;
+        vd = LReg[7].u32.Bits[3:0];
       } else {
         vd = VD;
       }
@@ -117,8 +117,8 @@ Supporting definitions:
 
 uint32_t Lut16ToFp32(uint16_t x) {
   uint32_t Sign = x >> 15;
-  uint32_t Exp  = (x >> 10) & 0x1f;
-  uint32_t Man  = x & 0x3ff;
+  uint32_t Exp  = x.Bits[14:10];
+  uint32_t Man  = x.Bits[9:0];
   return (Sign << 31) | ((Exp == 0x1f ? 0 : 112 + Exp) << 23) | (Man << 13);
 }
 ```
