@@ -37,7 +37,7 @@ A store that clears `dmactive` returns every register below to its reset value, 
 
 A word of the window that the table does not list reads as zero, and a store to it changes nothing.
 
-Each register is a 32-bit word, reached by 32-bit loads and stores. A narrower store is `UndefinedBehavior`.
+Each register is a 32-bit word. A load or store at an address that is not a multiple of 4 is `UndefinedBehavior`. A store narrower than 32 bits to `DATA<k>` or `PROGBUF<k>` writes only the bytes it covers; to any other register, its effect is not described here.
 
 * `DMCONTROL`: while `dmactive` is clear, a store changes `dmactive` alone. While it is set, a store also writes `hasel` and `hartsello`, which select one of the eight cores (`hartsello`) and, with `hasel` set, also the cores whose bits are set in `HAWINDOW`. A load returns `hasel`, `hartsello` and `dmactive` (as above); the other fields read 0. A store of 1 to `haltreq` (halt the selected cores), `resumereq` (resume them), `ndmreset` (reset the cores and the logic around them, but not the debug module), `setresethaltreq` or `clrresethaltreq` (set or clear their requests to halt out of reset) is not described further here. A store of 1 to `ackhavereset` clears the selected cores' `havereset`, which only `DMSTATUS` shows.
 * `DMSTATUS`, `HALTSUM0` and `HALTSUM1` show the cores' halted, running and reset state, which is not described here.
