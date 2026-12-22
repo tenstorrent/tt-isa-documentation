@@ -1,6 +1,6 @@
 # PIC
 
-This document describes Wormhole and Blackhole.
+This document describes Wormhole and Blackhole, but for its [Quasar](#quasar) section.
 
 ## Wormhole
 
@@ -216,3 +216,41 @@ Soft reset does not end an interrupt handler. If RISCV B is put in soft reset wh
 
 > [!CAUTION]
 > Due to a hardware bug, an `mret` can be skipped: if the branch predictor holds an entry that matches the address of the `mret` and predicts it taken, the `mret` is treated as a mispredicted non-branch instruction and execution continues at the following instruction, still inside the interrupt handler. Following the `mret` with a jump back to it (for example `1: mret; j 1b`) avoids this: the first attempt removes the predictor entry, so the second `mret` returns.
+
+## Quasar
+
+On Quasar, each RISCV T core of each Tensix coprocessor has a PIC of its own, which can interrupt the core in response to 4 software IRQs and 15 hardware IRQs. Its registers are among the coprocessor's [local registers](TensixCoprocessor/LocalRegisters.md#pic-registers): RISCV T<sub>c</sub>'s are at `0x0080_0400 + 0x100 * c`, with `SW_INT_ENABLE`, `HW_INT_ENABLE`, `INT_NUMBER`, `SW_INT_TRIGGER`, `HW_INT_STATUS`, `HW_INT_CONFIG`, the handler addresses `SW_IVT[i]` and `HW_IVT[j]`, and `EXTRA[j]`.
+
+### Interrupt handlers
+
+While software IRQ `i` is pending and bit `i` of `SW_INT_ENABLE` is set, or hardware IRQ `j` is pending and bit `j` of `HW_INT_ENABLE` is set, the core is interrupted, as on Blackhole: its `pc` is saved within the core and set to `SW_IVT[i]` or `HW_IVT[j]`. While the handler runs, `INT_NUMBER` reads `i` for software IRQ `i` and `4 + j` for hardware IRQ `j`; outside a handler it reads 0. Handlers do not nest: the next one is invoked only after the current one executes `mret`, and when several enabled IRQs are pending they are taken one at a time, in round-robin order.
+
+The handler must clear its IRQ before `mret`, by reading `SW_INT_TRIGGER` for a software IRQ or `HW_INT_STATUS` for a hardware one. That read returns every pending IRQ of its kind, and clears only the one whose handler is running. A handler that returns without that read is invoked again for the same IRQ straight after its `mret`.
+
+### Software IRQs
+
+Writing `SW_INT_TRIGGER` makes software IRQ `i` pending for each bit `i` that is written as 1 and is set in `SW_INT_ENABLE`. A bit written as 1 while its enable is clear is dropped: setting the enable afterwards doesn't make that IRQ pending.
+
+### Hardware IRQs
+
+Each hardware IRQ becomes pending when its source turns on while bit `j` of `HW_INT_ENABLE` is set. One that turns on while that bit is clear is not delivered when the bit is later set. Bit 3 of `HW_INT_CONFIG` must be left clear: with it set, a single error report kept interrupting the core after every `mret`, so that the core made no other progress. Setting it is `UndefinedBehavior`, and what the other bits of `HW_INT_CONFIG` do is not described here.
+
+|Index|Raised by|
+|--:|---|
+|0|A Tensix instruction that the core pushed being taken from its thread's instruction buffer; `EXTRA[0]` then holds the core's `pc` at that time, which can be a few instructions past the push|
+|3|An [error report](#error-reports)|
+|Others|Not described here|
+
+### Error reports
+
+Errors detected in the Tensix coprocessor are reported through hardware IRQ 3 of its RISCV T cores: every one of them with bit 3 of `HW_INT_ENABLE` set is interrupted, not only the core whose instruction caused the error. An error is reported only if its source is enabled in `ERR_MASK` (`0x0080_02B0`), which is 0 at reset; setting bits 14 to 0 enables every source described here, and which bit enables which source is not described here. `EXTRA[3]` and `ERR_DATA` (`0x0080_02B4`) then describe the error: bits 13 to 8 of `EXTRA[3]` give the block that reported it, and bits 7 to 0 the error within the block.
+
+|Block|Error index|Error|`ERR_DATA`|
+|--:|--:|---|---|
+|`i`, for RISCV T<sub>i</sub>|31|A load or store failed the core's [stack limit check](BabyRISCV/InstructionSet.md#quasar)|The failing instruction's `pc`|
+|`i`, for RISCV T<sub>i</sub>|40|A load or store failed the core's [address check](BabyRISCV/InstructionSet.md#quasar)|The failing instruction's `pc`|
+|13|2|A post to a [global semaphore](GlobalRegisters.md#global-semaphores) that has not been set since reset|`1 << s`, for global semaphore `s`|
+|13|4|A post to a global semaphore that would take it past `0xFFFF`|`1 << s`|
+|13|5|A get of `n` from a global semaphore whose value is less than `n`|`1 << s`|
+
+Other blocks and errors are not described here.
