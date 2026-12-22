@@ -43,3 +43,16 @@ void L1RegionCheck(uint32_t Addr) {
 So `error_addr` keeps the first line outside the range, until software clears `error`. A store to `l1_region_error` writes `error` and leaves `error_addr` unchanged. While `error` is set, the data-movement cores' platform-level interrupt controller (PLIC) has its source 33 pending.
 
 The check sees only the memory port: stores through the [L1 window](#l1-window), [iDMA](RoCC.md#idma) copies and NoC writes to L1 don't change `l1_region_error`, inside the range or not.
+
+## Address hashing
+
+The [cluster controller](ClusterController.md)'s `t6_l1_csr.GROUP_HASH_*` registers rearrange which bytes of L1 the data-movement cores' addresses reach, on every path above; they don't change which bytes the NoC reaches. At their reset values they rearrange nothing. While they rearrange something, a data-movement core and another client, the NoC for instance, reach different bytes at the same address. For example, after these stores:
+
+|Register|Value|
+|---|---|
+|`t6_l1_csr.GROUP_HASH_FN0_MASK` (`0x0300_0204`)|`0x3F_FC00`|
+|`t6_l1_csr.GROUP_HASH_FN0_MATCH` (`0x0300_0208`)|`0x28_1000`|
+|`t6_l1_csr.GROUP_HASH_FN0_ADDR4` (`0x0300_020C`)|`0x1010`|
+|`t6_l1_csr.GROUP_HASH_FN_CTRL` (`0x0300_0200`)|1 (`HASH_FN0_EN`)|
+
+a data-movement core's load of L1 byte `0x28_1000 + a`, for `a` from 0 to `0x3F`, returns the byte that a NoC write stored at `0x28_1000 + (a ^ 0x10)`, while the core's code and data elsewhere in L1 are reached as before. What other values of these registers do is not described here.
