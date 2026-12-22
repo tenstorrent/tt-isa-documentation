@@ -40,7 +40,7 @@ void L1RegionCheck(uint32_t Addr) {
 }
 ```
 
-So `error_addr` keeps the first line outside the range, until software clears `error`. A store to `l1_region_error` writes `error` and leaves `error_addr` unchanged. While `error` is set, the data-movement cores' platform-level interrupt controller (PLIC) has its source 33 pending.
+So `error_addr` keeps the first line outside the range, until software clears `error`. A store to `l1_region_error` writes `error` and leaves `error_addr` unchanged. While `error` is set, the data-movement cores' [platform-level interrupt controller (PLIC)](Devices.md#platform-level-interrupt-controller-plic) has its source 33 pending.
 
 The check sees only the memory port: stores through the [L1 window](#l1-window), [iDMA](RoCC.md#idma) copies and NoC writes to L1 don't change `l1_region_error`, inside the range or not.
 

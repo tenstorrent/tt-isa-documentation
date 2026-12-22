@@ -26,7 +26,7 @@ Each data-movement core sees the same memory map:
 |`0x0302_0000` to `0x0302_0B0B`|Clock and voltage control (not described here)|
 |`0x0380_0000` to `0x03BF_FFFF`|L1 again, through the overlay's [L1 window](L1Paths.md#l1-window): an address here reaches L1 at the address less `0x0380_0000`|
 |Any other address from `0x0300_0000` to `0x03FF_FFFF`|A load returns `0xDEADBEEF`; a store is ignored|
-|`0x0400_0000` to `0x0BFF_FFFF`|The cores' own devices: interrupt controllers, timers, watchdogs, the L2 cache controller, the [debug module](DebugModule.md#the-cores-side)'s window for a core in debug mode (otherwise not described here)|
+|`0x0400_0000` to `0x0BFF_FFFF`|The cores' [own devices](Devices.md): bus error units, watchdogs, the L2 cache controller, the [debug module](DebugModule.md#the-cores-side)'s window for a core in debug mode, the interrupt controllers and timers|
 
 The RISCV T cores also reach `0x0184_0000` to `0x0184_2203` and `0x0200_0000` to `0x03FF_FFFF` at the same addresses. Addresses the table does not list are not described here.
 
