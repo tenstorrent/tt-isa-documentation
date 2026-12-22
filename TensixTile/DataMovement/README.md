@@ -21,12 +21,12 @@ Each data-movement core sees the same memory map:
 |`0x0300_0000` to `0x0300_0353`|[Cluster controller](ClusterController.md)|
 |`0x0300_3000 + 0x400 * n` to `0x0300_33FF + 0x400 * n`|The overlay's copy of Tensix coprocessor `n`'s [tile counters](TileCounters.md) 0 to 15|
 |`0x0300_4000` to `0x0300_9FFF`|The RoCC units' [register files](RoCC.md#register-files)|
-|`0x0300_A000` to `0x0300_A103`|The debug module's registers (not described here)|
-|`0x0301_0000` to `0x0301_904F`|The tile's system management network node (not described here)|
+|`0x0300_A000` to `0x0300_A103`|The [debug module](DebugModule.md)'s registers|
+|`0x0301_0000` to `0x0301_904F`|The tile's [system management network node](SystemManagementNetwork.md)|
 |`0x0302_0000` to `0x0302_0B0B`|Clock and voltage control (not described here)|
 |`0x0380_0000` to `0x03BF_FFFF`|Not described here|
 |Any other address from `0x0300_0000` to `0x03FF_FFFF`|A load returns `0xDEADBEEF`; a store is ignored|
-|`0x0400_0000` to `0x0BFF_FFFF`|The cores' own devices: interrupt controllers, timers, watchdogs, the L2 cache controller (not described here)|
+|`0x0400_0000` to `0x0BFF_FFFF`|The cores' own devices: interrupt controllers, timers, watchdogs, the L2 cache controller, the [debug module](DebugModule.md#the-cores-side)'s window for a core in debug mode (otherwise not described here)|
 
 The RISCV T cores also reach `0x0184_0000` to `0x0184_2203` and `0x0200_0000` to `0x03FF_FFFF` at the same addresses. Addresses the table does not list are not described here.
 
