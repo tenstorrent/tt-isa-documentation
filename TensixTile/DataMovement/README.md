@@ -13,7 +13,7 @@ Each data-movement core sees the same memory map:
 |Address range|Contents|
 |---|---|
 |`0x0000_0000` to `0x003F_FFFF`|L1 (4 MiB), through the [caches](#caches)|
-|`0x0040_0000` to `0x007F_FFFF`|L1 again, without the [caches](#caches): an address here reaches L1 at the address less `0x0040_0000`|
+|`0x0040_0000` to `0x007F_FFFF`|L1 again, without the [caches](#caches): an address here reaches L1 at the address less `0x0040_0000` (see [paths to L1](L1Paths.md))|
 |`0x0180_0000 + 0x1_0000 * n` to `0x0180_B3FF + 0x1_0000 * n`|Tensix coprocessor `n`'s local registers, for `n` from 0 to 3: the [local registers](../TensixCoprocessor/LocalRegisters.md) its RISCV T cores reach at `0x0080_0000` to `0x0080_B3FF`|
 |`0x0184_0000` to `0x0184_1FFF`|[Global registers](../GlobalRegisters.md): global semaphores, general scratch registers, the error detection and correction (EDC) bus interface unit|
 |`0x0184_2000` to `0x0184_2203`|[Tile counter remapper](../TileCounterRemapper.md#registers)|
@@ -24,7 +24,7 @@ Each data-movement core sees the same memory map:
 |`0x0300_A000` to `0x0300_A103`|The [debug module](DebugModule.md)'s registers|
 |`0x0301_0000` to `0x0301_904F`|The tile's [system management network node](SystemManagementNetwork.md)|
 |`0x0302_0000` to `0x0302_0B0B`|Clock and voltage control (not described here)|
-|`0x0380_0000` to `0x03BF_FFFF`|Not described here|
+|`0x0380_0000` to `0x03BF_FFFF`|L1 again, through the overlay's [L1 window](L1Paths.md#l1-window): an address here reaches L1 at the address less `0x0380_0000`|
 |Any other address from `0x0300_0000` to `0x03FF_FFFF`|A load returns `0xDEADBEEF`; a store is ignored|
 |`0x0400_0000` to `0x0BFF_FFFF`|The cores' own devices: interrupt controllers, timers, watchdogs, the L2 cache controller, the [debug module](DebugModule.md#the-cores-side)'s window for a core in debug mode (otherwise not described here)|
 

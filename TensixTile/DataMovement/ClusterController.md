@@ -94,6 +94,6 @@ In the table, _Storage_ means a store writes the register's bits (its other bits
 |`0x0300_033C`|`overlay_info`|`rsvd` (31:22); bits 21:0 read only|0|Hardware state|
 |`0x0300_0340`|`sw_ras`|0|0|Storage|
 |`0x0300_0344`|`sbus_rsink_reset_fallback`|0|0|Storage|
-|`0x0300_0348`|`overlay_chicken_bits`|`snoop_perf_disable` (1), `l1_region_en` (0)|0|Storage|
-|`0x0300_034C`|`l1_accessible_region`|`end_addr` (31:16), `start_addr` (15:0)|0xFFFF0000|Storage|
-|`0x0300_0350`|`l1_region_error`|`error_addr` (16:1, read only), `error` (0)|0|Hardware state|
+|`0x0300_0348`|`overlay_chicken_bits`|`snoop_perf_disable` (1), `l1_region_en` (0)|0|Storage; `l1_region_en`: see [accessible region](L1Paths.md#accessible-region)|
+|`0x0300_034C`|`l1_accessible_region`|`end_addr` (31:16), `start_addr` (15:0)|0xFFFF0000|Storage; see [accessible region](L1Paths.md#accessible-region)|
+|`0x0300_0350`|`l1_region_error`|`error_addr` (16:1, read only), `error` (0)|0|[Accessible region](L1Paths.md#accessible-region)|
