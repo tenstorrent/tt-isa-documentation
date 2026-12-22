@@ -227,6 +227,8 @@ While software IRQ `i` is pending and bit `i` of `SW_INT_ENABLE` is set, or hard
 
 The handler must clear its IRQ before `mret`, by reading `SW_INT_TRIGGER` for a software IRQ or `HW_INT_STATUS` for a hardware one. That read returns every pending IRQ of its kind, and clears only the one whose handler is running. A handler that returns without that read is invoked again for the same IRQ straight after its `mret`.
 
+Putting RISCV T<sub>c</sub> into [soft reset](SoftReset.md#quasar) clears its `SW_INT_ENABLE`, `HW_INT_ENABLE` and `HW_INT_CONFIG`, which then read as zero and ignore stores for as long as it is held; its handler addresses `SW_IVT[i]` and `HW_IVT[j]` keep their values.
+
 ### Software IRQs
 
 Writing `SW_INT_TRIGGER` makes software IRQ `i` pending for each bit `i` that is written as 1 and is set in `SW_INT_ENABLE`. A bit written as 1 while its enable is clear is dropped: setting the enable afterwards doesn't make that IRQ pending.
