@@ -22,8 +22,8 @@ In the table, _Storage_ means a store writes the register's bits (its other bits
 |`0x0300_00C0`|`rocc_mem_chicken`|31:0|0x2E|Storage|
 |`0x0300_00C4`|`scatter_list_magic_num_lo`|31:0|0xFFFFFFFF|Storage|
 |`0x0300_00C8`|`scatter_list_magic_num_hi`|31:0|0xFFFFFFFF|Storage|
-|`0x0300_00CC`|`clock_gating`|`l1_flex_client_overlay` (8), `l1_flex_client_idma` (7), `snoop` (5), `llk_intf` (4), `context_switch` (3), `cluster_ctrl` (2), `idma` (1), `rocc` (0)|0|Storage|
-|`0x0300_00D0`|`clock_gating_hyst`|`hyst` (6:0)|8|Storage|
+|`0x0300_00CC`|`clock_gating`|`l1_flex_client_overlay` (8), `l1_flex_client_idma` (7), `snoop` (5), `llk_intf` (4), `context_switch` (3), `cluster_ctrl` (2), `idma` (1), `rocc` (0)|0|Storage; see [clock gaters](../ClockGating.md#data-movement-clock-gaters)|
+|`0x0300_00D0`|`clock_gating_hyst`|`hyst` (6:0)|8|Storage; see [clock gaters](../ClockGating.md#data-movement-clock-gaters)|
 |`0x0300_00D8` + 8 * `i`, `i` from 0 to 7|`wb_pc_reg_c<i>_lo`|`pc` (31:0, read only)|0|Hardware state|
 |`0x0300_00DC` + 8 * `i`, `i` from 0 to 7|`wb_pc_reg_c<i>_hi`|`pc` (25:0, read only)|0|Hardware state|
 |`0x0300_0118`|`wb_pc_ctrl`|`capture_en` (0)|1|Storage|

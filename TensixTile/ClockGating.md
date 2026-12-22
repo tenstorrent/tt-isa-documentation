@@ -126,6 +126,23 @@ As on Blackhole, each byte holds the hysteresis, in cycles, of one gater; only t
 
 The Matrix Unit's gater also clocks `SrcA`'s banks. With the gaters enabled, three hysteresis values below their reset value let instructions and reads misbehave, as the next three sections describe; the reset values, 16, avoid all three.
 
+### Data-movement clock gaters
+
+The tile's [data-movement cores](DataMovement/README.md) and the logic around them have clock gaters of their own, set through the [cluster controller](DataMovement/ClusterController.md): each bit of `clock_gating` (`0x0300_00CC`) enables one gater, and bits 6 to 0 of `clock_gating_hyst` (`0x0300_00D0`) hold the hysteresis that they all use. `clock_gating` resets to 0, so every gater starts disabled, and `clock_gating_hyst` to 8.
+
+|Bit index|Clock gater enabled|
+|--:|---|
+|0|[RoCC units](DataMovement/RoCC.md) and their command buffers|
+|1|iDMA|
+|2|Cluster controller|
+|3|Context switch|
+|4|Low-level kernel (LLK) interface|
+|5|Snoop path|
+|7|The iDMA's L1 client|
+|8|The data-movement cores' L1 client|
+
+With every gater enabled and the hysteresis at 8, 2 or 1, cached and uncached loads and stores, an iDMA copy, a NoC write to the core's own tile and cluster controller accesses give the same results as with the gaters disabled. A hysteresis of 0 with bit 0 set is `UndefinedBehavior`: a NoC write that a command buffer then issues can stay unsent for good ([operation 61](DataMovement/RoCC.md#command-buffer-instructions) keeps counting it), even after the gaters are disabled again. With any other single gater enabled, a hysteresis of 0 changed none of those results.
+
 ### Hardware bug: waiting for `SrcA` after an `UNPACR_NOP` gives it over
 
 With the register blocks' gater enabled (bit 0 of `CG_CTRL_EN`) and its hysteresis below 6 (bits 0-6 of `CG_CTRL_HYST0`), an [`UNPACR_NOP`](TensixCoprocessor/UNPACR_NOP.md#quasar) that gives a `SrcA` bank to the Matrix Unit can leave a [`STALLWAIT`](TensixCoprocessor/STALLWAIT.md#quasar) waiting for that bank with condition C13 (index 17, the Matrix Unit's `SrcA` bank not yet given to it) for good, in any thread, if nothing else is running at the time. The bank is given over a few cycles after the `UNPACR_NOP` executes, and those cycles count on the register blocks' clock, which nothing then keeps running: the clock stops before the bank is given over, and the waiting `STALLWAIT` does not start it again. A Matrix Unit instruction waiting for the same bank does start it, as does any other work in flight (for example an unpack into `SrcB`), and a bank given over by an unpack rather than by `UNPACR_NOP` is not affected.
