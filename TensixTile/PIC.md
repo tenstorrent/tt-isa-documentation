@@ -239,18 +239,64 @@ Each hardware IRQ becomes pending when its source turns on while bit `j` of `HW_
 |--:|---|
 |0|A Tensix instruction that the core pushed being taken from its thread's instruction buffer; `EXTRA[0]` then holds the core's `pc` at that time, which can be a few instructions past the push|
 |3|An [error report](#error-reports)|
+|8|The [watchdog timer](#watchdog-timer)|
+|9|A configuration write that a [watchpoint](TensixCoprocessor/BackendConfiguration.md#special-cases) covers|
 |Others|Not described here|
+
+### Watchdog timer
+
+Each Tensix coprocessor has one watchdog timer, whose interrupt is hardware IRQ 8 of all four of its RISCV T cores' PICs. Its registers:
+
+|Address|Name|Reset|Contents|
+|---|---|---|---|
+|`0x0080_00C0`|`WATCHDOG_TIMER`|`0xFFFF_FFFF`|The counter|
+|`0x0080_00C4`|`WDT_CNTL`|`0`|Bit 0: count; bit 1: interrupt on expiry; bit 2: interrupt now|
+|`0x0080_00C8`|`WDT_STATUS`|`0`|Bit 0: expired|
+
+A store of a nonzero value to `WATCHDOG_TIMER` sets the counter to it and clears `WDT_STATUS`; a store of 0 changes nothing. While bit 0 of `WDT_CNTL` is set, the counter goes down by one every clock cycle (the cycles that the [wall clock](TensixCoprocessor/LocalRegisters.md#debug-and-control-registers) counts) until it reaches 0, where it stays; with the bit clear it keeps its value. `WDT_STATUS` reads 1 while the counter is 0 and bit 0 of `WDT_CNTL` is set, so clearing that bit clears it too.
+
+The interrupt is on while `WDT_STATUS` is 1 and bit 1 of `WDT_CNTL` is set, or while bit 2 of `WDT_CNTL` is set. Each time it turns on, it is delivered to every RISCV T core with bit 8 of `HW_INT_ENABLE` set; it is not delivered again until it has turned off, so a handler that does not stop the watchdog (for example by storing a new count to `WATCHDOG_TIMER`) is invoked only once per expiry. Setting bit 1 of `WDT_CNTL` after the counter has reached 0 delivers it at once.
 
 ### Error reports
 
-Errors detected in the Tensix coprocessor are reported through hardware IRQ 3 of its RISCV T cores: every one of them with bit 3 of `HW_INT_ENABLE` set is interrupted, not only the core whose instruction caused the error. An error is reported only if its source is enabled in `ERR_MASK` (`0x0080_02B0`), which is 0 at reset; setting bits 14 to 0 enables every source described here, and which bit enables which source is not described here. `EXTRA[3]` and `ERR_DATA` (`0x0080_02B4`) then describe the error: bits 13 to 8 of `EXTRA[3]` give the block that reported it, and bits 7 to 0 the error within the block.
+Errors detected in the Tensix coprocessor are reported through hardware IRQ 3 of its RISCV T cores: every one of them with bit 3 of `HW_INT_ENABLE` set is interrupted, not only the core whose instruction caused the error. An error is reported only if its source's bit is set in `ERR_MASK` (`0x0080_02B0`), which is 0 at reset:
+
+|`ERR_MASK` bit|Source|
+|--:|---|
+|`i`, from 0 to 3|The load and store checks of RISCV T<sub>i</sub>|
+|`4 + i`, from 4 to 7|Invalid instructions in thread `i`|
+|8|The unpackers and packers|
+|11|The Tensix semaphores|
+|12|The global semaphores|
+|14|The tile counters|
+|9, 10, 13|Sources not described here|
+
+`EXTRA[3]` and `ERR_DATA` (`0x0080_02B4`) then describe the error: bits 13 to 8 of `EXTRA[3]` give the block that reported it, and bits 7 to 0 the error within the block.
 
 |Block|Error index|Error|`ERR_DATA`|
 |--:|--:|---|---|
 |`i`, for RISCV T<sub>i</sub>|31|A load or store failed the core's [stack limit check](BabyRISCV/InstructionSet.md#quasar)|The failing instruction's `pc`|
 |`i`, for RISCV T<sub>i</sub>|40|A load or store failed the core's [address check](BabyRISCV/InstructionSet.md#quasar)|The failing instruction's `pc`|
+|`35 - i`, for thread `i`|The instruction's opcode (bits 31 to 24)|RISCV T<sub>i</sub> pushed an instruction whose opcode no Tensix instruction has|The instruction|
+|`5 + u`, for unpacker `u` (0 to 2)|0|An unpack whose formats are not a legal pair (`QuasarUnpackPairIsLegal` in the [unpackers' functional model](TensixCoprocessor/Unpackers/README.md#functional-model-of-an-unpack-on-quasar))|0|
+|`5 + u`|1|An unpack whose [buffer descriptor](TensixCoprocessor/BufferDescriptors.md) has a nonzero `L1Limit` below its `L1Base`|0|
+|`5 + u`|2|An unpack whose buffer descriptor has a tile shape that `TileShapeIsLegal` rejects|0|
+|`8 + p`, for packer `p` (0 or 1)|0, 1, 2|A pack with the same three faults, in the same order (`QuasarPackPairIsLegal` for the formats)|0|
+|12|`SemaphoreError.Kind`|A [Tensix semaphore error](TensixCoprocessor/SyncUnit.md#semaphores), for example 2 for a post to a semaphore that no `SEMINIT` has initialized|`SemaphoreError.Which`|
 |13|2|A post to a [global semaphore](GlobalRegisters.md#global-semaphores) that has not been set since reset|`1 << s`, for global semaphore `s`|
+|13|3|A get of `n` from a global semaphore that has not been set since reset, whose value is less than `n`|`1 << s`|
 |13|4|A post to a global semaphore that would take it past `0xFFFF`|`1 << s`|
 |13|5|A get of `n` from a global semaphore whose value is less than `n`|`1 << s`|
+|15|0|An update of [tile counter](TensixCoprocessor/SyncUnit.md#tile-counters) `c` that is `UndefinedBehavior`, which sets its error bit|`1 << c`|
 
 Other blocks and errors are not described here.
+
+The other errors in the table are reported once, when they happen: if the source's bit in `ERR_MASK` is clear at that time, the error is lost. Three kinds instead stay reported until software clears their cause, and are delivered once their bit in `ERR_MASK` is set, even if it was clear when the error happened:
+
+|Error|Stays reported until|
+|---|---|
+|A Tensix semaphore error|A [`SEMINIT`](TensixCoprocessor/SEMINIT.md) clears `SemaphoreError.Valid`|
+|A global semaphore error|A store at `o = 0` sets that semaphore|
+|A tile counter error|A store to the counter's register 1 resets it|
+
+Such an error interrupts the cores once, not again after each `mret`, and while it stays reported, the errors that are reported once are lost.

@@ -23,4 +23,5 @@ On Quasar, each Tensix coprocessor has its own debug and control registers, amon
 * The [stack limit](BabyRISCV/InstructionSet.md#quasar) shared by RISCV T0 to T3 (`DBG_TRISC_STACK_LIMIT`)
 * [Instruction cache and bundle cache invalidation](BabyRISCV/PushTensixInstruction.md#quasar) (`RISCV_IC_INVALIDATE`)
 * [Error reports](PIC.md#error-reports) (`ERR_MASK`, `ERR_DATA`)
-* A watchdog timer (`WATCHDOG_TIMER`, `WDT_CNTL`, `WDT_STATUS`), performance counters and debug features, which are not described here
+* A [watchdog timer](PIC.md#watchdog-timer) (`WATCHDOG_TIMER`, `WDT_CNTL`, `WDT_STATUS`)
+* Performance counters and debug features, which are not described here

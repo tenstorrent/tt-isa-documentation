@@ -28,7 +28,7 @@ There are 32 global semaphores, each a 16-bit value. Semaphore `i` has sixteen w
 
 A get of `n` subtracts `n` from the value, unless the value is less than `n`, in which case the value is unchanged. A post of `n` adds `n` to the value, unless the sum is more than `0xFFFF`, in which case the value is unchanged. Each semaphore resets to zero.
 
-A get that leaves the value unchanged because the value is less than `n`, a post that leaves it unchanged because the sum is more than `0xFFFF`, and a post or failed get on a semaphore that no store at `o = 0` has set since reset, are reported as errors, through the coprocessors' [PICs](PIC.md#error-reports) (a failed get on a never-set semaphore is not described there).
+A get that leaves the value unchanged because the value is less than `n`, a post that leaves it unchanged because the sum is more than `0xFFFF`, and a post or failed get on a semaphore that no store at `o = 0` has set since reset, are reported as errors, through the coprocessors' [PICs](PIC.md#error-reports).
 
 ## Error detection and correction (EDC) bus interface unit
 
