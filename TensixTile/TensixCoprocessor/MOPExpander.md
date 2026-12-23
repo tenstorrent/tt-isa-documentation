@@ -97,8 +97,8 @@ void ExpandTemplate0(uint32_t Mask, uint32_t Count1, uint32_t MopCfg[9]) {
 void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
   uint32_t OuterCount, InnerCount;
   if (TTArchitecture == Quasar) {
-    OuterCount = MopCfg[0] & 1023;
-    InnerCount = MopCfg[1] & 1023;
+    OuterCount = MopCfg[0];
+    InnerCount = MopCfg[1];
     uint10_t OuterOverride = (Bits.Bits[18:15] << 6) | Bits.Bits[14:9]; // instruction bits [18:15] and [14:9]
     if (OuterOverride) {
       OuterCount = OuterOverride;
@@ -106,6 +106,11 @@ void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
     uint9_t InnerOverride = Bits & 511; // instruction bits [8:0]
     if (InnerOverride) {
       InnerCount = InnerOverride;
+    }
+    if (OuterCount >= 1024 || InnerCount >= 1024) {
+      NonContractualBehavior(); // Current silicon uses only the low 10 bits of each count
+      OuterCount &= 1023;
+      InnerCount &= 1023;
     }
   } else if (TTArchitecture == Blackhole) {
     if (MopCfg[0] >= 1024 || MopCfg[1] >= 1024) {
@@ -286,7 +291,7 @@ void MopCfgStore(uint32_t Thread, uint32_t Offset, uint32_t Value) {
       }
       Bank = Control.TriscBank;
     }
-    MopCfg[Thread][Bank][Index] = Index <= 1 ? Value & 1023 : Value;
+    MopCfg[Thread][Bank][Index] = Value;
   } else {
     UnsupportedFunctionality();
   }

@@ -22,7 +22,7 @@ TT_SFPSHFT(/* i12 */ (Imm12 & 0xfff), /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 ## Functional model
 
 ```c
-if (TTArchitecture == Wormhole ? Mod1 > 1 : (Mod1 > 7 || (TTArchitecture == Blackhole && (Mod1 == 4 || Mod1 == 6)))) { // Reserved instruction modifiers
+if (TTArchitecture == Wormhole ? Mod1 > 1 : (Mod1 > 7 || Mod1 == 4 || Mod1 == 6)) { // Reserved instruction modifiers
   NonContractualBehavior();
   if (TTArchitecture == Wormhole) {
     Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)

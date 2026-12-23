@@ -30,7 +30,7 @@ Descriptor `i` (from 0 to 31) is held in configuration words `108 + 4 * i` throu
 |`TileY`|`110 + 4 * i`|7 through 0|
 |`TileZ`|`110 + 4 * i`|15 through 8|
 
-The other bits of these words, and word `111 + 4 * i`, are not part of the descriptor.
+The other bits of these words, and word `111 + 4 * i`, are not part of the descriptor; setting any of them is `NonContractualBehavior`.
 
 ## Format codes
 

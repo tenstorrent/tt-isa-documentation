@@ -31,6 +31,14 @@ if (Mod1 > 1) { // Reserved instruction modifiers
   NonContractualBehavior();
   Mod1 &= 1; // Current silicon behavior (not architecturally guaranteed)
 }
+if (TTArchitecture == Quasar) {
+  uint4_t High = Imm12 >> 8;
+  if ((Mod1 & SFPDIVP2_MOD1_ADD) != 0 ? (High != 0 && High != 15) : High != 0) {
+    // Bits that current silicon ignores: Imm12 should be a sign-extended 9-bit value with SFPDIVP2_MOD1_ADD,
+    // else an 8-bit value
+    NonContractualBehavior();
+  }
+}
 if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {

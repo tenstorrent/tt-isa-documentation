@@ -46,6 +46,7 @@ if (TTArchitecture == Quasar) {
 
   if (!ClearSrcA && !ClearSrcB) { NonContractualBehavior(); } // Clears nothing: most likely a software bug
   if (BothBanks && SingleBankMatrixUnit) { NonContractualBehavior(); } // Contradictory: both banks are cleared
+  if (!NegativeInf && (PackedFmt || IntFmt || ExpBias)) { NonContractualBehavior(); } // Read only with NegativeInf
 
   // The value written: zero, or negative infinity in the format PackedFmt, IntFmt and ExpBias name.
   uint20_t Val = 0;
