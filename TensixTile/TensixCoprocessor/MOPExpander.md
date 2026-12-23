@@ -108,6 +108,9 @@ void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
       InnerCount = InnerOverride;
     }
   } else if (TTArchitecture == Blackhole) {
+    if (MopCfg[0] >= 1024 || MopCfg[1] >= 1024) {
+      NonContractualBehavior(); // Current silicon uses only the low 10 bits of each count
+    }
     OuterCount = MopCfg[0] & 1023;
     InnerCount = MopCfg[1] & 1023;
     uint10_t OuterOverride = Bits.Bits[19:10]; // instruction bits [19:10]
