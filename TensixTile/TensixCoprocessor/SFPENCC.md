@@ -20,11 +20,17 @@ TT_SFPENCC(/* u12 */ Imm12, /* u4 */ Mod1)
 
 ![](../../Diagrams/Out/Bits32_SFPENCC.svg)
 
-On Quasar, bits 23 through 12 are `Imm12`, whose low two bits are `Imm2` and whose other bits are read by nothing, and bits 11 through 4 are reserved, `VD` included.
+On Quasar, bits 23 through 12 are `Imm12`, whose low two bits are `Imm2`.
 
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[11:8] != 0) {
+  UnsupportedFunctionality();
+}
+if (TTArchitecture == Quasar && Insn.Bits[23:14] != 0) {
+  NonContractualBehavior(); // Bits that nothing reads
+}
 if (Mod1.Bit[2] || (TTArchitecture == Quasar && ((Mod1 & 3) == 3 || VD != 0))) { // Reserved instruction modifiers or fields
   NonContractualBehavior();
   Mod1 &= ~4; // Current silicon behavior (not architecturally guaranteed)

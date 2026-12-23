@@ -25,11 +25,14 @@ TT_SFPGT(/* u1 */ Fp32, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ![](../../Diagrams/Out/Bits32_SFPGT.svg)
 
-On Quasar, bit 12 is `Fp32`, and bits 23 through 13 are reserved.
+On Quasar, bit 12 is `Fp32`.
 
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[23:13] != 0) {
+  UnsupportedFunctionality();
+}
 uint32_t VB = VD;
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {

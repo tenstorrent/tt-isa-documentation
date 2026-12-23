@@ -20,7 +20,7 @@ TT_SFPSETCC(/* u12 */ Imm12, /* u4 */ VC, /* u4 */ Mod1)
 
 ![](../../Diagrams/Out/Bits32_SFPSETCC.svg)
 
-On Quasar, bits 23 through 12 are `Imm12`, whose bit 0 is `Imm1` and whose bit 11 makes negative zero compare equal to zero; bits 7 through 4 are reserved, `VD` included.
+On Quasar, bits 23 through 12 are `Imm12`, whose bit 0 is `Imm1` and whose bit 11 makes negative zero compare equal to zero.
 
 ## Functional model
 

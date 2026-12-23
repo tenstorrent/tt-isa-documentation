@@ -23,8 +23,6 @@ TTI_SFPTRANSP
 
 ![](../../Diagrams/Out/Bits32_SFPTRANSP.svg)
 
-On Quasar, bits 23 through 0 are reserved, `VD` included.
-
 ## Cross-lane data movement pattern
 
 Assuming all 32 lanes active:
@@ -34,6 +32,9 @@ Assuming all 32 lanes active:
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[23:0] != 0) {
+  UnsupportedFunctionality();
+}
 if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
   Transpose4(0);
   Transpose4(4);

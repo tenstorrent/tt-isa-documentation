@@ -27,11 +27,12 @@ On Blackhole and Quasar, `Mod1` is a field of its own, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_SFPPUSHC_BH.svg)
 
-On Quasar, bits 23 through 4 are reserved, `VD` included.
-
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[23:8] != 0) {
+  UnsupportedFunctionality();
+}
 if (TTArchitecture == Quasar && VD != 0) { // Reserved field
   NonContractualBehavior();
   // Current silicon behavior (not architecturally guaranteed): only the VD < 12 test below reads VD.

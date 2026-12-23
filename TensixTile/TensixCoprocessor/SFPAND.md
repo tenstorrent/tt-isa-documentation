@@ -23,7 +23,7 @@ On Blackhole, the encoding has `VB` and `Mod1` fields:
 
 ![](../../Diagrams/Out/Bits32_SFPAND_BH.svg)
 
-On Quasar, the encoding is the Wormhole one, and the bits that Blackhole uses for `VB` and `Mod1` are reserved.
+On Quasar, the encoding is the Wormhole one.
 
 ## Functional model
 

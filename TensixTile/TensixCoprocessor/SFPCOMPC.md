@@ -20,11 +20,12 @@ TTI_SFPCOMPC
 
 ![](../../Diagrams/Out/Bits32_SFPCOMPC.svg)
 
-On Quasar, bits 23 through 0 are reserved, `VD` included.
-
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && (Insn.Bits[23:8] != 0 || Insn.Bits[3:0] != 0)) {
+  UnsupportedFunctionality();
+}
 if (TTArchitecture == Quasar && VD != 0) { // Reserved field
   NonContractualBehavior();
   // Current silicon behavior (not architecturally guaranteed): only the VD < 12 test below reads VD.

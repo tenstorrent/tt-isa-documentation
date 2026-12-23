@@ -23,12 +23,12 @@ TT_SFPSWAP(/* u1 */ Fp32, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ![](../../Diagrams/Out/Bits32_SFPSWAP.svg)
 
-On Quasar, bit 12 is `Fp32`, and bits 23 through 13 are reserved.
+On Quasar, bit 12 is `Fp32`.
 
 ## Functional model
 
 ```c
-if (TTArchitecture == Quasar && Mod1 > SFPSWAP_MOD1_SUBVEC_MIN3_MAX012) {
+if (TTArchitecture == Quasar && (Insn.Bits[23:13] != 0 || Mod1 > SFPSWAP_MOD1_SUBVEC_MIN3_MAX012)) {
   UnsupportedFunctionality();
 }
 uint32_t VDGetsMin;
