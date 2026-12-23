@@ -18,8 +18,6 @@ TT_RESOURCEDECL(/* u4 */ LingerTime, /* u10 */ Resources, /* u5 */ OpClass)
 
 ![](../../Diagrams/Out/Bits32_RESOURCEDECL.svg)
 
-Bits 23 through 19 are reserved. Current hardware ignores them, bit 4 of `OpClass`, bits 9 through 4 of `Resources`, and `LingerTime`.
-
 ## Functional model
 
 When RISCV T<sub>i</sub> pushes it to Tensix thread T<sub>i</sub>:

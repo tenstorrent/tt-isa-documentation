@@ -96,7 +96,7 @@ On Wormhole, by mode (set `SrcA` or `SrcB` to zero; give the bank to the Matrix 
 
 On Blackhole, `Mode` is bits 1:0, `ClearValue` bits 3:2, `BothBanks` bit 4, `WaitLikeUnpacr` bit 5, `ClrTo1FmtCtrl` bits 7:6, `SetDvalid` bit 8 and `WhichUnpacker` bit 23; `StreamId` is placed from bit 16 and `MsgClrCnt` from bit 12, and only the other modes would read them.
 
-On Quasar, `Mode` is bits 1:0, `ClearValue` bits 3:2, `BothBanks` bit 4, `WaitLikeUnpacr` bit 5, `SetDvalid` bit 7 and `WhichUnpacker` bits 9:8; bit 6 and bits 23:10 are ignored.
+On Quasar, `Mode` is bits 1:0, `ClearValue` bits 3:2, `BothBanks` bit 4, `WaitLikeUnpacr` bit 5, `SetDvalid` bit 7 and `WhichUnpacker` bits 9:8.
 
 ## Clearing `SrcA` or `SrcB`
 
@@ -397,6 +397,9 @@ void QuasarUnpackNop(uint2_t WhichUnpacker, bool SetDvalid, bool WaitLikeUnpacr,
   }
   if (WhichUnpacker == 2 || ClearValue >= 2) {
     NonContractualBehavior(); // A reserved unpacker; ClearValue bit 1 is read by nothing, so 2 clears as 0 and 3 as 1
+  }
+  if (Insn.Bit[6] || Insn.Bits[23:10] != 0) {
+    NonContractualBehavior(); // Bits that current hardware ignores
   }
 
   if (WhichUnpacker < 2 && Mode != 1) {
