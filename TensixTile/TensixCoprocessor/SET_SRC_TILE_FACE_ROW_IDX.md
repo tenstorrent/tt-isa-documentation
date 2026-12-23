@@ -16,11 +16,12 @@ TT_SET_SRC_TILE_FACE_ROW_IDX(/* u2 */ TileFaceRowSel, /* u3 */ EngineSel, /* u18
 
 ![](../../Diagrams/Out/Bits32_SET_SRC_TILE_FACE_ROW_IDX.svg)
 
-Setting bit 23 is `UnsupportedFunctionality`.
-
 ## Functional model
 
 ```c
+if (Insn.Bit[23]) {
+  UnsupportedFunctionality();
+}
 if (TileFaceRowSel != 0 && Value > 0x7FF) {
   NonContractualBehavior();
   // Current silicon takes only the low 11 bits of Value for Face and Row, as below

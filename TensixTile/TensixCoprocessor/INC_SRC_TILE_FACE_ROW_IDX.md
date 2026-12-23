@@ -16,11 +16,12 @@ TT_INC_SRC_TILE_FACE_ROW_IDX(/* u2 */ TileFaceRowSel, /* u3 */ EngineSel, /* u18
 
 ![](../../Diagrams/Out/Bits32_INC_SRC_TILE_FACE_ROW_IDX.svg)
 
-Setting bit 23 is `UnsupportedFunctionality`.
-
 ## Functional model
 
 ```c
+if (Insn.Bit[23]) {
+  UnsupportedFunctionality();
+}
 if (TileFaceRowSel != 0) {
   NonContractualBehavior();
   // Current silicon steps Face and Row as below, of all five engines whatever EngineSel says

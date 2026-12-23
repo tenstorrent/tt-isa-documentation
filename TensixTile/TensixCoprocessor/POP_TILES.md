@@ -16,11 +16,12 @@ TT_POP_TILES(/* u3 */ UnpackerMask, /* u10 */ NumTiles, /* u5 */ TileCounter)
 
 ![](../../Diagrams/Out/Bits32_POP_TILES.svg)
 
-Setting any of bits 23 through 18 is `UnsupportedFunctionality`.
-
 ## Functional model
 
 ```c
+if (Insn.Bits[23:18] != 0) {
+  UnsupportedFunctionality();
+}
 // First waits, holding every later instruction of the thread, while PopQueue is full (PopQueue[1].InUse)
 uint32_t k = PopQueue[0].InUse ? 1 : 0;
 PopQueue[k].InUse = true;

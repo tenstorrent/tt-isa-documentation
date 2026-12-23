@@ -16,11 +16,12 @@ TT_PUSH_TILES(/* u2 */ PackerMask, /* u10 */ NumTiles, /* u5 */ TileCounter)
 
 ![](../../Diagrams/Out/Bits32_PUSH_TILES.svg)
 
-Setting any of bits 23 through 17 is `UnsupportedFunctionality`.
-
 ## Functional model
 
 ```c
+if (Insn.Bits[23:17] != 0) {
+  UnsupportedFunctionality();
+}
 // First waits, holding every later instruction of the thread, while PushQueue is full (PushQueue[1].InUse)
 uint32_t k = PushQueue[0].InUse ? 1 : 0;
 PushQueue[k].InUse = true;
