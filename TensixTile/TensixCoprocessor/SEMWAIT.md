@@ -20,13 +20,16 @@ TT_SEMWAIT(/* u9 */ BlockMask, /* u2 */ ConditionMask, /* u2 */ SemaphoreBank, /
 
 ![](../../Diagrams/Out/Bits32_SEMWAIT.svg)
 
-On Quasar, `SemaphoreMask` is bits 7 through 0, `SemaphoreBank` bits 9 and 8, `ConditionMask` bits 14 and 13 and `BlockMask` bits 23 through 15. Setting any of bits 12 through 10 is `UnsupportedFunctionality`.
+On Quasar, `SemaphoreMask` is bits 7 through 0, `SemaphoreBank` bits 9 and 8, `ConditionMask` bits 14 and 13 and `BlockMask` bits 23 through 15.
 
 ## Functional model
 
 The instruction is considered complete once the following happens:
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[12:10] != 0) {
+    UnsupportedFunctionality();
+  }
   while (WaitGate[CurrentThread].LatchedWaitInstruction.Opcode != NOP) {
     wait;
   }

@@ -20,12 +20,15 @@ TT_SEMGET(/* u2 */ SemaphoreBank, /* u8 */ SemaphoreMask)
 
 ![](../../Diagrams/Out/Bits32_SEMGET.svg)
 
-On Quasar, `SemaphoreMask` is bits 7 through 0 and `SemaphoreBank` bits 9 and 8. Setting any of bits 23 through 10 is `UnsupportedFunctionality`.
+On Quasar, `SemaphoreMask` is bits 7 through 0 and `SemaphoreBank` bits 9 and 8.
 
 ## Functional model
 
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[23:10] != 0) {
+    UnsupportedFunctionality();
+  }
   // First waits at the Wait Gate while any selected semaphore is at zero (see the Sync Unit)
   uint32_t Selected = SemaphoreMask << (8 * SemaphoreBank);
   if (Selected == 0) {

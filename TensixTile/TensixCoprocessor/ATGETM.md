@@ -17,14 +17,15 @@ TT_ATGETM(/* u16 */ Index)
 
 ![](../../Diagrams/Out/Bits32_ATGETM.svg)
 
-On Quasar, setting any of bits 23 through 16 is `UnsupportedFunctionality`.
-
 ## Functional model
 
 This instruction will, if necessary, spend time waiting at the Wait Gate for the mutex to become available:
 
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[23:16] != 0) {
+    UnsupportedFunctionality();
+  }
   if (Index >= 6) {
     // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
     UndefinedBehavior();

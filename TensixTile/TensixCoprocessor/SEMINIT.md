@@ -20,12 +20,15 @@ TT_SEMINIT(/* u4 */ NewMax, /* u4 */ NewValue, /* u2 */ SemaphoreBank, /* u8 */ 
 
 ![](../../Diagrams/Out/Bits32_SEMINIT.svg)
 
-On Quasar, `SemaphoreMask` is bits 7 through 0, `SemaphoreBank` bits 9 and 8, `NewValue` bits 19 through 16 and `NewMax` bits 23 through 20. Setting any of bits 15 through 10 is `UnsupportedFunctionality`.
+On Quasar, `SemaphoreMask` is bits 7 through 0, `SemaphoreBank` bits 9 and 8, `NewValue` bits 19 through 16 and `NewMax` bits 23 through 20.
 
 ## Functional model
 
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[15:10] != 0) {
+    UnsupportedFunctionality();
+  }
   uint32_t Selected = SemaphoreMask << (8 * SemaphoreBank);
   if (Selected == 0) {
     NonContractualBehavior(); // Selects no semaphore: changes nothing
