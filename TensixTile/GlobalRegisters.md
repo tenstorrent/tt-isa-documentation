@@ -14,6 +14,8 @@ The [tile counter remapper](TileCounterRemapper.md#registers)'s registers follow
 
 Every register here is a 32-bit word, reached by 32-bit loads and stores. A store narrower than 32 bits is `NonContractualBehavior`.
 
+Loads of these registers pass through a router that they share with other loads, and four or more loads in flight there at the same time is `UndefinedBehavior` (see [local registers](TensixCoprocessor/LocalRegisters.md#hardware-bug-four-or-more-register-reads-in-flight)).
+
 ## Global semaphores
 
 There are 32 global semaphores, each a 16-bit value. Semaphore `i` has sixteen words, at `0x0184_0000 + 0x40 * i + 4 * o` for `o` from 0 to 15. Every load of one of them returns the semaphore's value from before the load, zero-extended, and some loads and stores also change the value:
