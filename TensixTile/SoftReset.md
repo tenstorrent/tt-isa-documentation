@@ -215,7 +215,7 @@ SrcB[1].AllowedClient = SrcClient::Unpackers;
 ## Matrix Unit (FPU) soft reset
 
 > [!CAUTION]
-> On Blackhole, software should not use bit 10. If it is asserted while a Matrix Unit (FPU) instruction is just starting, the thread that issued that instruction can be left waiting for it forever. Pulsing it can also leave the Matrix Unit discarding its writes to some columns of `Dst` until the next chip reset (Vector Unit and unpacker writes to `Dst` are not affected). Bit 10 only takes effect on cycles where the Matrix Unit's clock is running, so if clock gating is enabled and the Matrix Unit is idle, a pulse of bit 10 might have no effect at all, including on `SrcA` and `SrcB`.
+> On Blackhole, setting bit 10 is `UndefinedBehavior`. If it is asserted while a Matrix Unit (FPU) instruction is just starting, the thread that issued that instruction can be left waiting for it forever. Pulsing it can also leave the Matrix Unit discarding its writes to some columns of `Dst` until the next chip reset (Vector Unit and unpacker writes to `Dst` are not affected). Bit 10 only takes effect on cycles where the Matrix Unit's clock is running, so if clock gating is enabled and the Matrix Unit is idle, a pulse of bit 10 might have no effect at all, including on `SrcA` and `SrcB`.
 
 **Upon entering soft reset:** Any in-flight [Matrix Unit (FPU)](TensixCoprocessor/MatrixUnit.md) instructions will be aborted.
 
