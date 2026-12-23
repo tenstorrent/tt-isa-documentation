@@ -16,11 +16,12 @@ TT_SFPNONLINEAR(/* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ![](../../Diagrams/Out/Bits32_SFPNONLINEAR.svg)
 
-Bits 23 through 12 are reserved: setting any of them is `UnsupportedFunctionality`.
-
 ## Functional model
 
 ```c
+if (Insn.Bits[23:12] != 0) {
+  UnsupportedFunctionality();
+}
 if (Mod1 > SFPNONLINEAR_MOD1_TANH) { // Reserved instruction modifiers
   NonContractualBehavior();
   Mod1 = SFPNONLINEAR_MOD1_TANH; // Current silicon behavior (not architecturally guaranteed)

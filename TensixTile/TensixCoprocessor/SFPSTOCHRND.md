@@ -89,11 +89,12 @@ On Wormhole, `RoundingMode` is a single bit (bit 21), so it is either `SFPSTOCHR
 
 On Wormhole and Blackhole, only `Mod1` 4 and 5 read `Imm5` and `UseImm5`: a nonzero value in either with any other `Mod1` is `NonContractualBehavior`.
 
-On Quasar, bit 23 is reserved: setting it is `NonContractualBehavior`, and nothing reads it.
-
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bit[23]) {
+  NonContractualBehavior(); // A bit that nothing reads
+}
 if (TTArchitecture == Quasar && RoundingMode == 3) {
   NonContractualBehavior(); // Rounds as SFPSTOCHRND_RND_STOCH does
 }
