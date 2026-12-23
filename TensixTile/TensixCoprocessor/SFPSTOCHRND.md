@@ -87,6 +87,8 @@ On Wormhole, `RoundingMode` is a single bit (bit 21), so it is either `SFPSTOCHR
 ![](../../Diagrams/Out/Bits32_SFPSTOCHRND_BH.svg)
 ![](../../Diagrams/Out/Bits32_SFPSTOCHRNDi_BH.svg)
 
+On Wormhole and Blackhole, only `Mod1` 4 and 5 read `Imm5` and `UseImm5`: a nonzero value in either with any other `Mod1` is `NonContractualBehavior`.
+
 On Quasar, bit 23 is reserved: setting it is `NonContractualBehavior`, and nothing reads it.
 
 ## Functional model

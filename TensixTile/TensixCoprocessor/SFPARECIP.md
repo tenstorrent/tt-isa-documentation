@@ -36,8 +36,9 @@ if (VD < 8 || VD == 16) {
           x = ApproxRecip(x - Sign);
         }
         break;
-      case SFPARECIP_MOD1_EXP:
       default:
+        NonContractualBehavior(); // Current silicon computes as SFPARECIP_MOD1_EXP
+      case SFPARECIP_MOD1_EXP:
         x = Sign + ApproxExp(x - Sign);
         break;
       }
