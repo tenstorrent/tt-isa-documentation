@@ -14,11 +14,12 @@ TTI_NOP
 
 ![](../../Diagrams/Out/Bits32_NOP.svg)
 
-On Quasar, bits 23 through 0 are reserved, and setting any of them is `UnsupportedFunctionality`.
-
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[23:0] != 0) {
+  UnsupportedFunctionality();
+}
 // Causes no effects
 ```
 

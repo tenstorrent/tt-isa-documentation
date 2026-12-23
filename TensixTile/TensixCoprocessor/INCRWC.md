@@ -30,11 +30,14 @@ TT_INCRWC(((/* bool */ DstCr) << 2) +
 
 ![](../../Diagrams/Out/Bits32_INCRWC.svg)
 
-On Quasar, `DstInc` is bits 7 through 0, `SrcBInc` bits 12 through 8 and `SrcAInc` bits 17 through 13; `SrcACr`, `SrcBCr` and `DstCr` are bits 18, 19 and 20 as above. Bits 23 through 21 are reserved: setting any of them is `NonContractualBehavior`, and current hardware ignores them.
+On Quasar, `DstInc` is bits 7 through 0, `SrcBInc` bits 12 through 8 and `SrcAInc` bits 17 through 13; `SrcACr`, `SrcBCr` and `DstCr` are bits 18, 19 and 20 as above.
 
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[23:21] != 0) {
+  NonContractualBehavior(); // Bits that current hardware ignores
+}
 auto& RWC = RWCs[CurrentThread];
 if (SrcACr) {
   RWC.SrcA_Cr += SrcAInc;

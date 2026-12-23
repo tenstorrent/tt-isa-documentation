@@ -18,12 +18,13 @@ TT_COMMIT_SHADOW(/* u20 */ ForceCommit)
 
 ![](../../Diagrams/Out/Bits32_COMMIT_SHADOW.svg)
 
-Bits 23 through 20 are reserved: setting any of them is `NonContractualBehavior`, and current hardware ignores them.
-
 ## Functional model
 
 ```c
 NonContractualBehavior(); // No known usage
+if (Insn.Bits[23:20] != 0) {
+  NonContractualBehavior(); // Bits that current hardware ignores
+}
 for (unsigned r = 0; r < 20; ++r) {
   if (ForceCommit.Bit[r]) {
     for (unsigned j = 4 * r; j < 4 * r + 4; ++j) {
