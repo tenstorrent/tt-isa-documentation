@@ -113,7 +113,7 @@ The number of instructions between the unpack and the read does not bound the ha
 
 To avoid the bug, before the first Matrix Unit instruction that reads a `SrcB` bank an unpack has just given it, the reading thread issues a [`STALLWAIT`](STALLWAIT.md#quasar) with condition C14 (index 18, the Matrix Unit's `SrcB` bank not yet given to it) and block bit B6. After a `CLEARDVALID` or `SETRWC` that moves the Matrix Unit to the next `SrcA` bank, the `STALLWAIT` with condition C13 (index 17) and block bit B6 goes between it and the next Matrix Unit instruction that reads `SrcA`. Adding `NOP`s or `SFPNOP`s does not avoid it.
 
-## Implied data format (Blackhole only)
+## Implied data format
 
 On Blackhole, each `SrcA` and `SrcB` bank can carry an "implied" data format which (when enabled) overrides the configured `SrcAFmt` / `SrcBFmt` for Matrix Unit (FPU) instructions consuming that bank. The implied format is written by the Unpackers as part of populating a bank.
 

@@ -241,7 +241,7 @@ uint19_t WriteSrcInt8(uint8_t x, bool Unsigned) {
 
 `WriteSrcTF32`, `WriteSrcFP16` and `WriteSrcBF16` are as in [`UNPACR`](UNPACR_Regular.md). `Reg` and `Unsigned` are read when the clear happens, after its wait; the formats when the unpacker accepts the instruction.
 
-`ClrTo1FmtCtrl` has no effect on the value. The value 3 together with `ClearValue` 2 turns the instruction into something other than a clear, which is `UnsupportedFunctionality`: with `SetDvalid`, it writes no datum and gives the unpacker's bank to the Matrix Unit, with the unpacker's `LastOutDataFormat` as the bank's [implied format](SrcASrcB.md#implied-data-format-blackhole-only), and the hazard described under [`Unpackers[0].WroteDst`](SrcASrcB.md) applies to it; the rest of its behavior is not described here. `ClearValue` 2 and 3 on unpacker 0 also leave the hazard described under "Clearing both banks" armed.
+`ClrTo1FmtCtrl` has no effect on the value. The value 3 together with `ClearValue` 2 turns the instruction into something other than a clear, which is `UnsupportedFunctionality`: with `SetDvalid`, it writes no datum and gives the unpacker's bank to the Matrix Unit, with the unpacker's `LastOutDataFormat` as the bank's [implied format](SrcASrcB.md#implied-data-format), and the hazard described under [`Unpackers[0].WroteDst`](SrcASrcB.md) applies to it; the rest of its behavior is not described here. `ClearValue` 2 and 3 on unpacker 0 also leave the hazard described under "Clearing both banks" armed.
 
 ### Clearing both banks
 
