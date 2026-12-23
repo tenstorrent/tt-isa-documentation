@@ -34,7 +34,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_MOVA2D_BH.svg)
 
-On Quasar, `DstRow` is bits 10 through 0, `Rows` bits 13 and 12, `AddrMod` bits 16 through 14, `SrcRow` bits 22 through 17 and `UseDst32bLo` bit 23; bit 11 is 0. `Rows` is 0 for one row, 1 for four rows and 2 for eight rows. Bit 10 of `DstRow` selects nothing (with the low six bits of `SrcRow` plus `RWCs[CurrentThread].SrcA`, only the low six bits select a `SrcA` row).
+On Quasar, `DstRow` is bits 10 through 0, `Rows` bits 13 and 12, `AddrMod` bits 16 through 14, `SrcRow` bits 22 through 17 and `UseDst32bLo` bit 23. `Rows` is 0 for one row, 1 for four rows and 2 for eight rows. Bit 10 of `DstRow` selects nothing (with the low six bits of `SrcRow` plus `RWCs[CurrentThread].SrcA`, only the low six bits select a `SrcA` row).
 
 ## Functional model
 
@@ -51,6 +51,9 @@ On Quasar, it also waits for the data-valid condition of the `Dst` bank it write
 Once dispatched to the Matrix Unit (FPU):
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bit[11]) {
+    UnsupportedFunctionality();
+  }
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
 
