@@ -99,7 +99,7 @@ The combination of the `LO` field and the `MID` field forms 64 bits. For unicast
 |36|6|[X coordinate](Coordinates.md)|
 |42|6|[Y coordinate](Coordinates.md)|
 |48|12|Reserved (do not affect the request or response in any way)|
-|60|4|Reserved (ignored by hardware)|
+|60|4|Reserved: the NIU doesn't store them, and setting them is `NonContractualBehavior`|
 
 For broadcast request packets (which are allowed for atomic requests and write requests), the bits instead contain:
 
@@ -110,7 +110,7 @@ For broadcast request packets (which are allowed for atomic requests and write r
 |42|6|[EndY coordinate](Coordinates.md)|
 |48|6|[StartX coordinate](Coordinates.md)|
 |54|6|[StartY coordinate](Coordinates.md)|
-|60|4|Reserved (ignored by hardware)|
+|60|4|Reserved: the NIU doesn't store them, and setting them is `NonContractualBehavior`|
 
 When `StartX ≤ EndX`, the X span of the broadcast is all `x` such that `StartX ≤ x ≤ EndX`. When `StartX > EndX`, the X span of the broadcast is all `x` such that `x ≤ EndX || StartX ≤ x`. Similarly, when `StartY ≤ EndY`, the Y span of the broadcast is all `y` such that `StartY ≤ y ≤ EndY`, and when `StartY > EndY`, the Y span of the broadcast is all `y` such that `y ≤ EndY || StartY ≤ y`. The broadcast rectangle is then the product of the X span and the Y span. Note that individual NIUs can opt out of receiving broadcast packets, and firmware will configure things such that all NIUs are opted out, other than those in Tensix tiles (some products contain Tensix tiles which are fused off for yield reasons, and any such tiles will also be opted out). When [coordinate translation](Coordinates.md#coordinate-translation) is enabled, all four of `StartX` / `EndX` / `StartY` / `EndY` will be translated to NoC coordinates, and _then_ the X / Y spans determined.
 
