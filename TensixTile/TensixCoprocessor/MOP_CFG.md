@@ -20,6 +20,8 @@ TT_MOP_CFG(/* u24 */ MaskHi)
 
 ![](../../Diagrams/Out/Bits32_MOP_CFG.svg)
 
+On Wormhole and Blackhole, bits 23 through 16 are read by nothing; setting them is `NonContractualBehavior`.
+
 On Quasar, `MaskHi` is bits 23 through 0.
 
 ## Functional model
