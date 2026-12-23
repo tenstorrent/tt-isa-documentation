@@ -24,11 +24,12 @@ On Quasar, the syntax is the same, with `TT_MULGPR` in place of `TT_MULDMAREG`.
 
 Bit 23, `OpBisConst`, selects the form: `0` for `RightReg`, `1` for `RightImm6`.
 
-On Quasar, bits 22 through 18 are reserved: setting any of them is `NonContractualBehavior`, and current hardware ignores them.
-
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[22:18] != 0) {
+  NonContractualBehavior(); // Bits that current hardware ignores
+}
 uint32_t LeftVal = GPRs[CurrentThread][LeftReg];
 uint32_t RightVal;
 if (OpBisConst) {

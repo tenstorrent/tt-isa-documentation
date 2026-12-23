@@ -24,11 +24,12 @@ On Quasar, the syntax is the same, with `TT_CMPGPR` in place of `TT_CMPDMAREG`.
 
 Bit 23, `OpBisConst`, selects the form: `0` for `RightReg`, `1` for `RightImm6`.
 
-On Quasar, bits 22 and 21 are reserved: setting either of them is `NonContractualBehavior`, and current hardware ignores them.
-
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[22:21] != 0) {
+  NonContractualBehavior(); // Bits that current hardware ignores
+}
 if (TTArchitecture <= Blackhole) {
   NonContractualBehavior(); // No known usage
 }

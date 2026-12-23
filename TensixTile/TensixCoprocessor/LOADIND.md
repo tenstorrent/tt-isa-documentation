@@ -20,13 +20,14 @@ TT_LOADIND(/* u2 */ Size, /* u7 */ OffsetHalfReg, /* u2 */ OffsetIncrement, /* u
 
 ![](../../Diagrams/Out/Bits32_LOADIND.svg)
 
-On Quasar, bit 21 is reserved: setting it is `NonContractualBehavior`, and current hardware ignores it.
-
 ## Functional model
 
 The instruction is considered complete once the following happens:
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bit[21]) {
+  NonContractualBehavior(); // A bit that current hardware ignores
+}
 if (TTArchitecture <= Blackhole) {
   UnsupportedFunctionality(); // No known usage
 }

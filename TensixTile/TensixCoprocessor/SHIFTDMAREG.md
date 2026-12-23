@@ -24,11 +24,14 @@ On Quasar, the syntax is the same, with `TT_SHIFTGPR` in place of `TT_SHIFTDMARE
 
 Bit 23, `OpBisConst`, selects the form: `0` for `RightReg`, `1` for `RightImm5`.
 
-On Quasar, bits 22 and 21 are reserved: setting either of them is `NonContractualBehavior`, and current hardware ignores them. In the `RightImm5` form, bit 11 is ignored.
+In the `RightImm5` form, bit 11 is ignored.
 
 ## Functional model
 
 ```c
+if (TTArchitecture == Quasar && Insn.Bits[22:21] != 0) {
+  NonContractualBehavior(); // Bits that current hardware ignores
+}
 if (TTArchitecture <= Blackhole) {
   NonContractualBehavior(); // No known usage
 }
