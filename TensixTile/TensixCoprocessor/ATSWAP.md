@@ -20,7 +20,7 @@ On Quasar, the syntax is the same without the leading `0`.
 
 ![](../../Diagrams/Out/Bits32_ATSWAP.svg)
 
-On Quasar, bit 22 is not `SingleDataReg`: setting any of bits 23, 22, 13 and 12, or bits 1 and 0 of `DataReg`, is `UnsupportedFunctionality`.
+On Quasar, bit 22 is not `SingleDataReg`.
 
 ## Functional model
 
@@ -28,6 +28,9 @@ The instruction is considered complete once the following happens:
 ```c
 if (TTArchitecture <= Blackhole) {
   UnsupportedFunctionality(); // No known usage
+}
+if (TTArchitecture == Quasar && (Insn.Bits[23:22] != 0 || Insn.Bits[13:12] != 0 || DataReg.Bits[1:0] != 0)) {
+  UnsupportedFunctionality();
 }
 uint32_t Addr = GPRs[CurrentThread][AddrReg] * 16;
 if (Addr >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); } // Address must be in L1 (4 MiB on Quasar)

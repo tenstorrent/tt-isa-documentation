@@ -22,13 +22,14 @@ TT_ATCAS(/* u4 */ SetVal, /* u4 */ CmpVal, /* u2 */ Ofs, /* u6 */ AddrReg)
 
 ![](../../Diagrams/Out/Bits32_ATCAS.svg)
 
-On Quasar, setting any of bits 23, 22 and 11 through 6 is `UnsupportedFunctionality`.
-
 ## Functional model
 
 ```c
 if (TTArchitecture <= Blackhole) {
   UnsupportedFunctionality(); // No known usage
+}
+if (TTArchitecture == Quasar && (Insn.Bits[23:22] != 0 || Insn.Bits[11:6] != 0)) {
+  UnsupportedFunctionality();
 }
 retry:
 

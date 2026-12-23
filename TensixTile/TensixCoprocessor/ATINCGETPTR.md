@@ -32,13 +32,14 @@ On Quasar, the syntax is the same without the leading `0`.
 
 ![](../../Diagrams/Out/Bits32_ATINCGETPTR.svg)
 
-On Quasar, setting bit 23 is `UnsupportedFunctionality`.
-
 ## Functional model
 
 ```c
 if (TTArchitecture <= Blackhole) {
   UnsupportedFunctionality(); // No known usage
+}
+if (TTArchitecture == Quasar && Insn.Bit[23]) {
+  UnsupportedFunctionality();
 }
 if (TTArchitecture == Quasar && IntWidth == 0) {
   UndefinedBehavior(); // On Quasar, the FIFO never reports full and no counter moves
