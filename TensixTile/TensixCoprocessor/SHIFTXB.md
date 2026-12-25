@@ -22,7 +22,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_SHIFTXB_BH.svg)
 
-On Quasar, the encoding is Blackhole's, except that `SrcRow` is bits 6 through 0. Bits 9 through 7, 13 through 11 and 23 through 17 are reserved; setting any of them is `UnsupportedFunctionality`.
+On Quasar, the encoding is Blackhole's, except that `SrcRow` is bits 6 through 0.
 
 ## Cross-lane data movement pattern
 
@@ -48,6 +48,9 @@ Once dispatched to the Matrix Unit (FPU):
 ```c
 NonContractualBehavior(); // Only known usage is debug dumps of SrcB
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[9:7] != 0 || Insn.Bits[13:11] != 0 || Insn.Bits[23:17] != 0) {
+    UnsupportedFunctionality();
+  }
   if (Config[0].SRC_ACCESS_CFG_math_view_srcb_as_one_bank) {
     UnsupportedFunctionality();
   }
