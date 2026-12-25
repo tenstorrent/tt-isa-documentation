@@ -217,44 +217,26 @@ On Blackhole, `SFPSHFT2_MOD1_SHFT_IMM` is supported in instructions that [`SFPLO
 
 ## Instruction scheduling
 
-On Wormhole:
+On Wormhole, software must ensure that on the cycle after `SFPSHFT2`, the Vector Unit (SFPU) does not execute an instruction that the table below names; an [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this. One simple way to comply with all of these requirements is to always insert an `SFPNOP` instruction after any use of `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`. A violation leaves `UnpredictableValue()`s, in every lane, where the last column says, and nowhere else:
 
-If `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from `LReg[0]` or `LReg[1]` or `LReg[2]` or `LReg[3]`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+| `SFPSHFT2` mode | Next instruction | Result of a violation |
+|---|---|---|
+| `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` | Reads from `LReg[0]`, `LReg[1]`, `LReg[2]` or `LReg[3]` | The next instruction writes an `UnpredictableValue()` wherever it writes |
+| `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` | Writes to `LReg[0]`, `LReg[1]`, `LReg[2]` or `LReg[3]`, or is in the list below | `LReg[0]` through `LReg[3]` are `UnpredictableValue()` |
+| `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`, with `VD < 8` | Reads from `LReg[VD]` | The next instruction writes an `UnpredictableValue()` wherever it writes |
+| `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` | Is in the list below | The next instruction's own `LReg[VD]`, and `LReg[VD & 3]` and `LReg[(VD & 3) + 4]` for the `VD` of the `SFPSHFT2`, are `UnpredictableValue()` |
 
-If `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which writes to `LReg[0]` or `LReg[1]` or `LReg[2]` or `LReg[3]`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+The list: `SFPABS`, `SFPAND`, `SFPCAST`, `SFPDIVP2`, `SFPEXEXP`, `SFPEXMAN`, `SFPIADD`, `SFPLZ`, `SFPMOV`, `SFPNOT`, `SFPOR`, `SFPSETEXP`, `SFPSETMAN`, `SFPSETSGN`, `SFPSHFT`, `SFPSHFT2` with `Mod1` being any of `SFPSHFT2_MOD1_COPY4`, `SFPSHFT2_MOD1_SUBVEC_CHAINED_COPY4`, `SFPSHFT2_MOD1_SHFT_LREG`, `SFPSHFT2_MOD1_SHFT_IMM`, or 7 - 15, `SFPSTOCHRND` and `SFPXOR`.
 
-If `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` are used with `VD < 8`, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from `LReg[VD]`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
+On Blackhole and Quasar, if `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` are used, then on the next cycle, the only instruction that the Vector Unit (SFPU) can accept is `SFPNOP`. If a thread presents any other Vector Unit (SFPU) instruction, then hardware will automatically stall the thread for one cycle. As such, software does not _need_ to insert an `SFPNOP` instruction after these modes of `SFPSHFT2`, but if it does regardless, the sequence of `SFPSHFT2` and `SFPNOP` only requires two cycles rather than three.
 
-If `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` are used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction from the following list. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
-* `SFPABS`
-* `SFPAND`
-* `SFPCAST`
-* `SFPDIVP2`
-* `SFPEXEXP`
-* `SFPEXMAN`
-* `SFPIADD`
-* `SFPLZ`
-* `SFPMOV`
-* `SFPNOT`
-* `SFPOR`
-* `SFPSETEXP`
-* `SFPSETMAN`
-* `SFPSETSGN`
-* `SFPSHFT`
-* `SFPSHFT2` with `Mod1` being any of `SFPSHFT2_MOD1_COPY4`, `SFPSHFT2_MOD1_SUBVEC_CHAINED_COPY4`, `SFPSHFT2_MOD1_SHFT_LREG`, `SFPSHFT2_MOD1_SHFT_IMM`, or 7 - 15.
-* `SFPSTOCHRND`
-* `SFPXOR`
+Some of `SFPSHFT2`'s reads are not seen by the automatic stalling that follows [`SFPMAD`](SFPMAD.md#instruction-scheduling) and the other instructions which write their result a cycle late. These rules cover the case where the Vector Unit (SFPU) instruction right before `SFPSHFT2` is such an instruction and writes an `LReg` that `SFPSHFT2` reads in that way:
 
-One simple way to comply with all of the above requirements is to always insert an `SFPNOP` instruction after any use of `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`.
-
-Violations of these scheduling restrictions leave `UnpredictableValue()`s, in every lane, in the `LReg`s involved, and nowhere else:
-* An instruction which reads an `LReg` in violation of the first or third restriction writes an `UnpredictableValue()` wherever it writes.
-* After `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4`, a violation of the second or fourth restriction leaves an `UnpredictableValue()` in each of `LReg[0]` through `LReg[3]`.
-* After `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`, an instruction from the list leaves an `UnpredictableValue()` in its own `LReg[VD]`, and in `LReg[VD & 3]` and `LReg[(VD & 3) + 4]` for the `VD` of the `SFPSHFT2`.
-
-On Blackhole, if `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` are used, then on the next cycle, the only instruction that the Vector Unit (SFPU) can accept is `SFPNOP`. If a thread presents any other Vector Unit (SFPU) instruction, then hardware will automatically stall the thread for one cycle. As such, software does not _need_ to insert an `SFPNOP` instruction after these modes of `SFPSHFT2`, but if it does regardless, the sequence of `SFPSHFT2` and `SFPNOP` only requires two cycles rather than three. The reads of `LReg[VC]` by these three modes are not seen by the automatic stalling that follows [`SFPMAD`](SFPMAD.md#instruction-scheduling) and the other instructions which write their result a cycle late, and nor is the read of `VB` by `SFPSHFT2_MOD1_SHFT_LREG` and `SFPSHFT2_MOD1_SHFT_IMM`: if the Vector Unit (SFPU) instruction right before `SFPSHFT2` is such an instruction and writes an `LReg` that `SFPSHFT2` reads in this way, what `SFPSHFT2` computes from it is `UnpredictableValue()`. The reads of `LReg[1]` through `LReg[3]` by `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` are not seen either, but they get the late write's value. An [`SFPNOP`](SFPNOP.md) or any unrelated Vector Unit (SFPU) instruction in between is sufficient.
-
-On Quasar, likewise, the only instruction that the Vector Unit (SFPU) can accept on the cycle after these three modes is `SFPNOP`, and hardware stalls the thread automatically. But the reads of `LReg[VC]` by these three modes, and of `LReg[1]` through `LReg[3]` by `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4`, are not seen by the automatic stalling that follows [`SFPMAD`](SFPMAD.md#instruction-scheduling) and the other instructions which write their result a cycle late: if the Vector Unit (SFPU) instruction right before `SFPSHFT2` is such an instruction and writes one of those `LReg`s, that `LReg` is `UnpredictableValue()` in every lane when `SFPSHFT2` executes. An [`SFPNOP`](SFPNOP.md) or any unrelated Vector Unit (SFPU) instruction in between is sufficient.
+| `SFPSHFT2` read | Chips | Result | Software |
+|---|---|---|---|
+| `LReg[VC]` by `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4`, `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`, or `VB` by `SFPSHFT2_MOD1_SHFT_LREG` or `SFPSHFT2_MOD1_SHFT_IMM` | Blackhole | What `SFPSHFT2` computes from it is `UnpredictableValue()` | Must put an [`SFPNOP`](SFPNOP.md) or any unrelated Vector Unit (SFPU) instruction between them |
+| `LReg[1]` through `LReg[3]` by `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` | Blackhole | The read gets the late write's value | Nothing |
+| `LReg[VC]` by `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4`, `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`, or `LReg[1]` through `LReg[3]` by `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` | Quasar | That `LReg` is `UnpredictableValue()` in every lane when `SFPSHFT2` executes | Must put an [`SFPNOP`](SFPNOP.md) or any unrelated Vector Unit (SFPU) instruction between them |
 
 > [!CAUTION]
 > On Blackhole, automatic stalling does not apply to `SFPSHFT2` instructions executed as part of an [`SFPLOADMACRO`](SFPLOADMACRO.md) sequence. When constructing such sequences, software should ensure at least one idle cycle occurs after an `SFPSHFT2` instruction with `SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` or `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` or `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1`. Violations of this restriction result in `UndefinedBehavior`.
