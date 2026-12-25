@@ -36,7 +36,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_GAPOOL_BH.svg)
 
-On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 17 through 15, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. Bit 19 must be `1`; clear, it is `UnsupportedFunctionality`. Bits 21, 20, 18, 14 and 11 are read by nothing, and setting any of them is `NonContractualBehavior`. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
+On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 17 through 15, `FlipSrcA` bit 22 and `FlipSrcB` bit 23.
 
 ## Functional model
 
@@ -48,5 +48,11 @@ On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 17 through 15, `FlipSrc
 On Quasar, `GAPOOL` waits as `MVMUL` does, and then runs `MVMUL`'s Quasar model with `Mode` 0:
 
 ```c
+if (!Insn.Bit[19] || Insn.Bits[13:12] != 0) {
+  UnsupportedFunctionality();
+}
+if (Insn.Bits[21:20] != 0 || Insn.Bit[18] || Insn.Bit[14] || Insn.Bit[11]) {
+  NonContractualBehavior(); // Bits that current hardware ignores
+}
 QuasarMatrixMultiply(FlipSrcA, FlipSrcB, false, false, AddrMod, DstRow, 0, 0, false);
 ```
