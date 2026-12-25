@@ -48,7 +48,7 @@ On Quasar, no RISCV core has every thread's GPRs mapped: each RISCV T<sub>i</sub
 
 If a RISCV core writes to a Tensix GPR immediately prior to pushing a Tensix instruction which consumes that GPR, there is _usually_ enough latency in the instruction path for the GPR write to complete before the instruction starts executing. However, to guarantee race-free operation, one of the following approaches is recommended:
 * Push a pair of [`SETDMAREG`](SETDMAREG.md#setting-16-bits-of-one-gpr) instructions (each writing 16 bits) instead of writing 32 bits directly to `GPRs`.
-* Push a [`STALLWAIT`](STALLWAIT.md) instruction after writing to `GPRs` and before pushing the instruction of interest, where the `STALLWAIT` specifies condition C13 and specifies a block mask which will cause the instruction of interest to wait for that condition.
+* Push a [`STALLWAIT`](STALLWAIT.md) instruction after writing to `GPRs` and before pushing the instruction of interest, where the `STALLWAIT` specifies condition C13 on Wormhole or C10 on Blackhole and specifies a block mask which will cause the instruction of interest to wait for that condition.
 * Use RISCV [memory ordering](../BabyRISCV/MemoryOrdering.md) techniques to ensure that the write to `GPRs` has _finished_ before the write to push a Tensix instruction _starts_. One possible sequence of instructions for this is:
 ```
 sw t0, 0(t1)   # Write to Tensix GPR
