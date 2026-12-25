@@ -45,7 +45,7 @@ On Quasar, the encoding is instead:
 
 ![](../../Diagrams/Out/Bits32_SFPLOADMACRO_Quasar.svg)
 
-Bit 12 is reserved, and setting it is `UnsupportedFunctionality`. Bit 10 of `Imm11` selects [`SrcS`](SrcS.md) (when set) or `Dst`.
+Bit 10 of `Imm11` selects [`SrcS`](SrcS.md) (when set) or `Dst`.
 
 ## Cross-lane data movement pattern
 
@@ -180,6 +180,9 @@ On Quasar, the `SFPLOAD` part of `SFPLOADMACRO` loads from `Dst` as Quasar's [`S
 void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
   if (TTArchitecture != Quasar) {
     return; // Wormhole and Blackhole: the functional model above
+  }
+  if (Insn.Bit[12]) {
+    UnsupportedFunctionality();
   }
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];

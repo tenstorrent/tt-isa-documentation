@@ -38,7 +38,7 @@ On Quasar, the encoding is instead:
 
 ![](../../Diagrams/Out/Bits32_SFPSTORE_Quasar.svg)
 
-Bit 12 is reserved, and setting it is `UnsupportedFunctionality`. Bit 10 of `Imm11` selects `SrcS` (when set) or `Dst`, and bit 0 is reserved: setting it is `UnsupportedFunctionality` too.
+Bit 10 of `Imm11` selects `SrcS` (when set) or `Dst`.
 
 ## Data type conversions
 
@@ -83,6 +83,9 @@ Note that this pattern is the exact inverse of [`SFPLOAD`](SFPLOAD.md).
 
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bit[12]) {
+    UnsupportedFunctionality();
+  }
   QuasarStore(VD, Mod0, AddrMod, Done, Imm11);
   return;
 }
