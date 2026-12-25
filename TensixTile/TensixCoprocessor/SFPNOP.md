@@ -22,12 +22,15 @@ TT_SFPNOP(/* bool */ SrcSWriteDone, /* bool */ SrcSReadDone, /* bool */ DestDone
 
 ![](../../Diagrams/Out/Bits32_SFPNOP.svg)
 
-On Quasar, `DestDone` is bit 0, `SrcSReadDone` bit 1 and `SrcSWriteDone` bit 2; bits 23 through 3 are 0.
+On Quasar, `DestDone` is bit 0, `SrcSReadDone` bit 1 and `SrcSWriteDone` bit 2.
 
 ## Functional model
 
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[23:3] != 0) {
+    UnsupportedFunctionality();
+  }
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
   // The Vector Unit's SrcS hand-offs (SrcS.md), without waiting for their banks.

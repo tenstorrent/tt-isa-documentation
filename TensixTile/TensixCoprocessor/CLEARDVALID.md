@@ -36,12 +36,15 @@ TT_CLEARDVALID(((/* bool */ FlipSrcB) << 1) +
 
 ![](../../Diagrams/Out/Bits32_CLEARDVALID.svg)
 
-On Quasar, `Reset` is bit 0, `KeepReadingSameSrc` bit 1, `DestPulseLast` bits 5 through 2, `DestClientBankReset` bits 9 through 6, `DestDvalidReset` bits 13 through 10, `ClearSrcS` bits 21 and 20, `FlipSrcA` bit 22 and `FlipSrcB` bit 23; bits 19 through 14 are 0.
+On Quasar, `Reset` is bit 0, `KeepReadingSameSrc` bit 1, `DestPulseLast` bits 5 through 2, `DestClientBankReset` bits 9 through 6, `DestDvalidReset` bits 13 through 10, `ClearSrcS` bits 21 and 20, `FlipSrcA` bit 22 and `FlipSrcB` bit 23.
 
 ## Functional model
 
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[19:14] != 0) {
+    UnsupportedFunctionality();
+  }
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
   if (Reset) {
