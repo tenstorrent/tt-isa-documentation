@@ -56,7 +56,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_MVMUL_BH.svg)
 
-On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `Mode` bits 21 through 19, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. `Mode` 0 computes eight rows, 1 and 3 one row (`OneRow`), and 2 is sparse (`Sparse`); its bit 2, bits 18 and 17 and bit 11 are read by nothing, and setting any of them is `NonContractualBehavior`. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
+On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `Mode` bits 21 through 19, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. `Mode` 0 computes eight rows, 1 and 3 one row (`OneRow`), and 2 is sparse (`Sparse`).
 
 ## Functional model
 
@@ -74,6 +74,12 @@ On Quasar, it also waits for the data-valid condition of the `Dst` bank it write
 Once dispatched to the Matrix Unit (FPU):
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[13:12] != 0) {
+    UnsupportedFunctionality();
+  }
+  if (Mode.Bit[2] || Insn.Bits[18:17] != 0 || Insn.Bit[11]) {
+    NonContractualBehavior(); // Bits that current hardware ignores
+  }
   QuasarMatrixMultiply(FlipSrcA, FlipSrcB, Mode & 1, (Mode & 3) == 2, AddrMod, DstRow, 0, 0, false);
   return;
 }
