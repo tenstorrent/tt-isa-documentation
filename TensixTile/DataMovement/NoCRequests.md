@@ -126,7 +126,7 @@ NoCDestinationByte NoCDestinationByteOf(uint32_t W[24], uint64_t a) {
 
 ## Atomics
 
-An atomic acts on the 16-byte L1 line holding `TARG_ADDR_MID:LO`. The L1 gets `AT_LEN`'s bits 15:0 as its instruction, and as its data `AT_DATA` in the line's word 0 and zeros in words 1 to 3, so an instruction that takes its data from word 1, 2 or 3 gets zero. What each instruction does to the line is not described here.
+An atomic acts on the 16-byte L1 line holding `TARG_ADDR_MID:LO`. The L1 gets `AT_LEN`'s bits 15:0 as its instruction, and as its data `AT_DATA` in the line's word 0 and zeros in words 1 to 3, so an instruction that takes its data from word 1, 2 or 3 gets zero. What each instruction other than [accumulation](#accumulation) does to the line is not described here.
 
 A non-posted atomic's response writes a 32-bit result to the 4 bytes at `RET_ADDR_MID:LO & ~3` of the tile at `RET_ADDR_HI`'s coordinates. Given the line as it was before the atomic (`Line`, byte `k` of the line in bits `8 * k + 7` to `8 * k`):
 
@@ -147,6 +147,49 @@ uint32_t NoCAtomicResult(uint32_t AT_LEN, uint128_t Line) {
   return Line.Bits(32 * j, 32);
 }
 ```
+
+### Accumulation
+
+An atomic whose `AT_LEN` has bits 15:12 equal to 9 adds `AT_DATA` into the line, lane by lane, with the additions of a packer's [L1 accumulation](../TensixCoprocessor/Packers/Accumulation.md#quasar). `AT_LEN`'s bit 3 must be set, and its bits 2:0 (`Fmt`) give the format. The line becomes:
+
+```c
+uint128_t NoCAccumulateLine(uint32_t AT_LEN, uint32_t AT_DATA, uint128_t Line) {
+  uint32_t Fmt = AT_LEN.Bits[2:0];
+  if (!AT_LEN.Bit[3] || Fmt == 4 || Fmt == 5) {
+    UnsupportedFunctionality();
+  }
+  uint128_t Data = AT_DATA; // In word 0; words 1 to 3 are zero
+  uint128_t Result = 0;
+  if (Fmt == 0 || Fmt == 3) {
+    // 4x FP32 or 4x sign-magnitude INT32
+    for (unsigned i = 0; i < 4; ++i) {
+      uint32_t L1 = Line.Bits(32 * i, 32);
+      uint32_t Datum = Data.Bits(32 * i, 32);
+      uint32_t Sum = Fmt == 0 ? L1AccumulateFP32(L1, Datum) : QuasarL1AccumulateINT32(L1, Datum);
+      Result |= uint128_t(Sum) << (32 * i);
+    }
+  } else if (Fmt == 1 || Fmt == 2) {
+    // 8x FP16 or 8x BF16
+    for (unsigned i = 0; i < 8; ++i) {
+      uint16_t Sum = QuasarL1Accumulate16(Fmt == 1, Line.Bits(16 * i, 16), Data.Bits(16 * i, 16));
+      Result |= uint128_t(Sum) << (16 * i);
+    }
+  } else {
+    // 16x sign-magnitude INT8 or 16x UINT8
+    for (unsigned i = 0; i < 16; ++i) {
+      uint8_t L1 = Line.Bits(8 * i, 8);
+      uint8_t Datum = Data.Bits(8 * i, 8);
+      uint8_t Sum = Fmt == 6 ? QuasarL1AccumulateINT8(L1, Datum) : L1AccumulateUINT8(L1, Datum);
+      Result |= uint128_t(Sum) << (8 * i);
+    }
+  }
+  return Result;
+}
+```
+
+`AT_DATA` goes to word 0 whichever word of the line `TARG_ADDR_MID:LO` names, and all 16 bytes of the line are written back, so every lane outside word 0 has zero added to it. That leaves normal numbers, infinities and every UINT8 lane unchanged, but changes some lanes that hold other data: in FP32, FP16 or BF16, a denormal (for example a small integer's bit pattern) or -0 becomes +0, and a NaN becomes the positive quiet NaN (`0x7fc00000`, `0x7e00` or `0x7fc0`); in sign-magnitude INT32 or INT8, -0 becomes +0. Software that accumulates FP or sign-magnitude data this way should keep words 1 to 3 of the line free of other data.
+
+A non-posted accumulation's result is word `Fmt & 3` of the line as it was before, as `NoCAtomicResult` gives.
 
 ## Multicast
 
