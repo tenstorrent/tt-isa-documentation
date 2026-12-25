@@ -52,7 +52,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ![](../../Diagrams/Out/Bits32_ELWMUL_BH.svg)
 
-On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `BroadcastSrcBCol0` bit 19, `BroadcastSrcBRow` bit 20, `AddDst` bit 21, `FlipSrcA` bit 22 and `FlipSrcB` bit 23. Bits 13 and 12 are reserved; setting either is `UnsupportedFunctionality`.
+On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `BroadcastSrcBCol0` bit 19, `BroadcastSrcBRow` bit 20, `AddDst` bit 21, `FlipSrcA` bit 22 and `FlipSrcB` bit 23.
 
 On Wormhole and Blackhole, `ELWMUL` always adds to `Dst`, and the second argument of `TT_ELWMUL` (the bit that is `AddDst` in [`ELWADD`](ELWADD.md)) should be `false`. On Wormhole, setting it to `true` changes nothing; this is `NonContractualBehavior`. On Quasar, `ELWMUL` adds to `Dst` only with `AddDst` set, as `ELWADD` does.
 
@@ -72,6 +72,9 @@ On Quasar, it also waits for the data-valid condition of the `Dst` bank it write
 Once dispatched to the Matrix Unit (FPU):
 ```c
 if (TTArchitecture == Quasar) {
+  if (Insn.Bits[13:12] != 0) {
+    UnsupportedFunctionality();
+  }
   QuasarElementwise(/* Mul */ true, /* Sub */ false, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow,
                     BroadcastSrcBCol0, AddrMod, DstRow, 0, 0, false);
   return;
