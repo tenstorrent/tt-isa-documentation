@@ -54,9 +54,9 @@ This instruction requires two cycles to execute, but is fully pipelined, so a `W
 
 This section describes Wormhole and Blackhole, but for the last paragraph.
 
-Software must ensure that the instruction immediately after `WRCFG` is not trying to consume the configuration written by the `WRCFG` instruction. A NOP instruction can be inserted to ensure this (any kind of Tensix NOP suffices, though plain `NOP` is conventional).
+Software must ensure that the instruction immediately after `WRCFG` is not trying to consume the configuration written by the `WRCFG` instruction. A NOP instruction can be inserted to ensure this (any kind of Tensix NOP suffices, though plain `NOP` is conventional). An instruction right after `WRCFG` that does consume it reads either the old value or the new value of each configuration word it consumes, so what it reads is `UnpredictableValue`.
 
-On Wormhole, if the consuming instruction is an unpacker instruction (e.g. `UNPACR`) and the configuration is one of the `THCON_` fields, then there need to be at least _two_ instructions between `WRCFG` and the consuming instruction.
+On Wormhole, if the consuming instruction is an unpacker instruction (e.g. `UNPACR`) and the configuration is one of the `THCON_` fields, then there need to be at least _two_ instructions between `WRCFG` and the consuming instruction; with only one between, it likewise reads either value.
 
 On Wormhole, a `WRCFG` that changes the configuration a Matrix Unit (FPU) instruction reads when it starts executing (the `SrcA` and `SrcB` data formats and the other fields listed in [`RMWCIB`](RMWCIB.md#instruction-scheduling)) can reach a Matrix Unit instruction issued before it that is still waiting behind earlier Matrix Unit work, just as an `RMWCIB` can, so it needs the same `STALLWAIT` with block B7 and conditions C7 and C14 first.
 
