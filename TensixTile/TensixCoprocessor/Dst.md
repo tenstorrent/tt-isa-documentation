@@ -174,36 +174,7 @@ The Matrix Unit (FPU) can move from Dst to SrcA (`MOVD2A`) and from Dst to SrcB 
 
 ## Instruction scheduling
 
-### Wormhole
-
-After issuing a Matrix Unit (FPU) instruction which writes to `Dst`, then for the next five cycles, the aligned 8x16 block of `Dst` containing that write cannot be read. If a thread presents a Matrix Unit (FPU) instruction which wants to read from that block, then hardware will automatically stall the thread for an appropriate number of cycles. In particular, for instructions which accumulate onto `Dst` (such as [`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`GMPOOL`](GMPOOL.md), [`ELWMUL`](ELWMUL.md)), software needs to be looping over at least six distinct 8x16 blocks of `Dst` to avoid being stalled. Additionally, if using multiple fidelity phases, with one loop over blocks of `Dst` and one loop over fidelity phases, then the fidelity loop should be the _outer_ loop to avoid being stalled.
-
-[`PACR`](PACR.md) is interlocked at a coarser granularity, namely half of `Dst` (either rows 0 through 511 of `DstBits`, or rows 512 through 1023): a packer will not read from a half of `Dst` while a Matrix Unit (FPU) [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) instruction, or a Vector Unit (SFPU) [`SFPLOAD`](SFPLOAD.md) or [`SFPSTORE`](SFPSTORE.md) instruction, is still in progress against that half of `Dst`. This wait lasts until the instruction in question has finished, rather than for a fixed number of cycles.
-
-These rules cover two accesses to `Dst`, the first issued before the second:
-
-| First | Second | What happens | Software |
-|---|---|---|---|
-| A [`ZEROACC`](ZEROACC.md) | A `PACR` of the same thread | The `PACR` reads what the `ZEROACC` cleared, even when the `ZEROACC` waits behind earlier Matrix Unit (FPU) instructions (e.g. eight `ELWMUL`s, a `ZEROACC` of row 0, then right behind it a `PACR` of row 0 packs zeros) | Nothing |
-| A [`MOVA2D`](MOVA2D.md) or [`MOVB2D`](MOVB2D.md), issued while the Matrix Unit (FPU) is still working on earlier arithmetic instructions from the thread (`ELWADD`, `ELWSUB`, `ELWMUL`, `MVMUL`, `DOTPV`, `GAPOOL` or `GMPOOL`) | A `PACR`, until a wait on C7 | The interlock does not cover moves, and the move starts later than the thread issues it. A move behind nothing, a `ZEROACC` or other moves starts at once, and a `PACR` right behind it packs the moved rows. The `PACR` can read the old contents of some of the moved rows, whichever half of `Dst` the earlier instructions write to (e.g. `MVMUL`, `MOVA2D`, then a `PACR` of the rows `MOVA2D` wrote). The `PACR`'s output is then `UnpredictableValue` | One reliable way to avoid this is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B2 and condition code C7) between the move and the `PACR`. Condition code C7 only considers the current thread's instructions, so if the move and the `PACR` are on different threads, the thread which issued the move needs to wait for it (e.g. `STALLWAIT` with condition code C7) before telling the packing thread (e.g. via a semaphore) that the rows are ready. [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) has the same consideration |
-| A `PACR` | A Matrix Unit (FPU) instruction, an `SFPSTORE` or a `ZEROACC` which writes rows of `Dst` the `PACR` reads | The interlock only works in one direction: nothing makes a later write to `Dst` wait for a packer. The write can change rows of `Dst` before the packers have read them, at any distance until the packers finish (e.g. a `PACR` of 1024 datums, then an `ELWADD` into rows 0 through 7 thirty instructions later: some of the `ELWADD`'s results are packed). The `PACR`'s output is then `UnpredictableValue` | To reuse rows that a `PACR` reads, wait for the packers first, e.g. `STALLWAIT` with block bits B6 and B8 and conditions C3 through C6 |
-| An [`UNPACR`](UNPACR.md) to `Dst` | A `PACR` | Not interlocked: an unpack writes its rows one after another. The `PACR` can read the old contents of any row the unpack has yet to write, its last rows as well as its first, at any distance until the unpacker finishes (e.g. an `UNPACR` of 256 or 1024 32-bit datums to `Dst` with throttling, then a `PACR` of its last 4 or 8 rows, both issued from the replay buffer with up to 20 instructions between them: those rows packed old). The `PACR`'s output is then `UnpredictableValue` | To pack rows that an unpack to `Dst` wrote, wait for the unpacker first, e.g. `STALLWAIT` with block bit B2 and condition C1 |
-| An [`SFPSTORE`](SFPSTORE.md) | A Matrix Unit (FPU) instruction which reads from part of `Dst` that the `SFPSTORE` is writing to | Not tracked: hardware will not stall the Matrix Unit (FPU) instruction | Before a Matrix Unit (FPU) instruction which consumes the result of an `SFPSTORE`, use [`STALLWAIT`](STALLWAIT.md) with condition C14 and block bit B6 |
-| A Matrix Unit (FPU) instruction which writes `Dst` | An [`SFPLOAD`](SFPLOAD.md) which reads from part of `Dst` it is writing to | Not tracked: hardware will not stall the `SFPLOAD` | See [`SFPLOAD`'s instruction scheduling](SFPLOAD.md#instruction-scheduling) |
-| An [`UNPACR`](UNPACR.md) to `Dst`, from the same thread or another | An [`SFPLOAD`](SFPLOAD.md), or a Matrix Unit (FPU) instruction which reads `Dst` (such as [`MOVD2A`](MOVD2A.md) or [`MOVD2B`](MOVD2B.md)) | Not tracked: the unpack writes its rows one at a time for as long as its L1 reads take. The read can get the old contents of rows the unpack hasn't written yet, however many instructions come between them (e.g. an `UNPACR` of 1024 FP32 datums to 32-bit `Dst`, then 30 `NOP`s, then `SFPLOAD`s of its rows, last rows first: the last 12 rows read old). The value such a read gets is then `UnpredictableValue` | Wait for the unpacker first with [`STALLWAIT`](STALLWAIT.md) condition C1 and block bits B6 and B8, or, if the rows are handed to another thread, with block bit B1 before the `SEMPOST`: once C1 is met, the unpack's writes are in `Dst`, and no further delay is needed |
-| An [`SFPSTORE`](SFPSTORE.md) | A Matrix Unit (FPU) instruction which writes to the same half of `Dst` in the same cycle | `UndefinedBehavior` (in practice the Matrix Unit (FPU) instruction's write is lost) | See [`SFPSTORE`'s instruction scheduling](SFPSTORE.md#instruction-scheduling) |
-| An [`UNPACR`](UNPACR.md) to `Dst` | A Matrix Unit (FPU) instruction which writes its results in the same cycle as the unpack writes, even into the other half of `Dst` (either may be issued first) | Unpacks to `Dst` and Matrix Unit (FPU) instructions share one write path into `Dst`, and none of the above keeps them apart. The two writes merge: the row at the bitwise OR of their two rows gets the bitwise OR of their data, and the rows they were meant to write keep their old contents (unless one of them is that row). This is `UndefinedBehavior`. For example, a math thread that ends a block of `MVMUL`s into one half of `Dst` and then lets another thread unpack partial sums into the other half, without waiting, can lose the results of its last `MVMUL`s as well as some of the partial sums | An unpack to `Dst` and Matrix Unit instructions which write `Dst` must not overlap: before an unpack to `Dst` starts, the thread that issued the Matrix Unit instructions waits for them with [`STALLWAIT`](STALLWAIT.md) condition C7 (e.g. with block bit B1 before its `SEMPOST`), and before Matrix Unit instructions follow an unpack to `Dst`, the thread that issued the unpack waits for it with condition C1. A RISCV write (to a semaphore, or to L1) isn't ordered after the Tensix instructions its thread issued earlier, so it can't take the place of that wait |
-| A `PACR`, while the packers are still reading that half of `Dst` | A Matrix Unit (FPU) instruction which reads `Dst` (e.g. [`MVMUL`](MVMUL.md), or [`ELWADD`](ELWADD.md) accumulating) or an [`SFPLOAD`](SFPLOAD.md), whichever rows each one reads | Each half of `Dst` reads one row per cycle for the packers, the Vector Unit (SFPU) and the Matrix Unit (FPU) together. If two of them read the same half of `Dst` in the same cycle, both get the row that the higher-priority reader asked for (packers first, then the Vector Unit, then the Matrix Unit), even when they asked for different rows. The other reader's data is wrong; this is `UndefinedBehavior` (e.g. a `PACR` of rows 0 through 63, then anywhere from one to fifteen `NOP`s, then an `ELWADD` accumulating onto rows 128 through 135: some or all of those rows end up accumulated onto the values of rows the packers were reading, and an `SFPLOAD` from row 128 in the same place loads a packed row's values) | As with reusing rows that a `PACR` reads, wait for the packers first (above), or work in the other half of `Dst` |
-
-Where a `PACR` reads rows that a later write changes, or packs rows that an unpack to `Dst` wrote, and the two instructions are on different threads, the thread that issued the first one waits before handing the rows over, e.g. `STALLWAIT` with block bit B1 before its `SEMGET` or `SEMPOST`. Other than the `PACR` interlock, Vector Unit (SFPU) accesses to `Dst` are not tracked by hardware. A Matrix Unit (FPU) instruction and an `SFPLOAD` from the same thread never read `Dst` in the same cycle; from two different threads they can.
-
-### Blackhole
-
-The five-cycle read restriction on an aligned 8x16 block of `Dst`, the loop over at least six distinct 8x16 blocks, and the outer fidelity loop are the same as on Wormhole.
-
-In addition, each half of `Dst` (either rows 0 through 511 of `DstBits`, or rows 512 through 1023; with 32-bit data, `Dst32b` rows 0 through 255 and rows 256 through 511) is only accessed by one client at a time: the Matrix Unit (FPU), the Vector Unit (SFPU), the unpackers, the packers, or RISCV. The tracked accesses are Matrix Unit (FPU) instructions which access `Dst` (including `MOVD2A` and `MOVD2B`, which only read it), Vector Unit (SFPU) [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) instructions, unpacks to `Dst`, [`PACR`](PACR.md#blackhole) instructions, and RISCV accesses to `Dst`. Another client waits until the access in progress has finished, rather than for a fixed number of cycles. An access is tracked from when it starts rather than from when its instruction is issued, so an access issued just after another can start first. A `PACR` reads `Dst` a few rows at a time, and an unpack to `Dst` writes it a row at a time, each row an access of its own, so other clients can get to the half in between. The Vector Unit (SFPU) holds a half for a fixed seven cycles after each `SFPLOAD`, `SFPSTORE` or `SFPLOADMACRO` into it, and an `SFPSTORE` scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md) writes about three cycles after its `SFPLOADMACRO` plus its delay, so it can write after the other clients have been let back in. Unpacks to `Dst` and Matrix Unit (FPU) instructions also share one write path, which this tracking doesn't cover. Nor does it replace the scheduling rules of individual instructions, such as [`SFPLOAD`'s](SFPLOAD.md#instruction-scheduling).
-
-`BlackholeDstRace` says what happens when `Later`, an access to `Dst` by a Tensix instruction, follows `Earlier`, one issued before it by the same thread or another. Every pair it doesn't name is ordered as issued: for example, a `PACR` issued right behind an `ELWADD` that waits behind eight `ELWMUL`s, or behind an `SFPSTORE` or a [`ZEROACC`](ZEROACC.md) of the same thread, packs what they wrote.
+`WormholeDstRace` and `BlackholeDstRace`, below, say what happens when `Later`, an access to `Dst` by a Tensix instruction, follows `Earlier`, one issued before it by the same thread or another. Every pair they don't name is ordered as issued, except where an instruction's own scheduling rules say otherwise.
 
 ```c
 enum DstClient : uint3_t { MatrixUnit, ZeroAcc, VectorUnit, Unpacker, Packer };
@@ -214,7 +185,7 @@ struct DstAccess {
   bool Writes;         // ZEROACC writes valid bits
   bool LateMove;       // A MOVA2D or MOVB2D which starts late; see MOVB2D.md
   bool ScheduledStore; // An SFPSTORE scheduled via SFPLOADMACRO
-  bool HeldStore;      // An SFPSTORE held back by SFPMAD's automatic stall
+  bool HeldStore;      // An SFPSTORE held back by SFPMAD's automatic stall (Blackhole)
 };
 
 enum DstRace : uint3_t {
@@ -233,7 +204,76 @@ bool WaitedFor(DstAccess Earlier, uint4_t Cond, DstAccess Later);
 // Whether the two access a common Dst cell (or row valid bit), or the same half of Dst.
 bool SameCells(DstAccess Earlier, DstAccess Later);
 bool SameHalf(DstAccess Earlier, DstAccess Later);
+```
 
+### Wormhole
+
+After issuing a Matrix Unit (FPU) instruction which writes to `Dst`, then for the next five cycles, the aligned 8x16 block of `Dst` containing that write cannot be read. If a thread presents a Matrix Unit (FPU) instruction which wants to read from that block, then hardware will automatically stall the thread for an appropriate number of cycles. In particular, for instructions which accumulate onto `Dst` (such as [`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`GMPOOL`](GMPOOL.md), [`ELWMUL`](ELWMUL.md)), software needs to be looping over at least six distinct 8x16 blocks of `Dst` to avoid being stalled. Additionally, if using multiple fidelity phases, with one loop over blocks of `Dst` and one loop over fidelity phases, then the fidelity loop should be the _outer_ loop to avoid being stalled.
+
+[`PACR`](PACR.md) is interlocked at a coarser granularity, namely half of `Dst` (either rows 0 through 511 of `DstBits`, or rows 512 through 1023): a packer will not read from a half of `Dst` while a Matrix Unit (FPU) [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) instruction, or a Vector Unit (SFPU) [`SFPLOAD`](SFPLOAD.md) or [`SFPSTORE`](SFPSTORE.md) instruction, is still in progress against that half of `Dst`. This wait lasts until the instruction in question has finished, rather than for a fixed number of cycles.
+
+```c
+// Whether, after the PACR Earlier, its thread waited as WaitedFor says on C3 + i for each packer i that Earlier uses.
+bool WaitedForPackers(DstAccess Earlier, DstAccess Later);
+
+DstRace WormholeDstRace(DstAccess Earlier, DstAccess Later) {
+  if (Earlier.Client == Unpacker && !WaitedFor(Earlier, 1, Later)) {
+    if (Later.Client == MatrixUnit && Later.Writes) {
+      return RaceUndefined; // The shared write path, whichever rows and halves the two write
+    }
+    if (Later.Reads && SameCells(Earlier, Later)) {
+      return LaterUnpredictable; // However many instructions come between them
+    }
+  }
+  if (Earlier.Client == MatrixUnit && Earlier.Writes && Later.Client == Unpacker && !WaitedFor(Earlier, 7, Later)) {
+    return RaceUndefined; // The shared write path
+  }
+  if (Earlier.Client == Packer && !WaitedForPackers(Earlier, Later)) {
+    if (Later.Reads && (Later.Client == MatrixUnit || Later.Client == VectorUnit) && SameHalf(Earlier, Later)) {
+      return RaceUndefined; // The half's one read per cycle
+    }
+    if (Later.Writes && Later.Client != Unpacker && SameCells(Earlier, Later)) {
+      return EarlierUnpredictable; // The interlock works in one direction only
+    }
+  }
+  if (Earlier.LateMove && Later.Client == Packer && SameCells(Earlier, Later) && !WaitedFor(Earlier, 7, Later)) {
+    return LaterUnpredictable; // The interlock doesn't cover moves
+  }
+  return InOrder;
+}
+```
+
+On Wormhole, such rules include [`SFPLOAD`'s](SFPLOAD.md#instruction-scheduling) and [`SFPSTORE`'s](SFPSTORE.md#instruction-scheduling) against Matrix Unit (FPU) writes, and `SFPSTORE`'s against unpacks to `Dst`. Nothing makes a Matrix Unit (FPU) instruction wait for an earlier `SFPSTORE`: before a Matrix Unit (FPU) instruction which consumes the result of an `SFPSTORE`, use [`STALLWAIT`](STALLWAIT.md) with condition C14 and block bit B6. A Matrix Unit (FPU) instruction and an `SFPLOAD` from the same thread never read `Dst` in the same cycle; from two different threads they can.
+
+What the races look like on the tile:
+
+* **In order.** Eight `ELWMUL`s, a [`ZEROACC`](ZEROACC.md) of row 0, then right behind it a `PACR` of row 0: the `PACR` packs zeros.
+* **Unpack, then a read.** An [`UNPACR`](UNPACR.md) of 1024 FP32 datums to 32-bit `Dst`, then 30 `NOP`s, then `SFPLOAD`s of its rows, last rows first: the last 12 rows read old. An `UNPACR` of 256 or 1024 32-bit datums with throttling, then a `PACR` of its last 4 or 8 rows, from the replay buffer with up to 20 instructions between them: those rows packed old.
+* **The shared write path.** If an unpack to `Dst` and a Matrix Unit (FPU) instruction write in the same cycle, even into different halves, the row at the bitwise OR of their two rows gets the bitwise OR of their data, and the rows they meant to write keep their old contents (unless one of them is that row): e.g. a math thread that ends a block of `MVMUL`s into one half and then lets another thread unpack partial sums into the other half, without waiting, can lose its last `MVMUL`s' results as well as some of the partial sums.
+* **One read per cycle.** Each half of `Dst` reads one row per cycle for the packers, the Vector Unit (SFPU) and the Matrix Unit (FPU) together, and two readers in the same cycle both get the row the higher-priority one asked for (packers first, then the Vector Unit, then the Matrix Unit). E.g. a `PACR` of rows 0 through 63, one to fifteen `NOP`s, then an `ELWADD` accumulating onto rows 128 through 135: some or all of those rows are accumulated onto packed rows' values, and an `SFPLOAD` from row 128 in the same place loads a packed row.
+* **`PACR`, then a write.** A `PACR` of 1024 datums, then an `ELWADD` into rows 0 through 7 thirty instructions later: some of the `ELWADD`'s results are packed.
+* **A late move.** A [`MOVA2D`](MOVA2D.md) or [`MOVB2D`](MOVB2D.md) issued while the Matrix Unit (FPU) is still working on the thread's earlier arithmetic (`ELWADD`, `ELWSUB`, `ELWMUL`, `MVMUL`, `DOTPV`, `GAPOOL` or `GMPOOL`) starts late, whichever half that arithmetic writes: `MVMUL`, `MOVA2D`, then a `PACR` of the rows `MOVA2D` wrote can pack their old contents. A move behind nothing, a `ZEROACC` or other moves starts at once.
+
+The waits that order each pair (if the two instructions are on different threads, the thread that issued `Earlier` waits before handing the rows over, with block bit B1 before its `SEMGET` or `SEMPOST`):
+
+| `Earlier` | Before `Later`, the thread that issued `Earlier` waits with |
+|---|---|
+| An unpack to `Dst` | [`STALLWAIT`](STALLWAIT.md) condition C1: block bits B6 and B8 before reads or Matrix Unit (FPU) instructions; B2 before a `PACR` |
+| Matrix Unit (FPU) instructions which write `Dst` | `STALLWAIT` condition C7, before an unpack to `Dst` starts |
+| A `PACR` | `STALLWAIT` conditions C3 through C6 with block bits B6 and B8 before reads or writes, or work in the other half of `Dst` |
+| A late `MOVA2D` or `MOVB2D` | `STALLWAIT` condition C7 with block bit B2 before a `PACR` |
+
+A RISCV write (to a semaphore, or to L1) isn't ordered after the Tensix instructions its thread issued earlier, so it can't take the place of these waits. Once C1 is met, an unpack's writes are in `Dst`, and no further delay is needed.
+
+### Blackhole
+
+The five-cycle read restriction on an aligned 8x16 block of `Dst`, the loop over at least six distinct 8x16 blocks, and the outer fidelity loop are the same as on Wormhole.
+
+In addition, each half of `Dst` (either rows 0 through 511 of `DstBits`, or rows 512 through 1023; with 32-bit data, `Dst32b` rows 0 through 255 and rows 256 through 511) is only accessed by one client at a time: the Matrix Unit (FPU), the Vector Unit (SFPU), the unpackers, the packers, or RISCV. The tracked accesses are Matrix Unit (FPU) instructions which access `Dst` (including `MOVD2A` and `MOVD2B`, which only read it), Vector Unit (SFPU) [`SFPLOAD`](SFPLOAD.md) and [`SFPSTORE`](SFPSTORE.md) instructions, unpacks to `Dst`, [`PACR`](PACR.md#blackhole) instructions, and RISCV accesses to `Dst`. Another client waits until the access in progress has finished, rather than for a fixed number of cycles. An access is tracked from when it starts rather than from when its instruction is issued, so an access issued just after another can start first. A `PACR` reads `Dst` a few rows at a time, and an unpack to `Dst` writes it a row at a time, each row an access of its own, so other clients can get to the half in between. The Vector Unit (SFPU) holds a half for a fixed seven cycles after each `SFPLOAD`, `SFPSTORE` or `SFPLOADMACRO` into it, and an `SFPSTORE` scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md) writes about three cycles after its `SFPLOADMACRO` plus its delay, so it can write after the other clients have been let back in. Unpacks to `Dst` and Matrix Unit (FPU) instructions also share one write path, which this tracking doesn't cover. Nor does it replace the scheduling rules of individual instructions, such as [`SFPLOAD`'s](SFPLOAD.md#instruction-scheduling).
+
+Among the pairs `BlackholeDstRace` doesn't name, a `PACR` issued right behind an `ELWADD` that waits behind eight `ELWMUL`s, or behind an `SFPSTORE` or a [`ZEROACC`](ZEROACC.md) of the same thread, packs what they wrote.
+
+```c
 // Whether Later is pushed right after Earlier, with no instruction between them.
 bool RightBehind(DstAccess Earlier, DstAccess Later);
 
