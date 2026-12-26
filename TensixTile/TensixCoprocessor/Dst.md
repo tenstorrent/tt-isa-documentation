@@ -34,7 +34,7 @@ The record is the 8-bit format code of the bank's last write by an unpack, a Mat
 A client's `Dst` row addresses select a bank by its `Bank`, XORed into the row (bit 9, or bit 8 for a 32-bit access). Each client has a control register, `UNPACK_TO_DEST_DVALID_CTRL`, `MATH_DEST_DVALID_CTRL`, `SFPU_DEST_DVALID_CTRL` and `PACK_DEST_DVALID_CTRL` for clients 0 through 3, with fields `wait_mask`, `wait_polarity`, `toggle_mask` and `disable_auto_bank_id_toggle`. A client's access to rows in bank `b` first waits:
 
 ```c
-void DstWait(unsigned b, uint4_t WaitMask, uint4_t WaitPolarity) {
+void DstWait(uint1_t b, uint4_t WaitMask, uint4_t WaitPolarity) {
   // Quasar only. WaitMask and WaitPolarity are the client's wait_mask and wait_polarity.
   if (TTArchitecture == Quasar) {
     while ((DstBanks[b].DataValid & WaitMask) != (WaitPolarity & WaitMask)) {
@@ -47,7 +47,7 @@ void DstWait(unsigned b, uint4_t WaitMask, uint4_t WaitPolarity) {
 A "last" of client `c` on bank `b` (an access so marked, [`CLEARDVALID`](CLEARDVALID.md)'s `DestPulseLast`, or [`SFPNOP`](SFPNOP.md)'s `DestDone`) does:
 
 ```c
-void DstLast(unsigned c, unsigned b, uint4_t ToggleMask, bool NoAutoToggle) {
+void DstLast(uint2_t c, uint1_t b, uint4_t ToggleMask, bool NoAutoToggle) {
   // Quasar only. ToggleMask and NoAutoToggle are client c's toggle_mask and disable_auto_bank_id_toggle.
   if (TTArchitecture == Quasar) {
     DstBanks[b].DataValid ^= ToggleMask;
@@ -323,7 +323,9 @@ uint32_t Load32(uint32_t Addr) {
   auto& ConfigState = Config[StateID];
   uint3_t fmt = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].fmt;
   bool no_swizzle = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].no_swizzle;
-  if (no_swizzle) UnsupportedFunctionality(); // No known usage
+  if (no_swizzle) {
+    UnsupportedFunctionality(); // No known usage
+  }
   bool unsigned_int = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].unsigned_int;
   Addr = (Addr - 0xFFBD8000) / 4;
   uint32_t Value = Dst32b[Addr / 16][Addr % 16];
@@ -356,7 +358,9 @@ uint16_t Load16(uint32_t Addr) {
   auto& ConfigState = Config[StateID];
   uint3_t fmt = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].fmt;
   bool no_swizzle = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].no_swizzle;
-  if (no_swizzle) UnsupportedFunctionality(); // No known usage
+  if (no_swizzle) {
+    UnsupportedFunctionality(); // No known usage
+  }
   bool unsigned_int = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].unsigned_int;
   Addr = (Addr - 0xFFBD8000) / 2;
   uint16_t Value = Dst16b[Addr / 16][Addr % 16];
@@ -394,7 +398,9 @@ uint8_t Load8(uint32_t Addr) {
   auto& ConfigState = Config[StateID];
   uint3_t fmt = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].fmt;
   bool no_swizzle = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].no_swizzle;
-  if (no_swizzle) UnsupportedFunctionality(); // No known usage
+  if (no_swizzle) {
+    UnsupportedFunctionality(); // No known usage
+  }
   bool unsigned_int = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].unsigned_int;
   Addr = (Addr - 0xFFBD8000) & 0x3FFF; // Address bit 14 is ignored: the window holds Dst16b twice.
   uint16_t Value16 = Dst16b[Addr / 16][Addr % 16];
@@ -426,7 +432,9 @@ void Store32(uint32_t Addr, uint32_t Value) {
   auto& ConfigState = Config[StateID];
   uint3_t fmt = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].fmt;
   bool no_swizzle = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].no_swizzle;
-  if (no_swizzle) UnsupportedFunctionality(); // No known usage
+  if (no_swizzle) {
+    UnsupportedFunctionality(); // No known usage
+  }
   switch (fmt) {
   case 0: // float    Dst32b[ 512][16]
     break;
@@ -434,7 +442,7 @@ void Store32(uint32_t Addr, uint32_t Value) {
     if (no_swizzle || Value < 0x80000000) {
       // Value is Integer "32".
     } else {
-      // Convert from two's complement to sign-magnitude, clamping -2**31 to -(2**31-1).
+      // Convert from two's complement to sign-magnitude, clamping -2^31 to -(2^31-1).
       Value = 0x80000000 | -(Value + (Value == 0x80000000));
     }
     break;
@@ -457,7 +465,9 @@ void Store16(uint32_t Addr, uint16_t Value) {
   auto& ConfigState = Config[StateID];
   uint3_t fmt = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].fmt;
   bool no_swizzle = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].no_swizzle;
-  if (no_swizzle) UnsupportedFunctionality(); // No known usage
+  if (no_swizzle) {
+    UnsupportedFunctionality(); // No known usage
+  }
   bool unsigned_int = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].unsigned_int;
   switch (fmt) {
   case 2: // __fp16   Dst16b[1024][16]
@@ -474,7 +484,7 @@ void Store16(uint32_t Addr, uint16_t Value) {
     if (no_swizzle || unsigned_int || Value < 0x8000) {
       // Value is Integer "16".
     } else {
-      // Convert from two's complement to sign-magnitude, clamping -2**15 to -(2**15-1).
+      // Convert from two's complement to sign-magnitude, clamping -2^15 to -(2^15-1).
       Value = 0x8000 | -(Value + (Value == 0x8000));
     }
     break;
@@ -494,7 +504,9 @@ void Store8(uint32_t Addr, uint8_t Value) {
   auto& ConfigState = Config[StateID];
   uint3_t fmt = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].fmt;
   bool no_swizzle = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].no_swizzle;
-  if (no_swizzle) UnsupportedFunctionality(); // No known usage
+  if (no_swizzle) {
+    UnsupportedFunctionality(); // No known usage
+  }
   bool unsigned_int = ConfigState.RISC_DEST_ACCESS_CTRL_SEC[CurrentThread].unsigned_int;
   uint16_t Value16;
   switch (fmt) {

@@ -36,7 +36,7 @@ lanewise {
       if ((Mod1 & SFPMAD_MOD1_NEGATE_VA) != 0) { a ^= 0x80000000; } // Never set on Wormhole
       if ((Mod1 & SFPMAD_MOD1_NEGATE_VC) != 0) { c ^= 0x80000000; } // Never set on Wormhole
       uint32_t d = MAD(a, b, c, false); // compute a * b + c
-      unsigned vd;
+      uint32_t vd;
       if ((Mod1 & SFPMAD_MOD1_INDIRECT_VD) != 0 && VD != 16) {
         vd = LReg[7].u32 & 15;
       } else {
