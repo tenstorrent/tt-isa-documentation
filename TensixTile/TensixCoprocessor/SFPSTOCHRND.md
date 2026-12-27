@@ -145,7 +145,7 @@ lanewise {
             if (Exp == 0) {
               // Zero of the same sign, or the smallest normal number if rounding carried into the hidden bit.
               x = Sign | (Kept & 0x800000);
-            } else if ((Kept >> 24) == 255) {
+            } else if (Kept.Bits[31:24] == 255) {
               x = Sign | 0x7f800000u; // Rounding carried into an exponent of 255: infinity.
             } else {
               x = Sign | ((Kept >> 24) << 23) | (Kept & 0x7fffff);

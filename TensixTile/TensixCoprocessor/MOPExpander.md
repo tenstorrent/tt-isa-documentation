@@ -207,7 +207,7 @@ void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
 
 bool IsNop(uint32_t Insn) {
   // This only recognizes plain NOP (opcode 0x02), not DMANOP nor SFPNOP.
-  return (Insn >> 24) == 0x02;
+  return Insn.Bits[31:24] == 0x02;
 }
 ```
 
@@ -273,7 +273,7 @@ void MopCfgStore(uint32_t Thread, uint32_t Offset, uint32_t Value) {
     wait; // The bank is still the MOP Expander's
   }
   if (Offset == 0x80) { // MOP_CONFIG
-    if ((Value >> 2) != 0) {
+    if (Value.Bits[31:2] != 0) {
       UnsupportedFunctionality();
     }
     Control.SwControl = Value.Bit[1];

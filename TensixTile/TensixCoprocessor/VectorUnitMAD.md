@@ -72,11 +72,11 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
   if (TTArchitecture == Wormhole) {
     // A sum that carried one or two places is shifted right with a sticky bit that misses the higher of two dropped
     // bits when the sum carried two places but not one (a design bug); otherwise it is shifted left.
-    int32_t ShiftR = Magnitude.Bit[28] ? 2 : (Magnitude >> 27) != 0 ? 1 : 0;
-    int32_t ShiftL = (Magnitude >> 27) != 0 ? 0 : std::countl_zero(uint32_t(Magnitude)) - 5;
+    int32_t ShiftR = Magnitude.Bit[28] ? 2 : Magnitude.Bits[28:27] != 0 ? 1 : 0;
+    int32_t ShiftL = Magnitude.Bits[28:27] != 0 ? 0 : std::countl_zero(uint32_t(Magnitude)) - 5;
     bool StickyR = Magnitude.Bit[0] || ((Magnitude >> 27) & (Magnitude >> 1) & 1) != 0 ||
                    ((Magnitude >> 28) & (Magnitude >> 2) & 1) != 0;
-    uint29_t Norm = (Magnitude >> 26) != 0 ? (((Magnitude >> 1) >> ShiftR) << 1) | StickyR : Magnitude << ShiftL;
+    uint29_t Norm = Magnitude.Bits[28:26] != 0 ? (((Magnitude >> 1) >> ShiftR) << 1) | StickyR : Magnitude << ShiftL;
     bool RoundUp = Norm.Bit[2] && (Norm & 0xb) != 0;
     Rounded = (Norm >> 3) + RoundUp;
     ExpCorr = MaxExp + ShiftR - ShiftL + (Rounded >> 24);
