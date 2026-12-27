@@ -83,7 +83,8 @@ if (TTArchitecture == Quasar) {
   if (SrcB[MatrixUnit.SrcBBank].AllowedClient != SrcClient::MatrixUnit) {
     UndefinedBehavior();
   }
-  uint8_t Rec = DstBanks[UseDst32b ? Row.Bit[8] : Row >> 9].FormatRecord;
+  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row.Bit[9];
+  uint8_t Rec = DstBanks[Bank].FormatRecord;
   if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
     uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
     if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
