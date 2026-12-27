@@ -420,7 +420,7 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   if (UseDst32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row >> 9;
+  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row.Bit[9];
   uint6_t SrcARow = (SrcAOffset + RWCs[CurrentThread].SrcA) & 0x30;
   uint6_t SrcBRow = (SrcBOffset + RWCs[CurrentThread].SrcB) & 0x3f;
   // With SwapSrcBHalves, an even Dst row whose bit 2 differs from SrcBRow's reads SrcB's 4-row halves swapped.
