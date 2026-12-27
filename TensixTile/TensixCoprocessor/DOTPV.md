@@ -29,7 +29,9 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ## Functional model
 
-Use of this instruction is `NonContractualBehavior`.
+```c
+NonContractualBehavior(); // No known usage: MVMUL does everything it does
+```
 
 `DOTPV`'s functional model is identical to [`MVMUL`'s functional model](MVMUL.md#functional-model), except that `BroadcastSrcBRow` is always `false`.
 

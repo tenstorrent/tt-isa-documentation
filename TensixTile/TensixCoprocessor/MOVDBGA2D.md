@@ -26,6 +26,8 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 ## Functional model
 
-Use of this instruction is `UnsupportedFunctionality`.
+```c
+UnsupportedFunctionality(); // Only known usage is debug dumps of SrcA
+```
 
 See [`MOVA2D`'s functional model](MOVA2D.md#functional-model), ignoring the paragraph about the Wait Gate. On Blackhole with implied formats, when the Matrix Unit does not own the `SrcA` bank, `SrcAFmt` comes from `SFPU_DEST_FMT_Base`, as that model shows (unless `ALU_ACC_CTRL_Fp32_enabled` makes it `TF32`). This is `NonContractualBehavior`: software should set `DISABLE_IMPLIED_SRCA_FMT_Base` when using this instruction.

@@ -20,6 +20,8 @@ TTI_CLREXPHIST
 
 ## Functional model
 
-Use of this instruction is `UnsupportedFunctionality`.
+```c
+UnsupportedFunctionality(); // No known usage
+```
 
 Invokes [the `Reset` function](Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers.
