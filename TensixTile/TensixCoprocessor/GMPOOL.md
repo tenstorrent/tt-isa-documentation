@@ -385,7 +385,7 @@ uint20_t QuasarMaxKeyOfPair(QuasarLaneControl c, bool Tf32, QuasarPair p) {
   QuasarProductExponent e = QuasarProductExp(p.ExpA, p.ExpB, p.ExpZeroA, p.ExpZeroB, c.Exp8);
   uint1_t Sign = p.ZeroA ? 0 : p.SignA;
   uint10_t Man = p.ZeroA ? 0 : p.ManA;
-  uint9_t KeyExp = (Tf32 || c.Exp8) ? e.Code : e.Code & 0x3f;
+  uint9_t KeyExp = (Tf32 || c.Exp8) ? e.Code : e.Code.Bits[5:0];
   uint10_t KeyMan = (Tf32 || !c.Exp8) ? Man : Man & 0x3f8;
   return (Sign << 19) | (KeyExp << 10) | KeyMan;
 }
@@ -400,9 +400,9 @@ uint20_t QuasarMaxKeyOfDst(QuasarLaneControl c, QuasarDst d) {
 
 // The larger of two keys, in sign-magnitude order.
 uint20_t QuasarMaxKey(uint20_t x, uint20_t y) {
-  uint1_t SignX = x >> 19;
-  uint1_t SignY = y >> 19;
-  bool XMagGreater = (x & 0x7ffff) > (y & 0x7ffff);
+  uint1_t SignX = x.Bit[19];
+  uint1_t SignY = y.Bit[19];
+  bool XMagGreater = x.Bits[18:0] > y.Bits[18:0];
   bool XGreater = (SignX == 0 && SignY == 1) || (SignX == 0 && SignY == 0 && XMagGreater)
                || (SignX == 1 && SignY == 1 && !XMagGreater);
   return XGreater ? x : y;
@@ -412,10 +412,10 @@ uint20_t QuasarMaxKey(uint20_t x, uint20_t y) {
 // mod 256. An exponent of 0 (its low six bits for FP16 into a 16-bit Dst) gives a signed zero, the
 // infinity codes an infinity, and a NaN the canonical NaN.
 uint32_t QuasarMaxResult(QuasarLaneControl c, uint20_t k, bool NaN) {
-  uint1_t Sign = k >> 19;
+  uint1_t Sign = k.Bit[19];
   uint9_t e = k.Bits[18:10];
   bool Fp16Into16b = !c.Exp8 && !c.Fp32;
-  bool Zero = Fp16Into16b ? (e & 0x3f) == 0 : e == 0;
+  bool Zero = Fp16Into16b ? e.Bits[5:0] == 0 : e == 0;
   uint9_t Adj = c.Exp8 ? 512 - 127 : c.Fp32 ? 97 : 512 - 15;
   uint8_t ResultExp = e + Adj;
   bool Inf = !Zero && ((!c.Exp8 && e == 0x3d) || e == 0x1fd);
@@ -427,7 +427,7 @@ uint32_t QuasarMaxResult(QuasarLaneControl c, uint20_t k, bool NaN) {
   } else if (Zero) {
     v = Sign << 18;
   } else {
-    v = (Sign << 18) | (ResultExp << 10) | (k & 0x3ff);
+    v = (Sign << 18) | (ResultExp << 10) | k.Bits[9:0];
   }
   return v << 13;
 }
@@ -440,7 +440,7 @@ uint32_t QuasarMaxResult(QuasarLaneControl c, uint20_t k, bool NaN) {
 // key.
 uint32_t QuasarMaxPoolDatumInt8(QuasarLaneControl c, bool Tf32, QuasarPair p[16], QuasarDst d) {
   uint8_t AllOnes = c.Exp8 ? 0xff : 0x1f;
-  uint20_t Key = QuasarMaxKey(0xfffff, (d.Sign << 19) | ((d.Man & 0x3f) << 13) | d.Lo);
+  uint20_t Key = QuasarMaxKey(0xfffff, (d.Sign << 19) | (d.Man.Bits[5:0] << 13) | d.Lo);
   for (unsigned k = 0; k < 16; ++k) {
     if (!p[k].ZeroB) {
       if (p[k].ZeroA) {
@@ -457,7 +457,7 @@ uint32_t QuasarMaxPoolDatumInt8(QuasarLaneControl c, bool Tf32, QuasarPair p[16]
       }
     }
   }
-  return ((Key >> 19) << 31) | (Key & 0x1fff);
+  return (Key.Bit[19] << 31) | Key.Bits[12:0];
 }
 
 // One output datum, in FP32 layout, from its column's 16 pairs (SrcA datum k with SrcB datum k) and

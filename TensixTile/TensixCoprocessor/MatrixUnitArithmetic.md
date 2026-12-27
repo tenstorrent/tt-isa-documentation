@@ -41,19 +41,19 @@ struct Operand {
 };
 
 Operand ReadOperand(uint19_t x, bool CanBeZero = true) {
-  return {x >> 18, x.Bits[7:0], x.Bits[17:8], CanBeZero && x.Bits[7:0] == 0};
+  return {x.Bit[18], x.Bits[7:0], x.Bits[17:8], CanBeZero && x.Bits[7:0] == 0};
 }
 
 // The multiplier inputs (see "Fidelity phases" in SrcASrcB.md): 5 bits of SrcA,
 // read as a fixed-point number with 4 fractional bits, and 7 bits of SrcB, with 6.
 uint5_t SrcAMultiplierBits(Operand a, uint2_t FidelityPhase) {
-  if (FidelityPhase.Bit[0]) { return (a.Man >> 1) & 0x1f; } // Mantissa bits 5 through 1.
-  else { return 0x10 | (a.Man >> 6); } // Implicit 1, then mantissa bits 9 through 6.
+  if (FidelityPhase.Bit[0]) { return a.Man.Bits[5:1]; }
+  else { return 0x10 | a.Man.Bits[9:6]; } // The implicit 1, then the top four bits
 }
 
 uint7_t SrcBMultiplierBits(Operand b, uint2_t FidelityPhase) {
-  if (FidelityPhase.Bit[1]) { return (b.Man & 0xf) << 3; } // Mantissa bits 3 through 0, then three 0s.
-  else { return 0x40 | (b.Man >> 4); } // Implicit 1, then mantissa bits 9 through 4.
+  if (FidelityPhase.Bit[1]) { return b.Man.Bits[3:0] << 3; }
+  else { return 0x40 | b.Man.Bits[9:4]; } // The implicit 1, then the top six bits
 }
 
 // One lane's sum of products: a fixed-point number with 10 fractional bits, scaled by
@@ -260,16 +260,16 @@ Some results these steps give differ from IEEE 754 arithmetic in ways software c
 // The 8-bit multiplier slice of a 10-bit mantissa: the hidden bit and the top seven bits, or with Low
 // (the low-slice fidelity phases) the low three bits at the top of the slice.
 uint8_t QuasarMulSlice(uint10_t Man, bool Low) {
-  return Low ? (Man & 7) << 5 : 0x80 | (Man >> 3);
+  return Low ? Man.Bits[2:0] << 5 : 0x80 | Man.Bits[9:3];
 }
 
 // Max - Exp as a shift, capped at 31 (or 15 for the MXFP4_2x products).
 uint5_t QuasarCapShift(uint9_t Max, uint9_t Exp, bool Mx) {
   uint9_t d = Max - Exp;
   if (Mx) {
-    return (d >> 4) != 0 ? 15 : d & 15;
+    return d.Bits[8:4] != 0 ? 15 : d.Bits[3:0];
   }
-  return (d >> 5) != 0 ? 31 : d & 31;
+  return d.Bits[8:5] != 0 ? 31 : d.Bits[4:0];
 }
 
 // A product's exponent: the sum of the operands' biased exponents, 0 if either is 0 (or zero-flagged).
@@ -295,7 +295,7 @@ QuasarProductExponent QuasarProductExp(uint8_t ExpA, uint8_t ExpB, bool ZeroA, b
 
 // The leading-sign count of a 31-bit two's complement value, less one (0 for a value that needs every bit).
 uint32_t QuasarLeadingSignsLessOne(uint31_t v) {
-  uint32_t x = ((v >> 1) ^ v) & 0x3fffffff;
+  uint32_t x = v.Bits[30:1] ^ v.Bits[29:0];
   uint32_t z = std::countl_zero(x) - 2;
   if (v == 0x7fffffff) { return 29; }
   return (z <= 1 || z >= 30) ? 0 : z - 1;
@@ -522,8 +522,8 @@ QuasarExponents QuasarCommonExponent(QuasarLaneControl c, uint9_t E0, uint9_t E1
   QuasarDstTerm t = QuasarDstOperand(c, d);
   uint9_t DExp = t.Exp;
   bool DstSpecial = (c.Fp32 || c.Exp8) ? t.Exp == 0xff : t.Exp == 0x1f;
-  bool DstNan = DstSpecial && (t.Man & 0x7fffff) != 0;
-  bool DstInf = DstSpecial && (t.Man & 0x7fffff) == 0;
+  bool DstNan = DstSpecial && t.Man.Bits[22:0] != 0;
+  bool DstInf = DstSpecial && t.Man.Bits[22:0] == 0;
   bool PosInf = E0 == 0x1fe || E1 == 0x1fe || (DstInf && t.Sign == 0);
   bool NegInf = E0 == 0x1fd || E1 == 0x1fd || (DstInf && t.Sign == 1);
   bool Nan = E0 == 0x1ff || E1 == 0x1ff || DstNan || (PosInf && NegInf);
@@ -547,10 +547,9 @@ QuasarAligned QuasarAlignLaneSum(QuasarLaneControl c, QuasarLaneFront f, uint9_t
   uint32_t n = QuasarCapShift(Common, f.Exp, false);
   uint42_t x = Wide.Bit[41] ? ~(~Wide >> n) : Wide >> n; // Arithmetic shift
   QuasarAligned r;
-  r.RoundUp = KeepLow ? x.Bit[11] && ((x & 0x7ff) != 0 || x.Bit[12])
-                      : x.Bit[20] && ((x & 0xfffff) != 0 || x.Bit[21]);
-  r.Sum = c.Int8 ? ((f.Sum >> 20) != 0 ? f.Sum | 0x3fe00000 : f.Sum)
-                 : ((x >> 21) << 9) | (KeepLow ? x.Bits[20:12] : 0);
+  r.RoundUp = KeepLow ? x.Bit[11] && (x.Bits[10:0] != 0 || x.Bit[12])
+                      : x.Bit[20] && (x.Bits[19:0] != 0 || x.Bit[21]);
+  r.Sum = c.Int8 ? (f.Sum.Bit[20] ? f.Sum | 0x3fe00000 : f.Sum) : (x.Bits[41:21] << 9) | (KeepLow ? x.Bits[20:12] : 0);
   return r;
 }
 
@@ -570,18 +569,18 @@ uint33_t QuasarAccumulate(QuasarLaneControl c, QuasarLaneFront f0, QuasarLaneFro
   bool S1NegZero = Sop && f1.Exp == 0 && S1 == 1;
   bool NegZero = f0.NegZero && (S1NegZero || !Sop) && ResultExp == 0;
   uint50_t Dx = c.Int8 ? 0 : (uint50_t(t.Man) << 25) >> QuasarCapShift(Common, t.Exp, false);
-  uint26_t Dg = ((Dx >> 25) << 1) | (Dx.Bit[24] && (Dx.Bit[25] || (Dx & 0xffffff) != 0));
-  bool DRound = KeepLow ? Dg & 1 : Dg.Bit[9] && (Dg.Bit[10] || (Dg & 0x1ff) != 0);
-  uint33_t DMag = c.Int8 ? (uint33_t(t.Exp) << 23) | (t.Man & 0x7fffff) : Dg.Bits[24:1];
+  uint26_t Dg = (Dx.Bits[49:25] << 1) | (Dx.Bit[24] && (Dx.Bit[25] || Dx.Bits[23:0] != 0));
+  bool DRound = KeepLow ? Dg.Bit[0] : Dg.Bit[9] && (Dg.Bit[10] || Dg.Bits[8:0] != 0);
+  uint33_t DMag = c.Int8 ? (uint33_t(t.Exp) << 23) | t.Man.Bits[22:0] : Dg.Bits[24:1];
   uint33_t DOnes = t.Sign ? ~DMag : DMag;
   uint33_t DTerm = KeepLow ? DOnes : DOnes & 0x1fffffe00;
   uint32_t Inc = (t.Sign != DRound) + a0.RoundUp + (Sop && a1.RoundUp);
   uint33_t RoundIn = KeepLow ? Inc : Inc << 9;
-  uint30_t S1Term = (S1 & 0x3ffffffe) | ((S1 & 1) != S1NegZero);
-  uint33_t A0 = (a0.Sum >> 29) != 0 ? a0.Sum | 0x1c0000000 : a0.Sum;
+  uint30_t S1Term = (S1 & 0x3ffffffe) | (S1.Bit[0] != S1NegZero);
+  uint33_t A0 = a0.Sum.Bit[29] ? a0.Sum | 0x1c0000000 : a0.Sum;
   uint33_t A1 = S1Term.Bit[29] ? S1Term | 0x1c0000000 : S1Term;
   uint33_t Sum = A0 + A1 + DTerm + RoundIn;
-  return ((NegZero || Sum.Bit[32]) ? 0x100000000 : 0) | (Sum & 0xffffffff);
+  return ((NegZero || Sum.Bit[32]) ? 0x100000000 : 0) | Sum.Bits[31:0];
 }
 
 // The last step: normalize the 33-bit sum (sign at the top) and round it once to nearest even, to 23,
@@ -594,14 +593,14 @@ uint33_t QuasarAccumulate(QuasarLaneControl c, QuasarLaneFront f0, QuasarLaneFro
 uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, uint9_t E, bool Stochastic,
                          uint22_t Count) {
   bool Exp8 = Fp32 || Exp8Operands;
-  uint1_t Sign = Sum >> 32;
-  uint32_t Mag = Sign ? 0 - uint32_t(Sum) : uint32_t(Sum);
+  uint1_t Sign = Sum.Bit[32];
+  uint32_t Mag = Sign ? 0 - Sum.Bits[31:0] : Sum.Bits[31:0];
   if (Int8) {
-    return (Sign << 31) | (Mag.Bit[31] ? 0x7fffffff : Mag & 0x7fffffff);
+    return (Sign << 31) | (Mag.Bit[31] ? 0x7fffffff : Mag.Bits[30:0]);
   }
   bool HasExp = E != 0;
-  uint32_t Ls = HasExp ? QuasarLeadingSignsLessOne(Sum & 0x7fffffff) : 0;
-  uint30_t Sm = (HasExp ? Mag & 0x3fffffff : 0) << Ls;
+  uint32_t Ls = HasExp ? QuasarLeadingSignsLessOne(Sum.Bits[30:0]) : 0;
+  uint30_t Sm = (HasExp ? Mag.Bits[29:0] : 0) << Ls;
   bool Short = HasExp && !Sm.Bit[29];
   if (Short) { Sm <<= 1; }
   int32_t Eadj = 6 - Ls - Short;
@@ -612,11 +611,11 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
                             : Sm.Bit[Pos - 1] && (Sm.Bit[Pos] || (Sm & ((One >> 1) - 1)) != 0);
   uint40_t Kept = (uint40_t(E) << 30) | (Sm & ~(One - 1));
   uint40_t R = Kept + (RoundUp ? One : 0) + (uint40_t(Eadj) << 30);
-  uint10_t Top = R >> 30;
+  uint10_t Top = R.Bits[39:30];
   bool Overflow = Exp8 ? Top.Bits[9:8] == 1 : Top.Bits[6:5] == 1;
-  bool Nonzero = Sm != 0 && !Top.Bit[9] && (Exp8 ? (Top & 0x1ff) != 0 : (Top & 0x3f) != 0);
-  uint32_t Packed = !Nonzero ? 0 : Overflow ? 0xffffffff : uint32_t(R >> 6);
-  uint8_t RExp = (!Kept.Bit[29] && R.Bit[29]) ? 0x80 : Packed >> 24;
+  bool Nonzero = Sm != 0 && !Top.Bit[9] && (Exp8 ? Top.Bits[8:0] != 0 : Top.Bits[5:0] != 0);
+  uint32_t Packed = !Nonzero ? 0 : Overflow ? 0xffffffff : R.Bits[37:6];
+  uint8_t RExp = (!Kept.Bit[29] && R.Bit[29]) ? 0x80 : Packed.Bits[31:24];
   bool ToInf = Exp8 ? RExp == 0xff : RExp >= 31;
   bool IsNan = E == 0x1ff;
   bool IsInf = E == 0x1fe || E == 0x1fd;

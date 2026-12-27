@@ -64,8 +64,8 @@ Supporting definitions:
 #define SFPMUL24_MOD1_INDIRECT_VD 8
 
 uint32_t Mul23(uint32_t a, uint32_t b, bool Upper) {
-  uint64_t Product = (a & 0x7fffffULL) * (b & 0x7fffffULL);
-  return Upper ? Product >> 23 : Product & 0x7fffff;
+  uint64_t Product = uint64_t(a.Bits[22:0]) * b.Bits[22:0];
+  return Upper ? Product.Bits[45:23] : Product.Bits[22:0];
 }
 
 uint32_t Mul24ShiftAdd(uint32_t p_m, uint32_t z) {
