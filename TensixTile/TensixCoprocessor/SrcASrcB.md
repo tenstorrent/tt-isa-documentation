@@ -122,6 +122,7 @@ enum SrcRace : uint2_t {
   InOrder,              // As if Earlier finished before Later started
   EarlierUnpredictable, // Every datum the UNPACR Earlier writes is UnpredictableValue, in whichever bank it lands
   RaceUndefined,        // UndefinedBehavior: which of the two takes effect first depends on timing
+  LaterUnpredictable,   // Datums Later reads from Src are UnpredictableValue
 };
 
 // Whether Insn is an instruction for Unpacker U: an UNPACR (one to Dst is unpacker 0's), UNPACR_NOP or SETDVALID.
@@ -272,6 +273,20 @@ SrcRace UnpackAfterSrcMove(const IssuedInstruction& Earlier, const IssuedInstruc
   if (Earlier.Opcode in {MOVD2A, MOVD2B, MOVB2A} && (Later.Opcode == UNPACR || Later.ClearsSrc) &&
       (Earlier.MoveSrcs & Later.Srcs) != 0 && !MatrixUnitHasBank(Earlier)) {
     return RaceUndefined;
+  }
+  return InOrder;
+}
+```
+
+On Quasar, the [stale exponents](#hardware-bug-the-first-srcb-read-after-an-unpack-on-quasar) above are a rule of the same kind: `SrcReadAfterHandOver` returns `LaterUnpredictable` for a Matrix Unit instruction (`Later`) that may read them. After a `CLEARDVALID` or `SETRWC` (`Earlier`) that gives `SrcA`'s bank back, that is a read of `SrcA` with no instruction between the two in its thread, or a read on another thread unless the clearing thread waited with a `STALLWAIT` on C13 before signalling it (`WaitedFor`). The function counts every datum the read takes from `SrcA`, not only those from the unpacker's last write.
+
+```c
+SrcRace SrcReadAfterHandOver(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Opcode in {CLEARDVALID, SETRWC} && Earlier.GivesBack.Bit[0] && Later.Client == MatrixUnit &&
+        Later.Srcs.Bit[0] && InstructionsBetween(Earlier, Later) < 1 && !WaitedFor(Earlier, 13, Later)) {
+      return LaterUnpredictable;
+    }
   }
   return InOrder;
 }
