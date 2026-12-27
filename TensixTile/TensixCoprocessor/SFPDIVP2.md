@@ -20,8 +20,6 @@ TT_SFPDIVP2(/* u12 */ Imm12, /* u4 */ VC, /* u4 */ VD, /* u4 */ Mod1)
 
 ![](../../Diagrams/Out/Bits32_SFPDIVP2.svg)
 
-On Wormhole and Blackhole, bits 23 through 20 are read by nothing; setting them to anything other than four copies of bit 19 (the top bit of `Imm8`) is `NonContractualBehavior`.
-
 On Quasar, bits 23 through 12 are `Imm12`, whose low eight bits are `Imm8`.
 
 ## Functional model
@@ -38,6 +36,9 @@ if (TTArchitecture == Quasar) {
     // else an 8-bit value
     NonContractualBehavior();
   }
+}
+if (TTArchitecture != Quasar && Insn.Bits[23:20] != (Imm8.Bit[7] ? 15 : 0)) {
+  NonContractualBehavior(); // Bits that current silicon ignores: four copies of the top bit of Imm8
 }
 if (VD < 8 || VD == 16) {
   lanewise {
