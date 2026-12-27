@@ -464,14 +464,24 @@ Any kind of Tensix NOP instruction can fill a gap of instructions that a row bel
 | Situation | Chips | Result | Avoided by |
 |---|---|---|---|
 | `SFPLOAD` of `Dst` rows that a Matrix Unit (FPU) instruction of the same thread writes, two or fewer instructions after it | Quasar | It can read their old contents: what it loads is `UnpredictableValue` | Three or more instructions between them |
-| `SFPLOAD` of `Dst` rows that a Matrix Unit (FPU) instruction writes (or accumulates to), two or fewer unrelated instructions after it | Blackhole | What it loads is `UnpredictableValue` | Three or more unrelated instructions between them, or [`STALLWAIT`](STALLWAIT.md) with B8 and C4 |
-| The same `SFPLOAD`, or one with more instructions between them if the writer started late (below) | Wormhole | As above (for a late start, even with four or more unrelated instructions between them) | `STALLWAIT` with B8 and C7 between them; three or more unrelated instructions only if the Matrix Unit had no earlier work from the thread when the writer was issued |
-| `SFPLOAD` of rows that another thread's Matrix Unit (FPU) instruction writes | Wormhole | As above | That thread waits for it (e.g. `STALLWAIT` with C7) before it tells this one (e.g. via a semaphore): C7 only considers the current thread |
 | `SFPLOAD` right after an `SFPSTORE` of the same cells, or one non-Vector Unit instruction after a held `SFPSTORE` | Quasar | As in the first row | An instruction between them, a Vector Unit (SFPU) one after a held `SFPSTORE` |
 | `SFPLOAD` of rows that an unpack to `Dst` may still be writing | Quasar | As in the first row | The thread that issued the unpack waits for unpacker 0 first |
 | `SFPLOAD` with `MOD0_FMT_LO16_ONLY` or `MOD0_FMT_HI16_ONLY` on the cycle after a write of `LReg[VD]` by an instruction under [`SFPMAD`'s](SFPMAD.md) next-cycle rule | Quasar, Wormhole, Blackhole | The half of `LReg[VD]` that should be kept is instead an `UnpredictableValue()` | An [`SFPNOP`](SFPNOP.md) instruction between the two |
 | `SFPLOAD` from `Dst` while a packer is still reading the same half (e.g. shortly after a [`PACR`](PACR.md) of other rows in that half) | Wormhole | It can load the row the packer is reading instead of its own; see [`Dst`](Dst.md#instruction-scheduling) | Waiting for the packers first, or keeping the two in different halves of `Dst` |
 
-On Wormhole, a Matrix Unit (FPU) instruction that writes `Dst` ([`MOVA2D`](MOVA2D.md) and [`MOVB2D`](MOVB2D.md) as well as arithmetic such as [`MVMUL`](MVMUL.md) or [`ELWMUL`](ELWMUL.md)) starts later than the thread issues it if the Matrix Unit is still working on the thread's earlier instructions, by an amount that depends on that work (e.g. `MVMUL`, `MOVA2D`, four `NOP`s, then `SFPLOAD`; three `MOVB2D`s, `MVMUL`, four `NOP`s, then `SFPLOAD`; three `MVMUL`s to the same rows, six `NOP`s, then `SFPLOAD`). The rows for Wormhole also apply to `SFPLOAD` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md).
+On Wormhole and Blackhole, an `SFPLOAD` (`Later`) of `Dst` rows that a Matrix Unit (FPU) instruction (`Earlier`, issued before it by the same thread or another) writes or accumulates to is ordered after it as `SFPLOADAfterMatrixUnit` says, in the terms of [`Dst`](Dst.md#instruction-scheduling) and the Wait Gate's [instruction history](WaitGate.md#instruction-history):
+
+```c
+DstRace SFPLOADAfterMatrixUnit(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Client == MatrixUnit && Earlier.Writes && SameCells(Earlier, Later) &&
+      !(InstructionsBetween(Earlier, Later) >= 3 && (TTArchitecture != Wormhole || !MatrixUnitBusyAt(Earlier))) &&
+      !WaitedFor(Earlier, TTArchitecture == Wormhole ? 7 : 4, Later)) {
+    return LaterUnpredictable;
+  }
+  return InOrder;
+}
+```
+
+On Wormhole, a Matrix Unit (FPU) instruction that writes `Dst` ([`MOVA2D`](MOVA2D.md) and [`MOVB2D`](MOVB2D.md) as well as arithmetic such as [`MVMUL`](MVMUL.md) or [`ELWMUL`](ELWMUL.md)) starts later than the thread issues it if the Matrix Unit is still working on the thread's earlier instructions (`MatrixUnitBusyAt`), by an amount that depends on that work (e.g. `MVMUL`, `MOVA2D`, four `NOP`s, then `SFPLOAD`; three `MOVB2D`s, `MVMUL`, four `NOP`s, then `SFPLOAD`; three `MVMUL`s to the same rows, six `NOP`s, then `SFPLOAD`), so counting instructions isn't enough there. `SFPLOADAfterMatrixUnit` and the rows for Wormhole also apply to `SFPLOAD` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md), `Later` being the `SFPLOADMACRO`.
 
 `MOD0_FMT_LO16_ONLY` and `MOD0_FMT_HI16_ONLY` read `LReg[VD]` to keep the half of it that they do not write, so they are subject to the [scheduling rules of `SFPMAD`](SFPMAD.md#instruction-scheduling) and the other instructions that write their result a cycle late.
