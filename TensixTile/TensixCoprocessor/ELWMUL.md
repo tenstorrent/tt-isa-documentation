@@ -54,7 +54,7 @@ On Blackhole, `AddrMod` is a `u3` rather than a `u2`, giving this encoding:
 
 On Quasar, `DstRow` is bits 10 through 0, `AddrMod` bits 16 through 14, `BroadcastSrcBCol0` bit 19, `BroadcastSrcBRow` bit 20, `AddDst` bit 21, `FlipSrcA` bit 22 and `FlipSrcB` bit 23.
 
-On Wormhole and Blackhole, `ELWMUL` always adds to `Dst`, and the second argument of `TT_ELWMUL` (the bit that is `AddDst` in [`ELWADD`](ELWADD.md)) should be `false`. On Wormhole, setting it to `true` changes nothing; this is `NonContractualBehavior`. On Quasar, `ELWMUL` adds to `Dst` only with `AddDst` set, as `ELWADD` does.
+On Wormhole and Blackhole, `ELWMUL` always adds to `Dst`, and the second argument of `TT_ELWMUL` is bit 21, the bit that is `AddDst` in [`ELWADD`](ELWADD.md). On Quasar, `ELWMUL` adds to `Dst` only with `AddDst` set, as `ELWADD` does.
 
 ## Functional model
 
@@ -78,6 +78,13 @@ if (TTArchitecture == Quasar) {
   QuasarElementwise(/* Mul */ true, /* Sub */ false, FlipSrcA, FlipSrcB, AddDst, BroadcastSrcBRow,
                     BroadcastSrcBCol0, AddrMod, DstRow, 0, 0, false);
   return;
+}
+if (Insn.Bit[21]) {
+  if (TTArchitecture == Wormhole) {
+    NonContractualBehavior(); // Changes nothing
+  } else {
+    UndefinedBehavior();
+  }
 }
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
