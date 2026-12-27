@@ -44,14 +44,18 @@ TT_SETRWC(((/* bool */ FlipSrcB) << 1) +
 
 ![](../../Diagrams/Out/Bits32_SETRWC.svg)
 
-On Quasar, `Val` is bits 15 through 6 (the bits `Sp` takes on Blackhole), bit 4 is `Sp`, and the other fields are where the diagram shows them. Bits 17, 16 and 5 are reserved: setting any of them is `NonContractualBehavior`, and current hardware ignores them. With `DstCtoCr` set, any of them set is `UndefinedBehavior`, as is any of the fields the model lists.
+On Quasar, `Val` is bits 15 through 6 (the bits `Sp` takes on Blackhole), bit 4 is `Sp`, and the other fields are where the diagram shows them.
 
 ## Functional model
 
 ```c
 auto& RWC = RWCs[CurrentThread];
 if (TTArchitecture == Quasar) {
-  if (DstCtoCr && (Val || Sp || Fidelity || Dst || SrcB || SrcA)) {
+  bool Reserved = Insn.Bits[17:16] != 0 || Insn.Bit[5];
+  if (Reserved) {
+    NonContractualBehavior(); // Bits that current hardware ignores
+  }
+  if (DstCtoCr && (Val || Sp || Fidelity || Dst || SrcB || SrcA || Reserved)) {
     UndefinedBehavior();
   }
   if (SrcA) {
