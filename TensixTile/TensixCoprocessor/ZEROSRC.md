@@ -128,8 +128,16 @@ On Quasar, `ZEROSRC` takes effect in order with the thread's Matrix Unit (FPU) i
 |---|---|---|---|
 | A `ZEROSRC` of `SrcA` (`SrcB`) while an [`UNPACR`](UNPACR_Regular.md) or [`UNPACR_NOP`](UNPACR_NOP.md#clearing-srca-or-srcb) clear or hand-over that the same thread issued to unpacker 0 (1) may still be in progress | Quasar | `UndefinedBehavior` | `STALLWAIT` with block bit B6 on that Unpacker's condition first |
 | A `ZEROSRC` with `NegativeInf` set when the Unpacker's last `UNPACR_NOP` that cleared or gave a bank gave it to the Matrix Unit | Quasar | `UndefinedBehavior`: the `ZEROSRC` gives the Unpackers' bank to the Matrix Unit again | No `NegativeInf` after such an `UNPACR_NOP` |
-| A `ZEROSRC` of a bank (one or both) that an [`UNPACR`](UNPACR.md) may still be writing | Wormhole, Blackhole | Some datums can land after the clear: each datum that `UNPACR` writes to the cleared bank is `UnpredictableValue` | An ordering instruction between them (below) |
 | A `ZEROSRC` of a bank that an [`UNPACR_NOP`](UNPACR_NOP.md#clearing-srca-or-srcb) clear may still be clearing | Wormhole, Blackhole | Each datum of that bank is `UnpredictableValue` (the clear's value or zero) | An ordering instruction between them (below) |
 | An `UNPACR_NOP` clear in the same cycle as a `ZEROSRC` with `SingleBankMatrixUnit` or `BothBanks` set | Wormhole | The clear takes the `ZEROSRC`'s choice of bank (the Matrix Unit's, or both), even when the `ZEROSRC` clears the other register, and the two share the `SrcA` clear value | See [`UNPACR_NOP`](UNPACR_NOP.md#instruction-scheduling) |
 
-On Wormhole and Blackhole, an instruction between the two orders them if it waits for the Matrix Unit to have that bank: a Matrix Unit instruction that reads it, such as [`MOVA2D`](MOVA2D.md), [`MOVB2D`](MOVB2D.md) or [`ELWADD`](ELWADD.md), or an instruction held by a `STALLWAIT` on C10 (`SrcA`) or C11 (`SrcB`), C7 or C8 on Blackhole, whose wait ended with the Matrix Unit on that bank. Otherwise use `STALLWAIT` with block bit B6 and condition codes C1 and/or C2 (the Unpackers that may still be writing) before such a `ZEROSRC`.
+On Wormhole and Blackhole, an instruction between the two orders them as `UnpackerWaitedFor` ([`SrcA` and `SrcB`](SrcASrcB.md#instruction-scheduling)) says: `STALLWAIT` with block bit B6 and condition codes C1 and/or C2 (the Unpackers that may still be writing), or an instruction that waits for the Matrix Unit to have the bank an `UNPACR` with `FlipSrc` gave, such as [`MOVA2D`](MOVA2D.md), [`MOVB2D`](MOVB2D.md) or [`ELWADD`](ELWADD.md), or one held by a `STALLWAIT` on C10 (`SrcA`) or C11 (`SrcB`), C7 or C8 on Blackhole. For a `ZEROSRC` (`Later`) of a register that an `UNPACR` (`Earlier`) may still be writing, that is `ZEROSRCAfterUnpack`:
+
+```c
+SrcRace ZEROSRCAfterUnpack(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Opcode == UNPACR && (Earlier.Srcs & Later.Srcs) != 0 && !UnpackerWaitedFor(Earlier, Later)) {
+    return EarlierUnpredictable;
+  }
+  return InOrder;
+}
+```

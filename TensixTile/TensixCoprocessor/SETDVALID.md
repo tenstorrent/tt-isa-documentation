@@ -111,7 +111,16 @@ if (FlipSrcB) {
 
 This section describes Wormhole and Blackhole.
 
-`SETDVALID` doesn't wait for anything: not at the Wait Gate for `AllowedClient == SrcClient::Unpackers`, and not for earlier [`UNPACR`](UNPACR_Regular.md) instructions to finish writing, not even the issuing thread's own. If an `UNPACR` to the same unpacker is still writing when `SETDVALID` executes, the bank is given to the Matrix Unit with only the datums written so far, and the rest are written to the other bank once that bank is the Unpackers' (at the rows the hand-over's reset of the row pointer gives), so every datum that `UNPACR` writes is `UnpredictableValue` in both banks from the hand-over on: the hazard is this hand-over's, and a later instruction that gives either bank on or back adds none. On Wormhole this holds for an `UNPACR` with `FlipSrc` too: `SETDVALID` can give the bank before that `UNPACR`'s own `FlipSrc` does, and its datums can land in either bank. Software should put a [`STALLWAIT`](STALLWAIT.md) with block bit B0 and condition C1 (for `SrcA`) or C2 (for `SrcB`) between its last `UNPACR` and `SETDVALID`; C1 and C2 only see the current thread's instructions, so when another thread does the unpacking, synchronize with that thread instead.
+`SETDVALID` doesn't wait for anything: not at the Wait Gate for `AllowedClient == SrcClient::Unpackers`, and not for earlier [`UNPACR`](UNPACR_Regular.md) instructions to finish writing, not even the issuing thread's own. If an `UNPACR` to the same unpacker is still writing when `SETDVALID` executes, the bank is given to the Matrix Unit with only the datums written so far, and the rest are written to the other bank once that bank is the Unpackers' (at the rows the hand-over's reset of the row pointer gives), so every datum that `UNPACR` writes is `UnpredictableValue` in both banks from the hand-over on: the hazard is this hand-over's, and a later instruction that gives either bank on or back adds none. On Wormhole this holds for an `UNPACR` with `FlipSrc` too: `SETDVALID` can give the bank before that `UNPACR`'s own `FlipSrc` does, and its datums can land in either bank. `SETDVALIDAfterUnpack` says when a `SETDVALID` (`Later`) is ordered after an `UNPACR` (`Earlier`, issued before it by the same thread or another), in the terms of [`SrcA` and `SrcB`](SrcASrcB.md#instruction-scheduling): e.g. with a [`STALLWAIT`](STALLWAIT.md) with block bit B0 and condition C1 (for `SrcA`) or C2 (for `SrcB`) between them, or, when another thread does the unpacking, that thread's wait before it hands over.
+
+```c
+SrcRace SETDVALIDAfterUnpack(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Opcode == UNPACR && (Earlier.Srcs & Later.Srcs) != 0 && !UnpackerWaitedFor(Earlier, Later)) {
+    return EarlierUnpredictable;
+  }
+  return InOrder;
+}
+```
 
 ## Quasar
 
