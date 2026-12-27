@@ -145,7 +145,7 @@ As per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
 
 ## Instruction scheduling
 
-On Wormhole, as for [`SFPLUT`](SFPLUT.md#instruction-scheduling). On Blackhole and Quasar, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
+As per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
 
 On Blackhole, for the purpose of computing the result, the `Mod1` field from the instruction encoding is used. However, for the purpose of automatic instruction scheduling, the `Mod1Mirror` field from the instruction encoding is used, and furthermore only the `SFPLUTFP32_MOD1_INDIRECT_VD` bit therein is used. The implications for the automatic stalling logic are:
 * When `SFPLUTFP32_MOD1_INDIRECT_VD` is set in `Mod1Mirror`: the stalling logic conservatively assumes that `SFPLUTFP32` reads from every `LReg` and writes to every `LReg`.

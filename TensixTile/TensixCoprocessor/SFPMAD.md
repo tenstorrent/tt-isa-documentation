@@ -80,19 +80,19 @@ On Blackhole and Quasar, a finite product whose exponent overflows (`ExpA + ExpB
 
 ## Instruction scheduling
 
-On Blackhole, `SFPMAD` requires two cycles to compute its result, and on Quasar it writes its result a cycle late. These rules cover the Vector Unit (SFPU) instruction on the next cycle:
+On Blackhole, `SFPMAD` requires two cycles to compute its result, and on Wormhole and Quasar it writes its result a cycle late. These rules cover the Vector Unit (SFPU) instruction on the next cycle:
 
-| Case | Chips | Hardware | Software |
+| Situation | Chips | Result | Avoided by |
 |---|---|---|---|
-| It reads a location the `SFPMAD` writes | Wormhole | No stall | Must put a cycle between them, e.g. an [`SFPNOP`](SFPNOP.md) |
-| It reads an `LReg` the `SFPMAD` writes | Blackhole, Quasar | Stalls the thread for one cycle | Nothing |
-| The `SFPMAD` uses `SFPMAD_MOD1_INDIRECT_VA` | Blackhole | The stall logic assumes that the `SFPMAD` reads every `LReg`, which can decrease performance | Nothing |
-| The `SFPMAD` uses `SFPMAD_MOD1_INDIRECT_VD` | Blackhole, Quasar | The stall logic assumes that the `SFPMAD` writes every `LReg` (on Quasar, every one of `LReg[0]` through `LReg[7]`), which can decrease performance | Nothing |
-| The `SFPMAD` is part of an [`SFPLOADMACRO`](SFPLOADMACRO.md) sequence, and the instruction consumes its output | Blackhole | No stall | Must put a gap of at least one cycle between them |
-| [`SFPLOADMACRO`](SFPLOADMACRO.md#what-quasars-sub-units-execute) schedules the `SFPMAD` | Quasar | No stall: the instruction reads the old value of the `LReg` the `SFPMAD` writes, and its own write to that `LReg` replaces the `SFPMAD`'s | |
-| It reads an `LReg` the `SFPMAD` writes, in a way the table below lists | Blackhole, Quasar | No stall, due to a hardware bug; on Quasar, that `LReg` is `UnpredictableValue()` in every lane | Must put a cycle between them: an [`SFPNOP`](SFPNOP.md), or on Quasar any unrelated Vector Unit (SFPU) instruction |
+| It reads a location the `SFPMAD` writes | Wormhole | No stall: it reads the old value, so what it computes from that location is `UnpredictableValue()` | A cycle between them, e.g. an [`SFPNOP`](SFPNOP.md) |
+| It reads an `LReg` the `SFPMAD` writes | Blackhole, Quasar | The thread stalls for one cycle, and the read gets the new value | Nothing needed |
+| The `SFPMAD` uses `SFPMAD_MOD1_INDIRECT_VA` | Blackhole | The stall logic assumes that the `SFPMAD` reads every `LReg`, which can decrease performance | Nothing needed |
+| The `SFPMAD` uses `SFPMAD_MOD1_INDIRECT_VD` | Blackhole, Quasar | The stall logic assumes that the `SFPMAD` writes every `LReg` (on Quasar, every one of `LReg[0]` through `LReg[7]`), which can decrease performance | Nothing needed |
+| The `SFPMAD` is part of an [`SFPLOADMACRO`](SFPLOADMACRO.md) sequence, and the instruction consumes its output | Blackhole | No stall: what it computes from that output is `UnpredictableValue()` | A gap of at least one cycle between them |
+| [`SFPLOADMACRO`](SFPLOADMACRO.md#what-quasars-sub-units-execute) schedules the `SFPMAD` | Quasar | No stall: the instruction reads the old value of the `LReg` the `SFPMAD` writes, and its own write to that `LReg` replaces the `SFPMAD`'s | Nothing needed |
+| It reads an `LReg` the `SFPMAD` writes, in a way the table below lists | Blackhole, Quasar | No stall, due to a hardware bug: what it computes from that `LReg` is `UnpredictableValue()` (on Quasar, that `LReg` is `UnpredictableValue()` in every lane) | A cycle between them: an [`SFPNOP`](SFPNOP.md), or on Quasar any unrelated Vector Unit (SFPU) instruction |
 
-On Blackhole and Quasar, the other instructions which write their result a cycle late follow the same rules: [`SFPLUT`](SFPLUT.md), [`SFPLUTFP32`](SFPLUTFP32.md), [`SFPMULI`](SFPMULI.md), [`SFPADDI`](SFPADDI.md), [`SFPMUL24`](SFPMUL24.md), [`SFPADD`](SFPADD.md) and [`SFPMUL`](SFPMUL.md).
+The other instructions which write their result a cycle late follow the same rules: [`SFPLUT`](SFPLUT.md), [`SFPLUTFP32`](SFPLUTFP32.md), [`SFPMULI`](SFPMULI.md), [`SFPADDI`](SFPADDI.md), [`SFPMUL24`](SFPMUL24.md) (Blackhole, Quasar), [`SFPADD`](SFPADD.md) and [`SFPMUL`](SFPMUL.md).
 
 On Blackhole, which reads and late writes of each instruction the stall logic sees is in the [Vector Unit's table](VectorUnit.md#automatic-stalling-blackhole).
 

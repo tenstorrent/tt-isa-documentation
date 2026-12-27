@@ -24,6 +24,4 @@ As per [`SFPMAD`](SFPMAD.md#ieee754-conformance--divergence).
 
 ## Instruction scheduling
 
-On Wormhole, if `SFPMUL` is used, software must ensure that on the next cycle, the Vector Unit (SFPU) does not execute an instruction which reads from any location written to by the `SFPMUL`. An [`SFPNOP`](SFPNOP.md) instruction can be inserted to ensure this.
-
-On Blackhole and Quasar, as per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
+As per [`SFPMAD`](SFPMAD.md#instruction-scheduling).
