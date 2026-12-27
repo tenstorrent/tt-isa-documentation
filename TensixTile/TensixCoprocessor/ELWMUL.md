@@ -135,6 +135,9 @@ uint6_t SrcBRow = RWCs[CurrentThread].SrcB & (BroadcastSrcBRow ? 0x3f : 0x38);
 DstRow += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
 DstRow += RWCs[CurrentThread].Dst + ConfigState.DEST_REGW_BASE_Base;
 bool DstRowBit2 = DstRow & 4; // Before DstRow is aligned down
+if (DstRowBit2) {
+  NonContractualBehavior(); // Rows 0 through 3 of the block: see the note after this model
+}
 DstRow &= 0x3f8;
 
 // Determine the fidelity phase.
@@ -206,7 +209,7 @@ ApplyAddrMod(AddrMod);
 
 For floating-point computation, the functional model should be taken as a rough guide rather than an exact description: operations might be performed in a different order to that shown, various operations might be fused together, and precision could be either lower or higher than what is shown. Denormals will be flushed to zero, and handling of NaN/infinity does _not_ conform to IEEE754. The exact arithmetic is given in [Matrix Unit floating-point arithmetic](MatrixUnitArithmetic.md).
 
-If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8, rows 0 through 3 of the aligned 8x16 block of `Dst` are read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero). This, and the model's leaving their `DstRowValid` bits as they were, is `NonContractualBehavior`: software should keep bit 2 of `DstRow` clear.
+If bit 2 of `DstRow` is set before it is aligned down to a multiple of 8, rows 0 through 3 of the aligned 8x16 block of `Dst` are read as whatever they contain even when `DstRowValid` marks them as undefined (rather than as zero).
 
 ## ELWMULDI
 
