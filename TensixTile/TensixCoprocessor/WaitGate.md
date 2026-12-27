@@ -99,7 +99,7 @@ struct IssuedInstruction {
   // For an instruction that writes, gives, gives back or reads SrcA or SrcB:
   uint2_t Srcs;           // Bit 0 SrcA (Unpacker 0), bit 1 SrcB (Unpacker 1): what an UNPACR, UNPACR_NOP, SETDVALID or
                           // ZEROSRC writes, clears or gives, or what a Matrix Unit instruction reads
-  bool FlipSrc;           // An UNPACR with FlipSrc
+  bool FlipSrc;           // An UNPACR with FlipSrc (on Quasar, an unpack with SetDatValid)
   bool GivesSrc;          // An UNPACR_NOP that gives its bank to the Matrix Unit (on Blackhole, a clear with SetDvalid)
   bool ClearsSrc;         // An UNPACR_NOP that clears its bank (on Blackhole, a give included)
   uint2_t MoveSrcs;       // MOVD2A and MOVB2A 1 (SrcA), MOVD2B 2 (SrcB): the Src whose Matrix Unit bank it writes

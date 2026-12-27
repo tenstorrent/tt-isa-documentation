@@ -278,13 +278,32 @@ SrcRace UnpackAfterSrcMove(const IssuedInstruction& Earlier, const IssuedInstruc
 }
 ```
 
-On Quasar, the [stale exponents](#hardware-bug-the-first-srcb-read-after-an-unpack-on-quasar) above are a rule of the same kind: `SrcReadAfterHandOver` returns `LaterUnpredictable` for a Matrix Unit instruction (`Later`) that may read them. After a `CLEARDVALID` or `SETRWC` (`Earlier`) that gives `SrcA`'s bank back, that is a read of `SrcA` with no instruction between the two in its thread, or a read on another thread unless the clearing thread waited with a `STALLWAIT` on C13 before signalling it (`WaitedFor`). The function counts every datum the read takes from `SrcA`, not only those from the unpacker's last write.
+On Quasar, the [stale exponents](#hardware-bug-the-first-srcb-read-after-an-unpack-on-quasar) above are a rule of the same kind: `SrcReadAfterHandOver` returns `LaterUnpredictable` for a Matrix Unit instruction (`Later`) that may read them. After a `CLEARDVALID` or `SETRWC` (`Earlier`) that gives `SrcA`'s bank back, that is a read of `SrcA` with no instruction between the two in its thread, or a read on another thread unless the clearing thread waited with a `STALLWAIT` on C13 before signalling it (`WaitedFor`). After an unpack with `SetDatValid`, an `UNPACR_NOP` or a `SETDVALID` (`Earlier`) that gives a `SrcB` bank to the Matrix Unit, it is a read of `SrcB` however long after, unless the reader's thread, after the give as `IssuedAfter` says, waited with a `STALLWAIT` on C14 that holds the read or read `SrcB` itself, and no bank of `SrcB` was given back since (`SawGivenBank`). The function counts every datum the read takes from that `Src`, not only those from the unpacker's last write, and takes every give as the one that gave the bank the read takes, as the history doesn't say which bank each instruction uses.
 
 ```c
+// Whether, after Give, Later's thread waited for the Matrix Unit to have its bank of Src U (Quasar: a STALLWAIT on C13,
+// or C14 for SrcB, that holds Later) or read Src U with a Matrix Unit instruction that gives none of its banks back,
+// and gave none of that Src's banks back from then until Later, nor did another thread (NoOtherThreadGaveBack).
+bool SawGivenBank(const IssuedInstruction& Give, uint32_t U, const IssuedInstruction& Later) {
+  for (const auto& Insn : Issued[Later.Thread]) {
+    if (Insn.Index < Later.Index && IssuedAfter(Insn, Give) && NothingGivenBackBetween(Insn, U, Later) &&
+        NoOtherThreadGaveBack(Insn, U, Later) &&
+        ((Insn.Client == MatrixUnit && Insn.Srcs.Bit[U] && !Insn.GivesBack.Bit[U]) ||
+         (Insn.Opcode == STALLWAIT && Insn.ConditionMask.Bit[13 + U] && Holds(Insn, Later)))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 SrcRace SrcReadAfterHandOver(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (TTArchitecture == Quasar) {
     if (Earlier.Opcode in {CLEARDVALID, SETRWC} && Earlier.GivesBack.Bit[0] && Later.Client == MatrixUnit &&
         Later.Srcs.Bit[0] && InstructionsBetween(Earlier, Later) < 1 && !WaitedFor(Earlier, 13, Later)) {
+      return LaterUnpredictable;
+    }
+    if (Earlier.Srcs.Bit[1] && (Earlier.FlipSrc || Earlier.GivesSrc || Earlier.Opcode == SETDVALID) &&
+        Later.Client == MatrixUnit && Later.Srcs.Bit[1] && !SawGivenBank(Earlier, 1, Later)) {
       return LaterUnpredictable;
     }
   }
