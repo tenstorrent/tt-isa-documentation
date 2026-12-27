@@ -46,13 +46,13 @@ if (VD < 8 || VD == 16) {
       uint32_t c = LReg[VC].u32;
       uint32_t Sign = c >> 31;
       uint32_t Exp = c.Bits[30:23];
-      uint32_t Man = c & 0x7fffff;
+      uint32_t Man = c.Bits[22:0];
       if (TTArchitecture == Quasar) {
         if (Exp != 255) { // Infinity and NaN left unchanged
           bool Clamped = false;
           if ((Mod1 & SFPDIVP2_MOD1_ADD) != 0) {
             // Add a 9-bit signed immediate, clamping the result to 0 through 255.
-            int32_t Offset = Imm12 & 0x1ff;
+            int32_t Offset = Imm12.Bits[8:0];
             if (Offset >= 256) {
               Offset -= 512;
             }
@@ -68,7 +68,7 @@ if (VD < 8 || VD == 16) {
             }
           } else {
             // The low 8 bits of the immediate become the exponent.
-            Exp = Imm12 & 0xff;
+            Exp = Imm12.Bits[7:0];
           }
           if (Clamped || Exp == 0 || Exp == 255) {
             Man = 0;

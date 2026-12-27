@@ -28,7 +28,7 @@ if (VD < 8 || VD == 16) {
       uint32_t c = LReg[VC].u32; // FP32.
       uint32_t Sign = c >> 31;
       uint32_t Exp;
-      uint32_t Man = c & 0x7fffff;
+      uint32_t Man = c.Bits[22:0];
       if ((Mod1 & SFPSETEXP_MOD1_ARG_IMM) != 0) {
         // New exponent bits come from Imm8.
         Exp = Imm8;
@@ -39,7 +39,7 @@ if (VD < 8 || VD == 16) {
           Exp = b.Bits[30:23];
         } else {
           // New exponent bits come from low bits of existing integer.
-          Exp = b & 0xff;
+          Exp = b.Bits[7:0];
         }
       }
       LReg[VD].u32 = (Sign << 31) | (Exp << 23) | Man; // FP32.
