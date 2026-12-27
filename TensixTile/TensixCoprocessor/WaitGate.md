@@ -93,6 +93,7 @@ struct IssuedInstruction {
   bool Writes;            // ZEROACC writes valid bits
   bool ScheduledStore;    // An SFPSTORE scheduled via SFPLOADMACRO: the SFPLOADMACRO's entry
   bool HeldStore;         // An SFPSTORE held back by SFPMAD's automatic stall (Blackhole)
+  uint4_t Packers;        // PACR: the packers it issues work to
 };
 
 IssuedInstruction Issued[3][]; // Per thread, every instruction that has passed its Wait Gate, oldest first

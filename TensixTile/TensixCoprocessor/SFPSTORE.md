@@ -514,13 +514,29 @@ Below, a held `SFPSTORE` is one that stores an `LReg` that the Vector Unit (SFPU
 | Matrix Unit (FPU) instruction writing the cells of a held `SFPSTORE` right after it | Quasar | As above | An instruction between them |
 | Matrix Unit (FPU) instruction reading an `SFPSTORE`'s cell right after it, or with one non-Vector Unit instruction between them after a held `SFPSTORE` | Quasar | It can read the old contents: the datums it reads are `UnpredictableValue` | [`STALLWAIT`](STALLWAIT.md#quasar) with B6 and C18 between them, held or not |
 | `SFPSTORE` into rows that an unpack to `Dst` may still be writing | Quasar | The unpack can overwrite it: the `SFPSTORE`'s cells are `UnpredictableValue` | The thread that issued the unpack waits for unpacker 0 first |
-| `SFPSTORE` writing `Dst` in the same cycle as a Matrix Unit (FPU) instruction writes the same half | Wormhole | `UndefinedBehavior` | [`STALLWAIT`](STALLWAIT.md) with B8 and C7 before the `SFPSTORE` |
-| `SFPSTORE` into rows that an earlier [`UNPACR`](UNPACR.md) to `Dst`, of any thread, is still writing | Wormhole, Blackhole | The unpack can write a row after it: the `SFPSTORE`'s cells in the unpack's rows are `UnpredictableValue` | `STALLWAIT` with C1 and B8 first, or B1 before the `SEMPOST` if the rows are handed to another thread |
-| `SFPSTORE` into a half of `Dst` that an earlier `UNPACR` to `Dst` is still writing | Wormhole | Every cell of the unpack's rows in that half is `UnpredictableValue` | As above |
-| `UNPACR` to `Dst` issued after an `SFPSTORE` | Wormhole | Nothing is lost | No wait is needed |
 
-The Wormhole and Blackhole hazards apply to `SFPSTORE` instructions scheduled via [`SFPLOADMACRO`](SFPLOADMACRO.md) too. For a store to `SrcS`, [`SrcS`](SrcS.md#ordering) says when an unpack by Unpacker 2 can make it `UndefinedBehavior`.
+On Wormhole and Blackhole, an `SFPSTORE` (`Later`, or the `SFPLOADMACRO` that schedules it) into `Dst` after an instruction (`Earlier`, issued before it by the same thread or another) that writes `Dst` is ordered after it as `SFPSTOREAfterDstWrite` says, in the terms of [`Dst`](Dst.md#instruction-scheduling) and the Wait Gate's [instruction history](WaitGate.md#instruction-history). An `UNPACR` to `Dst` issued after an `SFPSTORE` is ordered after it with no wait.
 
-On Wormhole, when an `SFPSTORE` and a Matrix Unit (FPU) instruction write the same half in the same cycle, in practice the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this. Condition code C7 only considers the current thread's instructions, so if another thread is using the Matrix Unit (FPU), including for `MOVA2D` or `MOVB2D`, software needs to ensure some other way that the two do not write to the same half of `Dst` at the same time, for example by having them work on different halves.
+```c
+DstRace SFPSTOREAfterDstWrite(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Wormhole && Earlier.Client == MatrixUnit && Earlier.Writes && SameHalf(Earlier, Later) &&
+      !(Earlier.Opcode in {MOVA2D, MOVB2D} && Earlier.Thread == Later.Thread) && !WaitedFor(Earlier, 7, Later)) {
+    return RaceUndefined;
+  }
+  if (Earlier.Client == Unpacker && SameHalf(Earlier, Later) && !WaitedFor(Earlier, 1, Later) &&
+      (TTArchitecture != Blackhole || Later.ScheduledStore)) {
+    return HalfUnpredictable;
+  }
+  if (TTArchitecture == Blackhole && Earlier.Client == Unpacker && SameCells(Earlier, Later) &&
+      !WaitedFor(Earlier, 1, Later)) {
+    return LaterUnpredictable;
+  }
+  return InOrder;
+}
+```
+
+For a store to `SrcS`, [`SrcS`](SrcS.md#ordering) says when an unpack by Unpacker 2 can make it `UndefinedBehavior`.
+
+On Wormhole, when an `SFPSTORE` and a Matrix Unit (FPU) instruction write the same half in the same cycle, in practice the Matrix Unit (FPU) instruction's write is lost (all of it, if every lane of the `SFPSTORE` is enabled), whichever rows of that half the two instructions target, and the `SFPSTORE`'s write happens. Within a single thread, this happens when the `SFPSTORE` starts exactly three cycles after the Matrix Unit (FPU) starts an [`MVMUL`](MVMUL.md), [`DOTPV`](DOTPV.md), [`ELWADD`](ELWADD.md), [`ELWSUB`](ELWSUB.md), [`ELWMUL`](ELWMUL.md), [`GAPOOL`](GAPOOL.md) or [`GMPOOL`](GMPOOL.md) (e.g. that instruction, two `NOP`s, then `SFPSTORE`). As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this. Condition code C7 only considers the current thread's instructions, so another thread's Matrix Unit (FPU) instructions, `MOVA2D` and `MOVB2D` included, need that thread's wait before a hand-over, or the two working on different halves.
 
 Nothing makes an `SFPSTORE` wait for an earlier `UNPACR` to `Dst`, and the unpack writes its rows one at a time for as long as its L1 reads take. On Wormhole an unpack's write also meets an `SFPSTORE` into its half as a Matrix Unit (FPU) instruction's does: if the two write that half in the same cycle, the unpack's write is lost, whichever rows of that half the two target. For example, an `UNPACR` of 1024 FP32 datums to 32-bit `Dst`, then an `SFPSTORE` into its last four rows with up to four `NOP`s between them (up to 16 when both are issued from the replay buffer), leaves the unpack's datums there rather than the `SFPSTORE`'s, and an `SFPSTORE` into other rows of that half can leave one of the unpack's rows holding its old contents. In the other order, an `UNPACR` to `Dst` writes its rows after the `SFPSTORE` has written, whichever rows of `Dst` the two write (e.g. an `SFPSTORE` into rows 16 through 19 of 32-bit `Dst`, then an `UNPACR` into row 16, with no instruction between them, from the replay buffer: row 16 holds the unpacked datums, and the `SFPSTORE`'s other rows its datums).
