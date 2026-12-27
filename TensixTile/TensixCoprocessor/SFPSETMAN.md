@@ -37,7 +37,7 @@ if (VD < 8 || VD == 16) {
         // New mantissa bits come from existing FP32 mantissa bits or low bits of
         // existing integer.
         uint32_t b = LReg[VB].u32;
-        Man = b & 0x7fffff;
+        Man = b.Bits[22:0];
       }
       LReg[VD].u32 = (Sign << 31) | (Exp << 23) | Man; // FP32.
       if (TTArchitecture == Blackhole && VD < 8 && (Mod1 & SFPSETMAN_MOD1_ARG_IMM) == 0 && LateWritten.Bit[VB]) {

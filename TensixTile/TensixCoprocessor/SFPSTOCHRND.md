@@ -120,7 +120,7 @@ lanewise {
         if (TTArchitecture == Quasar) {
           uint32_t Sign = x & 0x80000000u;
           uint32_t Exp = x.Bits[30:23];
-          uint32_t Man = x & 0x7fffff;
+          uint32_t Man = x.Bits[22:0];
           if (Exp == 255) {
             // Infinity stays infinity; NaN becomes a NaN with only the top mantissa bit set. Both keep their sign.
             x = Sign | 0x7f800000u;
@@ -234,7 +234,7 @@ lanewise {
           // The sign is kept whatever the magnitude, zero included.
           if (Exp == 128) {
             // Infinity becomes maximum magnitude; NaN becomes zero.
-            Mag = (c & 0x7fffff) != 0 ? 0 : MaxMagnitude;
+            Mag = c.Bits[22:0] != 0 ? 0 : MaxMagnitude;
           } else if (Exp < -1) {
             // |x| < 0.5 always becomes zero.
             Mag = 0;
@@ -242,7 +242,7 @@ lanewise {
             // |x| ≥ 2^16 (16-bit results) or 2^8 (8-bit results) always becomes maximum magnitude.
             Mag = MaxMagnitude;
           } else {
-            uint32_t Value = 0x800000 | (c & 0x7fffff);
+            uint32_t Value = 0x800000 | c.Bits[22:0];
             uint32_t Shift = 23 - Exp; // 8 to 24 fraction bits
             uint32_t Rem = Value & ((1u << Shift) - 1);
             uint32_t Half = 1u << (Shift - 1);
@@ -267,7 +267,7 @@ lanewise {
             // |x| ≥ 2^16 always becomes maximum magnitude, as does NaN.
             Mag = MaxMagnitude;
           } else {
-            Mag = 0x800000 | (c & 0x7fffff);
+            Mag = 0x800000 | c.Bits[22:0];
             Mag = (Exp >= 0) ? Mag << Exp : Mag >> -Exp;
             Mag = (Mag >> 23) + ((Mag & 0x7fffff) >= PRNGBits);
             if (Mag > MaxMagnitude) { Mag = MaxMagnitude; }

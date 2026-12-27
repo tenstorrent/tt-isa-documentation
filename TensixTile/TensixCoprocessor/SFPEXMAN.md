@@ -26,7 +26,7 @@ if (VD < 8 || VD == 16) {
   lanewise {
     if (LaneEnabled) {
       uint32_t c = LReg[VC].u32; // FP32.
-      uint32_t Man = c & 0x7fffff;
+      uint32_t Man = c.Bits[22:0];
       LReg[VD].u32 = HiddenBit + Man; // Any kind of integer.
     }
   }
