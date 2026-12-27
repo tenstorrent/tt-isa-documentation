@@ -251,12 +251,12 @@ QuasarPair QuasarPairOf(QuasarLaneControl c, uint20_t A, bool AZero, uint20_t B,
   uint10_t ManA = A.Bits[17:8];
   uint10_t ManB = B.Bits[17:8];
   QuasarPair p;
-  p.ExpA = A & 0xff;
-  p.ExpB = B & 0xff;
-  p.SliceA = c.Int8 ? ManA & 0xff : QuasarMulSlice(ManA, c.FidelityPhase & 1);
-  p.SliceB = c.Int8 ? ManB & 0xff : QuasarMulSlice(ManB, c.FidelityPhase >> 1);
+  p.ExpA = A.Bits[7:0];
+  p.ExpB = B.Bits[7:0];
+  p.SliceA = c.Int8 ? ManA.Bits[7:0] : QuasarMulSlice(ManA, c.FidelityPhase.Bit[0]);
+  p.SliceB = c.Int8 ? ManB.Bits[7:0] : QuasarMulSlice(ManB, c.FidelityPhase.Bit[1]);
   p.ManA = ManA;
-  p.ManB = ((p.SliceB & 0x7f) << 3) | (ManB & 7);
+  p.ManB = (p.SliceB.Bits[6:0] << 3) | ManB.Bits[2:0];
   p.SignA = A.Bit[18];
   p.SignB = B.Bit[18];
   p.ZeroA = AZero;
@@ -399,17 +399,17 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
         Lo = 0;
       }
       QuasarDst d;
-      d.Sign = Hi >> 15;
-      d.Exp = UseDst32b ? Hi & 0xff : (Exp8 ? Hi & 0xe0 : 0) | (Hi & 0x1f);
-      d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo >> 13 : Man10 ? Hi.Bits[7:5] : 0);
-      d.Lo = Lo & 0x1fff;
+      d.Sign = Hi.Bit[15];
+      d.Exp = UseDst32b ? Hi.Bits[7:0] : ((Exp8 ? Hi.Bits[7:5] : 0) << 5) | Hi.Bits[4:0];
+      d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo.Bits[15:13] : Man10 ? Hi.Bits[7:5] : 0);
+      d.Lo = Lo.Bits[12:0];
       uint32_t v = QuasarElementwiseDatum(c, SrcAFmt, A, AZero, B, BZero, Sub, d);
       if (UseDst32b) {
-        DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
-        DstBits[Adj32Low(Row + i)][j] = v & 0xffff;
+        DstBits[HiRow][j] = (v.Bit[31] << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
+        DstBits[Adj32Low(Row + i)][j] = v.Bits[15:0];
       } else {
         uint3_t Shared = (Exp8 ? v.Bits[30:28] : 0) | (Man10 ? v.Bits[15:13] : 0);
-        DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
+        DstBits[HiRow][j] = (v.Bit[31] << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
       }
     }
   }

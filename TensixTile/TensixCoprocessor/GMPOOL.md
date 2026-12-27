@@ -596,17 +596,17 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
       }
     }
     QuasarDst d;
-    d.Sign = Hi >> 15;
-    d.Exp = UseDst32b ? Hi & 0xff : (Exp8 ? Hi & 0xe0 : 0) | (Hi & 0x1f);
-    d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo >> 13 : Man10 ? Hi.Bits[7:5] : 0);
-    d.Lo = Lo & 0x1fff;
+    d.Sign = Hi.Bit[15];
+    d.Exp = UseDst32b ? Hi.Bits[7:0] : ((Exp8 ? Hi.Bits[7:5] : 0) << 5) | Hi.Bits[4:0];
+    d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo.Bits[15:13] : Man10 ? Hi.Bits[7:5] : 0);
+    d.Lo = Lo.Bits[12:0];
     uint32_t v = QuasarMaxPoolDatum(c, SrcAFmt == TF32, p, d, MatrixUnit.Fp32LowBits);
     if (UseDst32b) {
-      DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
-      DstBits[Adj32Low(Row)][j] = v & 0xffff;
+      DstBits[HiRow][j] = (v.Bit[31] << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
+      DstBits[Adj32Low(Row)][j] = v.Bits[15:0];
     } else {
       uint3_t Shared = (Exp8 ? v.Bits[30:28] : 0) | (Man10 ? v.Bits[15:13] : 0);
-      DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
+      DstBits[HiRow][j] = (v.Bit[31] << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
     }
   }
 

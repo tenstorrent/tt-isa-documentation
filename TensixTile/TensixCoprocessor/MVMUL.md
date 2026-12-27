@@ -506,17 +506,17 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
           Lo = 0;
         }
         QuasarDst d;
-        d.Sign = Hi >> 15;
-        d.Exp = UseDst32b ? Hi & 0xff : (DstExp8 ? Hi & 0xe0 : 0) | (Hi & 0x1f);
-        d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo >> 13 : DstMan10 ? Hi.Bits[7:5] : 0);
-        d.Lo = Lo & 0x1fff;
+        d.Sign = Hi.Bit[15];
+        d.Exp = UseDst32b ? Hi.Bits[7:0] : ((DstExp8 ? Hi.Bits[7:5] : 0) << 5) | Hi.Bits[4:0];
+        d.Man = (Hi.Bits[14:8] << 3) | (UseDst32b ? Lo.Bits[15:13] : DstMan10 ? Hi.Bits[7:5] : 0);
+        d.Lo = Lo.Bits[12:0];
         uint32_t v = QuasarMatrixDatum(c, p, q, d);
         if (UseDst32b) {
-          DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
-          DstBits[Adj32Low(R)][j] = v & 0xffff;
+          DstBits[HiRow][j] = (v.Bit[31] << 15) | (v.Bits[22:16] << 8) | v.Bits[30:23];
+          DstBits[Adj32Low(R)][j] = v.Bits[15:0];
         } else {
           uint3_t Shared = (DstExp8 ? v.Bits[30:28] : 0) | (DstMan10 ? v.Bits[15:13] : 0);
-          DstBits[HiRow][j] = ((v >> 31) << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
+          DstBits[HiRow][j] = (v.Bit[31] << 15) | (v.Bits[22:16] << 8) | (Shared << 5) | v.Bits[27:23];
         }
       }
     }
