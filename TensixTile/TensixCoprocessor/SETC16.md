@@ -58,9 +58,10 @@ Note that `CfgIndex` values line up exactly with the `Name_ADDR32` constants in 
 
 ## Instruction scheduling
 
-Matrix Unit (FPU) and Vector Unit (SFPU) instructions read `DEST_TARGET_REG_CFG_MATH_Offset` and `ADDR_MOD_DST_SEC[i]` as they leave the issuing thread, so a `SETC16` of these fields needs no `STALLWAIT` before or after it: instructions ahead of the `SETC16` in the thread's instruction stream use the old value, even while they are still executing, and the instruction right after it uses the new value.
-
-On Wormhole, `CFG_STATE_ID_StateID` is different: a Matrix Unit (FPU) instruction picks its `Config` bank by the thread's `CFG_STATE_ID_StateID` when it starts executing, not when it is issued, so if the Matrix Unit instruction just before a `SETC16` of `CFG_STATE_ID_StateID` is still waiting behind earlier Matrix Unit work, it uses the configuration (data formats, `ALU_ACC_CTRL_Fp32_enabled` and so on) of the bank the `SETC16` selects. To switch banks without affecting instructions already issued, first use `STALLWAIT` with block B7 and conditions C7 and C14.
+| Situation | Chips | Result | Avoided by |
+|---|---|---|---|
+| `SETC16` of `DEST_TARGET_REG_CFG_MATH_Offset` or `ADDR_MOD_DST_SEC[i]` | Wormhole, Blackhole | Matrix Unit (FPU) and Vector Unit (SFPU) instructions read these fields as they leave the issuing thread: instructions ahead of the `SETC16` in the thread's instruction stream use the old value, even while they are still executing, and the instruction right after it uses the new value | No `STALLWAIT` before or after |
+| `SETC16` of `CFG_STATE_ID_StateID` while a Matrix Unit (FPU) instruction issued before it is still waiting behind earlier Matrix Unit work | Wormhole | That instruction picks its `Config` bank when it starts executing, so it can use the configuration (data formats, `ALU_ACC_CTRL_Fp32_enabled` and so on) of the bank the `SETC16` selects: where the two banks differ, what it writes is an `UnpredictableValue()` | `STALLWAIT` with block B7 and conditions C7 and C14 first |
 
 On Blackhole, when `CfgIndex == CFG_STATE_ID_StateID_ADDR32`, some scheduling restrictions apply to work around hardware bugs in [Auto TTSync](../BabyRISCV/AutoTTSync.md):
 1. After coming out of reset, `TT_SETC16(CFG_STATE_ID_StateID_ADDR32, x)` needs to be executed for _some_ `x`.
