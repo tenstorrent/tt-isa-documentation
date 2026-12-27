@@ -179,6 +179,60 @@ On Blackhole, the thread stalls for one cycle before issuing a Vector Unit (SFPU
 | [`SFPTRANSP`](SFPTRANSP.md) | `LReg[0]` through `LReg[7]` | None |
 | Any other, e.g. [`SFPLOAD`](SFPLOAD.md), [`SFPLOADI`](SFPLOADI.md), [`SFPSWAP`](SFPSWAP.md), [`SFPCONFIG`](SFPCONFIG.md) | None | None |
 
+## Instruction scheduling
+
+On Quasar, the [rules of `SFPMAD`](SFPMAD.md#instruction-scheduling) for the Vector Unit (SFPU) instruction after one that writes an `LReg` a cycle late, where the automatic stalling misses a read of that `LReg` or a write of half of it, are a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history): `LRegAfterLateWrite` returns `LaterUnpredictable` when the `LReg` that `Later` reads is `UnpredictableValue()`, and `KeptHalfUnpredictable` when the half of it that `Later` should keep is. Only an unrelated Vector Unit instruction between the two orders them, from whichever thread, and only when it was issued after `Earlier` and before `Later` as `IssuedAfter` says; an instruction for another unit, such as a Tensix [`NOP`](NOP.md) or a [`STALLWAIT`](STALLWAIT.md), doesn't count.
+
+```c
+enum LRegRace : uint2_t {
+  InOrder,               // As if Earlier finished before Later started
+  LaterUnpredictable,    // The LReg that Later reads is UnpredictableValue in every lane
+  KeptHalfUnpredictable, // The half of the LReg that Later should keep is UnpredictableValue
+};
+
+// The LRegs among LReg[0] through LReg[7] that Insn writes a cycle late (bit i: LReg[i]): its LReg[VD] for an
+// instruction under SFPMAD's next-cycle rule, or all eight with an indirect VD.
+uint8_t LateLRegWrites(const IssuedInstruction& Insn);
+
+// The LRegs among LReg[0] through LReg[7] that Insn reads in a way the automatic stalling doesn't see (SFPMAD's table).
+uint8_t UnseenLRegReads(const IssuedInstruction& Insn);
+
+// The LRegs among LReg[0] through LReg[7] that Insn writes half of, keeping the other half: SFPLOADI where its
+// functional model's HalfWidth is true, SFPLOAD with MOD0_FMT_HI16_ONLY or MOD0_FMT_LO16_ONLY.
+uint8_t HalfLRegWrites(const IssuedInstruction& Insn);
+
+// The LRegs among LReg[0] through LReg[7] that Insn reads or writes.
+uint8_t LRegAccesses(const IssuedInstruction& Insn);
+
+// Whether a Vector Unit instruction that accesses none of the LRegs Earlier writes late was issued after Earlier and
+// before Later, as IssuedAfter says.
+bool UnrelatedVectorUnitInstructionBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  for (const auto& Thread : Issued) {
+    for (const auto& Insn : Thread) {
+      if (BlockMaskBits(Insn.Opcode) == 0x100 && (LRegAccesses(Insn) & LateLRegWrites(Earlier)) == 0 &&
+          IssuedAfter(Insn, Earlier) && IssuedAfter(Later, Insn)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+LRegRace LRegAfterLateWrite(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if ((LateLRegWrites(Earlier) & UnseenLRegReads(Later)) != 0 &&
+        !UnrelatedVectorUnitInstructionBetween(Earlier, Later)) {
+      return LaterUnpredictable;
+    }
+    if ((LateLRegWrites(Earlier) & HalfLRegWrites(Later)) != 0 &&
+        !UnrelatedVectorUnitInstructionBetween(Earlier, Later)) {
+      return KeptHalfUnpredictable;
+    }
+  }
+  return InOrder;
+}
+```
+
 ## `lanewise`
 
 In instruction descriptions, `lanewise` itself is shorthand for `for (unsigned Lane = 0; Lane < 32; ++Lane)`, and then various shorthands apply _within_ a `lanewise` block:

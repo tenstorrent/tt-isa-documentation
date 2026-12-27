@@ -96,6 +96,8 @@ The other instructions which write their result a cycle late follow the same rul
 
 On Blackhole, which reads and late writes of each instruction the stall logic sees is in the [Vector Unit's table](VectorUnit.md#automatic-stalling-blackhole).
 
+On Quasar, the rows below on reads the stalling misses and on writes of half an `LReg` are also a function over the instruction history, [`LRegAfterLateWrite`](VectorUnit.md#instruction-scheduling).
+
 > [!CAUTION]
 > The reads the automatic stalling does not see:
 >
