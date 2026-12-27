@@ -408,8 +408,8 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
     uint10_t ManB = p[i].ZeroB ? 0 : p[i].ManB;
     bool SignA = !p[i].ZeroA && p[i].SignA;
     bool SignB = !p[i].ZeroB && p[i].SignB;
-    bool InfNanA = (Code >> 2) == 0x7f && Code.Bit[0];
-    bool InfNanB = (Code >> 2) == 0x7f && Code.Bit[1];
+    bool InfNanA = Code.Bits[8:2] == 0x7f && Code.Bit[0];
+    bool InfNanB = Code.Bits[8:2] == 0x7f && Code.Bit[1];
     bool Negative = SignA != SignB && !Zero;
     bool NegZero = Zero && SignA != SignB;
     // A NaN: for a product, by the slice the phase multiplies; for an ELWADD addend, by the whole mantissa
@@ -446,8 +446,8 @@ QuasarLaneFront QuasarLaneFrontOf(QuasarLaneControl c, bool R1, QuasarPair p[8],
       uint2_t ManB = q[i].ZeroB ? 0 : 2 | q[i].ManB;
       bool SignA = !q[i].ZeroA && q[i].SignA;
       bool SignB = !q[i].ZeroB && q[i].SignB;
-      bool InfNanA = (Code >> 2) == 0x7f && Code.Bit[0];
-      bool InfNanB = (Code >> 2) == 0x7f && Code.Bit[1];
+      bool InfNanA = Code.Bits[8:2] == 0x7f && Code.Bit[0];
+      bool InfNanB = Code.Bits[8:2] == 0x7f && Code.Bit[1];
       bool Negative = SignA != SignB && !Zero;
       AnyNan = AnyNan || (InfNanA && ManA.Bit[0]) || (InfNanB && ManB.Bit[0]);
       if (InfNanA || InfNanB) {

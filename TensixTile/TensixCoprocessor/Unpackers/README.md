@@ -102,7 +102,7 @@ void QuasarUnpacker2Receive(uint32_t Insn) {
     QuasarUnpacker2Queue(Insn);
     return;
   }
-  if ((Insn >> 24) == 0x39 || UnpackerConfig.ENABLE_ARG_FIFO) {
+  if (Insn.Bits[31:24] == 0x39 || UnpackerConfig.ENABLE_ARG_FIFO) {
     UnsupportedFunctionality(); // RV_UNPACR, or the argument mailbox, in a group
   }
   if (Loop.Captured == 0) {

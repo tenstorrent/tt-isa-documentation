@@ -98,7 +98,7 @@ void QuasarPacker1Receive(uint32_t Insn) {
     QuasarPacker1Queue(Insn);
     return;
   }
-  if ((Insn >> 24) in {0x1D, 0x35}) {
+  if (Insn.Bits[31:24] in {0x1D, 0x35}) {
     UnsupportedFunctionality(); // PACR_STRIDE and RV_PACR in a group
   }
   if (Loop.Captured == 0) {
