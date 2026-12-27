@@ -170,11 +170,11 @@ void QuasarUnpackWriteMaskValue(uint32_t Target, BufferDescriptor Desc, uint8_t 
 uint19_t QuasarUnpackMaskValue(uint8_t OutFormat, uint32_t m) {
   switch (OutFormat) {
   case MXFP4_2x_A:
-  case FP16:  return (m.Bit[15] << 18) | ((m & 0x3ff) << 8) | m.Bits[14:10];
-  case BF16:  return (m.Bit[15] << 18) | ((m & 0x7f) << 11) | m.Bits[14:7];
+  case FP16:  return (m.Bit[15] << 18) | (m.Bits[9:0] << 8) | m.Bits[14:10];
+  case BF16:  return (m.Bit[15] << 18) | (m.Bits[6:0] << 11) | m.Bits[14:7];
   case MXFP4_2x_B:
-  case TF32:  return (m.Bit[18] << 18) | ((m & 0x3ff) << 8) | m.Bits[17:10];
-  case INT16: return (m.Bit[15] << 18) | (m.Bits[14:8] << 11) | (m & 0xff);
+  case TF32:  return (m.Bit[18] << 18) | (m.Bits[9:0] << 8) | m.Bits[17:10];
+  case INT16: return (m.Bit[15] << 18) | (m.Bits[14:8] << 11) | m.Bits[7:0];
   case INT8:  return (m.Bit[7] << 18) | ((m & 0x7f) << 8) | ((m & 0x7f) == 0 ? 0 : 16);
   default:    return ((m & 0xff) << 8) | ((m & 0xff) == 0 ? 0 : 16); // UINT8
   }

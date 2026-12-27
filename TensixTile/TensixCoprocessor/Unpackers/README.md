@@ -531,7 +531,7 @@ void QuasarUnpackStore(uint32_t Target, uint32_t RegDatum, uint8_t OutFormat, bo
     bool IsSrcB = Target == 1;
     uint32_t Bank = IsSrcB ? Unpackers[1].SrcBank : Unpackers[0].SrcBank;
     bool Packed = OutFormat in {MXFP4_2x_A, MXFP4_2x_B};
-    bool Zero = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src && v.Bit[18] == 0 && (v & 0xff) == 0
+    bool Zero = !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src && v.Bit[18] == 0 && v.Bits[7:0] == 0
              && (Packed || OutFormat != INT16);
     bool Upper = Packed && PackedSrcUpper(IsSrcB, Row);
     uint32_t r = Packed ? PackedSrcRow(IsSrcB, Row) : Row;
@@ -539,7 +539,7 @@ void QuasarUnpackStore(uint32_t Target, uint32_t RegDatum, uint8_t OutFormat, bo
       r = QuasarSetStrideRow(r, StrideSets);
     }
     uint20_t Old = IsSrcB ? SrcB[Bank][r][Col] : SrcA[Bank][r][Col];
-    uint20_t Half = (v.Bits[18:17] << 8) | (v & 0xff);
+    uint20_t Half = (v.Bits[18:17] << 8) | v.Bits[7:0];
     uint20_t New = !Packed ? v : Upper ? (Half << 10) | (Old & 0x3ff) : (Old & 0xffc00) | Half;
     if (IsSrcB) {
       if (Upper) {
@@ -568,9 +568,9 @@ void QuasarUnpackStore(uint32_t Target, uint32_t RegDatum, uint8_t OutFormat, bo
 uint16_t QuasarUnpackCell(uint8_t OutFormat, uint19_t v) {
   uint16_t Sign = v.Bit[18] << 15;
   if (OutFormat in {BF16, INT16}) {
-    return Sign | (v.Bits[17:11] << 8) | (v & 0xff);
+    return Sign | (v.Bits[17:11] << 8) | v.Bits[7:0];
   }
-  return Sign | (v.Bits[17:8] << 5) | (v & 0x1f);
+  return Sign | (v.Bits[17:8] << 5) | v.Bits[4:0];
 }
 
 // The format records an unpack's writes leave, its 16-datum register rows FirstRow to LastRow: SrcA's or SrcB's bank
