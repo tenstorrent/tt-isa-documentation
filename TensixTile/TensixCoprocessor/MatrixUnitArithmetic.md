@@ -144,7 +144,6 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   uint24_t DstMan = DstIsZero ? 0 : 0x800000 | d.Man;
   if (!c.Fp32 && !c.StochasticRounding) { DstMan |= DstLow(); }
 
-  // The common exponent.
   uint9_t Exp = r0.Exp;
   if (c.SumOfProducts && r1.Exp > Exp) { Exp = r1.Exp; }
   if (DstExp > Exp) { Exp = DstExp; }
@@ -165,7 +164,7 @@ uint32_t LanePairResult(LaneControl c, LaneSum r0, LaneSum r1, DstOperand d) {
   uint1_t Sign = Acc < 0;
   uint32_t Mag = Sign ? -Acc : Acc;
   if (Exp == 0 || Mag == 0) { return 0; } // +0
-  uint32_t Top = std::bit_width(Mag) - 1; // The position of the most significant 1 bit of Mag.
+  uint32_t Top = std::bit_width(Mag) - 1;
   int32_t ResultExp = Exp + Top - 23;
   uint29_t Normalized = Mag << (28 - Top); // Implicit 1 at bit 28.
   if (TTArchitecture == Wormhole && Acc == -1) {

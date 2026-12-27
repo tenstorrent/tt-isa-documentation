@@ -257,11 +257,9 @@ uint16_t RemoveLowMantissa(uint19_t x) {
   // Input is Sign,Man(10b),Exp(8b)
   // Output is Sign,Man(7b),Exp(8b) with Man taken from high 7b of input Man
 
-  // It is expected that the input will be Src-style BF16, and therefore that
-  // the low 3b of the input Man is zero. The output is Dst-style BF16. If
-  // the input is instead Src-style TF32, then the low three bits of mantissa
-  // are discarded, but there is a MOV[A,B]2D code path which can later reattach
-  // these low three bits to form a Dst-style FP32/TF32.
+  // Expects Src-style BF16 (low 3b of Man zero); the output is Dst-style BF16.
+  // For Src-style TF32 the low three mantissa bits are discarded, but a
+  // MOV[A,B]2D code path can later reattach them to form a Dst-style FP32/TF32.
 
   uint19_t Sign = x & (1 << 18);
   uint19_t ManHi = x & (0x7f << 11);

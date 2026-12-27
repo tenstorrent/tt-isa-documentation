@@ -101,7 +101,6 @@ bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
 bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
 if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
   NonContractualBehavior(); // No known usage
-  // The instruction runs as if SrcAFmt and SrcBFmt were FP16 and neither Fp32_enabled nor INT8_math_enabled were set.
   SrcAFmt = FP16;
   SrcBFmt = FP16;
   Fp32Enabled = false;
@@ -145,8 +144,8 @@ uint2_t FidelityPhase = RWCs[CurrentThread].FidelityPhase;
 FidelityPhase += ThreadConfig[CurrentThread].FIDELITY_BASE_Phase;
 FidelityPhase &= 3;
 
-// Perform the element-wise computation. Note that, unusually, these writes do not themselves
-// update DstRowValid; that is done as a separate step below.
+// Note that, unusually, these writes do not themselves update DstRowValid; that is done as a
+// separate step below.
 for (unsigned i = 0; i < 8; ++i) {
   for (unsigned j = 0; j < 16; ++j) {
     uint19_t SrcAVal = TruncateSrc(SrcA[MatrixUnit.SrcABank][SrcARow + i][j], SrcAFmt);

@@ -197,10 +197,8 @@ if (Mode == ZEROACC_MODE_ONE_ROW) {
     }
   } else if (Mode == ZEROACC_MODE_HALF_OF_DST) {
     if (Imm10.Bit[0]) {
-      // High half
       for (unsigned i = 512; i < 1024; i++) { DstRowValid[i] = Valid; }
     } else {
-      // Low half
       for (unsigned i = 0; i < 512; i++) { DstRowValid[i] = Valid; }
     }
   } else /* Mode == ZEROACC_MODE_ALL_OF_DST */ {

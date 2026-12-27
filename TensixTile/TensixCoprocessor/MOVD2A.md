@@ -215,7 +215,6 @@ for (unsigned i = 0; i < NumRows; ++i) {
     if (LaneConfig[Column / 2].BLOCK_DEST_MOV.Bit[Column & 1]) { continue; }
     uint19_t SrcAVal;
     if (UseDst32b) {
-      // Read from Dst in 32-bit mode.
       uint32_t DstVal = Dst32b[DstRow + i][Column];
       if (!DstRowValid[Adj32NoSwizzle(DstRow + i)]) {
         // A row that ZEROACC marked as undefined reads as zero.
@@ -241,13 +240,11 @@ for (unsigned i = 0; i < NumRows; ++i) {
         // Treat DstVal as fp32 or tf32, truncate to tf32.
         SrcAVal = ShuffleTF32(DstVal >> 13);
       } else {
-        // This gives the 13 bits which are discarded by the fp32 -> tf32 conversion
-        // in the above branch, but they're unlikely to be useful for anything other
-        // than a subsequent MOVA2D with UseDst32bLo=true.
+        // The 13 bits discarded by the fp32 -> tf32 conversion above; unlikely
+        // useful except for a subsequent MOVA2D with UseDst32bLo=true.
         SrcAVal = DstVal & 0x1fff;
       }
     } else {
-      // Read from Dst in 16-bit mode.
       uint16_t DstVal = Dst16b[DstRow + i][Column];
       if (!DstRowValid[Adj16(DstRow + i)]) {
         // A row that ZEROACC marked as undefined reads as zero.
@@ -262,10 +259,8 @@ for (unsigned i = 0; i < NumRows; ++i) {
         UndefinedBehavior();
       }
       if (SrcAStyle == BF16) {
-        // Treat DstVal as bf16.
         SrcAVal = ShuffleBF16(DstVal);
       } else if (SrcAStyle == FP16) {
-        // Treat DstVal as fp16.
         // This branch also applies to "integer 8" data, as it is overlaid onto fp16.
         SrcAVal = ShuffleFP16(DstVal);
       } else {

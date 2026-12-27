@@ -107,7 +107,6 @@ bool Fp32Enabled = ConfigState.ALU_ACC_CTRL_Fp32_enabled;
 bool INT8MathEnabled = ConfigState.ALU_ACC_CTRL_INT8_math_enabled;
 if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
   NonContractualBehavior(); // No known usage
-  // The instruction runs as if SrcAFmt and SrcBFmt were FP16 and neither Fp32_enabled nor INT8_math_enabled were set.
   SrcAFmt = FP16;
   SrcBFmt = FP16;
   Fp32Enabled = false;
@@ -229,7 +228,7 @@ for (unsigned j = 0; j < 16; ++j) {
     }
   } else {
     Dst16b[DstRow][j] = DstVal >> 16;
-    for (unsigned i = 1; i < 4; ++i) { // Zero to the other three Dst rows.
+    for (unsigned i = 1; i < 4; ++i) {
       Dst16b[DstRow + i][j] = 0;
     }
   }

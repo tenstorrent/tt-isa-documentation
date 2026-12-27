@@ -74,8 +74,6 @@ if (TTArchitecture == Quasar) {
   // Determine what to clear: both banks, or the Matrix Unit's bank, or the Unpackers' bank.
   uint1_t SrcABank = SingleBankMatrixUnit ? MatrixUnit.SrcABank : Unpackers[0].SrcBank;
   uint1_t SrcBBank = SingleBankMatrixUnit ? MatrixUnit.SrcBBank : Unpackers[1].SrcBank;
-
-  // Do the clearing.
   for (unsigned Bank = 0; Bank < 2; ++Bank) {
     for (unsigned i = 0; i < 64; ++i) {
       for (unsigned j = 0; j < 16; ++j) {
@@ -102,8 +100,6 @@ if (!BothBanks && !SingleBankMatrixUnit) { NonContractualBehavior(); } // No kno
 // Determine what to clear: both banks, or the Matrix Unit's bank, or the Unpackers' bank.
 uint1_t SrcABank = SingleBankMatrixUnit ? MatrixUnit.SrcABank : Unpackers[0].SrcBank;
 uint1_t SrcBBank = SingleBankMatrixUnit ? MatrixUnit.SrcBBank : Unpackers[1].SrcBank;
-
-// Do the clearing.
 for (unsigned Bank = 0; Bank < 2; ++Bank) {
   for (unsigned i = 0; i < 64; ++i) {
     for (unsigned j = 0; j < 16; ++j) {
