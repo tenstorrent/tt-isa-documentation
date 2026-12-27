@@ -30,7 +30,6 @@ if (VD < 8 || VD == 16) {
       uint32_t Exp;
       uint32_t Man = c.Bits[22:0];
       if ((Mod1 & SFPSETEXP_MOD1_ARG_IMM) != 0) {
-        // New exponent bits come from Imm8.
         Exp = Imm8;
       } else {
         uint32_t b = LReg[VB].u32;

@@ -30,7 +30,6 @@ if (VD < 8 || VD == 16) {
       uint32_t Exp = c.Bits[30:23];
       uint32_t Man = c.Bits[22:0];
       if ((Mod1 & SFPSETSGN_MOD1_ARG_IMM) != 0) {
-        // New sign bit comes from Imm1.
         Sign = Imm1;
       } else {
         // New sign bit comes from existing FP32 sign bit or integer sign bit.

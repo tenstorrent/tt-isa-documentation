@@ -26,12 +26,10 @@ if (VD < 8 || VD == 16) {
     if (LaneEnabled) {
       uint32_t x = LReg[VC].u32;
       if (x >= 0x80000000u) {
-        // Sign bit is set, i.e. value is negative.
         if ((Mod1 & SFPABS_MOD1_FLOAT) != 0) {
           if (x > 0xff800000u) {
             // Value is -NaN; leave it as -NaN.
           } else {
-            // Clear the sign bit, i.e. floating-point negation.
             x &= 0x7fffffffu;
           }
         } else if (TTArchitecture == Quasar && x == 0x80000000u) {
@@ -43,8 +41,6 @@ if (VD < 8 || VD == 16) {
           // -2147483648 remains as -2147483648.
           x = -x;
         }
-      } else {
-        // Value is positive (or zero); leave it as-is.
       }
       LReg[VD].u32 = x;
     }

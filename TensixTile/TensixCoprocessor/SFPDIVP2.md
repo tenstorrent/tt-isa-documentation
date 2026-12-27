@@ -67,7 +67,6 @@ if (VD < 8 || VD == 16) {
               Exp = Sum;
             }
           } else {
-            // The low 8 bits of the immediate become the exponent.
             Exp = Imm12.Bits[7:0];
           }
           if (Clamped || Exp == 0 || Exp == 255) {
@@ -82,7 +81,6 @@ if (VD < 8 || VD == 16) {
           Exp = (Exp + Imm8) & 0xff;
         }
       } else {
-        // The 8-bit immediate becomes the exponent.
         Exp = Imm8;
       }
       LReg[VD].u32 = (Sign << 31) | (Exp << 23) | Man;
