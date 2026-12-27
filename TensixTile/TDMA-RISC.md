@@ -155,7 +155,7 @@ StatusBitsResult StatusBits() {
   result.command_queue_empty = CommandQueue.IsEmpty();
   result.parameter_queue_full = (ParameterCredits == 0);
   result.parameter_queue_empty = (ParameterCredits == 2);
-  result.command_queue_remaining_capacity = CommandQueue.Capacity() - CommandQueue.Size(); // If IsFull(), this will evaluate to zero. If IsEmpty(), it will evaluate to Capacity(), which happens to be 4.
+  result.command_queue_remaining_capacity = CommandQueue.Capacity() - CommandQueue.Size();
   result.packer_reg_write_fifo_full = false; // This should never be true, but if it is, the next `PACR_SETREG` might be silently dropped.
   result.unpacker_reg_write_fifo_full = false; // This should never be true, but if it is, the next `UNPACR_NOP` performing a register write might be silently dropped.
   return result;
@@ -194,7 +194,7 @@ void TDMA_RISC_Command_Processor() {
         wait;
       }
       if (Cmd.Bit[31]) {
-        Src = MovCmdBaseOf(Entry.Requester) + Cmd.Bits[15:8]; // The base of whoever enqueued the command
+        Src = MovCmdBaseOf(Entry.Requester) + Cmd.Bits[15:8];
         Dst = Cmd.Bits[23:16];
         Count = Cmd.Bits[29:24];
         Mode = Cmd.Bit[30] ? XFER_L1_L1 : XFER_L1_L0;

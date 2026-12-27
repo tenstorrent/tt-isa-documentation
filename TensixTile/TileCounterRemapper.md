@@ -204,7 +204,6 @@ void RemapSendPair(uint6_t p, uint3_t s, uint5_t n, uint3_t r, uint16_t data) {
         // Current hardware can drop other consumers' acknowledgements taken in the same cycle
         UndefinedBehavior(); // A group consumer's reset or capacity
       } else {
-        // The update lands nowhere
         NonContractualBehavior(); // A one-to-four consumer's update the pair does not pass on
       }
     }

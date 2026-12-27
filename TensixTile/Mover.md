@@ -16,7 +16,6 @@ Quasar does not have a mover.
 
 ```c
 void Mover(uint32_t dst, uint32_t src, uint32_t count, uint32_t mode) {
-  // Determine target address.
   if (mode == XMOV_L1_TO_L1 || mode == XMOV_L0_TO_L1) {
     // In the "_TO_L1" modes, dst must be an address in L1.
     if (dst >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); }
@@ -31,7 +30,6 @@ void Mover(uint32_t dst, uint32_t src, uint32_t count, uint32_t mode) {
     }
   }
 
-  // Perform the operation.
   if (mode == XMOV_L1_TO_L1 || mode == XMOV_L1_TO_L0) {
     // In the "L1_TO_" modes, a memcpy is done, and src must be an address in L1.
     if (src >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); }

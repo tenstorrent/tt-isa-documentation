@@ -113,7 +113,6 @@ std::pair<uint32_t, uint32_t> TranslateCoords(uint32_t x, uint32_t y) {
   if (ddr_x[x31]) { y = ddr_table[y31]; }
   else if (NOC_ID_TRANSLATE_COL_MASK.Bit[x31]) { y = y; }
   else { y = y_table[y31]; }
-  // Finished
   return {x, y};
 }
 

@@ -184,7 +184,6 @@ StatusBits StatusRead() {
 }
 
 void StatusWrite(StatusBits new_val) {
-  // Clear indicated sticky bits
   if (new_val.bufs0_full) { bufs[0].full = false, bufs[0].position = 0; }
   if (new_val.bufs1_full) { bufs[1].full = false, bufs[1].position = 0; }
   if (new_val.bufs0_overflow) { bufs[0].overflow = false; }
@@ -212,8 +211,7 @@ void FlushAccum() {
   }
   accum.position = 0;
   accum.event_size = 0; // Next event can be any size
-  // Find first buffer with space, append 16 bytes to it.
-  // Note that start/position/end are all in units of 16 bytes.
+  // start/position/end are in units of 16 bytes.
   for (auto& buf : bufs) {
     if (buf.valid && buf.start + buf.position <= buf.end) {
       memcpy((buf.start + buf.position) * 16, accum.data, 16); // Atomic write of 16 bytes to L1
@@ -224,7 +222,6 @@ void FlushAccum() {
       return;
     }
   }
-  // No buffers with space; mark all valid buffers as overflowed.
   for (auto& buf : bufs) {
     if (buf.valid) {
       buf.overflow = true;

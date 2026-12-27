@@ -91,20 +91,17 @@ uint32_t TagSearch() {
   for (size_t i = 0; Tags + i != TagsEnd; ++i) {
     if (Tags[i] == (T)LatchedConfig.Tag_Value) {
       if (Valids[i / 64].Bit[i % 64]) {
-        // Tag found, and it was valid.
         if (LatchedConfig.Tag_inv) {
           Valids[i / 64].Bit[i % 64] = false;
         }
         return 1 + i;
       } else {
-        // Tag found, but it was invalid. Abort the search.
         break;
       }
     }
   }
 
   if (LatchedConfig.Tag_alloc) {
-    // Search the validity array for the first unset bit, and return its index.
     uint64_t* ValidsEnd = (uint64_t*)((LatchedConfig.Valid_bit_section_end_addr + 1) * 16);
     for (size_t i = 0; Valids + i != ValidsEnd; ++i) {
       uint64_t ValidWord = Valids[i];

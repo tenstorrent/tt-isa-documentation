@@ -113,7 +113,6 @@ NoCDestinationByte NoCDestinationByteOf(uint32_t W[24], uint64_t a) {
     }
     return {.Kind = NoCByteCopied, .Source = TargAddr + (a - RetAddr), .Value = 0};
   }
-  // NoCRead or NoCWrite
   if (Length == 0) {
     UndefinedBehavior(); // A read or write of 0 bytes
   }
