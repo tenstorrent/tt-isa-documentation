@@ -81,7 +81,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
   bool Packed = OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B;
   bool Transpose = UnpackerConfig.TRANSPOSE;
   if (Transpose && SetStride) {
-    UnsupportedFunctionality(); // A transpose with set stride
+    UnsupportedFunctionality();
   }
   if (Transpose && Target == 2) {
     if (QuasarUnpackIs32Bit(Desc.Format, OutFormat, true)) {

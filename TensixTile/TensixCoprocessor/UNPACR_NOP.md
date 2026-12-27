@@ -113,7 +113,6 @@ if (BothBanks) {
 
 uint1_t UnpackBank = Unpackers[WhichUnpacker].SrcBank;
 
-// Wait for bank access.
 if (WhichUnpacker == 0) {
   while (SrcA[WaitLikeUnpacr ? UnpackBank : MatrixUnit.SrcABank].AllowedClient != SrcClient::Unpackers) {
     wait;
@@ -124,7 +123,6 @@ if (WhichUnpacker == 0) {
   }
 }
 
-// Do the clearing.
 for (unsigned Bank = 0; Bank < 2; ++Bank) {
   if (BothBanks || Bank == UnpackBank) {
     uint19_t ClearVal = NegativeInfSrcA ? ~0u : 0u;
@@ -175,12 +173,10 @@ uint1_t UnpackBank = Unpackers[WhichUnpacker].SrcBank;
 auto& Src = WhichUnpacker == 0 ? SrcA : SrcB;
 uint1_t MatrixBank = WhichUnpacker == 0 ? MatrixUnit.SrcABank : MatrixUnit.SrcBBank;
 
-// Wait for bank access.
 while (Src[WaitLikeUnpacr ? UnpackBank : MatrixBank].AllowedClient != SrcClient::Unpackers) {
   wait;
 }
 
-// Do the clearing.
 uint19_t ClearVal = ClearValue == 1 ? ~0u : 0u; // Negative infinity, or zero
 for (unsigned i = 0; i < 64; ++i) {
   for (unsigned j = 0; j < 16; ++j) {
@@ -382,7 +378,7 @@ On Quasar, `UNPACR_NOP` is for unpackers 0 (`SrcA`) and 1 (`SrcB`), and runs `Qu
 void QuasarUnpackNop(uint2_t WhichUnpacker, bool SetDvalid, bool WaitLikeUnpacr, bool BothBanks, uint2_t ClearValue,
                      uint2_t Mode) {
   if (TTArchitecture != Quasar) {
-    return; // Wormhole and Blackhole: see above
+    return;
   }
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
@@ -405,7 +401,6 @@ void QuasarUnpackNop(uint2_t WhichUnpacker, bool SetDvalid, bool WaitLikeUnpacr,
   if (WhichUnpacker < 2 && Mode != 1) {
     uint1_t UnpackBank = WhichUnpacker == 0 ? Unpackers[0].SrcBank : Unpackers[1].SrcBank;
 
-    // Wait for bank access.
     if (WhichUnpacker == 0) {
       while (SrcA[WaitLikeUnpacr ? UnpackBank : MatrixUnit.SrcABank].AllowedClient != SrcClient::Unpackers) {
         wait;
@@ -460,7 +455,6 @@ void QuasarUnpackNop(uint2_t WhichUnpacker, bool SetDvalid, bool WaitLikeUnpacr,
       }
     }
 
-    // Give the bank (or, for SrcB, both banks) to the Matrix Unit.
     if (GivesBank && WhichUnpacker == 0) {
       SrcA[UnpackBank].AllowedClient = SrcClient::MatrixUnit;
       Unpackers[0].SrcBank ^= 1;

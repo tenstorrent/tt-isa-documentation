@@ -40,10 +40,8 @@ Setting 16 bits of one GPR; reading packer configuration or state:
 uint32_t OldValue = GPRs[CurrentThread][ResultHalfReg >> 1];
 uint32_t NewValue32 = NewValue;
 if (ResultHalfReg.Bit[0]) {
-  // High 16 bits of the GPR
   GPRs[CurrentThread][ResultHalfReg >> 1] = (NewValue32 << 16) | (OldValue & 0xffff);
 } else {
-  // Low 16 bits of the GPR
   GPRs[CurrentThread][ResultHalfReg >> 1] = (OldValue & 0xffff0000) | NewValue32;
 }
 ```

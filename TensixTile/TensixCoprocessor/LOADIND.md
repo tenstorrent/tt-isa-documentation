@@ -58,8 +58,8 @@ The values from the above are captured, and then at some later point in time, th
 switch (Size) {
 case 0: memcpy(GPR, (void*)(L1Address & ~15), 16); break; // Four consecutive GPRs
 case 1: *GPR = *(uint32_t*)(L1Address & ~3); break;
-case 2: *(uint16_t*)GPR = *(uint16_t*)(L1Address & ~1); break; // Low 16 bits of GPR
-case 3: *(uint8_t*)GPR = *(uint8_t*)L1Address; break; // Low 8 bits of GPR
+case 2: *(uint16_t*)GPR = *(uint16_t*)(L1Address & ~1); break;
+case 3: *(uint8_t*)GPR = *(uint8_t*)L1Address; break;
 }
 ```
 

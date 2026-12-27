@@ -30,7 +30,6 @@ if (TTArchitecture == Quasar) {
     // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
     UndefinedBehavior();
   }
-  // Wait for the mutex to become available if it is held by some other thread.
   while (Mutex[Index].Held && Mutex[Index].HeldBy != CurrentThread) {
     wait;
   }
@@ -39,7 +38,6 @@ if (TTArchitecture == Quasar) {
     // Current silicon lets the thread through, still holding the mutex: one ATRELM still releases it
     // (not architecturally guaranteed)
   }
-  // Then acquire it
   Mutex[Index].Held = true;
   Mutex[Index].HeldBy = CurrentThread;
   return;

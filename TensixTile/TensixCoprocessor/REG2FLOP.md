@@ -106,13 +106,11 @@ uint32_t* ThConCfgBase = &Config[StateID][THCON_CFGREG_BASE_ADDR32];
 
 if (SizeSel == 0) {
   NonContractualBehavior(); // No known usage
-  // 128 bit configuration write
   memcpy(&ThConCfgBase[ThConCfgIndex & ~3], &GPRs[CurrentThread][InputReg & ~3], 16);
 } else {
   if (SizeSel == 3) {
     NonContractualBehavior(); // No known usage
   }
-  // 32 bit configuration write
   ThConCfgBase[ThConCfgIndex] = GPRs[CurrentThread][InputReg];
 }
 ```

@@ -71,16 +71,12 @@ atomic {
     if (FIFOFull) {
       goto retry; // Cannot push onto a full FIFO.
     }
-    // If Ofs == 1, the increment below is incrementing Wr, i.e. pushing
-    // onto the FIFO. ResultReg will end up containing the value of Wr
-    // from before the increment.
+    // Ofs == 1 increments Wr, i.e. pushes; ResultReg gets Wr from before the increment.
   } else {
     if (FIFOEmpty) {
       goto retry; // Cannot pop from an empty FIFO.
     }
-    // If Ofs == 0, the increment below is incrementing Rd, i.e. popping
-    // from the FIFO. ResultReg will end up containing the value of Rd
-    // from before the increment.
+    // Ofs == 0 increments Rd, i.e. pops; ResultReg gets Rd from before the increment.
   }
   OriginalValue = L1Address->Words[Ofs];
   uint32_t Incremented = OriginalValue + IncrementBy;

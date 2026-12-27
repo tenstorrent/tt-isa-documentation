@@ -30,7 +30,6 @@ if (TTArchitecture == Quasar) {
     // No mutex has this index, so the instruction never leaves the Wait Gate and the thread hangs.
     UndefinedBehavior();
   }
-  // Releases the mutex if the current thread holds it
   if (Mutex[Index].Held && Mutex[Index].HeldBy == CurrentThread) {
     Mutex[Index].Held = false;
   } else {
@@ -50,7 +49,6 @@ if (Index == 1 || Index > (TTArchitecture == Blackhole ? 4 : 7)) {
 if (maybe) { wait; }
 if (maybe) { wait; }
 
-// Once the wait is complete, if the current thread holds the mutex, it releases it.
 if (Mutex[Index].HeldBy == CurrentThread) {
   // Hand the mutex straight to a thread whose ATGETM is waiting for it,
   // trying the other threads in round-robin order.
