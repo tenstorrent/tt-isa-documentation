@@ -2,7 +2,7 @@
 
 This document describes Wormhole and Blackhole. Quasar does not have an exponent histogram.
 
-Each packer can create a histogram of the exponents of the datums from `Dst` as they pass through the packer.
+Each packer can create a histogram of the exponents of the datums from `Dst` as they pass through the packer. On Blackhole, which has one packer, each of its four `Dst` read interfaces has a histogram of its own.
 
 ## Functional model
 

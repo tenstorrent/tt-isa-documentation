@@ -1,6 +1,6 @@
 # `CLREXPHIST` (Reset packer exponent histograms)
 
-**Summary:** Resets the [exponent histogram](Packers/ExponentHistogram.md) of all four packers.
+**Summary:** Resets the [exponent histogram](Packers/ExponentHistogram.md) of all four packers (on Blackhole, of all four `Dst` read interfaces of its one packer).
 
 This instruction is `UnsupportedFunctionality` and its use is strongly discouraged: it has no known usage.
 
@@ -24,4 +24,4 @@ TTI_CLREXPHIST
 UnsupportedFunctionality(); // No known usage
 ```
 
-Invokes [the `Reset` function](Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers.
+Invokes [the `Reset` function](Packers/ExponentHistogram.md#functional-model) on the exponent histogram of all four packers (on Blackhole, of all four `Dst` read interfaces).
