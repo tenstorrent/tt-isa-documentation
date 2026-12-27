@@ -174,19 +174,10 @@ The Matrix Unit (FPU) can move from Dst to SrcA (`MOVD2A`) and from Dst to SrcB 
 
 ## Instruction scheduling
 
-`WormholeDstRace` and `BlackholeDstRace`, below, say what happens when `Later`, an access to `Dst` by a Tensix instruction, follows `Earlier`, one issued before it by the same thread or another. Every pair they don't name is ordered as issued, except where an instruction's own scheduling rules say otherwise.
+`WormholeDstRace` and `BlackholeDstRace`, below, say what happens when `Later`, an access to `Dst` by a Tensix instruction, follows `Earlier`, one issued before it by the same thread or another (both entries of the [instruction history](WaitGate.md#instruction-history), with `IssuedBefore(Earlier, Later)`). Every pair they don't name is ordered as issued, except where an instruction's own scheduling rules say otherwise.
 
 ```c
 enum DstClient : uint3_t { MatrixUnit, ZeroAcc, VectorUnit, Unpacker, Packer };
-
-struct DstAccess {
-  DstClient Client;    // MatrixUnit: other than ZEROACC; Unpacker: an UNPACR to Dst
-  bool Reads;          // E.g. MOVD2A, MOVD2B, an accumulating ELWADD, SFPLOAD, PACR
-  bool Writes;         // ZEROACC writes valid bits
-  bool LateMove;       // A MOVA2D or MOVB2D which starts late; see MOVB2D.md
-  bool ScheduledStore; // An SFPSTORE scheduled via SFPLOADMACRO
-  bool HeldStore;      // An SFPSTORE held back by SFPMAD's automatic stall (Blackhole)
-};
 
 enum DstRace : uint3_t {
   InOrder,              // As if Earlier finished before Later started
@@ -196,14 +187,9 @@ enum DstRace : uint3_t {
   RaceUndefined,        // UndefinedBehavior
 };
 
-// Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> whose block mask holds Later (for a
-// scheduled store, its SFPLOADMACRO), or, when Later is on another thread, holds the instruction which hands the rows
-// over to that thread (e.g. block bit B1 before a SEMPOST that Later's thread waits for).
-bool WaitedFor(DstAccess Earlier, uint4_t Cond, DstAccess Later);
-
 // Whether the two access a common Dst cell (or row valid bit), or the same half of Dst.
-bool SameCells(DstAccess Earlier, DstAccess Later);
-bool SameHalf(DstAccess Earlier, DstAccess Later);
+bool SameCells(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+bool SameHalf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 ```
 
 ### Wormhole
@@ -214,9 +200,9 @@ After issuing a Matrix Unit (FPU) instruction which writes to `Dst`, then for th
 
 ```c
 // Whether, after the PACR Earlier, its thread waited as WaitedFor says on C3 + i for each packer i that Earlier uses.
-bool WaitedForPackers(DstAccess Earlier, DstAccess Later);
+bool WaitedForPackers(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
-DstRace WormholeDstRace(DstAccess Earlier, DstAccess Later) {
+DstRace WormholeDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Client == Unpacker && !WaitedFor(Earlier, 1, Later)) {
     if (Later.Client == MatrixUnit && Later.Writes) {
       return RaceUndefined; // The shared write path, whichever rows and halves the two write
@@ -236,7 +222,7 @@ DstRace WormholeDstRace(DstAccess Earlier, DstAccess Later) {
       return EarlierUnpredictable; // The interlock works in one direction only
     }
   }
-  if (Earlier.LateMove && Later.Client == Packer && SameCells(Earlier, Later) && !WaitedFor(Earlier, 7, Later)) {
+  if (StartsLate(Earlier) && Later.Client == Packer && SameCells(Earlier, Later) && !WaitedFor(Earlier, 7, Later)) {
     return LaterUnpredictable; // The interlock doesn't cover moves
   }
   return InOrder;
@@ -275,15 +261,15 @@ Among the pairs `BlackholeDstRace` doesn't name, a `PACR` issued right behind an
 
 ```c
 // Whether Later is pushed right after Earlier, with no instruction between them.
-bool RightBehind(DstAccess Earlier, DstAccess Later);
+bool RightBehind(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
 // Whether the scheduled store Earlier can still be waiting to write when Later accesses Dst: Later comes fewer than
 // 4 + Delay cycles after the SFPLOADMACRO, if the store's delay counts cycles, or before the SFPNOPs which drain the
 // schedule and two more instructions, if it counts instructions. A Later on another thread is clear of the store once
 // the SFPLOADMACRO's thread has drained its schedule before handing the half over.
-bool StoreMayStillBeWaiting(DstAccess Earlier, DstAccess Later);
+bool StoreMayStillBeWaiting(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
-DstRace BlackholeDstRace(DstAccess Earlier, DstAccess Later) {
+DstRace BlackholeDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Client == Unpacker && !WaitedFor(Earlier, 1, Later)) {
     if (Later.Client == MatrixUnit && Later.Writes) {
       return RaceUndefined; // The shared write path, whichever rows and halves the two write
@@ -301,7 +287,7 @@ DstRace BlackholeDstRace(DstAccess Earlier, DstAccess Later) {
   if (Earlier.Client == Packer && Later.Writes && SameCells(Earlier, Later) && !WaitedFor(Earlier, 3, Later)) {
     return EarlierUnpredictable; // However many instructions come between them
   }
-  if (Earlier.LateMove && Later.Client == Packer && SameCells(Earlier, Later) && !WaitedFor(Earlier, 4, Later)) {
+  if (StartsLate(Earlier) && Later.Client == Packer && SameCells(Earlier, Later) && !WaitedFor(Earlier, 4, Later)) {
     return LaterUnpredictable;
   }
   if (Earlier.ScheduledStore && (Later.Client == MatrixUnit || Later.Client == Unpacker) && SameHalf(Earlier, Later) &&

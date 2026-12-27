@@ -75,3 +75,125 @@ bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
   return true;
 }
 ```
+
+## Instruction history
+
+Some scheduling rules ([`Dst`'s](Dst.md#instruction-scheduling), for one) are functions of the instructions that have passed the Wait Gates: they ask about `Later` and every `Earlier` with `IssuedBefore(Earlier, Later)`. Instructions of two threads are only ordered by a [`SEMWAIT`](SEMWAIT.md) seeing a [`SEMPOST`](SEMPOST.md).
+
+```c
+struct IssuedInstruction {
+  uint2_t Thread;
+  uint32_t Index;         // Issued[Thread][Index] is this entry
+  uint8_t Opcode;
+  uint9_t BlockMask;      // STALLWAIT and SEMWAIT
+  uint15_t ConditionMask; // STALLWAIT
+  // For an access to Dst (DstClient is in Dst.md):
+  DstClient Client;       // MatrixUnit: other than ZEROACC; Unpacker: an UNPACR to Dst
+  bool Reads;             // E.g. MOVD2A, MOVD2B, an accumulating ELWADD, SFPLOAD, PACR
+  bool Writes;            // ZEROACC writes valid bits
+  bool ScheduledStore;    // An SFPSTORE scheduled via SFPLOADMACRO: the SFPLOADMACRO's entry
+  bool HeldStore;         // An SFPSTORE held back by SFPMAD's automatic stall (Blackhole)
+};
+
+IssuedInstruction Issued[3][]; // Per thread, every instruction that has passed its Wait Gate, oldest first
+
+// The SEMPOST whose increment let the SEMWAIT Wait pass.
+const IssuedInstruction& PostSeenBy(const IssuedInstruction& Wait);
+
+// Whether Later was issued after Earlier: later in Earlier's thread, or after a SEMWAIT that saw Earlier or a
+// SEMPOST issued after Earlier.
+bool IssuedAfter(const IssuedInstruction& Later, const IssuedInstruction& Earlier) {
+  if (Later.Thread == Earlier.Thread) {
+    return Later.Index > Earlier.Index;
+  }
+  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
+    if (Wait.Index <= Later.Index && Wait.Opcode == SEMWAIT) {
+      const IssuedInstruction& Post = PostSeenBy(Wait);
+      if (&Post == &Earlier || IssuedAfter(Post, Earlier)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Whether Earlier can reach Dst ahead of Later: its thread issued it first, or it is on another thread and wasn't
+// issued after Later.
+bool IssuedBefore(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Thread == Later.Thread) {
+    return Earlier.Index < Later.Index;
+  }
+  return !IssuedAfter(Earlier, Later);
+}
+
+int32_t InstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Thread != Later.Thread || Earlier.Index >= Later.Index) {
+    return -1; // Counts never carry across threads
+  }
+  return Later.Index - Earlier.Index - 1;
+}
+
+// Whether the STALLWAIT or SEMWAIT Wait holds Later at the Wait Gate.
+bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
+  return Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask) != 0;
+}
+
+// Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later.
+bool StallWaitBetween(const IssuedInstruction& Earlier, uint4_t Cond, const IssuedInstruction& Later) {
+  if (Earlier.Thread != Later.Thread) {
+    return false;
+  }
+  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
+    if (Wait.Index > Earlier.Index && Wait.Index < Later.Index && Wait.Opcode == STALLWAIT &&
+        Wait.ConditionMask.Bit[Cond] && Holds(Wait, Later)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later, or, when Later is on
+// another thread, that holds a SEMPOST which a SEMWAIT holding Later saw.
+bool WaitedFor(const IssuedInstruction& Earlier, uint4_t Cond, const IssuedInstruction& Later) {
+  if (Later.Thread == Earlier.Thread) {
+    return StallWaitBetween(Earlier, Cond, Later);
+  }
+  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
+    if (Wait.Index < Later.Index && Wait.Opcode == SEMWAIT && Holds(Wait, Later) &&
+        StallWaitBetween(Earlier, Cond, PostSeenBy(Wait))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether Matrix Unit instruction Insn can be issued while the Matrix Unit still has earlier work from its thread:
+// work not waited for by a STALLWAIT on the Matrix Unit (C7 on Wormhole, C4 on Blackhole) which holds Insn.
+bool MatrixUnitBusyAt(const IssuedInstruction& Insn) {
+  if (BlockMaskBits(Insn.Opcode) != 0x040) {
+    return false; // Not a Matrix Unit instruction
+  }
+  for (const IssuedInstruction& Earlier : Issued[Insn.Thread]) {
+    if (Earlier.Index < Insn.Index && BlockMaskBits(Earlier.Opcode) == 0x040 &&
+        !StallWaitBetween(Earlier, TTArchitecture == Wormhole ? 7 : 4, Insn)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Whether the MOVA2D or MOVB2D Move starts later than it is issued: the Matrix Unit can still be working on earlier
+// arithmetic from its thread.
+bool StartsLate(const IssuedInstruction& Move) {
+  if (!(Move.Opcode in {MOVA2D, MOVB2D})) {
+    return false;
+  }
+  for (const IssuedInstruction& Earlier : Issued[Move.Thread]) {
+    if (Earlier.Index < Move.Index && Earlier.Opcode in {MVMUL, DOTPV, ELWADD, ELWSUB, ELWMUL, GAPOOL, GMPOOL} &&
+        !StallWaitBetween(Earlier, TTArchitecture == Wormhole ? 7 : 4, Move)) {
+      return true;
+    }
+  }
+  return false;
+}
+```
