@@ -54,6 +54,33 @@ To prevent two instructions from occupying a stage at the same time, an instruct
 
 If a Tensix instruction cannot enter the pipeline (for one of the reasons outlined in the prior paragraph), it'll wait at its thread's Wait Gate until it is able to enter the pipeline. If an external read/write request cannot enter, it'll wait within the memory subsystem of the external issuer.
 
+## Instruction scheduling
+
+This section describes Wormhole and Blackhole.
+
+The scheduling rules of instructions that write the configuration, or read it or the GPRs, are functions over the Wait Gate's [instruction history](WaitGate.md#instruction-history) that return a `ConfigRace`: [`WRCFG`'s](WRCFG.md#instruction-scheduling), [`REG2FLOP`'s](REG2FLOP.md#instruction-scheduling), [`CFGSHIFTMASK`'s](CFGSHIFTMASK.md#instruction-scheduling), [`RDCFG`'s](RDCFG.md#instruction-scheduling) and [`RMWCIB`'s](RMWCIB.md#instruction-scheduling). Each thread has its own GPRs, so `ReadsGprOf` and `WritesGprOf` only relate instructions of one thread.
+
+```c
+enum ConfigRace : uint3_t {
+  InOrder,                // As if Earlier finished before Later started
+  LaterUnpredictable,     // Each configuration word or GPR that Later reads and Earlier writes reads as its old value
+                          // or its new one: UnpredictableValue
+  EarlierUnpredictable,   // Earlier can use the configuration Later writes: what it writes or reads is
+                          // UnpredictableValue
+  LastWriteUnpredictable, // The GPR both write ends up holding either one's value: UnpredictableValue
+  BothUnpredictable,      // The ResultReg of each is UnpredictableValue
+};
+
+// Whether Later consumes a word (or a field) of the configuration that Earlier writes.
+bool ConsumesConfig(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+
+// Whether Later, on Earlier's thread, reads a GPR that Earlier writes.
+bool ReadsGprOf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+
+// Whether Later, on Earlier's thread, writes a GPR that Earlier writes.
+bool WritesGprOf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+```
+
 ## Quasar
 
 One Configuration Unit serves all four threads, and RISCV read and write requests against the configuration. The instructions it executes are:

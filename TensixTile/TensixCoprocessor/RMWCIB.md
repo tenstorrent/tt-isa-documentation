@@ -64,8 +64,20 @@ On Wormhole, Matrix Unit (FPU) instructions read the fields in the Wormhole rows
 | `RMWCIB` of the `SrcA` or `SrcB` data format (`ALU_FORMAT_SPEC_REG0_SrcA` and `ALU_FORMAT_SPEC_REG1_SrcB`, or `ALU_FORMAT_SPEC_REG_SrcA_val` when `ALU_FORMAT_SPEC_REG_SrcA_override` is set) reaching an earlier Matrix Unit instruction | Wormhole | It can use the old formats, the new ones, or some of each: what it writes is an `UnpredictableValue()` | As above |
 | `RMWCIB` of `ALU_ACC_CTRL_Fp32_enabled`, `ALU_ACC_CTRL_INT8_math_enabled` or `ALU_ROUNDING_MODE_Fpu_srnd_en` reaching an earlier Matrix Unit arithmetic instruction, or a `ZEROACC` in mode 0 (the first two decide which row's valid bit it clears) | Wormhole | What it writes is an `UnpredictableValue()` | As above |
 | `RMWCIB` of `ALU_ACC_CTRL_Zero_Flag_disabled_dst` reaching an earlier Matrix Unit instruction | Wormhole | The next Matrix Unit instruction's reads of `Dst` rows that are not valid use the value the instruction before it read: what it reads from such rows is an `UnpredictableValue()` | As above |
-| Thread A issues a Matrix Unit instruction, then (possibly after a few other instructions) a `SEMPOST`, and thread B's `RMWCIB` of these fields waits at a `SEMWAIT` for that semaphore | Wormhole | The semaphore does not order them: the `RMWCIB` can still reach thread A's instruction while it waits behind earlier Matrix Unit work | Thread B's `STALLWAIT` as above before the `RMWCIB` |
+| Thread A issues a Matrix Unit instruction, then (possibly after a few other instructions) a `SEMPOST`, and thread B's `RMWCIB` of these fields waits at a `SEMWAIT` for that semaphore | Wormhole | The semaphore does not order them: the `RMWCIB` can still reach thread A's instruction while it waits behind earlier Matrix Unit work | Thread A's `STALLWAIT` on C7 and C14 before its `SEMPOST`, holding it (block bit B1): conditions C7 and C14 only see the current thread's instructions |
 | `RMWCIB` of `ALU_ACC_CTRL_Zero_Flag_disabled_src`, `ALU_FORMAT_SPEC_REG0_SrcA` (used when `DISABLE_IMPLIED_SRCA_FMT` is set), `ALU_ACC_CTRL_Fp32_enabled`, `ALU_ACC_CTRL_INT8_math_enabled`, `ALU_ROUNDING_MODE_Fpu_srnd_en` or `ALU_ACC_CTRL_Zero_Flag_disabled_dst` | Blackhole | Matrix Unit instructions ahead of it in the thread's instruction stream use the old value, even while they wait behind earlier Matrix Unit work or for their `SrcA` / `SrcB` bank, and the instruction right after it uses the new value | No `STALLWAIT` before or after |
+
+On Wormhole, `ConfigWriteAfterMatrixUnit` is the Wormhole rows, and the same rules for [`WRCFG`](WRCFG.md#instruction-scheduling) and for a [`SETC16`](SETC16.md#instruction-scheduling) of `CFG_STATE_ID_StateID`, as a function over the Wait Gate's instruction history, in the terms of the [Configuration Unit](ConfigurationUnit.md#instruction-scheduling): `Earlier` is a Matrix Unit instruction and `Later` a write of one of these fields (`MatrixUnitConfig`), issued after it by the same thread or another. The earlier Matrix Unit work that `Earlier` can wait behind can come from any thread, so every Matrix Unit instruction counts until a [`STALLWAIT`](STALLWAIT.md) on C7 and C14 in its own thread, issued after it, holds `Later` (block bit B7) or, with `Later` on another thread, holds the [`SEMPOST`](SEMPOST.md) that hands over to it.
+
+```c
+ConfigRace ConfigWriteAfterMatrixUnit(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Wormhole && BlockMaskBits(Earlier.Opcode) == 0x040 && Later.MatrixUnitConfig &&
+      !(WaitedFor(Earlier, 7, Later) && WaitedFor(Earlier, 14, Later))) {
+    return EarlierUnpredictable;
+  }
+  return InOrder;
+}
+```
 
 On Blackhole, `ALU_FORMAT_SPEC_REG0_SrcA` and `ALU_ACC_CTRL_Fp32_enabled` are what software changes with `RMWCIB` between `MOVD2B` / `MOVB2D` / `MOVA2D` instructions to move the high and low halves of 32-bit `Dst` datums separately: each instruction uses the values written before it in the thread's instruction stream.
 

@@ -131,3 +131,19 @@ Any kind of Tensix NOP instruction can fill a gap that a row below asks for, tho
 | An instruction after `REG2FLOP` consumes the configuration written by the `REG2FLOP` instruction, and no [`STALLWAIT`](STALLWAIT.md) with condition C0 between them holds it (`REG2FLOP` does not hold its thread: see [Scalar Unit](ScalarUnit.md)) | Blackhole | As above (e.g. an [`RDCFG`](RDCFG.md) of the word with one NOP between reads the old value) | A `STALLWAIT` with condition C0 and a block mask that holds the consuming instruction, between them; NOPs are not a reliable alternative |
 
 On Wormhole, [`PACR`](PACR.md) is an exception: a `PACR` immediately after `REG2FLOP`, with or without `Flush`, sees the new value of any packer configuration the `REG2FLOP` wrote (e.g. `L1_Dest_addr`), as the `REG2FLOP` holds its thread until its write is done, and the packers read no configuration for a `PACR` before they accept it. In the other direction, a `PACR` before a `REG2FLOP` sees the old value even when the packers are still busy with earlier work, as the `REG2FLOP` can't start until the packers have accepted that `PACR`. So the usual way of moving the packers to their next tile, a `REG2FLOP` of `L1_Dest_addr` followed at once by a `PACR` with `Flush` and then the tile's `PACR`s, needs no NOP.
+
+`ConfigUseAfterREG2FLOP` is the two rows as a function over the Wait Gate's instruction history, in the terms of the [Configuration Unit](ConfigurationUnit.md#instruction-scheduling): `Earlier` is the `REG2FLOP`, and `Later` an instruction issued after it, by the same thread or another, that consumes what it wrote. On Wormhole an instruction of another thread is after it as for [`WRCFG`](WRCFG.md#instruction-scheduling); on Blackhole a `STALLWAIT` on C0 in the `REG2FLOP`'s thread must hold the [`SEMPOST`](SEMPOST.md) that hands over to it.
+
+```c
+ConfigRace ConfigUseAfterREG2FLOP(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Wormhole && Earlier.Opcode == REG2FLOP && Later.Opcode != PACR &&
+      ConsumesConfig(Earlier, Later) && !InstructionsSinceAtLeast(Earlier, 1, Later)) {
+    return LaterUnpredictable;
+  }
+  if (TTArchitecture == Blackhole && Earlier.Opcode == REG2FLOP && ConsumesConfig(Earlier, Later) &&
+      !WaitedFor(Earlier, 0, Later)) {
+    return LaterUnpredictable;
+  }
+  return InOrder;
+}
+```

@@ -82,3 +82,15 @@ This section describes Blackhole.
 | Situation | Chips | Result | Avoided by |
 |---|---|---|---|
 | The instruction immediately after `CFGSHIFTMASK` consumes the configuration written by the `CFGSHIFTMASK` instruction, and is not a Configuration Unit instruction (the Configuration Unit inserts an idle cycle before one, which then reads the new value) | Blackhole | It reads either the old value or the new value of each configuration word it consumes: `UnpredictableValue` | A NOP instruction between them (any kind of Tensix NOP, though plain `NOP` is conventional) |
+
+`ConfigUseAfterCFGSHIFTMASK` is the row as a function over the Wait Gate's instruction history, in the terms of the [Configuration Unit](ConfigurationUnit.md#instruction-scheduling): `Earlier` is the `CFGSHIFTMASK`, and `Later` an instruction issued after it, by the same thread or another, that consumes what it wrote; an instruction of another thread is after it as for [`WRCFG`](WRCFG.md#instruction-scheduling).
+
+```c
+ConfigRace ConfigUseAfterCFGSHIFTMASK(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Blackhole && Earlier.Opcode == CFGSHIFTMASK && BlockMaskBits(Later.Opcode) != 0x080 &&
+      ConsumesConfig(Earlier, Later) && !InstructionsSinceAtLeast(Earlier, 1, Later)) {
+    return LaterUnpredictable;
+  }
+  return InOrder;
+}
+```

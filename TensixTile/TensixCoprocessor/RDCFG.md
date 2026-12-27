@@ -55,6 +55,27 @@ On Blackhole, assuming no contention, it is fully pipelined, so an `RDCFG` instr
 | Situation | Chips | Result | Avoided by |
 |---|---|---|---|
 | `RDCFG` instructions issued by multiple threads on the same cycle | Wormhole | One of them executes and the others are silently dropped, leaving their `ResultReg` unchanged, so the `ResultReg` of each is `UnpredictableValue` (a hardware bug) | Not using `RDCFG` from multiple threads simultaneously |
-| An instruction right after `RDCFG` consuming the GPR it writes; in _most_ cases only the one instruction after `RDCFG`, but more than one if there is contention for the GPR write | Blackhole | It reads either the GPR's old value or the new one: `UnpredictableValue` | Not consuming the GPR in the instruction(s) immediately after `RDCFG`; after one or more `RDCFG`s, software is encouraged to use `STALLWAIT` to wait for the Configuration Unit to no longer be busy |
+| An instruction right after `RDCFG` consuming the GPR it writes; in _most_ cases only the one instruction after `RDCFG`, but more than one if there is contention for the GPR write | Blackhole | It reads either the GPR's old value or the new one: `UnpredictableValue` | A [`STALLWAIT`](STALLWAIT.md) with condition C12 (the Configuration Unit) whose block mask holds the consuming instruction, between them: NOPs are not a reliable alternative, as how many instructions can read the old value depends on contention |
 | `RDCFG` starting while a [Scalar Unit (ThCon)](ScalarUnit.md) instruction which writes the same GPR is still executing (the thread can start it while an earlier `ADDDMAREG`, `SUBDMAREG`, `MULDMAREG`, `BITWOPDMAREG`, `SHIFTDMAREG` or `CMPDMAREG` is) | Blackhole | The Scalar Unit's write can land after `RDCFG`'s, so the GPR holds either the configuration value or the Scalar Unit's result: `UnpredictableValue` | A `STALLWAIT` with condition C0 and block mask B7 between the two; inserting NOPs is not a reliable alternative |
 | The thread's instruction right before `RDCFG` is an [`ADDDMAREG`](ADDDMAREG.md), [`SUBDMAREG`](SUBDMAREG.md), [`MULDMAREG`](MULDMAREG.md), [`BITWOPDMAREG`](BITWOPDMAREG.md), [`SHIFTDMAREG`](SHIFTDMAREG.md) or [`CMPDMAREG`](CMPDMAREG.md) writing the GPR that `RDCFG` writes | Quasar | The Configuration Unit and the Scalar Unit (ThCon) run side by side, so that GPR ends up an `UnpredictableValue()` | A [`STALLWAIT`](STALLWAIT.md) that waits for the Scalar Unit and blocks every unit, placed between the two |
+
+`RDCFGRace` is the Wormhole and Blackhole rows as a function over the Wait Gate's instruction history, in the terms of the [Configuration Unit](ConfigurationUnit.md#instruction-scheduling), with `Earlier` issued before `Later`. Two threads' `RDCFG`s can be issued on the same cycle unless the second is issued after a hand-over: a [`SEMWAIT`](SEMWAIT.md) that holds it saw a [`SEMPOST`](SEMPOST.md) issued after the first by its thread.
+
+```c
+ConfigRace RDCFGRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Wormhole && Earlier.Opcode == RDCFG && Later.Opcode == RDCFG &&
+      Earlier.Thread != Later.Thread && !InstructionsSinceAtLeast(Earlier, 1, Later)) {
+    return BothUnpredictable;
+  }
+  if (TTArchitecture == Blackhole && Earlier.Opcode == RDCFG && ReadsGprOf(Earlier, Later) &&
+      !StallWaitBetween(Earlier, 12, Later)) {
+    return LaterUnpredictable;
+  }
+  if (TTArchitecture == Blackhole &&
+      Earlier.Opcode in {ADDDMAREG, SUBDMAREG, MULDMAREG, BITWOPDMAREG, SHIFTDMAREG, CMPDMAREG} &&
+      Later.Opcode == RDCFG && WritesGprOf(Earlier, Later) && !StallWaitBetween(Earlier, 0, Later)) {
+    return LastWriteUnpredictable;
+  }
+  return InOrder;
+}
+```

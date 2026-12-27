@@ -57,6 +57,21 @@ Any kind of Tensix NOP instruction can fill a gap of instructions that a row bel
 | Situation | Chips | Result | Avoided by |
 |---|---|---|---|
 | The instruction immediately after `WRCFG` consumes the configuration written by the `WRCFG` instruction | Wormhole, Blackhole | It reads either the old value or the new value of each configuration word it consumes: `UnpredictableValue` | A NOP instruction between them |
-| An unpacker instruction (e.g. `UNPACR`) consumes one of the `THCON_` fields that `WRCFG` writes, with only one instruction between them | Wormhole | As above | At least _two_ instructions between `WRCFG` and the consuming instruction |
+| An unpacker instruction (e.g. `UNPACR`) consumes configuration that `WRCFG` writes (such as the `THCON_` fields), with only one instruction between them | Wormhole | As above | At least _two_ instructions between `WRCFG` and the consuming instruction |
 | `WRCFG` changes the configuration a Matrix Unit (FPU) instruction reads when it starts executing (the `SrcA` and `SrcB` data formats and the other fields listed in [`RMWCIB`](RMWCIB.md#instruction-scheduling)) and reaches a Matrix Unit instruction issued before it that is still waiting behind earlier Matrix Unit work | Wormhole | As for an `RMWCIB` | `STALLWAIT` with block B7 and conditions C7 and C14 first, as for `RMWCIB` |
 | Either of the thread's two instructions before `WRCFG` (only the one right before, for `RDCFG`) writes a GPR that `WRCFG` reads, with nothing in between that waits for the Scalar Unit: [`ADDDMAREG`](ADDDMAREG.md), [`SUBDMAREG`](SUBDMAREG.md), [`MULDMAREG`](MULDMAREG.md), [`BITWOPDMAREG`](BITWOPDMAREG.md), [`SHIFTDMAREG`](SHIFTDMAREG.md), [`CMPDMAREG`](CMPDMAREG.md) or [`RDCFG`](RDCFG.md) | Quasar | The Configuration Unit and the Scalar Unit (ThCon) run side by side, and the GPR write can land after `WRCFG` has read that GPR: the configuration words `WRCFG` writes are an `UnpredictableValue()` | A [`STALLWAIT`](STALLWAIT.md) that waits for the Scalar Unit and blocks every unit, placed between the two; [`SETDMAREG`](SETDMAREG.md#setting-16-bits-of-one-gpr) has no such window |
+
+On Wormhole and Blackhole, `ConfigUseAfterWRCFG` is the first two rows as a function over the Wait Gate's instruction history, in the terms of the [Configuration Unit](ConfigurationUnit.md#instruction-scheduling): `Earlier` is the `WRCFG`, and `Later` an instruction issued after it, by the same thread or another, that consumes what it wrote. An instruction of another thread is after it only once a [`SEMWAIT`](SEMWAIT.md) that holds the instruction has seen a [`SEMPOST`](SEMPOST.md) issued after the `WRCFG` by its thread; that thread's instructions up to and including the `SEMPOST` count as the gap. The third row is [`ConfigWriteAfterMatrixUnit`](RMWCIB.md#instruction-scheduling).
+
+```c
+ConfigRace ConfigUseAfterWRCFG(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Opcode == WRCFG && ConsumesConfig(Earlier, Later) && !InstructionsSinceAtLeast(Earlier, 1, Later)) {
+    return LaterUnpredictable;
+  }
+  if (TTArchitecture == Wormhole && Earlier.Opcode == WRCFG && Later.Opcode in {UNPACR, UNPACR_NOP} &&
+      ConsumesConfig(Earlier, Later) && !InstructionsSinceAtLeast(Earlier, 2, Later)) {
+    return LaterUnpredictable;
+  }
+  return InOrder;
+}
+```

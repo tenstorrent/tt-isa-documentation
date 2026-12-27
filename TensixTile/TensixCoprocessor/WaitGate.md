@@ -101,6 +101,8 @@ struct IssuedInstruction {
   bool GivesSrc;          // An UNPACR_NOP that gives its bank to the Matrix Unit (on Blackhole, a clear with SetDvalid)
   uint2_t GivesBack;      // Bit 0 SrcA, bit 1 SrcB: whose Matrix Unit bank it gives back to the Unpackers (FlipSrcA and
                           // FlipSrcB of CLEARDVALID, SETRWC or a Matrix Unit instruction)
+  bool MatrixUnitConfig;  // Wormhole: a WRCFG, RMWCIB or SETC16 that writes configuration Matrix Unit instructions read
+                          // when they start executing (RMWCIB.md's list)
 };
 
 IssuedInstruction Issued[3][]; // Per thread, every instruction that has passed its Wait Gate, oldest first
@@ -139,6 +141,21 @@ int32_t InstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstru
     return -1; // Counts never carry across threads
   }
   return Later.Index - Earlier.Index - 1;
+}
+
+// Whether N or more instructions were issued after Earlier and before Later: of Earlier's thread, or, when Later is on
+// another thread, of Earlier's thread up to and including a SEMPOST that a SEMWAIT holding Later saw.
+bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const IssuedInstruction& Later) {
+  if (Earlier.Thread == Later.Thread) {
+    return InstructionsBetween(Earlier, Later) >= N;
+  }
+  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
+    if (Wait.Index < Later.Index && Wait.Opcode == SEMWAIT && Holds(Wait, Later) &&
+        PostSeenBy(Wait).Thread == Earlier.Thread && PostSeenBy(Wait).Index >= Earlier.Index + N) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Whether the STALLWAIT or SEMWAIT Wait holds Later at the Wait Gate.
