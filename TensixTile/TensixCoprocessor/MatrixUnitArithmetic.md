@@ -584,18 +584,17 @@ uint33_t QuasarAccumulate(QuasarLaneControl c, QuasarLaneFront f0, QuasarLaneFro
 }
 
 // The last step: normalize the 33-bit sum (sign at the top) and round it once to nearest even, to 23,
-// 10 (FP16) or 7 (BF16) mantissa bits, or with Stochastic up by one unit in the last place exactly when
+// 10 (FP16) or 7 (BF16) mantissa bits, or with stochastic rounding up by one unit in the last place exactly when
 // the bits it drops, left-aligned in 22 bits, are strictly greater (unsigned) than the same top bits of
 // Count, else truncate; E is the result's exponent or a special code. A result exponent
 // of 0 or below is a zero of the sum's sign, one that reaches 255 (31 for FP16) an infinity; a special
 // code becomes an infinity or the one NaN, +0x7FFFFFFF. With INT8_math_enabled the sum is instead given
 // as sign-magnitude int32, saturated. The result is in FP32 layout.
-uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, uint9_t E, bool Stochastic,
-                         uint22_t Count) {
-  bool Exp8 = Fp32 || Exp8Operands;
+uint32_t QuasarNormalize(QuasarLaneControl c, uint33_t Sum, uint9_t E, uint22_t Count) {
+  bool Exp8 = c.Fp32 || c.Exp8;
   uint1_t Sign = Sum.Bit[32];
   uint32_t Mag = Sign ? 0 - Sum.Bits[31:0] : Sum.Bits[31:0];
-  if (Int8) {
+  if (c.Int8) {
     return (Sign << 31) | (Mag.Bit[31] ? 0x7fffffff : Mag.Bits[30:0]);
   }
   bool HasExp = E != 0;
@@ -604,11 +603,11 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
   bool Short = HasExp && !Sm.Bit[29];
   if (Short) { Sm <<= 1; }
   int32_t Eadj = 6 - Ls - Short;
-  uint32_t Pos = Fp32 ? 6 : Exp8 ? 22 : 19;
+  uint32_t Pos = c.Fp32 ? 6 : Exp8 ? 22 : 19;
   uint30_t One = 1 << Pos;
   uint22_t Dropped = (Sm & (One - 1)) << (22 - Pos);
-  bool RoundUp = Stochastic ? Dropped > (Count & ~(0x3fffff >> Pos))
-                            : Sm.Bit[Pos - 1] && (Sm.Bit[Pos] || (Sm & ((One >> 1) - 1)) != 0);
+  bool RoundUp = c.StochasticRounding ? Dropped > (Count & ~(0x3fffff >> Pos))
+                                     : Sm.Bit[Pos - 1] && (Sm.Bit[Pos] || (Sm & ((One >> 1) - 1)) != 0);
   uint40_t Kept = (uint40_t(E) << 30) | (Sm & ~(One - 1));
   uint40_t R = Kept + (RoundUp ? One : 0) + (uint40_t(Eadj) << 30);
   uint10_t Top = R.Bits[39:30];
@@ -622,7 +621,7 @@ uint32_t QuasarNormalize(bool Fp32, bool Exp8Operands, bool Int8, uint33_t Sum, 
   uint8_t AllOnes = Exp8 ? 0xff : 0x1f;
   uint1_t RSign = IsNan ? 0 : IsInf ? E == 0x1fd : Sign;
   uint8_t RExp2 = (IsNan || IsInf) ? AllOnes : (ToInf ? 0xff : RExp) & AllOnes;
-  uint23_t ManMask = Fp32 ? 0x7fffff : Exp8 ? 0x7f0000 : 0x7fe000;
+  uint23_t ManMask = c.Fp32 ? 0x7fffff : Exp8 ? 0x7f0000 : 0x7fe000;
   uint23_t RMan = IsNan ? 0x7fffff : (IsInf || ToInf) ? 0 : Packed & ManMask;
   return RExp2 == 0 ? RSign << 31 : (RSign << 31) | (RExp2 << 23) | RMan;
 }
@@ -652,7 +651,6 @@ uint32_t QuasarMatrixDatum(QuasarLaneControl c, QuasarPair p[16], QuasarFp4Pair 
   QuasarExponents e = QuasarCommonExponent(c, f0.Exp, f1.Exp, d);
   uint33_t Sum = QuasarAccumulate(c, f0, f1, d, e.Common, e.Result);
   // The count comes from the lane's pseudo-random generator, which this page does not describe.
-  return QuasarNormalize(c.Fp32, c.Exp8, c.Int8, Sum, e.Result, c.StochasticRounding,
-                         c.StochasticRounding ? UnpredictableValue() : 0);
+  return QuasarNormalize(c, Sum, e.Result, c.StochasticRounding ? UnpredictableValue() : 0);
 }
 ```
