@@ -197,7 +197,7 @@ Supporting definitions:
 uint16_t ToFP16(uint32_t x) {
   uint32_t Sign = x >> 31;
   int32_t Exp = int32_t(x.Bits[30:23]) - 112;
-  uint32_t Man = x & 0x7fffff;
+  uint32_t Man = x.Bits[22:0];
   if (Exp <= 0) { // Flush underflow and denormals to signed zero.
     Exp = 0;
     Man = 0;
@@ -247,7 +247,7 @@ uint16_t SignMag11ToFP16(uint32_t x) {
   // data in the range -127 through +127 or 0 through 255.
   uint16_t Sign = (x >> 31) << 15;
   uint16_t Exp = 16 << 10; // NB: Fixed exponent.
-  uint16_t Man = x & 0x3ff;
+  uint16_t Man = x.Bits[9:0];
   return Sign | Exp | Man;
 }
 ```
@@ -473,7 +473,7 @@ uint16_t QuasarToFP16(uint32_t x, bool ENABLE_FP16A_INF) {
   if (Exp <= 112) {
     Exp = 0, Man = 0; // Underflow and denormals become signed zero
   } else if (Exp >= 112 + 32 || (Exp == 112 + 31 && !ENABLE_FP16A_INF)) {
-    Man = (Exp == 255 && (x & 0x7fffff) != 0) ? 0x200 : 0; // Saturate: NaN keeps a canonical mantissa
+    Man = (Exp == 255 && x.Bits[22:0] != 0) ? 0x200 : 0; // Saturate: NaN keeps a canonical mantissa
     Exp = 31;
   } else {
     Exp -= 112; // Rebias from 8b Exp to 5b Exp, and truncate the mantissa toward zero
