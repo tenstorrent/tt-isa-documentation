@@ -38,7 +38,7 @@ void ReplayExpander() {
   for (;;) {
     Instruction Insn = GetNextIncomingInstruction();
     if (Insn.Opcode != REPLAY) {
-      Emit(Insn); // Just pass through everything other than REPLAY
+      Emit(Insn);
       continue;
     }
     if (TTArchitecture == Quasar) {

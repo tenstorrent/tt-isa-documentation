@@ -171,8 +171,6 @@ uint2_t Ctx = PacrConfigContext();
 if (CurrentInstruction.CtxtCtrl == 0b10) {
   // Nothing is read from Dst or written to L1, Last is ignored (the open tile carries on), and the
   // tile position does not move; AddrMod still applies to the ADCs.
-} else {
-  // The PACR runs as described on this page, with configuration context Ctx.
 }
 // Last and PlaneEnd as the plane counters (below) leave them: Last includes an automatic Last.
 uint8_t AutoInc = ConfigState.PACK_COUNTERS_SEC[Ctx].auto_ctxt_inc_xys_cnt;

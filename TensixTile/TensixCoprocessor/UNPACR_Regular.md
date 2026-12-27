@@ -590,7 +590,6 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
     bool Full = (FirstX + i) % 128 == 0 && (InputNumDatums - i) % 128 == 0;
     X8BurstEnd = i + (Full ? 128 : 64);
   }
-  // Read a datum from L1:
   auto DatumBits = ReadL1Bytes(InAddr_Datums, DatumSizeBytes);
   InAddr_Datums += DatumSizeBytes;
   if ((++i % UnpackRowWidth) == 0) {
@@ -623,7 +622,6 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
       InAddr_Deltas = WrapAddr(InAddr_Deltas);
     }
   }
-  // Do the format conversion:
   uint32_t Datum = FormatConversion(InDataFormat, OutDataFormat, DatumBits, ExpBits, WhichUnpacker, UnpackToDst, Exponent4b, BFP4AtX4);
   if (AllDatumsAreZero) {
     Datum = 0;
@@ -682,7 +680,7 @@ for (unsigned i = 0; i < InputNumDatums + ExtraDatum && DecompressNumDatums;) {
             uint32_t BurstFirstRow = BurstDropStartRow + (Row - BurstDropStartRow) / BurstDropRows * BurstDropRows;
             if (BurstFirstRow / 16 != Row / 16) { continue; }
           }
-          if (X8BurstDrop && X8BurstStartRow / 16 != Row / 16) { // Burst began in a different group of 16 rows
+          if (X8BurstDrop && X8BurstStartRow / 16 != Row / 16) {
             continue;
           }
           if (ThreadConfig[CurrentThread].SRCA_SET_SetOvrdWithAddr) {
@@ -1001,8 +999,7 @@ uint16_t FP32ToFP16(uint32_t x) {
 }
 
 uint19_t WriteSrcTF32(uint19_t x) {
-  // Rearrange fields from Sign,Exp,Man to Sign,Man,Exp as Src holds
-  // TF32 data in this rearranged form.
+  // Rearrange fields from Sign,Exp,Man to Sign,Man,Exp, the TF32 layout Src holds.
   uint19_t Sign = x & 0x40000;
   uint19_t Exp  = x & 0x3fc00;
   uint19_t Man  = x & 0x003ff;

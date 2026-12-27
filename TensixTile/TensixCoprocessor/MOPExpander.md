@@ -40,7 +40,7 @@ void MOPExpander() {
         Control.TensixBank = Bank ^ 1;
       }
     } else {
-      Emit(Insn); // Just pass through everything other than MOP and MOP_CFG
+      Emit(Insn);
     }
   }
 }
@@ -99,7 +99,7 @@ void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
   if (TTArchitecture == Quasar) {
     OuterCount = MopCfg[0];
     InnerCount = MopCfg[1];
-    uint10_t OuterOverride = (Bits.Bits[18:15] << 6) | Bits.Bits[14:9]; // instruction bits [18:15] and [14:9]
+    uint10_t OuterOverride = (Bits.Bits[18:15] << 6) | Bits.Bits[14:9];
     if (OuterOverride) {
       OuterCount = OuterOverride;
     }
@@ -118,7 +118,7 @@ void ExpandTemplate1(uint32_t Bits, uint32_t MopCfg[9]) {
     }
     OuterCount = MopCfg[0] & 1023;
     InnerCount = MopCfg[1] & 1023;
-    uint10_t OuterOverride = Bits.Bits[19:10]; // instruction bits [19:10]
+    uint10_t OuterOverride = Bits.Bits[19:10];
     if (OuterOverride) {
       NonContractualBehavior(); // No known usage
       OuterCount = OuterOverride;
