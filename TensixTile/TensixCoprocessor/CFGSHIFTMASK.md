@@ -79,4 +79,6 @@ This instruction requires two cycles to execute, and is not pipelined, so a `CFG
 
 This section describes Blackhole.
 
-Software must ensure that the instruction immediately after `CFGSHIFTMASK` is not trying to consume the configuration written by the `CFGSHIFTMASK` instruction. A NOP instruction can be inserted to ensure this (any kind of Tensix NOP suffices, though plain `NOP` is conventional). A NOP instruction does not need to be inserted if the consuming instruction is another Configuration Unit instruction, as the pipeline insertion rules of the Configuration Unit will already ensure that an idle cycle is inserted if necessary.
+| Situation | Chips | Result | Avoided by |
+|---|---|---|---|
+| The instruction immediately after `CFGSHIFTMASK` consumes the configuration written by the `CFGSHIFTMASK` instruction, and is not a Configuration Unit instruction (the Configuration Unit inserts an idle cycle before one, which then reads the new value) | Blackhole | It reads either the old value or the new value of each configuration word it consumes: `UnpredictableValue` | A NOP instruction between them (any kind of Tensix NOP, though plain `NOP` is conventional) |
