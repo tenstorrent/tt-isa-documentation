@@ -94,10 +94,13 @@ struct IssuedInstruction {
   bool ScheduledStore;    // An SFPSTORE scheduled via SFPLOADMACRO: the SFPLOADMACRO's entry
   bool HeldStore;         // An SFPSTORE held back by SFPMAD's automatic stall (Blackhole)
   uint4_t Packers;        // PACR: the packers it issues work to
-  // For an instruction that writes, gives or reads SrcA or SrcB:
+  // For an instruction that writes, gives, gives back or reads SrcA or SrcB:
   uint2_t Srcs;           // Bit 0 SrcA (Unpacker 0), bit 1 SrcB (Unpacker 1): what an UNPACR, UNPACR_NOP, SETDVALID or
                           // ZEROSRC writes, clears or gives, or what a Matrix Unit instruction reads
   bool FlipSrc;           // An UNPACR with FlipSrc
+  bool GivesSrc;          // An UNPACR_NOP that gives its bank to the Matrix Unit (on Blackhole, a clear with SetDvalid)
+  uint2_t GivesBack;      // Bit 0 SrcA, bit 1 SrcB: whose Matrix Unit bank it gives back to the Unpackers (FlipSrcA and
+                          // FlipSrcB of CLEARDVALID, SETRWC or a Matrix Unit instruction)
 };
 
 IssuedInstruction Issued[3][]; // Per thread, every instruction that has passed its Wait Gate, oldest first

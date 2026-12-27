@@ -121,6 +121,7 @@ On Wormhole and Blackhole, the scheduling rules of instructions that clear or gi
 enum SrcRace : uint2_t {
   InOrder,              // As if Earlier finished before Later started
   EarlierUnpredictable, // Every datum the UNPACR Earlier writes is UnpredictableValue, in whichever bank it lands
+  RaceUndefined,        // UndefinedBehavior: which of the two takes effect first depends on timing
 };
 
 // Whether Insn is an instruction for Unpacker U: an UNPACR (one to Dst is unpacker 0's), UNPACR_NOP or SETDVALID.
@@ -182,6 +183,57 @@ bool BankWaitedFor(const IssuedInstruction& Earlier, const IssuedInstruction& La
 bool UnpackerWaitedFor(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   return (OnUnpacker(Earlier, 0) && WaitedFor(Earlier, 1, Later)) ||
          (OnUnpacker(Earlier, 1) && WaitedFor(Earlier, 2, Later)) || BankWaitedFor(Earlier, Later);
+}
+```
+
+A release of a `Src` bank that doesn't wait for it ([`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank), or the flip bits of [`SETRWC`](SETRWC.md)) races the give of that bank, by an `UNPACR` with `FlipSrc` or an `UNPACR_NOP`, until the bank has arrived: `GiveWaitedFor`. Another thread's give-back of a bank of that `Src` counts against the bank having arrived unless that thread issued it before the give (or the instruction that read the bank) or after the release, as `IssuedAfter` says.
+
+```c
+// Whether Later's thread gave back no bank of Src U after Earlier and before Later.
+bool NothingGivenBackBetween(const IssuedInstruction& Earlier, uint32_t U, const IssuedInstruction& Later) {
+  for (const auto& Other : Issued[Later.Thread]) {
+    if (Other.Index > Earlier.Index && Other.Index < Later.Index && Other.GivesBack.Bit[U]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Whether no thread but Later's gave a bank of Src U back in an instruction issued neither before Since (as IssuedAfter
+// says) nor after Later: when another thread's give-back takes effect isn't known, so it may come between them.
+bool NoOtherThreadGaveBack(const IssuedInstruction& Since, uint32_t U, const IssuedInstruction& Later) {
+  for (const auto& Thread : Issued) {
+    for (const auto& Other : Thread) {
+      if (Other.Thread != Later.Thread && Other.GivesBack.Bit[U] && !IssuedAfter(Since, Other) &&
+          !IssuedAfter(Other, Later)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// Whether the bank that Give (an UNPACR with FlipSrc, or an UNPACR_NOP that gives a bank) gave the Matrix Unit has
+// arrived before Later: waited for as WaitedFor says on that Unpacker's condition (C1, or C2 for SrcB), or after Give,
+// Later's thread issued a Matrix Unit instruction that reads that Src and gives none of its banks back, and gave none
+// back between that instruction and Later; either way with no other thread's give-back of that Src since the give (or
+// that instruction) as NoOtherThreadGaveBack says.
+bool GiveWaitedFor(const IssuedInstruction& Give, const IssuedInstruction& Later) {
+  for (uint32_t U = 0; U < 2; ++U) {
+    if (!OnUnpacker(Give, U)) {
+      continue;
+    }
+    if (WaitedFor(Give, 1 + U, Later) && NoOtherThreadGaveBack(Give, U, Later)) {
+      return true;
+    }
+    for (const auto& Read : Issued[Later.Thread]) {
+      if (Read.Index < Later.Index && IssuedAfter(Read, Give) && Read.Client == MatrixUnit && Read.Srcs.Bit[U] &&
+          !Read.GivesBack.Bit[U] && NothingGivenBackBetween(Read, U, Later) && NoOtherThreadGaveBack(Read, U, Later)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 ```
 
