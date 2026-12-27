@@ -163,9 +163,22 @@ bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const
   return false;
 }
 
-// Whether the STALLWAIT or SEMWAIT Wait holds Later at the Wait Gate.
+// Whether the STALLWAIT or SEMWAIT Wait holds Later at the Wait Gate: its block mask holds Later or, for a STALLWAIT on
+// Wormhole and Blackhole, an instruction of its thread issued between them (the Wait Gate passes a thread's
+// instructions in order).
 bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
-  return Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask) != 0;
+  if (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask) != 0) {
+    return true;
+  }
+  if (Wait.Opcode != STALLWAIT || TTArchitecture == Quasar) {
+    return false;
+  }
+  for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
+    if (Insn.Index > Wait.Index && Insn.Index < Later.Index && (BlockMaskBits(Insn.Opcode) & Wait.BlockMask) != 0) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later.
