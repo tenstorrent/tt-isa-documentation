@@ -96,10 +96,9 @@ for (auto [i, SubUnit] : std::views::enumerate({SimpleSubUnit, MADSubUnit, Round
     SubUnit.ForgetFutureInstructionWhoseDelayIs(Delay);
   }
 
-  // Start with an instruction template:
   Instruction Insn;
   switch (SequenceBits & 7) {
-  case 0: continue; // Do not schedule anything for this sub-unit.
+  case 0: continue;
   case 1: UndefinedBehavior(); break;
   case 2: Insn.Opcode = SFPNOP; break;
   case 3: Insn.Opcode = SFPSTORE; Insn.VD = 0; break;
@@ -150,7 +149,6 @@ for (auto [i, SubUnit] : std::views::enumerate({SimpleSubUnit, MADSubUnit, Round
     Insn.Imm10 = Imm10;
   }
 
-  // Schedule the instruction for future execution:
   SubUnit.ScheduleInstructionForFutureExecution(Insn, Delay);
 }
 ```
@@ -330,7 +328,7 @@ void QuasarLoadMacroSchedule(uint2_t MacroIndex, uint3_t Ld, uint11_t StoreAddr,
     uint3_t Sel = SequenceBits & 7;
     uint11_t Offset = 0;
     if (u == 3 && SequenceBits.Bit[7] && Sel >= 4) {
-      Offset = LoadMacroConfig[0].InstructionTemplate[Sel - 4].Bits[11:1]; // Template bits 11:1
+      Offset = LoadMacroConfig[0].InstructionTemplate[Sel - 4].Bits[11:1];
     }
     LoadMacroInsert[u] = {Sel, Ld, (SequenceBits & 0x40) != 0, (SequenceBits & 0x80) != 0, StoreAddr + Offset, StoreMode, Bank};
     LoadMacroInsertDelay[u] = SequenceBits.Bits[5:3];

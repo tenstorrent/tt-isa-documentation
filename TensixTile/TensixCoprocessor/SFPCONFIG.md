@@ -48,7 +48,6 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
 
   switch (VD) {
   case 0: case 1: case 2: case 3:
-    // Write to LoadMacroConfig::InstructionTemplate.
     // Not enough Imm16 bits to specify a 32-bit instruction, so these
     // cases completely ignore MOD1_IMM16_IS_VALUE. Note that executing an
     // instruction with VD set to 12+i will write the instruction bits to
@@ -57,12 +56,10 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
     LoadMacroConfig[Lane].InstructionTemplate[VD] = LReg[0][Lane & 7].u32;
     break;
   case 4: case 5: case 6: case 7: {
-    // Write to LoadMacroConfig::Sequence.
     uint32_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) != 0 ? Imm16 : LReg[0][Lane & 7].u32;
     LoadMacroConfig[Lane].Sequence[VD - 4] = Value;
     break; }
   case 8: {
-    // Write or manipulate LoadMacroConfig::Misc.
     uint12_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) != 0 ? Imm16 : LReg[0][Lane & 7].u32;
     switch (Mod1 & 6) {
     case 0:                LoadMacroConfig[Lane].Misc  = Value; break;
@@ -73,13 +70,12 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
     break; }
   case 9: case 10:
     if (TTArchitecture == Quasar) {
-      // Write to LutCoefficients. Not enough Imm16 bits to specify a
-      // 32-bit value, so these cases completely ignore MOD1_IMM16_IS_VALUE.
+      // Not enough Imm16 bits to specify a 32-bit value, so these cases
+      // completely ignore MOD1_IMM16_IS_VALUE.
       LutCoefficients[Lane][VD - 9] = LReg[0][Lane & 7].u32;
     }
     break;
   case 11: case 12: case 13: case 14: {
-    // Write to LReg[VD].
     uint32_t Value;
     if ((Mod1 & MOD1_IMM16_IS_VALUE) != 0) {
       // Not enough Imm16 bits to specify a 32-bit float, so
@@ -96,7 +92,6 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
     LReg[VD][Lane].u32 = Value;
     break; }
   case 15: {
-    // Write or manipulate LaneConfig.
     uint18_t Original = LaneConfig[Lane];
     uint18_t Value = (Mod1 & MOD1_IMM16_IS_VALUE) != 0 ? Imm16 : LReg[0][Lane & 7].u32;
     switch (Mod1 & 6) {

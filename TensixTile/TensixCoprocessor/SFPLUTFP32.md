@@ -45,7 +45,7 @@ lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
       uint32_t l3 = LReg[3].u32;
-      uint32_t b = l3 & 0x7fffffff; // absolute value
+      uint32_t b = l3 & 0x7fffffff;
       uint32_t a, c;
       uint32_t i = b < 0x3f800000 ? 0  // b < 1.0f
                  : b < 0x40000000 ? 1  // b < 2.0f
@@ -85,7 +85,7 @@ lanewise {
       }
       uint32_t d = MAD(a, b, c, false); // compute a * b + c
       if ((Mod1 & SFPLUTFP32_MOD1_SGN_RETAIN) != 0) {
-        d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
+        d = (d & 0x7FFFFFFF) | (l3 & 0x80000000);
       }
       uint32_t vd;
       if ((Mod1 & SFPLUTFP32_MOD1_INDIRECT_VD) != 0 && VD != 16) {

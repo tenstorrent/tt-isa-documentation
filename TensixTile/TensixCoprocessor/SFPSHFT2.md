@@ -72,7 +72,6 @@ if (Mod1 > SFPSHFT2_MOD1_SHFT_IMM) { // Mod1 7 - 15
 }
 switch (Mod1) {
 case SFPSHFT2_MOD1_COPY4: // (Mod1 == 0)
-  // Within each lane, move LReg[1..3] into LReg[0..2] and set LReg[3] to 0.
   lanewise {
     if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
       if (LaneEnabled) {
@@ -166,9 +165,8 @@ case SFPSHFT2_MOD1_SHFT_LREG:
   }
   break;
 case SFPSHFT2_MOD1_SHFT_IMM:
-  // Within each lane, shift LReg[Imm12 & 15] left or right by Imm12 (on Quasar, shift LReg[VD] by Imm12). On Wormhole
-  // this mode has limited use (see SFPSHFT for a more general alternative); on Blackhole it is only for SFPLOADMACRO
-  // (see below), and issued directly it is NonContractualBehavior; on Quasar it is an ordinary mode.
+  // On Wormhole this mode has limited use (see SFPSHFT for a more general alternative); on Blackhole it is only for
+  // SFPLOADMACRO (see below), and issued directly it is NonContractualBehavior; on Quasar it is an ordinary mode.
   if ((TTArchitecture == Wormhole) && ((Imm12 < -31) || (Imm12 > 31))) {
     NonContractualBehavior(); // Use canonical encodings in the [-31,31] range instead
   }

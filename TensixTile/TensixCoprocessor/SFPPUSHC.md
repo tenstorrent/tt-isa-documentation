@@ -40,7 +40,6 @@ if (TTArchitecture == Quasar && VD != 0) { // Reserved field
 lanewise {
   if (VD < 12 || LaneConfig.DISABLE_BACKDOOR_LOAD) {
     if (Mod1 == 0) {
-      // Plain push to stack.
       if (FlagStack.Size() >= 8) {
         // Software should avoid using `Mod1 == 0` when the stack is full.
         NonContractualBehavior();
@@ -78,21 +77,16 @@ lanewise {
       }
       FlagStackEntry Top = FlagStack.Top();
       if (Mod1 <= 12) {
-        // Replace stack top UseLaneFlagsForLaneEnable with current state,
-        // and mutate stack top LaneFlags using current state.
         Top.UseLaneFlagsForLaneEnable = UseLaneFlagsForLaneEnable;
         Top.LaneFlags = BooleanOp(Mod1, Top.LaneFlags, LaneFlags);
       } else if (Mod1 == 13) {
-        // Invert LaneFlags, then replace stack top with revised current state.
         LaneFlags = !LaneFlags;
         Top.UseLaneFlagsForLaneEnable = UseLaneFlagsForLaneEnable;
         Top.LaneFlags = LaneFlags;
       } else if (Mod1 == 14) {
-        // Replace stack top with constants.
         Top.UseLaneFlagsForLaneEnable = true;
         Top.LaneFlags = true;
       } else if (Mod1 == 15) {
-        // Replace stack top with constants.
         Top.UseLaneFlagsForLaneEnable = true;
         Top.LaneFlags = false;
       }

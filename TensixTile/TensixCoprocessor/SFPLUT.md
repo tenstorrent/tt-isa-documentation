@@ -30,7 +30,7 @@ lanewise {
   if (VD < 12 || LaneConfig[Lane].DISABLE_BACKDOOR_LOAD) {
     if (LaneEnabled) {
       uint32_t l3 = LReg[3].u32;
-      uint32_t b = l3 & 0x7FFFFFFF; // absolute value
+      uint32_t b = l3 & 0x7FFFFFFF;
       uint32_t coeffs;
       if (TTArchitecture == Quasar) {
         coeffs = (b < 0x3F800000) ? LutCoefficients[Lane][0] : // b < 1.0f
@@ -45,7 +45,7 @@ lanewise {
       uint32_t c = Lut8ToFp32( coeffs       & 0xFF);
       uint32_t d = MAD(a, b, c, false); // compute a * b + c
       if ((Mod0 & SFPLUT_MOD0_SGN_RETAIN) != 0) {
-        d = (d & 0x7FFFFFFF) | (l3 & 0x80000000); // copy sign bit from l3
+        d = (d & 0x7FFFFFFF) | (l3 & 0x80000000);
       }
       uint32_t vd;
       if ((Mod0 & SFPLUT_MOD0_INDIRECT_VD) != 0 && VD != 16) {

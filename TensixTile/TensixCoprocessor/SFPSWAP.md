@@ -54,7 +54,6 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
       uint32_t VDVal = LReg[VD][Lane].u32;
       bool ShouldSwap;
       if (Mod1 == SFPSWAP_MOD1_SWAP) {
-        // Unconditional swap.
         ShouldSwap = true;
       } else {
         // Min+max or argmin+argmax, implemented as a conditional swap. Note that

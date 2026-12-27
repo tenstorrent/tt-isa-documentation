@@ -41,8 +41,6 @@ lanewise {
       UseLaneFlagsForLaneEnable = (Imm2 & SFPENCC_IMM2_E) != 0;
     } else if ((Mod1 & SFPENCC_MOD1_EC) != 0) {
       UseLaneFlagsForLaneEnable = !UseLaneFlagsForLaneEnable;
-    } else {
-      // UseLaneFlagsForLaneEnable left as-is.
     }
 
     if ((Mod1 & SFPENCC_MOD1_RI) != 0) {

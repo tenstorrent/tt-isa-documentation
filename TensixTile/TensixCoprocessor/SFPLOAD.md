@@ -346,7 +346,7 @@ void QuasarLoad(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t I
 
 void QuasarLoadSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
   if (TTArchitecture != Quasar) {
-    return; // Quasar only
+    return;
   }
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];

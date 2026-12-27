@@ -45,7 +45,6 @@ lanewise {
     FlagStackEntry Top = FlagStack.Top();
 
     if (Mod1 == 0) {
-      // Plain pop from stack.
       if (FlagStack.IsEmpty()) {
         // Software should avoid using `Mod1 == 0` when the stack is empty.
         NonContractualBehavior();
@@ -65,7 +64,6 @@ lanewise {
     }
 
     if (Mod1 == 0) {
-      // Set LaneFlags and UseLaneFlagsForLaneEnable to Top.
       UseLaneFlagsForLaneEnable = Top.UseLaneFlagsForLaneEnable;
       LaneFlags = Top.LaneFlags;
     } else if (Mod1 <= 12) {
@@ -77,19 +75,15 @@ lanewise {
       LaneFlags = BooleanOp(Mod1, LaneFlags, Top.LaneFlags);
     } else if (Mod1 == 13) {
       if (TTArchitecture == Quasar) {
-        // Set LaneFlags and UseLaneFlagsForLaneEnable to constants.
         UseLaneFlagsForLaneEnable = false;
         LaneFlags = false;
       } else {
-        // Just invert LaneFlags.
         LaneFlags = !LaneFlags;
       }
     } else if (Mod1 == 14) {
-      // Set LaneFlags and UseLaneFlagsForLaneEnable to constants.
       UseLaneFlagsForLaneEnable = true;
       LaneFlags = true;
     } else if (Mod1 == 15) {
-      // Set LaneFlags and UseLaneFlagsForLaneEnable to constants.
       UseLaneFlagsForLaneEnable = true;
       LaneFlags = false;
     }
