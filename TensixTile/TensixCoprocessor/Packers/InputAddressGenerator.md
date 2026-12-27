@@ -18,7 +18,12 @@ for (unsigned i = 0; i < 4; ++i) {
   uint2_t WhichADC = CurrentThread;
   if (CurrentInstruction.OvrdThreadId) {
     WhichADC = TTArchitecture == Blackhole ? CurrentInstruction.AddrCntContext : PackerIConfig.Addr_cnt_context;
-    if (WhichADC == 3) { WhichADC = 0; }
+    if (WhichADC == 3) {
+      UnsupportedFunctionality();
+      WhichADC = 0;
+    } else {
+      NonContractualBehavior(); // No known usage
+    }
   }
   auto& ADC = ADCs[WhichADC].Packers.Channel[0];
   uint32_t Addr = ConfigState.PCK0_ADDR_BASE_REG_0_Base
