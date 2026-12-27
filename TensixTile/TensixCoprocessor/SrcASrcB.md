@@ -391,29 +391,32 @@ Note that floating-point data in `Dst` is handled with full precision (FP32 / BF
 
 The exact mantissa bits consumed by the various fidelity phases depend on the data type. For BF16 data type (including BFP8 / BFP4 / BFP2 converted to BF16):
 
-<table><tr><th/><th><code>SrcA</code></th><th><code>SrcB</code></th></tr>
-<tr><th>Phase&nbsp;0</th><td>Implicit <code>1</code> bit and most significant four mantissa bits</td><td>Implicit <code>1</code> bit and most significant six mantissa bits</td></tr>
-<tr><th>Phase&nbsp;1</th><td>Remaining three mantissa bits</td><td>Implicit <code>1</code> bit and most significant six mantissa bits</td></tr>
-<tr><th>Phase&nbsp;2</th><td>Implicit <code>1</code> bit and most significant four mantissa bits</td><td>Remaining mantissa bit</td></tr>
-<tr><th>Phase&nbsp;3</th><td>Remaining three mantissa bits</td><td>Remaining mantissa bit</td></tr></table>
+|  | `SrcA` | `SrcB` |
+|---|---|---|
+| **Phase&nbsp;0** | Implicit `1` bit and most significant four mantissa bits | Implicit `1` bit and most significant six mantissa bits |
+| **Phase&nbsp;1** | Remaining three mantissa bits | Implicit `1` bit and most significant six mantissa bits |
+| **Phase&nbsp;2** | Implicit `1` bit and most significant four mantissa bits | Remaining mantissa bit |
+| **Phase&nbsp;3** | Remaining three mantissa bits | Remaining mantissa bit |
 
 Meanwhile, for TF32 and FP16 data types (including FP8 / BFP8a / BFP4a / BFP2a converted to FP16):
 
-<table><tr><th/><th><code>SrcA</code></th><th><code>SrcB</code></th></tr>
-<tr><th>Phase&nbsp;0</th><td>Implicit <code>1</code> bit and most significant four mantissa bits</td><td>Implicit <code>1</code> bit and most significant six mantissa bits</td></tr>
-<tr><th>Phase&nbsp;1</th><td>Next five mantissa bits (†)</td><td>Implicit <code>1</code> bit and most significant six mantissa bits</td></tr>
-<tr><th>Phase&nbsp;2</th><td>Implicit <code>1</code> bit and most significant four mantissa bits</td><td>Remaining four mantissa bits</td></tr>
-<tr><th>Phase&nbsp;3</th><td>Next five mantissa bits (†)</td><td>Remaining four mantissa bits</td></tr></table>
+|  | `SrcA` | `SrcB` |
+|---|---|---|
+| **Phase&nbsp;0** | Implicit `1` bit and most significant four mantissa bits | Implicit `1` bit and most significant six mantissa bits |
+| **Phase&nbsp;1** | Next five mantissa bits (†) | Implicit `1` bit and most significant six mantissa bits |
+| **Phase&nbsp;2** | Implicit `1` bit and most significant four mantissa bits | Remaining four mantissa bits |
+| **Phase&nbsp;3** | Next five mantissa bits (†) | Remaining four mantissa bits |
 
 (†) For `SrcA`, this leaves the one remaining least significant mantissa bit, which is not consumed by any fidelity phase.
 
 On Quasar, each phase multiplies the same two slices of each operand's 10-bit mantissa, whatever the data type ([`QuasarMulSlice`](MatrixUnitArithmetic.md#quasar)):
 
-<table><tr><th/><th><code>SrcA</code></th><th><code>SrcB</code></th></tr>
-<tr><th>Phase&nbsp;0</th><td>Implicit <code>1</code> bit and most significant seven mantissa bits</td><td>Implicit <code>1</code> bit and most significant seven mantissa bits</td></tr>
-<tr><th>Phase&nbsp;1</th><td>Remaining three mantissa bits</td><td>Implicit <code>1</code> bit and most significant seven mantissa bits</td></tr>
-<tr><th>Phase&nbsp;2</th><td>Implicit <code>1</code> bit and most significant seven mantissa bits</td><td>Remaining three mantissa bits</td></tr>
-<tr><th>Phase&nbsp;3</th><td>Remaining three mantissa bits</td><td>Remaining three mantissa bits</td></tr></table>
+|  | `SrcA` | `SrcB` |
+|---|---|---|
+| **Phase&nbsp;0** | Implicit `1` bit and most significant seven mantissa bits | Implicit `1` bit and most significant seven mantissa bits |
+| **Phase&nbsp;1** | Remaining three mantissa bits | Implicit `1` bit and most significant seven mantissa bits |
+| **Phase&nbsp;2** | Implicit `1` bit and most significant seven mantissa bits | Remaining three mantissa bits |
+| **Phase&nbsp;3** | Remaining three mantissa bits | Remaining three mantissa bits |
 
 So on Quasar, BF16 needs just phase 0 for full precision, and TF32 and FP16 need all four phases. The halves of `MXFP4_2x` data are multiplied whole, so they need just phase 0.
 
@@ -421,19 +424,21 @@ So on Quasar, BF16 needs just phase 0 for full precision, and TF32 and FP16 need
 
 For multiplication operations ([`MVMUL`](MVMUL.md), [`GAPOOL`](GAPOOL.md), [`DOTPV`](DOTPV.md), [`ELWMUL`](ELWMUL.md)) involving integer types in `SrcA` / `SrcB`, software can get increased performance by skipping fidelity phases if it knows bounds on the magnitude of the input data in `SrcA` / `SrcB`. On Quasar, integer math reads each magnitude whole in one phase: a nonzero phase computes what phase 0 does, and is `NonContractualBehavior`. The rest of this section describes Wormhole and Blackhole.
 
-<table><tr><th/><th><code>abs(SrcB) ≤ 15</code></th><th><code>abs(SrcB) ≤ 1023</code></th></tr>
-<tr><th align="left"><code>abs(SrcA) ≤ 31</code></th><td>Just phase 3</td><td>Phases 1 and 3</td></tr>
-<tr><th align="left"><code>abs(SrcA) ≤ 255</code></th><td>Phases 2 and 3</td><td>All four phases</td></tr></table>
+|  | `abs(SrcB) ≤ 15` | `abs(SrcB) ≤ 1023` |
+|---|---|---|
+| **`abs(SrcA) ≤ 31`** | Just phase 3 | Phases 1 and 3 |
+| **`abs(SrcA) ≤ 255`** | Phases 2 and 3 | All four phases |
 
 Note that integer data in `Dst` is handled with full precision (integer "32") regardless of fidelity phase.
 
 The exact magnitude bits consumed by the various fidelity phases for integer "8" data type:
 
-<table><tr><th/><th><code>SrcA</code></th><th><code>SrcB</code></th></tr>
-<tr><th>Phase&nbsp;3</th><td>Least significant five bits of magnitude</td><td>Least significant four bits of magnitude</td></tr>
-<tr><th>Phase&nbsp;2</th><td>Next three bits of magnitude (‡)</td><td>Least significant four bits of magnitude</td></tr>
-<tr><th>Phase&nbsp;1</th><td>Least significant five bits of magnitude</td><td>Remaining six bits of magnitude</td></tr>
-<tr><th>Phase&nbsp;0</th><td>Next three bits of magnitude (‡)</td><td>Remaining six bits of magnitude</td></tr></table>
+|  | `SrcA` | `SrcB` |
+|---|---|---|
+| **Phase&nbsp;3** | Least significant five bits of magnitude | Least significant four bits of magnitude |
+| **Phase&nbsp;2** | Next three bits of magnitude (‡) | Least significant four bits of magnitude |
+| **Phase&nbsp;1** | Least significant five bits of magnitude | Remaining six bits of magnitude |
+| **Phase&nbsp;0** | Next three bits of magnitude (‡) | Remaining six bits of magnitude |
 
 (‡) For `SrcA`, this leaves the two remaining most significant magnitude bits, which are not consumed by any fidelity phase.
 
