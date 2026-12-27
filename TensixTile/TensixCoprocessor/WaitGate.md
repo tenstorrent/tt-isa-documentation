@@ -99,6 +99,8 @@ struct IssuedInstruction {
                           // ZEROSRC writes, clears or gives, or what a Matrix Unit instruction reads
   bool FlipSrc;           // An UNPACR with FlipSrc
   bool GivesSrc;          // An UNPACR_NOP that gives its bank to the Matrix Unit (on Blackhole, a clear with SetDvalid)
+  bool ClearsSrc;         // An UNPACR_NOP that clears its bank (on Blackhole, a give included)
+  uint2_t MoveSrcs;       // MOVD2A and MOVB2A 1 (SrcA), MOVD2B 2 (SrcB): the Src whose Matrix Unit bank it writes
   uint2_t GivesBack;      // Bit 0 SrcA, bit 1 SrcB: whose Matrix Unit bank it gives back to the Unpackers (FlipSrcA and
                           // FlipSrcB of CLEARDVALID, SETRWC or a Matrix Unit instruction)
   bool MatrixUnitConfig;  // Wormhole: a WRCFG, RMWCIB or SETC16 that writes configuration Matrix Unit instructions read

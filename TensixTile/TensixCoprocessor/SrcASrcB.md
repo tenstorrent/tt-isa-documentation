@@ -237,6 +237,46 @@ bool GiveWaitedFor(const IssuedInstruction& Give, const IssuedInstruction& Later
 }
 ```
 
+[`MOVD2A`](MOVD2A.md), [`MOVD2B`](MOVD2B.md) and [`MOVB2A`](MOVB2A.md) write the Matrix Unit's bank of their `Src` without waiting for the Matrix Unit to have it, so while the Unpackers still own that bank, they race an [`UNPACR`](UNPACR_Regular.md) into it or an [`UNPACR_NOP`](UNPACR_NOP.md#clearing-srca-or-srcb) that clears it, in either order and whichever rows each writes. `SrcMoveAfterUnpack` (the move later) and `UnpackAfterSrcMove` (the move earlier) say when the two are ordered: after the Matrix Unit has the bank (`MatrixUnitHasBank`), or, with the move later and the Unpacker's instruction from another thread, once that thread has waited for the Unpacker to finish it (`STALLWAIT` condition C1, or C2 for `SrcB`) before signalling the move's thread. A [`STALLWAIT`](STALLWAIT.md) on the Matrix Unit finishing (C7, or C4 on Blackhole) doesn't order them. Another thread's give-back of a bank of that `Src` counts against the Matrix Unit having it unless that thread issued it before the wait or after the move, as `IssuedAfter` says.
+
+```c
+// Whether the Matrix Unit has the bank that Move (a MOVD2A, MOVD2B or MOVB2A) writes: before Move, its thread issued a
+// Matrix Unit instruction that reads that Src and gives none of its banks back, or a STALLWAIT on that bank's
+// condition that holds Move, and gave none of that Src's banks back after it, nor did another thread
+// (NoOtherThreadGaveBack).
+bool MatrixUnitHasBank(const IssuedInstruction& Move) {
+  for (uint32_t U = 0; U < 2; ++U) {
+    for (const auto& Wait : Issued[Move.Thread]) {
+      if (Move.MoveSrcs.Bit[U] && Wait.Index < Move.Index && NothingGivenBackBetween(Wait, U, Move) &&
+          NoOtherThreadGaveBack(Wait, U, Move) &&
+          ((Wait.Client == MatrixUnit && Wait.Srcs.Bit[U] && !Wait.GivesBack.Bit[U]) ||
+           (Wait.Opcode == STALLWAIT && Wait.ConditionMask.Bit[TTArchitecture == Wormhole ? 10 + U : 7 + U] &&
+            Holds(Wait, Move)))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+SrcRace SrcMoveAfterUnpack(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if ((Earlier.Opcode == UNPACR || Earlier.ClearsSrc) && Later.Opcode in {MOVD2A, MOVD2B, MOVB2A} &&
+      (Earlier.Srcs & Later.MoveSrcs) != 0 && !(UnpackerWaitedFor(Earlier, Later) && Earlier.Thread != Later.Thread) &&
+      !MatrixUnitHasBank(Later)) {
+    return RaceUndefined;
+  }
+  return InOrder;
+}
+
+SrcRace UnpackAfterSrcMove(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Opcode in {MOVD2A, MOVD2B, MOVB2A} && (Later.Opcode == UNPACR || Later.ClearsSrc) &&
+      (Earlier.MoveSrcs & Later.Srcs) != 0 && !MatrixUnitHasBank(Earlier)) {
+    return RaceUndefined;
+  }
+  return InOrder;
+}
+```
+
 ## Implied data format
 
 On Blackhole, each `SrcA` and `SrcB` bank can carry an "implied" data format which (when enabled) overrides the configured `SrcAFmt` / `SrcBFmt` for Matrix Unit (FPU) instructions consuming that bank. The implied format is written by the Unpackers as part of populating a bank.
