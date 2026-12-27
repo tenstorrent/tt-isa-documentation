@@ -132,7 +132,7 @@ if (TTArchitecture == Quasar) {
         uint6_t PRow = 16 * (SrcBRow >> 5) + (SrcBRow & 15) + i;
         uint6_t WRow = Transpose ? 16 * (PRow >> 4) + Column : PRow;
         uint32_t WCol = Transpose ? PRow & 15 : Column;
-        uint10_t Half = ((Val >> 17) << 8) | (Val & 0xff);
+        uint10_t Half = (Val.Bits[18:17] << 8) | Val.Bits[7:0];
         if (SrcBRow.Bit[4]) {
           SrcB[MatrixUnit.SrcBBank][WRow][WCol] = (SrcB[MatrixUnit.SrcBBank][WRow][WCol] & 0x3ff) | (Half << 10);
           SrcB[MatrixUnit.SrcBBank].UpperZeroFlag[WRow][WCol] = false;

@@ -104,8 +104,8 @@ if (TTArchitecture == Quasar) {
   if (Wait32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = Wait32b ? Row.Bit[8] : Row >> 9;
-  if ((Wide ? WRow.Bit[8] : WRow >> 9) != Bank) {
+  uint1_t Bank = Wait32b ? Row.Bit[8] : Row.Bit[9];
+  if ((Wide ? WRow.Bit[8] : WRow.Bit[9]) != Bank) {
     UndefinedBehavior(); // The rows written leave the bank the move waits on
   }
   if ((Wide || UseDst32bLo) && WRow >= 512) {
@@ -127,21 +127,21 @@ if (TTArchitecture == Quasar) {
       if (SrcA[MatrixUnit.SrcABank].ZeroFlag[SrcARow + i][Column] && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_src) {
         Val = 0;
       }
-      uint1_t Sign = Val >> 18;
+      uint1_t Sign = Val.Bit[18];
       uint10_t Man = Val.Bits[17:8];
-      uint8_t Exp = Val & 0xff;
-      uint3_t Shared = (Exp8 ? Exp >> 5 : 0) | (Man10 ? Man & 7 : 0);
+      uint8_t Exp = Val.Bits[7:0];
+      uint3_t Shared = (Exp8 ? Exp.Bits[7:5] : 0) | (Man10 ? Man.Bits[2:0] : 0);
       uint10_t HiRow = (Wide || UseDst32bLo) ? Adj32(WRow + i) : WRow + i;
       if (UseDst32bLo) {
-        DstBits[Adj32Low(WRow + i)][Column] = (Sign << 15) | ((Man >> 3) << 8) | Exp;
+        DstBits[Adj32Low(WRow + i)][Column] = (Sign << 15) | (Man.Bits[9:3] << 8) | Exp;
       } else if (Fp32Enabled) {
-        DstBits[HiRow][Column] = (Sign << 15) | ((Man >> 3) << 8) | Exp;
-        DstBits[Adj32Low(WRow + i)][Column] = (Man & 7) << 13;
+        DstBits[HiRow][Column] = (Sign << 15) | (Man.Bits[9:3] << 8) | Exp;
+        DstBits[Adj32Low(WRow + i)][Column] = Man.Bits[2:0] << 13;
       } else if (Wide) {
-        DstBits[HiRow][Column] = (Sign << 15) | ((Man >> 3) << 8) | (Shared << 5) | (Exp & 0x1f);
-        DstBits[Adj32Low(WRow + i)][Column] = (Man & 7) << 13;
+        DstBits[HiRow][Column] = (Sign << 15) | (Man.Bits[9:3] << 8) | (Shared << 5) | Exp.Bits[4:0];
+        DstBits[Adj32Low(WRow + i)][Column] = Man.Bits[2:0] << 13;
       } else {
-        DstBits[HiRow][Column] = (Sign << 15) | ((Man >> 3) << 8) | (Shared << 5) | (Exp & 0x1f);
+        DstBits[HiRow][Column] = (Sign << 15) | (Man.Bits[9:3] << 8) | (Shared << 5) | Exp.Bits[4:0];
       }
       DstRowValid[HiRow] = true;
     }

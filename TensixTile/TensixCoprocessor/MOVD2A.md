@@ -135,7 +135,7 @@ if (TTArchitecture == Quasar) {
       uint6_t WRow = SrcARow + i;
       if (Packed) {
         // One half of a cell: sign, top mantissa bit and exponent.
-        uint10_t Half = ((Val >> 17) << 8) | (Val & 0xff);
+        uint10_t Half = (Val.Bits[18:17] << 8) | Val.Bits[7:0];
         WRow &= 31;
         if (Unpackers[0].MoveHalf == 1) {
           SrcA[MatrixUnit.SrcABank][WRow][Column] = (SrcA[MatrixUnit.SrcABank][WRow][Column] & 0x3ff) | (Half << 10);

@@ -367,7 +367,7 @@ void QuasarElementwise(bool Mul, bool Sub, bool FlipSrcA, bool FlipSrcB, bool Ad
   if (UseDst32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row >> 9;
+  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row.Bit[9];
   uint6_t SrcARow = (SrcAOffset + RWCs[CurrentThread].SrcA) & 0x38;
   uint6_t SrcBAddressed = (SrcBOffset + RWCs[CurrentThread].SrcB) & 0x3f;
   uint6_t SrcBRow = SrcBAddressed & (BroadcastSrcBRow ? 0x3f : 0x38);

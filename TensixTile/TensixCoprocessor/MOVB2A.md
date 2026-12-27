@@ -99,16 +99,17 @@ if (TTArchitecture == Quasar) {
       uint19_t Val = SrcB[MatrixUnit.SrcBBank][SrcBRow + i][Column] & 0x7ffff;
       if (SrcB[MatrixUnit.SrcBBank].ZeroFlag[SrcBRow + i][Column]) { Val = 0; }
       if (INT8MathEnabled) {
-        Val &= ~0x30000;
+        Val.Bits[17:16] = 0;
       } else if (FidelityPhase.Bit[1]) {
         // SrcB reaches the move through the multipliers' SrcB path, which takes the mantissa slice of the phase:
         // mantissa bits 1 and 0 become bits 9 and 8, bits 7 to 3 become 0.
-        Val = (Val & 0x407ff) | (Val.Bits[9:8] << 16);
+        Val.Bits[17:16] = Val.Bits[9:8];
+        Val.Bits[15:11] = 0;
       }
       uint6_t Row = SrcARow + i;
       if (Packed) {
         // One half of a cell: sign, top mantissa bit and exponent.
-        uint10_t Half = ((Val >> 17) << 8) | (Val & 0xff);
+        uint10_t Half = (Val.Bits[18:17] << 8) | Val.Bits[7:0];
         Row &= 31;
         if (Unpackers[0].MoveHalf == 1) {
           SrcA[MatrixUnit.SrcABank][Row][Column] = (SrcA[MatrixUnit.SrcABank][Row][Column] & 0x3ff) | (Half << 10);

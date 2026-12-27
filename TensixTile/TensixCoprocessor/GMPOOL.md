@@ -386,7 +386,7 @@ uint20_t QuasarMaxKeyOfPair(QuasarLaneControl c, bool Tf32, QuasarPair p) {
   uint1_t Sign = p.ZeroA ? 0 : p.SignA;
   uint10_t Man = p.ZeroA ? 0 : p.ManA;
   uint9_t KeyExp = (Tf32 || c.Exp8) ? e.Code : e.Code.Bits[5:0];
-  uint10_t KeyMan = (Tf32 || !c.Exp8) ? Man : Man & 0x3f8;
+  uint10_t KeyMan = (Tf32 || !c.Exp8) ? Man : Man.Bits[9:3] << 3;
   return (Sign << 19) | (KeyExp << 10) | KeyMan;
 }
 
@@ -554,7 +554,7 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
   if (UseDst32b && Row >= 512) {
     UndefinedBehavior(); // Not a Dst32b row
   }
-  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row >> 9;
+  uint1_t Bank = UseDst32b ? Row.Bit[8] : Row.Bit[9];
   Row &= 0x3f8;
   uint6_t SrcARow = RWCs[CurrentThread].SrcA & 0x30;
   uint6_t SrcBRow = RWCs[CurrentThread].SrcB & 0x38;
