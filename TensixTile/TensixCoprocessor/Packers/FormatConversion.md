@@ -446,7 +446,7 @@ QuasarPackValue QuasarPackRead(uint8_t InFormat, uint16_t Hi, uint16_t Lo) {
   } else {
     v.Man = (Hi.Bits[14:8] << 16) | (Exp8 ? 0 : Hi.Bits[7:5] << 13);
   }
-  v.Word = (uint32_t(Hi >> 15) << 31) | (uint32_t(Hi & 0xff) << 23) | (Hi.Bits[14:8] << 16) | Lo;
+  v.Word = (uint32_t(Hi >> 15) << 31) | (uint32_t(Hi.Bits[7:0]) << 23) | (Hi.Bits[14:8] << 16) | Lo;
   return v;
 }
 

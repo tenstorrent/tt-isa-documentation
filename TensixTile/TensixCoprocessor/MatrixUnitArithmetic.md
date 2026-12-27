@@ -41,7 +41,7 @@ struct Operand {
 };
 
 Operand ReadOperand(uint19_t x, bool CanBeZero = true) {
-  return {x >> 18, x & 0xff, x.Bits[17:8], CanBeZero && (x & 0xff) == 0};
+  return {x >> 18, x.Bits[7:0], x.Bits[17:8], CanBeZero && x.Bits[7:0] == 0};
 }
 
 // The multiplier inputs (see "Fidelity phases" in SrcASrcB.md): 5 bits of SrcA,
