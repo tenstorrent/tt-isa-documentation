@@ -91,6 +91,7 @@ struct IssuedInstruction {
   DstClient Client;       // MatrixUnit: other than ZEROACC; Unpacker: an UNPACR to Dst
   bool Reads;             // E.g. MOVD2A, MOVD2B, an accumulating ELWADD, SFPLOAD, PACR
   bool Writes;            // ZEROACC writes valid bits
+  bool SingleRow;         // A ZEROACC of one row
   bool ScheduledStore;    // An SFPSTORE scheduled via SFPLOADMACRO: the SFPLOADMACRO's entry
   bool HeldStore;         // An SFPSTORE held back by SFPMAD's automatic stall (Blackhole)
   uint4_t Packers;        // PACR: the packers it issues work to

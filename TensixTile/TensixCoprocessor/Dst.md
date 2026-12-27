@@ -277,6 +277,22 @@ bool RightBehind(const IssuedInstruction& Earlier, const IssuedInstruction& Late
   return InstructionsBetween(Earlier, Later) == 0;
 }
 
+// Wormhole: the number of instructions that Earlier's thread issued between Earlier and Later that are unrelated to
+// both, as ZEROACC's rule counts them (-1 across threads).
+int32_t UnrelatedInstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+
+// Whether Insn can be issued while the Matrix Unit still has earlier work from its thread other than MOVA2D and MOVB2D:
+// work not waited for by a STALLWAIT on the Matrix Unit (C7 on Wormhole, C4 on Blackhole) which holds Insn.
+bool MatrixUnitBusyBesidesMovesAt(const IssuedInstruction& Insn) {
+  for (const auto& Earlier : Issued[Insn.Thread]) {
+    if (Earlier.Index < Insn.Index && BlockMaskBits(Earlier.Opcode) == 0x040 && !(Earlier.Opcode in {MOVA2D, MOVB2D}) &&
+        !StallWaitBetween(Earlier, TTArchitecture == Wormhole ? 7 : 4, Insn)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Whether the scheduled store Earlier can still be waiting to write when Later accesses Dst: Later comes fewer than
 // 4 + Delay cycles after the SFPLOADMACRO, if the store's delay counts cycles, or before the SFPNOPs which drain the
 // schedule and two more instructions, if it counts instructions. A Later on another thread is clear of the store once

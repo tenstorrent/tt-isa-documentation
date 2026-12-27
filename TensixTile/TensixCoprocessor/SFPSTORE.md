@@ -527,6 +527,11 @@ DstRace SFPSTOREAfterDstWrite(const IssuedInstruction& Earlier, const IssuedInst
       (TTArchitecture != Blackhole || Later.ScheduledStore)) {
     return HalfUnpredictable;
   }
+  if (TTArchitecture == Wormhole && Earlier.Client == ZeroAcc && Earlier.SingleRow &&
+      MatrixUnitBusyBesidesMovesAt(Earlier) && SameCells(Earlier, Later) &&
+      UnrelatedInstructionsBetween(Earlier, Later) < 3 && !WaitedFor(Earlier, 7, Later)) {
+    return LaterUnpredictable;
+  }
   if (TTArchitecture == Blackhole && Earlier.Client == Unpacker && SameCells(Earlier, Later) &&
       !WaitedFor(Earlier, 1, Later)) {
     return LaterUnpredictable;
