@@ -211,8 +211,8 @@ struct NoCMulticastTarget {
 NoCMulticastTarget NoCMulticastTargetOf(uint32_t W[24], uint32_t NODE_ID) {
   NoCRequestKind Kind = NoCRequestKindOf(W[6]);
   uint32_t Rect = Kind == NoCAtomic || Kind == NoCInlineWrite ? W[2] : W[5];
-  return {.StartX = Rect.Bits[17:12], .StartY = Rect.Bits[23:18], .EndX = Rect & 0x3f,
-          .EndY = Rect.Bits[11:6], .Brcst = uint64_t(W[9]) << 32 | W[8], .OwnX = NODE_ID & 0x3f,
+  return {.StartX = Rect.Bits[17:12], .StartY = Rect.Bits[23:18], .EndX = Rect.Bits[5:0],
+          .EndY = Rect.Bits[11:6], .Brcst = uint64_t(W[9]) << 32 | W[8], .OwnX = NODE_ID.Bits[5:0],
           .OwnY = NODE_ID.Bits[11:6]};
 }
 ```

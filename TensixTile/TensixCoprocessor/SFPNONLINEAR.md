@@ -185,8 +185,8 @@ uint32_t ApproxTanh(uint32_t x) {
   uint32_t KM = (Slope[i] * x.Bits[19:13]) & 0x3ffff;
   uint32_t M = (OutMan[i] + (KM >> 10)) & 0x7ff;
   uint32_t E = (OutExp[i] + (M >> 10)) & 7;
-  uint32_t Hi = M.Bit[10] ? M.Bits[9:1] : M & 0x3ff;
-  uint32_t Lo = M.Bit[10] ? ((M & 1) << 9) | KM.Bits[9:1] : KM & 0x3ff;
+  uint32_t Hi = M.Bit[10] ? M.Bits[9:1] : M.Bits[9:0];
+  uint32_t Lo = M.Bit[10] ? (M.Bit[0] << 9) | KM.Bits[9:1] : KM.Bits[9:0];
   return Sign | 0x3c000000u | (E << 23) | (Hi << 13) | (Lo << 3);
 }
 ```
