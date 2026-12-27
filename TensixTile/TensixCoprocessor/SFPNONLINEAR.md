@@ -69,7 +69,7 @@ uint32_t ApproxRecipQuasar(uint32_t x) {
   if (Exp == 0) {
     return Sign | 0x7f800000u; // Zero or denormal: Infinity of the same sign
   } else if (Exp == 255) {
-    return (x & 0x7fffff) != 0 ? x : Sign; // NaN passes; Infinity gives zero of the same sign
+    return x.Bits[22:0] != 0 ? x : Sign; // NaN passes; Infinity gives zero of the same sign
   } else if (Exp >= 253) {
     return Sign; // Zero of the same sign
   }
@@ -77,7 +77,7 @@ uint32_t ApproxRecipQuasar(uint32_t x) {
 }
 
 uint32_t ApproxReLU(uint32_t x) {
-  bool IsNaN = x.Bits[30:23] == 255 && (x & 0x7fffff) != 0;
+  bool IsNaN = x.Bits[30:23] == 255 && x.Bits[22:0] != 0;
   return (x.Bit[31] && !IsNaN) ? 0 : x; // A negative NaN passes
 }
 
@@ -176,7 +176,7 @@ uint32_t ApproxTanh(uint32_t x) {
   };
   uint32_t Sign = x & 0x80000000u;
   uint32_t Exp = x.Bits[30:23];
-  if ((Exp == 255 && (x & 0x7fffff) != 0) || Exp < 123) {
+  if ((Exp == 255 && x.Bits[22:0] != 0) || Exp < 123) {
     return x; // NaN, and |x| < 2^-4 (zeros and denormals included), pass
   } else if (Exp > 128) {
     return Sign | 0x3f800000u; // |x| >= 2^2 and Infinity: ±1.0

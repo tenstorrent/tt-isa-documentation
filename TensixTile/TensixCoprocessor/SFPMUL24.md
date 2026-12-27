@@ -74,7 +74,7 @@ uint32_t Mul24ShiftAdd(uint32_t p_m, uint32_t z) {
     uint32_t p_e = 129;
     uint32_t r_e = p_e > z_e ? p_e : z_e;
     uint32_t s = (r_e - z_e) & 31;
-    uint32_t z_m = (1u << 23) + (z & 0x7fffff);
+    uint32_t z_m = (1u << 23) + z.Bits[22:0];
     uint32_t z_m_grs = z_m << 3;
     p_m >>= (r_e - p_e) & 31;
     uint32_t z_m_shifted = z_m_grs >> s;

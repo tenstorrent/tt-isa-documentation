@@ -48,9 +48,9 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
   uint8_t ShiftC = MaxExp - ExpC;
   uint32_t MulShift = (MulZero || ShiftMul >= 32) ? 31 : ShiftMul;
   uint32_t CShift = ShiftC >= 32 ? 31 : ShiftC;
-  uint24_t ManA = AZero ? 0 : 0x800000 | (a & 0x7fffff);
-  uint24_t ManB = BZero ? 0 : 0x800000 | (b & 0x7fffff);
-  uint24_t ManC = CZero ? 0 : 0x800000 | (c & 0x7fffff);
+  uint24_t ManA = AZero ? 0 : 0x800000 | a.Bits[22:0];
+  uint24_t ManB = BZero ? 0 : 0x800000 | b.Bits[22:0];
+  uint24_t ManC = CZero ? 0 : 0x800000 | c.Bits[22:0];
   uint48_t Prod = uint64_t(ManA) * ManB;
   uint28_t ProdCut = ((Prod >> 21) << 1) | ((Prod & 0x1fffff) != 0);
   uint27_t PaddedC = ManC << 3;
@@ -95,7 +95,7 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
   bool Overflow = ExpCorr >= 255 && !AddZero && !ZeroRes;
   uint8_t FinalExp = (ExpCorr < 0 || AddZero || ZeroRes) ? 0 : ExpCorr > 255 ? 255 : ExpCorr;
   uint8_t Exp = (MadNaN || MadInf) ? 255 : FinalExp;
-  uint32_t Man = (FinalExp == 0 || MadInf || Overflow) ? 0 : Rounded & 0x7fffff;
+  uint32_t Man = (FinalExp == 0 || MadInf || Overflow) ? 0 : Rounded.Bits[22:0];
   uint1_t Sign;
   if (TTArchitecture == Wormhole) {
     // A NaN has bit 0 set and the rest as computed, and the sign of c if only c is NaN. A zero is +0, and so is a
