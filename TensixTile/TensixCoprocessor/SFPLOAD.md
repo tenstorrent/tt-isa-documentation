@@ -459,20 +459,22 @@ On Quasar, `SFPLOAD` writes `LReg[VD]` only for `VD` below 8; `VD` of 12 or more
 
 ## Instruction scheduling
 
-Any kind of Tensix NOP instruction can fill a gap of instructions that a row below asks for. A held [`SFPSTORE`](SFPSTORE.md#instruction-scheduling) below is one that stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late.
-
 | Situation | Chips | Result | Avoided by |
 |---|---|---|---|
-| `SFPLOAD` of `Dst` rows that a Matrix Unit (FPU) instruction of the same thread writes, two or fewer instructions after it | Quasar | It can read their old contents: what it loads is `UnpredictableValue` | Three or more instructions between them |
-| `SFPLOAD` right after an `SFPSTORE` of the same cells, or one non-Vector Unit instruction after a held `SFPSTORE` | Quasar | As in the first row | An instruction between them, a Vector Unit (SFPU) one after a held `SFPSTORE` |
-| `SFPLOAD` of rows that an unpack to `Dst` may still be writing | Quasar | As in the first row | The thread that issued the unpack waits for unpacker 0 first |
 | `SFPLOAD` with `MOD0_FMT_LO16_ONLY` or `MOD0_FMT_HI16_ONLY` on the cycle after a write of `LReg[VD]` by an instruction under [`SFPMAD`'s](SFPMAD.md) next-cycle rule | Quasar, Wormhole, Blackhole | The half of `LReg[VD]` that should be kept is instead an `UnpredictableValue()` | An [`SFPNOP`](SFPNOP.md) instruction between the two |
 | `SFPLOAD` from `Dst` while a packer is still reading the same half (e.g. shortly after a [`PACR`](PACR.md) of other rows in that half) | Wormhole | It can load the row the packer is reading instead of its own; see [`Dst`](Dst.md#instruction-scheduling) | Waiting for the packers first, or keeping the two in different halves of `Dst` |
 
-On Wormhole and Blackhole, an `SFPLOAD` (`Later`) of `Dst` rows that a Matrix Unit (FPU) instruction (`Earlier`, issued before it by the same thread or another) writes or accumulates to is ordered after it as `SFPLOADAfterMatrixUnit` says, in the terms of [`Dst`](Dst.md#instruction-scheduling) and the Wait Gate's [instruction history](WaitGate.md#instruction-history):
+An `SFPLOAD` (`Later`) of `Dst` rows that a Matrix Unit (FPU) instruction (`Earlier`, issued before it by the same thread or another) writes or accumulates to is ordered after it as `SFPLOADAfterMatrixUnit` says, in the terms of [`Dst`](Dst.md#instruction-scheduling) and the Wait Gate's [instruction history](WaitGate.md#instruction-history). On Quasar, only the instructions between them order the two within a thread, whatever waits are among them, and [`QuasarDstRace`](Dst.md#races-on-quasar) gives the rules for an `SFPLOAD` after an `SFPSTORE` or an unpack to `Dst`:
 
 ```c
 DstRace SFPLOADAfterMatrixUnit(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Client == MatrixUnit && Earlier.Writes && SameCells(Earlier, Later) &&
+        InstructionsBetween(Earlier, Later) < 3 && !(WaitedFor(Earlier, 6, Later) && Earlier.Thread != Later.Thread)) {
+      return LaterUnpredictable;
+    }
+    return InOrder;
+  }
   if (Earlier.Client == MatrixUnit && Earlier.Writes && SameCells(Earlier, Later) &&
       !(InstructionsBetween(Earlier, Later) >= 3 && (TTArchitecture != Wormhole || !MatrixUnitBusyAt(Earlier))) &&
       !WaitedFor(Earlier, TTArchitecture == Wormhole ? 7 : 4, Later)) {

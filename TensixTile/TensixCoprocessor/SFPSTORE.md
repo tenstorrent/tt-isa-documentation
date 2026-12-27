@@ -506,19 +506,22 @@ uint32_t QuasarStoreDatum(uint4_t Mode, uint32_t Datum, bool ENABLE_FP16A_INF) {
 
 ## Instruction scheduling
 
-Below, a held `SFPSTORE` is one that stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late, and on Wormhole the halves of `Dst` are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data.
+Below, on Wormhole the halves of `Dst` are rows 0 through 511 and rows 512 through 1023 when `Dst` holds 16-bit data, or rows 0 through 255 and rows 256 through 511 when it holds 32-bit data.
 
-| Situation | Chips | Result | Avoided by |
-|---|---|---|---|
-| `SFPSTORE` right after a Matrix Unit (FPU) instruction of the same thread that writes the same `Dst` row | Quasar | The Matrix Unit write can overwrite it: the `SFPSTORE`'s cells are `UnpredictableValue` | An instruction between them |
-| Matrix Unit (FPU) instruction writing the cells of a held `SFPSTORE` right after it | Quasar | As above | An instruction between them |
-| Matrix Unit (FPU) instruction reading an `SFPSTORE`'s cell right after it, or with one non-Vector Unit instruction between them after a held `SFPSTORE` | Quasar | It can read the old contents: the datums it reads are `UnpredictableValue` | [`STALLWAIT`](STALLWAIT.md#quasar) with B6 and C18 between them, held or not |
-| `SFPSTORE` into rows that an unpack to `Dst` may still be writing | Quasar | The unpack can overwrite it: the `SFPSTORE`'s cells are `UnpredictableValue` | The thread that issued the unpack waits for unpacker 0 first |
-
-On Wormhole and Blackhole, an `SFPSTORE` (`Later`, or the `SFPLOADMACRO` that schedules it) into `Dst` after an instruction (`Earlier`, issued before it by the same thread or another) that writes `Dst` is ordered after it as `SFPSTOREAfterDstWrite` says, in the terms of [`Dst`](Dst.md#instruction-scheduling) and the Wait Gate's [instruction history](WaitGate.md#instruction-history). An `UNPACR` to `Dst` issued after an `SFPSTORE` is ordered after it with no wait.
+An `SFPSTORE` (`Later`, or the `SFPLOADMACRO` that schedules it) into `Dst` after an instruction (`Earlier`, issued before it by the same thread or another) that writes `Dst` is ordered after it as `SFPSTOREAfterDstWrite` says, in the terms of [`Dst`](Dst.md#instruction-scheduling) and the Wait Gate's [instruction history](WaitGate.md#instruction-history). On Quasar, [`QuasarDstRace`](Dst.md#races-on-quasar) gives the rules for an instruction that reads or writes `Dst` after an `SFPSTORE`. On Wormhole and Blackhole, an `UNPACR` to `Dst` issued after an `SFPSTORE` is ordered after it with no wait.
 
 ```c
 DstRace SFPSTOREAfterDstWrite(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Client == MatrixUnit && Earlier.Writes && SameCells(Earlier, Later) &&
+        InstructionsBetween(Earlier, Later) < 1 && !(WaitedFor(Earlier, 6, Later) && Earlier.Thread != Later.Thread)) {
+      return LaterUnpredictable;
+    }
+    if (Earlier.Client == Unpacker && SameCells(Earlier, Later) && !WaitedFor(Earlier, 1, Later)) {
+      return LaterUnpredictable;
+    }
+    return InOrder;
+  }
   if (TTArchitecture == Wormhole && Earlier.Client == MatrixUnit && Earlier.Writes && SameHalf(Earlier, Later) &&
       !(Earlier.Opcode in {MOVA2D, MOVB2D} && Earlier.Thread == Later.Thread) && !WaitedFor(Earlier, 7, Later)) {
     return RaceUndefined;

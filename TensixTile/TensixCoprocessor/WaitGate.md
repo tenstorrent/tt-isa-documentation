@@ -86,14 +86,15 @@ struct IssuedInstruction {
   uint32_t Index;         // Issued[Thread][Index] is this entry
   uint8_t Opcode;
   uint9_t BlockMask;      // STALLWAIT and SEMWAIT
-  uint15_t ConditionMask; // STALLWAIT
+  uint_t<TTArchitecture == Quasar ? 21 : 15> ConditionMask; // STALLWAIT
   // For an access to Dst (DstClient is in Dst.md):
   DstClient Client;       // MatrixUnit: other than ZEROACC; Unpacker: an UNPACR to Dst
   bool Reads;             // E.g. MOVD2A, MOVD2B, an accumulating ELWADD, SFPLOAD, PACR
   bool Writes;            // ZEROACC writes valid bits
   bool SingleRow;         // A ZEROACC of one row
   bool ScheduledStore;    // An SFPSTORE scheduled via SFPLOADMACRO: the SFPLOADMACRO's entry
-  bool HeldStore;         // An SFPSTORE held back by SFPMAD's automatic stall (Blackhole)
+  bool HeldStore;         // An SFPSTORE held back by SFPMAD's automatic stall (Blackhole), or by the LReg interlock as
+                          // it stores an LReg the Vector Unit instruction before it writes a cycle late (Quasar)
   uint4_t Packers;        // PACR: the packers it issues work to
   // For an instruction that writes, gives, gives back or reads SrcA or SrcB:
   uint2_t Srcs;           // Bit 0 SrcA (Unpacker 0), bit 1 SrcB (Unpacker 1): what an UNPACR, UNPACR_NOP, SETDVALID or
@@ -108,7 +109,8 @@ struct IssuedInstruction {
                           // when they start executing (RMWCIB.md's list)
 };
 
-IssuedInstruction Issued[3][]; // Per thread, every instruction that has passed its Wait Gate, oldest first
+// Per thread, every instruction that has passed its Wait Gate, oldest first
+IssuedInstruction Issued[TTArchitecture == Quasar ? 4 : 3][];
 
 // The SEMPOST whose increment let the SEMWAIT Wait pass.
 const IssuedInstruction& PostSeenBy(const IssuedInstruction& Wait);
@@ -167,7 +169,7 @@ bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later.
-bool StallWaitBetween(const IssuedInstruction& Earlier, uint4_t Cond, const IssuedInstruction& Later) {
+bool StallWaitBetween(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
   if (Earlier.Thread != Later.Thread) {
     return false;
   }
@@ -182,7 +184,7 @@ bool StallWaitBetween(const IssuedInstruction& Earlier, uint4_t Cond, const Issu
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later, or, when Later is on
 // another thread, that holds a SEMPOST which a SEMWAIT holding Later saw.
-bool WaitedFor(const IssuedInstruction& Earlier, uint4_t Cond, const IssuedInstruction& Later) {
+bool WaitedFor(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
   if (Later.Thread == Earlier.Thread) {
     return StallWaitBetween(Earlier, Cond, Later);
   }

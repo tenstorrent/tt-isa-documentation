@@ -174,7 +174,7 @@ The Matrix Unit (FPU) can move from Dst to SrcA (`MOVD2A`) and from Dst to SrcB 
 
 ## Instruction scheduling
 
-`WormholeDstRace` and `BlackholeDstRace`, below, say what happens when `Later`, an access to `Dst` by a Tensix instruction, follows `Earlier`, one issued before it by the same thread or another (both entries of the [instruction history](WaitGate.md#instruction-history), with `IssuedBefore(Earlier, Later)`). Every pair they don't name is ordered as issued, except where an instruction's own scheduling rules say otherwise.
+`WormholeDstRace`, `BlackholeDstRace` and `QuasarDstRace`, below, say what happens when `Later`, an access to `Dst` by a Tensix instruction, follows `Earlier`, one issued before it by the same thread or another (both entries of the [instruction history](WaitGate.md#instruction-history), with `IssuedBefore(Earlier, Later)`). Every pair they don't name is ordered as issued, except where an instruction's own scheduling rules say otherwise.
 
 ```c
 enum DstClient : uint3_t { MatrixUnit, ZeroAcc, VectorUnit, Unpacker, Packer };
@@ -349,6 +349,47 @@ The waits that order each pair (if the two instructions are on different threads
 | A held `SFPSTORE` | `STALLWAIT` with block bit B6 and condition C11, which orders the two regardless |
 
 A RISCV write (to a semaphore, or to L1) isn't ordered after the Tensix instructions its thread issued earlier, so it can't take the place of these waits. To hand a half of `Dst` that Matrix Unit (FPU) instructions wrote to a packer on another thread, one wait is all the thread needs: `STALLWAIT` with block bit B1 and condition C4 (and C11 if Vector Unit (SFPU) instructions also wrote the half), then `SEMPOST`. A `SEMPOST` behind that wait is seen only once those instructions' results are in `Dst`, so no further delay (`NOP`s or other padding) is needed, whatever the number of fidelity phases and whether `Dst` holds 16-bit or 32-bit data; the same wait before a `SEMPOST` that lets another thread unpack to `Dst` keeps the unpack's writes clear of the Matrix Unit's. Likewise, once C1 is met, an unpack's writes are in `Dst`.
+
+### Races on Quasar
+
+On Quasar, nothing makes the Vector Unit (SFPU) and the Matrix Unit (FPU) wait for each other's accesses to the same cells of `Dst`, nor an [`SFPLOAD`](SFPLOAD.md) wait for an [`SFPSTORE`](SFPSTORE.md) of the same cells, nor any access wait for an unpack to `Dst`, which writes its rows some cycles after it is issued. Within a thread, such a pair is ordered by the instructions between them; between two threads, only by a hand-over (`WaitedFor`): the thread that issued `Earlier` waits on its unit's [condition](STALLWAIT.md#quasar) (C1 for an unpack to `Dst`, C6 for a Matrix Unit (FPU) instruction, C18 for an `SFPSTORE`) with a block mask that holds its `SEMPOST`, and a `SEMWAIT` that saw that `SEMPOST` holds `Later`. A held `SFPSTORE` is one that the `LReg` interlock holds back because it stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late. [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) and [`SFPSTORE`](SFPSTORE.md#instruction-scheduling) give the rules for an `SFPLOAD` after a Matrix Unit (FPU) write and for an `SFPSTORE` after any write.
+
+```c
+// Quasar: whether Later, on the thread of the SFPSTORE Earlier, is far enough behind it for Dst to have the store's
+// data: an instruction between them, or, if the LReg interlock held Earlier (HeldStore), two, or one that is a Vector
+// Unit (SFPU) instruction.
+bool StoreLanded(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  int32_t Between = InstructionsBetween(Earlier, Later);
+  if (Between < 1) {
+    return false;
+  }
+  return !Earlier.HeldStore || Between >= 2 || BlockMaskBits(Issued[Later.Thread][Later.Index - 1].Opcode) == 0x100;
+}
+
+DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Client == Unpacker && SameCells(Earlier, Later) && !WaitedFor(Earlier, 1, Later)) {
+    if (Later.Reads) {
+      return LaterUnpredictable; // It can get in before the unpack writes the row
+    }
+    if ((Later.Client == MatrixUnit && Later.Writes) || Later.Client == ZeroAcc) {
+      return LaterUnpredictable; // The unpack can write the row after it
+    }
+  }
+  if (Earlier.Client == VectorUnit && Earlier.Writes && SameCells(Earlier, Later) && !StoreLanded(Earlier, Later)) {
+    if (Later.Opcode == SFPLOAD && !(WaitedFor(Earlier, 18, Later) && Earlier.Thread != Later.Thread)) {
+      return LaterUnpredictable; // It can read the cells' old contents
+    }
+    if (Later.Client == MatrixUnit && Later.Reads && !WaitedFor(Earlier, 18, Later)) {
+      return LaterUnpredictable; // It can read the cells' old contents
+    }
+  }
+  if (Earlier.HeldStore && Later.Client == MatrixUnit && Later.Writes && SameCells(Earlier, Later) &&
+      InstructionsBetween(Earlier, Later) < 1 && !(WaitedFor(Earlier, 18, Later) && Earlier.Thread != Later.Thread)) {
+    return LaterUnpredictable; // The held store can write the cells after it
+  }
+  return InOrder;
+}
+```
 
 ## RISCV access to `Dst`
 
