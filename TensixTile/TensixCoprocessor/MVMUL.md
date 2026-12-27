@@ -277,8 +277,6 @@ TT_MVMULDI(((/* bool */ FlipSrcB) << 1) +
 
 ![](../../Diagrams/Out/Bits32_MVMULDI.svg)
 
-Setting bit 2 of `Mode` is `UnsupportedFunctionality`.
-
 ### Functional model
 
 `MVMULDI` waits at the Wait Gate as `MVMUL` does, and once dispatched to the Matrix Unit (FPU) runs `MVMUL`'s Quasar model with its offsets:
