@@ -439,14 +439,14 @@ struct QuasarPackValue {
 QuasarPackValue QuasarPackRead(uint8_t InFormat, uint16_t Hi, uint16_t Lo) {
   QuasarPackValue v;
   bool Exp8 = InFormat in {FP32, BF16, INT32, INT16};
-  v.Sign = Hi >> 15;
-  v.Exp = Exp8 ? Hi & 0xff : Hi & 0x1f;
+  v.Sign = Hi.Bit[15];
+  v.Exp = Exp8 ? Hi.Bits[7:0] : Hi.Bits[4:0];
   if (InFormat == FP32) {
     v.Man = (Hi.Bits[14:8] << 16) | Lo;
   } else {
     v.Man = (Hi.Bits[14:8] << 16) | (Exp8 ? 0 : Hi.Bits[7:5] << 13);
   }
-  v.Word = (uint32_t(Hi >> 15) << 31) | (uint32_t(Hi.Bits[7:0]) << 23) | (Hi.Bits[14:8] << 16) | Lo;
+  v.Word = (uint32_t(Hi.Bit[15]) << 31) | (uint32_t(Hi.Bits[7:0]) << 23) | (Hi.Bits[14:8] << 16) | Lo;
   return v;
 }
 
@@ -619,8 +619,8 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
   uint64_t y = Up ? x + (1u << Trunc) : x;
   bool ToNormal = x.Bit[23] == 0 && y.Bit[23] == 1 && !f.MXInt;
   uint32_t p = (Man == 0 || (y >> 33) != 0) ? 0 : (y >> 32) != 0 ? 0xffffffff : uint32_t(y);
-  r.Exp = ToNormal ? 128 : p >> 24;
-  uint23_t m = f.MXInt ? p.Bits[23:1] : p & 0x7fffff;
+  r.Exp = ToNormal ? 128 : p.Bits[31:24];
+  uint23_t m = f.MXInt ? p.Bits[23:1] : p.Bits[22:0];
   bool Inf = !f.MXInt && r.Exp == 255;
   r.Man = (Inf ? 0 : m) & (0x7fffff << (23 - f.Prec));
   r.Sign = f.MXInt && r.Man == 0 && (r.Exp == Exp || r.Exp == 0) ? 0 : Sign;
@@ -635,15 +635,15 @@ QuasarPackParts QuasarPackRoundInt(bool Signed8, uint32_t Word, uint5_t Descale,
   bool Lsb = Word.Bit[Descale];
   bool Guard = Descale > 0 && Word.Bit[Descale - 1];
   bool Sticky = Descale > 1 && (Word & ((1u << (Descale - 1)) - 1)) != 0;
-  uint31_t q = (Word & 0x7fffffff) >> Descale;
+  uint31_t q = Word.Bits[30:0] >> Descale;
   bool Up = Guard && (Lsb || Sticky);
   if (Stochastic) {
     Up = Descale > 0 && ((Word & ((1u << Descale) - 1)) << (32 - Descale)) > (Count & 0xfffffe00);
   }
-  uint9_t q9 = (q & 0xff) + (Up ? 1 : 0);
-  bool Overflow = (q >> 8) != 0 || (q9 >> 8) != 0 || (Signed8 && q9.Bit[7]);
-  uint8_t u = Word == 0 ? 0 : Overflow ? (Signed8 ? 0x7f : 0xff) : q9 & 0xff;
-  r.Sign = Word >> 31;
+  uint9_t q9 = q.Bits[7:0] + (Up ? 1 : 0);
+  bool Overflow = q.Bits[30:8] != 0 || q9.Bit[8] || (Signed8 && q9.Bit[7]);
+  uint8_t u = Word == 0 ? 0 : Overflow ? (Signed8 ? 0x7f : 0xff) : q9.Bits[7:0];
+  r.Sign = Word.Bit[31];
   r.Exp = 0;
   r.Man = u << 13;
   return r;
@@ -665,24 +665,24 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
   bool IntPath = InFormat in {INT32, INT16};
   uint8_t DatumExp = fo.MXInt ? 1 : d.Exp;
   uint9_t Rel = (fo.MXFloat ? Scale : 127) - DatumExp - fo.Bias;
-  bool Under = (DatumExp == 0 || (Rel >> 8) == 0) && !fo.Integer && !fo.MXInt && !d.Inf && !d.NaN;
+  bool Under = (DatumExp == 0 || Rel.Bit[8] == 0) && !fo.Integer && !fo.MXInt && !d.Inf && !d.NaN;
   uint9_t Shamt = !Same && Under && !d.Zero ? Rel + 1 : 0;
-  uint8_t Shift = fo.MXInt ? BlockExp - d.Exp : Shamt & 0xff;
+  uint8_t Shift = fo.MXInt ? BlockExp - d.Exp : Shamt.Bits[7:0];
   uint24_t Man;
   if (QuasarPackFlushes(InFormat, OutFormat, d) || (fo.MXInt && d.Man == 0 && d.Exp == 0)) {
     Man = 0;
   } else {
     Man = ((1u << 23) | d.Man) >> (Shift > 31 ? 31 : Shift);
   }
-  uint1_t Sign0 = IntPath ? d.Word >> 31 : d.Sign;
+  uint1_t Sign0 = IntPath ? d.Word.Bit[31] : d.Sign;
   uint8_t Exp0 = IntPath ? d.Word.Bits[30:23] : DatumExp;
-  uint24_t Man0 = IntPath ? d.Word & 0xffffff : Man;
+  uint24_t Man0 = IntPath ? d.Word.Bits[23:0] : Man;
   uint8_t Rescaled = Under ? 0 : MX ? Exp0 - Scale + 127 : Exp0;
   QuasarPackParts r;
   if (Same) {
     r.Sign = Sign0;
     r.Exp = IntPath ? Exp0 : Rescaled;
-    r.Man = Man0 & 0x7fffff;
+    r.Man = Man0.Bits[22:0];
   } else if (IntPath) {
     r = QuasarPackRoundInt(fo.Signed8, d.Word, Descale, Stochastic, Count);
   } else {
@@ -695,7 +695,7 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
   bool HasInf = OutFormat in {FP8_E5M2, MXFP8_E5M2} ? FP8OverflowEn : fo.HasInf;
   QuasarPackParts o;
   o.Sign = r.Sign;
-  o.Exp = Exp9 & 0xff;
+  o.Exp = Exp9.Bits[7:0];
   o.Man = r.Man;
   if (fi.HasNaN && d.NaN) {
     if (fo.HasNaN) {
@@ -752,7 +752,7 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
       o.Man = fo.MaxMan;
     }
     if (o.Sign) {
-      o.Man = (uint8_t(~(o.Man >> 15) + 1) << 15) | (o.Man & 0x7fff);
+      o.Man = (uint8_t(~o.Man.Bits[22:15] + 1) << 15) | o.Man.Bits[14:0];
     }
   }
   return o;
@@ -762,18 +762,18 @@ QuasarPackParts QuasarPackElement(uint8_t InFormat, uint8_t OutFormat, bool FP8O
 // high six bits of its byte, INT8 as a sign and magnitude.
 uint32_t QuasarPackL1Bits(uint8_t Format, QuasarPackParts p) {
   if (Format in {FP32, TF32, INT32}) { return (uint32_t(p.Sign) << 31) | (uint32_t(p.Exp) << 23) | p.Man; }
-  if (Format == BF16) { return (p.Sign << 15) | (p.Exp << 7) | (p.Man >> 16); }
-  if (Format == FP16) { return (p.Sign << 15) | ((p.Exp & 0x1f) << 10) | (p.Man >> 13); }
-  if (Format == INT16) { return p.Man & 0xffff; }
-  if (Format in {INT8, MXINT8}) { return (p.Sign << 7) | ((p.Man >> (Format == INT8 ? 13 : 16)) & 0x7f); }
-  if (Format == UINT8) { return (p.Man >> 13) & 0xff; }
-  if (Format == MXINT4) { return (p.Sign << 3) | (p.Man >> 20); }
-  if (Format == MXINT2) { return (p.Sign << 1) | (p.Man >> 22); }
-  if (Format in {FP8_E5M2, MXFP8_E5M2}) { return (p.Sign << 7) | ((p.Exp & 0x1f) << 2) | (p.Man >> 21); }
-  if (Format in {FP8_E4M3, MXFP8_E4M3}) { return (p.Sign << 7) | ((p.Exp & 0xf) << 3) | (p.Man >> 20); }
-  if (Format == MXFP6_E3M2) { return (p.Sign << 7) | ((p.Exp & 7) << 4) | (p.Man >> 19); }
-  if (Format == MXFP6_E2M3) { return (p.Sign << 7) | ((p.Exp & 3) << 5) | (p.Man >> 18); }
-  if (Format == MXFP4) { return (p.Sign << 3) | ((p.Exp & 3) << 1) | (p.Man >> 22); }
+  if (Format == BF16) { return (p.Sign << 15) | (p.Exp << 7) | p.Man.Bits[22:16]; }
+  if (Format == FP16) { return (p.Sign << 15) | (p.Exp.Bits[4:0] << 10) | p.Man.Bits[22:13]; }
+  if (Format == INT16) { return p.Man.Bits[15:0]; }
+  if (Format in {INT8, MXINT8}) { return (p.Sign << 7) | (Format == INT8 ? p.Man.Bits[19:13] : p.Man.Bits[22:16]); }
+  if (Format == UINT8) { return p.Man.Bits[20:13]; }
+  if (Format == MXINT4) { return (p.Sign << 3) | p.Man.Bits[22:20]; }
+  if (Format == MXINT2) { return (p.Sign << 1) | p.Man.Bit[22]; }
+  if (Format in {FP8_E5M2, MXFP8_E5M2}) { return (p.Sign << 7) | (p.Exp.Bits[4:0] << 2) | p.Man.Bits[22:21]; }
+  if (Format in {FP8_E4M3, MXFP8_E4M3}) { return (p.Sign << 7) | (p.Exp.Bits[3:0] << 3) | p.Man.Bits[22:20]; }
+  if (Format == MXFP6_E3M2) { return (p.Sign << 7) | (p.Exp.Bits[2:0] << 4) | p.Man.Bits[22:19]; }
+  if (Format == MXFP6_E2M3) { return (p.Sign << 7) | (p.Exp.Bits[1:0] << 5) | p.Man.Bits[22:18]; }
+  if (Format == MXFP4) { return (p.Sign << 3) | (p.Exp.Bits[1:0] << 1) | p.Man.Bit[22]; }
   return 0;
 }
 ```
