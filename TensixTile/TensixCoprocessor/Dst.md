@@ -352,7 +352,7 @@ A RISCV write (to a semaphore, or to L1) isn't ordered after the Tensix instruct
 
 ### Races on Quasar
 
-On Quasar, nothing makes the Vector Unit (SFPU) and the Matrix Unit (FPU) wait for each other's accesses to the same cells of `Dst`, nor an [`SFPLOAD`](SFPLOAD.md) wait for an [`SFPSTORE`](SFPSTORE.md) of the same cells, nor any access wait for an unpack to `Dst`, which writes its rows some cycles after it is issued. Within a thread, such a pair is ordered by the instructions between them; between two threads, only by a hand-over (`WaitedFor`): the thread that issued `Earlier` waits on its unit's [condition](STALLWAIT.md#quasar) (C1 for an unpack to `Dst`, C6 for a Matrix Unit (FPU) instruction, C18 for an `SFPSTORE`) with a block mask that holds its `SEMPOST`, and a `SEMWAIT` that saw that `SEMPOST` holds `Later`. A held `SFPSTORE` is one that the `LReg` interlock holds back because it stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late. [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) and [`SFPSTORE`](SFPSTORE.md#instruction-scheduling) give the rules for an `SFPLOAD` after a Matrix Unit (FPU) write and for an `SFPSTORE` after any write.
+On Quasar, nothing makes the Vector Unit (SFPU) and the Matrix Unit (FPU) wait for each other's accesses to the same cells of `Dst`, nor an [`SFPLOAD`](SFPLOAD.md) wait for an [`SFPSTORE`](SFPSTORE.md) of the same cells, nor any access wait for an unpack to `Dst`, which writes its rows some cycles after it is issued, nor a write wait for a [`PACR`](PACR.md) on packer 0, which reads its rows for as long as it is in the packer. Within a thread, such a pair is ordered by the instructions between them; between two threads, only by a hand-over (`WaitedFor`): the thread that issued `Earlier` waits on its unit's [condition](STALLWAIT.md#quasar) (C1 for an unpack to `Dst`, C4 for a `PACR`, C6 for a Matrix Unit (FPU) instruction, C18 for an `SFPSTORE`) with a block mask that holds its `SEMPOST`, and a `SEMWAIT` that saw that `SEMPOST` holds `Later`. A held `SFPSTORE` is one that the `LReg` interlock holds back because it stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late. [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) and [`SFPSTORE`](SFPSTORE.md#instruction-scheduling) give the rules for an `SFPLOAD` after a Matrix Unit (FPU) write and for an `SFPSTORE` after any write.
 
 ```c
 // Quasar: whether Later, on the thread of the SFPSTORE Earlier, is far enough behind it for Dst to have the store's
@@ -374,6 +374,9 @@ DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction&
     if ((Later.Client == MatrixUnit && Later.Writes) || Later.Client == ZeroAcc) {
       return LaterUnpredictable; // The unpack can write the row after it
     }
+  }
+  if (Earlier.Client == Packer && Later.Writes && SameCells(Earlier, Later) && !WaitedFor(Earlier, 4, Later)) {
+    return EarlierUnpredictable; // The pack can read the write's data
   }
   if (Earlier.Client == VectorUnit && Earlier.Writes && SameCells(Earlier, Later) && !StoreLanded(Earlier, Later)) {
     if (Later.Opcode == SFPLOAD && !(WaitedFor(Earlier, 18, Later) && Earlier.Thread != Later.Thread)) {
