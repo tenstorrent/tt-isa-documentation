@@ -1062,6 +1062,26 @@ DstRace SETC16AfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruct
 }
 ```
 
+`UNPACRFormatAfterUNPACR` is the table's `BFP2` row as a function over the same history, returning a [`DstRace`](Dst.md#instruction-scheduling), with `Later` the later `UNPACR` and `BFP2Switch` saying whether their two formats are such a pair; an `UNPACR` of another thread is ordered before it only by a hand-over behind such a `STALLWAIT` by that thread:
+
+```c
+// Whether Earlier's OutDataFormat is BFP2 and Later's another, or Earlier's is BFP8, BFP4, FP8 or INT8 and Later's
+// BFP2.
+bool BFP2Switch(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+
+DstRace UNPACRFormatAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Blackhole && Earlier.Opcode == UNPACR && !Earlier.Srcs.Bit[1] && !Later.Srcs.Bit[1] &&
+      BFP2Switch(Earlier, Later) && !WaitedFor(Earlier, 1, Later)) {
+    return RaceUndefined;
+  }
+  if (TTArchitecture == Blackhole && Earlier.Opcode == UNPACR && Earlier.Srcs.Bit[1] && Later.Srcs.Bit[1] &&
+      BFP2Switch(Earlier, Later) && !WaitedFor(Earlier, 2, Later)) {
+    return RaceUndefined;
+  }
+  return InOrder;
+}
+```
+
 ## Performance
 
 An `UNPACR` instruction spends at least two cycles calculating the initial input address: uncompressed data requires exactly two cycles, whereas compressed data requires more. For the duration of these cycles, the issuing thread cannot start its next instruction, nor any can other thread start an `UNPACR` instruction. Once these cycles are complete, execution proceeds in a pipelined fashion, with the primary bottleneck being the fetching of bytes from L1.
