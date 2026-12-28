@@ -63,10 +63,8 @@ for (unsigned i = 0; i < 4; ++i) {
       PackerI.RSIStream.NeedsNewAddress = false;
     }
     Addr += PackerIConfig.Row_start_section_size;
-    // NB: The RLEZero stream does not need an address, as when performing
-    // compression, said stream gets interleaved with the data stream: there
-    // will be 32x datum, then 32x 4b RLEZero counts, then 32x datum, then
-    // 32x 4b RLEZero counts, and so forth.
+    // NB: The RLEZero stream needs no address: when compressing, it is
+    // interleaved with the data stream as alternating 32 datums and 32 4b RLEZero counts.
   }
 
   bool OutputFormatLessThan16Bits = PackerIConfig.Out_data_format.Bit[1];

@@ -130,7 +130,7 @@ Then each datum of the row is kept if its bit of `RowEdgeMask(k)` is set, and ot
 
 ```c
 if (EdgeMask.Bit[Column]) {
-  return Datum; // read from Dst as usual
+  return Datum;
 } else if (ConfigState.PCK_EDGE_MODE_mode) {
   return -INFINITY;
 } else {

@@ -40,7 +40,7 @@ Once dispatched to the Matrix Unit (FPU):
 ```c
 NonContractualBehavior(); // No known usage
 if (Direction != DIRECTION_RIGHT && Direction != DIRECTION_LEFT) {
-  return; // SrcA is not changed
+  return;
 }
 uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
 uint6_t InRow = 0;

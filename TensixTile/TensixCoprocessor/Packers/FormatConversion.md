@@ -262,7 +262,7 @@ enum Conversion : uint4_t { Identity, Bitcast, Rounding, Truncation, ExponentNar
                             SignBitOnly, ViaPackInt8, Widened };
 struct EarlyConversion {
   Format To;      // A row of the tables above: a data format, or E8M6, E5M7 or E5M6
-  Conversion How; // How the datum gets there
+  Conversion How;
 };
 constexpr std::nullopt_t NotDescribed = std::nullopt;
 
@@ -355,7 +355,7 @@ For `IntermediateFormat = INT8` with `Read_32b_data = true`, each 32-bit datum `
 uint8_t PackInt8(uint32_t x, uint8_t Count) { // x is a sign-magnitude INT32 datum, or the bits of an FP32 datum; Count is EarlyCount()
   if (Read_raw) {
     if (Read_unsigned) { return x & 0xff; }         // Low 8 bits (of the magnitude, or of the mantissa)
-    else { return ((x >> 31) << 7) | (x & 0x7f); }  // Sign bit and low 7 bits
+    else { return ((x >> 31) << 7) | (x & 0x7f); }
   }
   // From INT32 only:
   uint1_t Sign = x >> 31;
@@ -505,7 +505,7 @@ struct QuasarPackFormat {
   uint8_t SatExp;   // What an overflow saturates to
   uint23_t SatMan;
   uint8_t InfExp;   // Infinity's exponent field (its mantissa field is 0)
-  uint8_t NaNExp;   // NaN's
+  uint8_t NaNExp;
   uint23_t NaNMan;
   bool HasSat;
   bool HasInf;

@@ -59,7 +59,6 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
   if ((ProdCut & ((1u << MulShift) - 1)) != 0 && AlignedMul != 0) { AlignedMul |= 1; }
   if ((PaddedC & ((1u << CShift) - 1)) != 0 && AlignedC != 0) { AlignedC |= 1; }
 
-  // One addition
   int32_t SignedMul = MulSign ? -int32_t(AlignedMul) : int32_t(AlignedMul);
   int32_t SignedC = CSign ? -int32_t(AlignedC) : int32_t(AlignedC);
   int32_t Sum = SignedMul + SignedC;
@@ -90,7 +89,6 @@ uint32_t MAD(uint32_t a, uint32_t b, uint32_t c, bool SignOfProduct) {
     ExpCorr = MaxExp + 2 - ShiftL + Rounded.Bit[Subnormal ? 23 : 24];
   }
 
-  // The result
   bool AddZero = Magnitude == 0;
   bool Overflow = ExpCorr >= 255 && !AddZero && !ZeroRes;
   uint8_t FinalExp = (ExpCorr < 0 || AddZero || ZeroRes) ? 0 : ExpCorr > 255 ? 255 : ExpCorr;

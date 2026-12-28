@@ -95,7 +95,7 @@ void ReadDstRowDownsampled(uint32_t Row, uint32_t k, uint32_t XStart, uint32_t X
     EdgeMask = Wide & Mask;
   }
   for (unsigned X = XStart; X <= XEnd; ++X) {
-    if (Enabled && !Mask.Bit[X - XStart]) { continue; } // Datum discarded
+    if (Enabled && !Mask.Bit[X - XStart]) { continue; }
     bool Keep = EdgeMask.Bit[X];
     CurrentPacker.PackDatum(Keep ? CurrentPacker.ReadDstDatum(Row, X) : 0);
   }

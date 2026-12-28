@@ -109,7 +109,7 @@ uint32_t L1AccumulateINT32(uint32_t L1, uint32_t Datum) {
     return 0; // Wormhole: the magnitude 2^31 wraps to zero
   }
   int64_t Sum = SignMagnitudeToInt(L1, 31) + SignMagnitudeToInt(Datum, 31);
-  if (Sum > 0x7fffffff) { return 0x7fffffff; } // Saturate to the largest magnitude
+  if (Sum > 0x7fffffff) { return 0x7fffffff; }
   if (Sum < -0x7fffffff) { return 0xffffffff; }
   return Sum < 0 ? 0x80000000 | uint32_t(-Sum) : uint32_t(Sum); // A zero result is +0
 }
@@ -173,7 +173,6 @@ uint16_t QuasarL1Accumulate16(bool IsFP16, uint16_t L1, uint16_t Datum) {
   uint32_t SigA = ExpA == 0 ? 0 : (1u << ManBits) | (L1 & ((1u << ManBits) - 1));
   uint32_t SigB = ExpB == 0 ? 0 : (1u << ManBits) | (Datum & ((1u << ManBits) - 1));
   if (ExpB > ExpA) {
-    // Make A the term with the larger exponent field
     uint1_t s = SignA; SignA = SignB; SignB = s;
     uint32_t e = ExpA; ExpA = ExpB; ExpB = e;
     uint32_t g = SigA; SigA = SigB; SigB = g;
