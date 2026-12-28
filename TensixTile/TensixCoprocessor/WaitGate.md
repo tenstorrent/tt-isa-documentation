@@ -60,6 +60,12 @@ bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
     }
     return true;
   }
+  if (Wait.Opcode == STREAMWAIT) {
+    // Blackhole: the row of STREAMWAIT's condition table that ConditionMask selects
+    uint32_t StreamIndex = ThreadConfig[CurrentThread].STREAM_ID_SYNC_SEC[Wait.StreamSelect].BankSel;
+    uint32_t RegIndex = Wait.ConditionMask.Bit[0] ? STREAM_CURR_PHASE_REG_INDEX : STREAM_NUM_MSGS_RECEIVED_REG_INDEX;
+    return NOC_STREAM_READ_REG(StreamIndex, RegIndex) >= Wait.TargetValue;
+  }
   if (Wait.Opcode == SEMWAIT) {
     for (unsigned i = 0; i < 8; ++i) {
       if (!Wait.SemaphoreMask.Bit[i]) { continue; }
