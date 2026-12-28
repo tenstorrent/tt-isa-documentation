@@ -31,7 +31,7 @@ Each unpacker gets its own set of X/Y/Z/W values, which are used in various ways
 
 The `Y` and `Z` counters for unpackers can be incremented as part of an `UNPACR` instruction.
 
-All four packers share a set of X/Y/Z/W values, which they use in various ways to form input and output addresses:
+The packers (four on Wormhole, one with four `Dst` read interfaces on Blackhole) share a set of X/Y/Z/W values, `Packers`, which they use in various ways to form input and output addresses:
 
 <table><tr><th/><th>Channel 0 Usage</th><th>Channel 1 Usage</th></tr>
 <tr><th>X</th><td>Input address generator (for forming <code>Dst</code> address, and part of datum count)</td><td>Input address generator (part of datum count)</td></tr>
