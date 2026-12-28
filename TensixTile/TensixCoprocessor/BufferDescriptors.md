@@ -30,7 +30,18 @@ Descriptor `i` (from 0 to 31) is held in configuration words `108 + 4 * i` throu
 |`TileY`|`110 + 4 * i`|7 through 0|
 |`TileZ`|`110 + 4 * i`|15 through 8|
 
-The other bits of these words, and word `111 + 4 * i`, are not part of the descriptor; setting any of them is `NonContractualBehavior`.
+```c
+bool DescriptorWordHasStrayBits(uint32_t j, uint32_t Value) {
+  if (j < 108 || j >= 236) { return false; }
+  switch (j % 4) {
+  case 0: case 1: return Value.Bits[31:28] != 0;
+  case 2: return Value.Bits[31:16] != 0;
+  default: return Value != 0;
+  }
+}
+```
+
+The other bits of these words, and word `111 + 4 * i`, are not part of the descriptor. A write to configuration word `j`, by any instruction or RISCV store, that leaves it holding a `Value` for which `DescriptorWordHasStrayBits(j, Value)` is true is `NonContractualBehavior`.
 
 ## Format codes
 
