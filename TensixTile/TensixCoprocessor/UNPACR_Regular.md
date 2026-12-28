@@ -1048,6 +1048,20 @@ DstRace UNPACRAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruct
 }
 ```
 
+`SETC16AfterUNPACR` is the table's first row as a function over the same history, returning a [`DstRace`](Dst.md#instruction-scheduling), with `Later` the `SETC16` and `SetsSetOvrdWithAddr` saying whether it sets `SetOvrdWithAddr` to `true`; an `UNPACR` of another thread is ordered before it only by a hand-over behind such a `STALLWAIT` by that thread:
+
+```c
+// Whether SETC16 I sets SRCA_SET_SetOvrdWithAddr to true.
+bool SetsSetOvrdWithAddr(const IssuedInstruction& I);
+
+DstRace SETC16AfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Client == Unpacker && SetsSetOvrdWithAddr(Later) && !WaitedFor(Earlier, 1, Later)) {
+    return RaceUndefined;
+  }
+  return InOrder;
+}
+```
+
 ## Performance
 
 An `UNPACR` instruction spends at least two cycles calculating the initial input address: uncompressed data requires exactly two cycles, whereas compressed data requires more. For the duration of these cycles, the issuing thread cannot start its next instruction, nor any can other thread start an `UNPACR` instruction. Once these cycles are complete, execution proceeds in a pipelined fashion, with the primary bottleneck being the fetching of bytes from L1.
