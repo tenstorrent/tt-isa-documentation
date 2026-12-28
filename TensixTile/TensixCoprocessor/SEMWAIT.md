@@ -107,3 +107,25 @@ If the programmer intent is for a [`SEMINIT`](SEMINIT.md), [`SEMPOST`](SEMPOST.m
 On Wormhole and Blackhole, if the issuing thread's most recent `SEMWAIT` selects a semaphore that such an instruction changes, its block mask does not include B1, and no instruction blocked by that mask has been issued by the thread since, then the `SEMWAIT` might still be latched when the semaphore instruction executes, and whether it is depends on timing, but the outcome does not, and is NonContractualBehavior: the `SEMWAIT` is evaluated against the semaphores as they were before the change, and is forgotten if that evaluation finds its conditions met, else stays latched and sees the change, as executing the two in program order would (what other threads and RISCV cores do to the semaphores in between still matters, as for any `SEMWAIT`). Software should not rely on this: include B1 in the `SEMWAIT`'s block mask.
 
 On Quasar, the paragraph above does not apply: there, a `SEMINIT`, `SEMPOST`, or `SEMGET` that changes a semaphore its thread's latched `SEMWAIT` selects, the `SEMWAIT`'s block mask not including B1, is `UndefinedBehavior`.
+
+`SemaphoreChangeAfterSEMWAIT` is the Quasar paragraph as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), with `Earlier` the `SEMWAIT` and `SameSemaphore` saying whether `Later` changes a semaphore it selects; the `SEMWAIT` counts as latched until it holds `Later` or an instruction of its thread issued before `Later`:
+
+```c
+enum SemaphoreRace : uint1_t {
+  InOrder,       // As if Earlier finished before Later started
+  RaceUndefined, // UndefinedBehavior: whether the SEMWAIT is still latched then depends on timing
+};
+
+// Whether Later changes (SEMINIT, SEMPOST or SEMGET) a semaphore that the SEMWAIT Earlier selects.
+bool SameSemaphore(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+
+SemaphoreRace SemaphoreChangeAfterSEMWAIT(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Opcode == SEMWAIT && Later.Opcode in {SEMGET, SEMINIT, SEMPOST} && SameSemaphore(Earlier, Later) &&
+        Earlier.Thread == Later.Thread && !WaitMetBefore(Earlier, Later)) {
+      return RaceUndefined;
+    }
+  }
+  return InOrder;
+}
+```
