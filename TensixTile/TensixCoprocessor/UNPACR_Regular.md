@@ -1033,6 +1033,21 @@ These rules cover an `UNPACR` and the instructions around it. Where the last col
 | An `UNPACR` reaches an unpacker before an earlier `UNPACR` on the same unpacker has finished, and the earlier one's `OutDataFormat` is `BFP2` and the later one's is anything else, or the earlier one's is `BFP8`, `BFP4`, `FP8` or `INT8` and the later one's is `BFP2` | Blackhole | `UndefinedBehavior` (a hardware bug): if the earlier one's is `BFP2`, the last 32 datums it should write are never written (those positions keep their old contents); otherwise it also writes to positions past its last datum, or the unpacker hangs | A `STALLWAIT` with block mask B3 (or B0) and condition C1 (C2 for Unpacker 1) before the later `UNPACR` (e.g. a `STALLWAIT` with block mask B7 and condition C1 before the `WRCFG` that changes `OutDataFormat`) |
 | An `UNPACR` whose `AllDatumsAreZero` differs from that of the previous `UNPACR` on the same unpacker reaches the unpacker before the previous one has finished | Wormhole, Blackhole | Some of its first datums can be zeroed, or not, as the previous `UNPACR`'s `AllDatumsAreZero` says: the unpacker reads L1 for the next `UNPACR` ahead, and applies `AllDatumsAreZero` to the data as it arrives. How many datums this affects depends on timing, so the functional model gives every datum of such an `UNPACR` an `UnpredictableValue` | A `STALLWAIT` with block mask B3 (or B0) and condition C1 (C2 for Unpacker 1) before the later `UNPACR` (including a Matrix Unit instruction that waits for a bank the earlier `UNPACR` gave, [as `SrcA` and `SrcB` says](SrcASrcB.md#srca-and-srcb)) |
 
+`UNPACRAfterUNPACR` is the table's Blackhole row on Unpacker 0 as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), returning a [`DstRace`](Dst.md#instruction-scheduling), with `Later` the second `UNPACR`; an `UNPACR` of another thread is ordered before it only by a hand-over behind such a `STALLWAIT` by that thread:
+
+```c
+DstRace UNPACRAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Blackhole && Earlier.Client == Unpacker && Later.Srcs.Bit[0] && !WaitedFor(Earlier, 1, Later)) {
+    return RaceUndefined;
+  }
+  if (TTArchitecture == Blackhole && Earlier.Opcode == UNPACR && Earlier.Srcs.Bit[0] && Later.Client == Unpacker &&
+      !WaitedFor(Earlier, 1, Later)) {
+    return RaceUndefined;
+  }
+  return InOrder;
+}
+```
+
 ## Performance
 
 An `UNPACR` instruction spends at least two cycles calculating the initial input address: uncompressed data requires exactly two cycles, whereas compressed data requires more. For the duration of these cycles, the issuing thread cannot start its next instruction, nor any can other thread start an `UNPACR` instruction. Once these cycles are complete, execution proceeds in a pipelined fashion, with the primary bottleneck being the fetching of bytes from L1.
