@@ -173,3 +173,23 @@ On Quasar, a release can also race an unpack with `SetDatValid`: a `CLEARDVALID`
 ## Giving back a bank the Matrix Unit does not hold
 
 On Quasar, giving back a `SrcA` or `SrcB` bank that the Matrix Unit (FPU) does not hold, with no unpack into that `Src` still running, does not wait: the bank stays the Unpackers' (for `SrcB`, its `MetadataValid` is still cleared), and `MatrixUnit.SrcABank` / `MatrixUnit.SrcBBank` still moves past it unless `KeepReadingSameSrc` is set. The Unpackers' next hand-over then lands on the bank the Matrix Unit (FPU) has passed, so the Matrix Unit (FPU) receives the next two banks in swapped order. The flip bits of [`SETRWC`](SETRWC.md) behave the same way. This is `NonContractualBehavior`.
+
+## `DestPulseLast` while `Dst` is in use
+
+On Quasar, a `CLEARDVALID` with bit 0 of `DestPulseLast` set while an unpack to `Dst` may still be writing, or with bit 3 set while a [`PACR`](PACR.md) on packer 0 may still be reading `Dst`, is `UndefinedBehavior`: the "last" moves that client's data-valid bits and bank pointer ([`Dst`](Dst.md)) under the access, which then waits in, or writes to, a bank the program did not mean, and the chain of clients can stop for good. A [`STALLWAIT`](STALLWAIT.md#quasar) with block bit B6 and condition C1 (for bit 0) or C4 (for bit 3) before the `CLEARDVALID` orders it after every such access of its thread.
+
+`PulseLastAfterDstAccess` is this rule as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), returning a [`DstRace`](Dst.md#instruction-scheduling), with `Later` the `CLEARDVALID`; an unpack or `PACR` of another thread is ordered before it only by a hand-over behind such a `STALLWAIT` by that thread:
+
+```c
+DstRace PulseLastAfterDstAccess(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Client == Unpacker && Later.DestPulseLast.Bit[0] && !WaitedFor(Earlier, 1, Later)) {
+      return RaceUndefined;
+    }
+    if (Earlier.Client == Packer && Later.DestPulseLast.Bit[3] && !WaitedFor(Earlier, 4, Later)) {
+      return RaceUndefined;
+    }
+  }
+  return InOrder;
+}
+```

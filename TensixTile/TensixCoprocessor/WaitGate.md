@@ -107,6 +107,7 @@ struct IssuedInstruction {
                           // FlipSrcB of CLEARDVALID, SETRWC or a Matrix Unit instruction)
   bool MatrixUnitConfig;  // Wormhole: a WRCFG, RMWCIB or SETC16 that writes configuration Matrix Unit instructions read
                           // when they start executing (RMWCIB.md's list)
+  uint4_t DestPulseLast;  // CLEARDVALID on Quasar: its DestPulseLast, else 0
 };
 
 // Per thread, every instruction that has passed its Wait Gate (and every POP_TILES and PUSH_TILES, which leave the
