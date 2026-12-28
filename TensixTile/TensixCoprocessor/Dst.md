@@ -180,16 +180,19 @@ The Matrix Unit (FPU) can move from Dst to SrcA (`MOVD2A`) and from Dst to SrcB 
 enum DstClient : uint3_t { MatrixUnit, ZeroAcc, VectorUnit, Unpacker, Packer };
 
 enum DstRace : uint3_t {
-  InOrder,              // As if Earlier finished before Later started
-  LaterUnpredictable,   // What Later reads or writes in the cells both access is UnpredictableValue
-  EarlierUnpredictable, // What the PACR Earlier reads there, so its output, is UnpredictableValue
-  HalfUnpredictable,    // In their half, every cell either writes, and what Later reads, is UnpredictableValue
-  RaceUndefined,        // UndefinedBehavior
+  InOrder,               // As if Earlier finished before Later started
+  LaterUnpredictable,    // What Later reads or writes in the cells both access is UnpredictableValue
+  EarlierUnpredictable,  // What the PACR Earlier reads there, so its output, is UnpredictableValue
+  RowValidUnpredictable, // DstRowValid of the rows the unpack or SFPSTORE writes in that group is UnpredictableValue
+  HalfUnpredictable,     // In their half, every cell either writes, and what Later reads, is UnpredictableValue
+  RaceUndefined,         // UndefinedBehavior
 };
 
 // Whether the two access a common Dst cell (or row valid bit), or the same half of Dst.
 bool SameCells(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 bool SameHalf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+// Whether the two write entries of DstRowValid in one of its four groups of 256 (Quasar).
+bool SameRowValidGroup(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 ```
 
 ### Wormhole
@@ -389,6 +392,18 @@ DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction&
   if (Earlier.HeldStore && Later.Client == MatrixUnit && Later.Writes && SameCells(Earlier, Later) &&
       InstructionsBetween(Earlier, Later) < 1 && !(WaitedFor(Earlier, 18, Later) && Earlier.Thread != Later.Thread)) {
     return LaterUnpredictable; // The held store can write the cells after it
+  }
+  if (Earlier.Client == ZeroAcc && (Later.Client == Unpacker || (Later.Client == VectorUnit && Later.Writes)) &&
+      SameRowValidGroup(Earlier, Later) && !WaitedFor(Earlier, 6, Later)) {
+    return RowValidUnpredictable; // The unpack's or SFPSTORE's DstRowValid update can be lost
+  }
+  if (Later.Client == ZeroAcc && SameRowValidGroup(Earlier, Later)) {
+    if (Earlier.Client == Unpacker && !WaitedFor(Earlier, 1, Later)) {
+      return RowValidUnpredictable; // The unpack's or SFPSTORE's DstRowValid update can be lost
+    }
+    if (Earlier.Client == VectorUnit && Earlier.Writes && !WaitedFor(Earlier, 18, Later)) {
+      return RowValidUnpredictable; // The unpack's or SFPSTORE's DstRowValid update can be lost
+    }
   }
   return InOrder;
 }
