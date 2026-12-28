@@ -72,8 +72,8 @@ void QuasarPackUntilize(uint32_t PackerSel, uint2_t SrcFaceInc, uint2_t DstFaceI
     Desc.TileZ = BufferDescriptorTable[DescSel].TileZ;
   }
   bool MX = IsMXFormat(Desc.Format);
-  if (!QuasarPackPairIsLegal(InFormat, Desc.Format) || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
-   || Desc.TileX != 16 || Desc.TileY != 16 || Desc.TileZ != 4) {
+  if (!QuasarPackPairIsLegal(InFormat, Desc.Format)
+   || !DescriptorIsLegal(Desc) || Desc.TileY != 16 || Desc.TileZ != 4) {
     UndefinedBehavior();
   }
   if (QuasarOddMXUntilizes && !MX) {
@@ -184,6 +184,6 @@ uint32_t QuasarPackUntilizeRow(uint32_t Start, uint32_t j) {
 }
 ```
 
-`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `QuasarPackRounders`, `QuasarPackRounder`, `QuasarPackRoundCount` and `QuasarPackStepRounders` with its [stochastic rounding](Packers/FormatConversion.md#stochastic-rounding), `IsMXFormat`, `L1DatumBits`, `L1DatumAddress` and `L1ScaleAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteScale`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A 16-datum group is a datum index into the buffer, so a tensor row can lie in a later 1024-datum tile; an MX buffer's 1024-datum tiles each start with their scale section, as `L1DatumAddress` and `L1ScaleAddress` say, so each tensor row's scale is byte `(G % 64) / 2` of its tile's section, shared with the group beside it. With an MX format, `UBase` and `Stride` should be even, so that each tensor row is a block of its own.
+`QuasarPackPairIsLegal` is with the [format conversion](Packers/FormatConversion.md#quasar), `QuasarPackRounders`, `QuasarPackRounder`, `QuasarPackRoundCount` and `QuasarPackStepRounders` with its [stochastic rounding](Packers/FormatConversion.md#stochastic-rounding), `IsMXFormat`, `DescriptorIsLegal`, `L1DatumBits`, `L1DatumAddress` and `L1ScaleAddress` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarPackWaitDst`, `QuasarPackWrite`, `QuasarPackWriteScale`, `QuasarPackHandOff` and `QuasarOddMXUntilizes` are with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). A 16-datum group is a datum index into the buffer, so a tensor row can lie in a later 1024-datum tile; an MX buffer's 1024-datum tiles each start with their scale section, as `L1DatumAddress` and `L1ScaleAddress` say, so each tensor row's scale is byte `(G % 64) / 2` of its tile's section, shared with the group beside it. With an MX format, `UBase` and `Stride` should be even, so that each tensor row is a block of its own.
 
 The configuration fields are `UNTILIZE_DST_ADDR_OFFSET`, `PACK_UNTILIZE_SRC_Z_STRIDE` and `PACK_UNTILIZE_DST_Z_STRIDE` of packer 0, all in 16-datum groups but the `Src` stride, which is in register rows, with `PACK_STRIDE_OFFSET[0]` as the tensor row stride, also in 16-datum groups. `SRC_ADDR_OFFSET`, `READ_MODE` bit 1 and `DEST_REG_WRAP_MODE` are not read. The row counters are left as they were. An MX `PACR_UNTILIZE` right behind another whose block scales land on any of the same bytes of L1 is `UnsupportedFunctionality`: the order of the two's scale writes is not described here.
