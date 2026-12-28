@@ -647,11 +647,133 @@ void Store8(uint32_t Addr, uint8_t Value) {
 
 ### Quasar
 
-On Quasar, RISCV T0 / T1 / T2 / T3 each have `Dst` mapped from `0x0081_8000` to `0x0081_FFFF`, shaped and converted by `fmt` as in the table above, through the `RISC_DEST_ACCESS_CTRL_SEC[CurrentThread]` fields of the single configuration state. Setting `fmt` to 6 or 7 is `UnsupportedFunctionality`; `no_swizzle` moves the stored bits unconverted, and with `fmt` 5 reads and writes the low eight bits of the magnitude, as `unsigned_int` does. The differences from Blackhole are:
-* Every access is to one array element, whatever its width, at `Dst32b[Addr / 64][(Addr / 4) % 16]` for `fmt` 0 and 1, `Dst16b[Addr / 32][(Addr / 2) % 16]` for `fmt` 2 through 4, and `Dst16b[(Addr / 16) % 1024][Addr % 16]` for `fmt` 5, where `Addr` is the address less `0x0081_8000`. A load returns the element's value repeated to fill 32 bits, taking the bytes its address selects once rounded down to a multiple of its width: with `fmt` 3, `lw` returns the BF16 value twice and `lbu` of an odd address its high byte. A store writes the whole element from the low bits of its data, which a byte or halfword store repeats across the word: with `fmt` 4, `sb` of `0x81` stores the `int16_t` value `0x8181`. As on Blackhole, a load or store whose width is not the element's is `NonContractualBehavior`, and so is a store whose address is not a multiple of its width, which writes bytes of its data that depend on the address.
-* With `fmt` 1, the element is the two halves of the `Dst32b` datum as they are stored, with bit 31 the sign and bits 30 through 0 the magnitude, not the [Integer "32" bit layout](#data-type-bit-layout); it is converted to and from two's complement as on Blackhole, clamping -2<sup>31</sup> to -(2<sup>31</sup>-1).
-* With `fmt` 5, a store converts a negative value to sign-magnitude, clamping -128 to -127: `sb` of `0xFD` stores the Integer "8" value -3.
-* A load of a row whose `DstRowValid` is `false` returns zero, and a store sets `DstRowValid` of the row it writes (for `Dst32b[Row]`, `DstRowValid[Adj32(Row)]`). A load with `fmt` 2 through 5 of a `Dst16b` row `r` that has bit 8 set consults `DstRowValid[(r + 256) % 1024]` rather than `DstRowValid[r]` (or, depending on which other RISCV stores to `Dst` are in flight, `DstRowValid[r]`): such a load can return zero when row `(r + 256) % 1024` is marked undefined, and the stored bits when row `r` is.
+On Quasar, RISCV T0 / T1 / T2 / T3 each have `Dst` mapped from `0x0081_8000` to `0x0081_FFFF`, shaped and converted by `fmt` as in the table above, through the `RISC_DEST_ACCESS_CTRL_SEC[CurrentThread]` fields of the single configuration state. A load at `Addr` returns `QuasarDstLoad(Addr)`, and a store at `Addr` of `Value` calls `QuasarDstStore(Addr, Value)`:
+
+```c
+uint32_t QuasarDstLoad(uint32_t Addr) {
+  auto& Ctrl = Config[0].RISC_DEST_ACCESS_CTRL_SEC[CurrentThread];
+  uint3_t fmt = Ctrl.fmt;
+  bool unsigned_int = Ctrl.unsigned_int;
+  bool no_swizzle = Ctrl.no_swizzle;
+  if (fmt == 6 || fmt == 7) {
+    UnsupportedFunctionality();
+  }
+  Addr = Addr - 0x00818000;
+  uint32_t Value = 0;
+  if (fmt == 0 || fmt == 1) {
+    uint10_t Row = Addr.Bits[14:6];
+    uint4_t Col = Addr.Bits[5:2];
+    Value = Dst32b[Row][Col];
+    if (!DstRowValid[Adj32(Row)]) {
+      Value = 0;
+    } else if (!no_swizzle) {
+      if (fmt == 0) {
+        Value = DstDecodeFP32(Value);
+      } else if (Value >= 0x80000000) {
+        // fmt 1: bit 31 the sign and bits 30 through 0 the magnitude, as stored (not the Integer "32" bit layout)
+        Value = -(Value & 0x7fffffff);
+      }
+    }
+  } else {
+    uint10_t Row = Addr.Bits[14:5];
+    uint4_t Col = Addr.Bits[4:1];
+    if (fmt == 5) {
+      Row = Addr.Bits[13:4];
+      Col = Addr.Bits[3:0];
+    }
+    uint16_t Elem = Dst16b[Row][Col];
+    uint10_t ValidRow = Row;
+    if (Row.Bit[8]) {
+      // Hardware bug: a 16-bit row with bit 8 set checks the valid bit of row (r + 256) % 1024.
+      ValidRow = (Row + 256) % 1024;
+    }
+    if (!DstRowValid[ValidRow]) {
+      Value = 0;
+    } else if (fmt == 5) {
+      uint8_t Byte = Elem.Bits[12:5];
+      if (!no_swizzle && !unsigned_int) {
+        Byte = Elem.Bits[11:5];
+        if (Elem.Bit[15]) {
+          Byte = uint8_t(-Byte);
+        }
+      }
+      Value = Byte * 0x01010101;
+    } else {
+      if (!no_swizzle) {
+        if (fmt == 2) {
+          Elem = DstDecodeFP16(Elem);
+        } else if (fmt == 3) {
+          Elem = DstDecodeBF16(Elem);
+        } else if (!unsigned_int && Elem.Bit[15]) {
+          Elem = -(Elem & 0x7fff);
+        }
+      }
+      Value = Elem * 0x00010001;
+    }
+  }
+  return Value;
+}
+
+void QuasarDstStore(uint32_t Addr, uint32_t Value) {
+  auto& Ctrl = Config[0].RISC_DEST_ACCESS_CTRL_SEC[CurrentThread];
+  uint3_t fmt = Ctrl.fmt;
+  bool unsigned_int = Ctrl.unsigned_int;
+  bool no_swizzle = Ctrl.no_swizzle;
+  if (fmt == 6 || fmt == 7) {
+    UnsupportedFunctionality();
+  }
+  Addr = Addr - 0x00818000;
+  if (fmt == 0 || fmt == 1) {
+    uint10_t Row = Addr.Bits[14:6];
+    uint4_t Col = Addr.Bits[5:2];
+    if (!no_swizzle) {
+      if (fmt == 0) {
+        Value = DstEncodeFP32(Value);
+      } else if (Value >= 0x80000000) {
+        Value = 0x80000000 | -(Value + (Value == 0x80000000));
+      }
+    }
+    Dst32b[Row][Col] = Value;
+    DstRowValid[Adj32(Row)] = true;
+  } else {
+    uint10_t Row = Addr.Bits[14:5];
+    uint4_t Col = Addr.Bits[4:1];
+    if (fmt == 5) {
+      Row = Addr.Bits[13:4];
+      Col = Addr.Bits[3:0];
+    }
+    uint16_t Elem = Value.Bits[15:0];
+    if (fmt == 5) {
+      uint8_t Byte = Value.Bits[7:0];
+      Elem = 0;
+      if (Byte != 0) {
+        if (no_swizzle || unsigned_int) {
+          Elem = (uint16_t(Byte) << 5) | 0x10;
+        } else {
+          if (Byte >= 0x80) {
+            Byte = 0x80 | -(Byte + (Byte == 0x80));
+          }
+          Elem = (uint16_t(Byte & 0x80) << 8) | (uint16_t(Byte & 0x7f) << 5) | 0x10;
+        }
+      }
+    } else if (!no_swizzle) {
+      if (fmt == 2) {
+        Elem = DstEncodeFP16(Elem);
+      } else if (fmt == 3) {
+        Elem = DstEncodeBF16(Elem);
+      } else if (fmt == 4 && !unsigned_int && Elem.Bit[15]) {
+        Elem = 0x8000 | -(Elem + (Elem == 0x8000));
+      }
+    }
+    Dst16b[Row][Col] = Elem;
+    DstRowValid[Row] = true;
+  }
+}
+```
+
+The differences from Blackhole are:
+* A load returns the element's value repeated to fill 32 bits, taking the bytes its address selects once rounded down to a multiple of its width: with `fmt` 3, `lw` returns the BF16 value twice and `lbu` of an odd address its high byte. A store writes the whole element from the low bits of its data, which a byte or halfword store repeats across the word: with `fmt` 4, `sb` of `0x81` stores the `int16_t` value `0x8181`. As on Blackhole, a load or store whose width is not the element's is `NonContractualBehavior`, and so is a store whose address is not a multiple of its width, which writes bytes of its data that depend on the address.
+* A load with `fmt` 2 through 5 of a `Dst16b` row `r` that has bit 8 set can also consult `DstRowValid[r]` rather than `DstRowValid[(r + 256) % 1024]`, depending on which other RISCV stores to `Dst` are in flight.
 
 ## Debug reads of `Dst`
 
