@@ -44,4 +44,4 @@ bool Inc;        // true for the _INC forms
 QuasarUnpack(Target, true, false, Inc, SrcTileIdx, DstTileIdx, 0, 0, 0, 0, 0, 0, DescSel, SetDatValid);
 ```
 
-`QuasarUnpack` is described with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). It reads a tile's datums from datum `(Src.Tile + SrcTileIdx) * DatumsPerTile + Src.Face * DatumsPerFace + Src.Row * 16` of the buffer that descriptor `DescSel` describes, and writes them from datum `(Dst.Tile + DstTileIdx) * DatumsPerTile + Dst.Face * DatumsPerFace + Dst.Row * 16` of the register, where each tile, face and row index adds its unpacker's counter of that name. Without `_INC` the indices are 0 in these sums, and the `_INC` forms step the two tile counters by `SrcTileIdx` and `DstTileIdx` afterwards. With `SetDatValid`, the unpack hands its bank on, and sets its unpacker's three `Dst` counters to zero.
+`QuasarUnpack` is described with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar).
