@@ -92,3 +92,17 @@ This section describes Wormhole and Blackhole, but for the last paragraph.
 If `SHIFTXB` is used, then on the next cycle, the Matrix Unit (FPU) is not able to accept any instruction. If a thread presents any Matrix Unit (FPU) instruction, then hardware will automatically stall the thread for one cycle.
 
 On Quasar, due to a hardware bug, a `SHIFTXB` held at the Matrix Unit while a [`ZEROSRC`](ZEROSRC.md) is still clearing moves its row once more for each cycle it is held, so with fewer than two instructions between a `ZEROSRC` and a `SHIFTXB` on the same thread, the row can be rotated or shifted twice; a `SHIFTXB` on another thread can be held in the same way. Software puts at least two instructions (`NOP`s will do) between a `ZEROSRC` and a `SHIFTXB` on one thread, and does not issue a `SHIFTXB` on one thread while another thread can be issuing a `ZEROSRC`.
+
+`SHIFTXBAfterZEROSRC` is that paragraph as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), returning a [`SrcRace`](SrcASrcB.md#instruction-scheduling), with `Earlier` the `ZEROSRC` and `Later` the `SHIFTXB`; another thread's `ZEROSRC` is ordered before it only by a hand-over after a `STALLWAIT` on the Matrix Unit (C6):
+
+```c
+SrcRace SHIFTXBAfterZEROSRC(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Opcode == ZEROSRC && InstructionsBetween(Earlier, Later) < 2 &&
+        !(WaitedFor(Earlier, 6, Later) && Earlier.Thread != Later.Thread)) {
+      return LaterUnpredictable;
+    }
+  }
+  return InOrder;
+}
+```
