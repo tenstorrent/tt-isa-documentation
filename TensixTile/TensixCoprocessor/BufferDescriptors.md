@@ -151,14 +151,48 @@ uint32_t L1ScaleAddress(BufferDescriptor d, uint32_t k) {
 }
 ```
 
-Which datums an instruction reads or writes, and any layout of its own, is described with the instruction. An unpack reading past the end of L1 is `UndefinedBehavior`, and a pack writing past it is `UnsupportedFunctionality`.
+Which datums an instruction reads or writes, and any layout of its own, is described with the instruction. An unpack reading past the end of L1 is `UndefinedBehavior` (`UnpackL1Address`, below), and a pack writing past it is `UnsupportedFunctionality`.
 
 ## FIFO buffers
 
 With `L1Limit` nonzero, the buffer is a FIFO of `Size = L1Limit - L1Base + 1` 16-byte words, and an address in a word `W` past word `L1Limit` reaches into the FIFO instead:
-* A pack writes word `W - Size`. A word more than one `Size` past `L1Limit`, or a pack whose words span more than `Size` words, is `UnsupportedFunctionality`.
-* An unpack that reads its datums in order (the tile, face and row forms, and the tiles that `UNPACR_TILE_MISC` writes to `SrcA` and `SrcB`) reads word `L1Base + (W - L1Base) % Size`, so its reads can go round the FIFO more than once. It reads in groups of eight words, word `S + j` (`S` being the word of its first datum) in group lane `j % 8`, and the first word `S + j % 8` of each lane must be at most one `Size` past `L1Limit`: if not, the behavior is `UndefinedBehavior`. Such a read of more than eight words from a FIFO of fewer than eight words, and an `MXINT2` one from a FIFO of fewer than eight words or whose first eight words reach more than one `Size` past `L1Limit`, are `UnsupportedFunctionality`.
-* Any other unpack read (a strided form, a tilize, a row broadcast, an MX scale) reads word `W - Size`; a word more than one `Size` past `L1Limit` is `UndefinedBehavior`.
+* A pack writes the byte [`QuasarPackFIFO`](Packers/README.md#functional-model-of-a-pack-on-quasar) gives: word `W - Size`, and a word more than one `Size` past `L1Limit` is `UnsupportedFunctionality`, as is a pack whose words span more than `Size` words.
+* An unpack reads the byte `UnpackL1Address` gives: `Sequential` is true for an unpack that reads its datums in order (the tile, face and row forms, and the tiles that `UNPACR_TILE_MISC` writes to `SrcA` and `SrcB`), with `FirstWord` the 16-byte word of its first datum, and false for any other read (a strided form, a tilize, a row broadcast, an MX scale); a sequential read can go round the FIFO more than once.
+
+```c
+// The L1 byte address an unpack's read of byte address Address of buffer d reaches. A sequential read reads eight
+// words at a time, word j of the read in lane j % 8, each lane wrapping once at its first word, so FirstWord decides
+// whether it stays in the FIFO.
+uint32_t UnpackL1Address(BufferDescriptor d, uint32_t Address, bool Sequential, uint32_t FirstWord) {
+  uint32_t W = Address / 16;
+  uint32_t Result = Address;
+  if (d.L1Limit != 0 && W > d.L1Limit && Address < 0x400000) {
+    uint32_t Size = d.L1Limit - d.L1Base + 1;
+    if (Sequential) {
+      uint32_t j = W - FirstWord;
+      if (d.Format == MXINT2 && (Size < 8 || FirstWord + 7 > d.L1Limit + Size)) {
+        UnsupportedFunctionality();
+      }
+      if (j >= 8 && Size < 8) {
+        UnsupportedFunctionality();
+      }
+      if (FirstWord + j % 8 > d.L1Limit + Size) {
+        UndefinedBehavior();
+      }
+      Result = 16 * (d.L1Base + (W - d.L1Base) % Size) + Address % 16;
+    } else {
+      if (W - Size > d.L1Limit) {
+        UndefinedBehavior();
+      }
+      Result = Address - 16 * Size;
+    }
+  }
+  if (Result >= 0x400000) {
+    UndefinedBehavior();
+  }
+  return Result;
+}
+```
 
 For example, a FIFO buffer that holds `n` tiles of 16x16x4 `MXFP8_E4M3` datums, each tile a 32-byte scale section and 1024 bytes of datums:
 
