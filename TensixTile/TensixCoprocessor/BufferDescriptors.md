@@ -126,7 +126,7 @@ An unpack or pack whose descriptor is not `DescriptorIsLegal` is `UndefinedBehav
 
 ## Layout in L1
 
-The buffer is a sequence of tiles from byte address `16 * L1Base`. Each tile is its datums in order, padded to a multiple of 16 bytes. In an MX format, the datums follow a scale section of 16 bytes (32 bytes for a 1024-datum tile) that holds one scale for each 32 datums, in datum order. A datum of fewer than eight bits shares its byte with others, the first in the low bits: in a 4-bit format, datum `2 * j` is bits 3 through 0 of byte `j` and datum `2 * j + 1` bits 7 through 4; in `MXINT2`, datum `4 * j + e` is bits `2 * e + 1` and `2 * e` of byte `j`.
+A datum of fewer than eight bits shares its byte with others, the first in the low bits: in a 4-bit format, datum `2 * j` is bits 3 through 0 of byte `j` and datum `2 * j + 1` bits 7 through 4; in `MXINT2`, datum `4 * j + e` is bits `2 * e + 1` and `2 * e` of byte `j`.
 
 ```c
 uint32_t ScaleSectionBytes(BufferDescriptor d) {
@@ -157,7 +157,7 @@ Which datums an instruction reads or writes, and any layout of its own, is descr
 
 With `L1Limit` nonzero, the buffer is a FIFO of `Size = L1Limit - L1Base + 1` 16-byte words, and an address in a word `W` past word `L1Limit` reaches into the FIFO instead:
 * A pack writes the byte [`QuasarPackFIFO`](Packers/README.md#functional-model-of-a-pack-on-quasar) gives; a pack whose words span more than `Size` words is `UnsupportedFunctionality`.
-* An unpack reads the byte `UnpackL1Address` gives: `Sequential` is true for an unpack that reads its datums in order (the tile, face and row forms, and the tiles that `UNPACR_TILE_MISC` writes to `SrcA` and `SrcB`), with `FirstWord` the 16-byte word of its first datum, and false for any other read (a strided form, a tilize, a row broadcast, an MX scale); a sequential read can go round the FIFO more than once.
+* An unpack reads the byte `UnpackL1Address` gives, as [`QuasarUnpackRead`](Unpackers/README.md#functional-model-of-an-unpack-on-quasar) calls it for each datum: a sequential read is one of a run of datums read in order, with `FirstWord` the 16-byte word of its first datum, and can go round the FIFO more than once.
 
 ```c
 // The L1 byte address an unpack's read of byte address Address of buffer d reaches. A sequential read reads eight
