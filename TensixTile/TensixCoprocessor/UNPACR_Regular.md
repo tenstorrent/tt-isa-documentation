@@ -1082,6 +1082,25 @@ DstRace UNPACRFormatAfterUNPACR(const IssuedInstruction& Earlier, const IssuedIn
 }
 ```
 
+`UNPACRZeroAfterUNPACR` is the table's `AllDatumsAreZero` row as a function over the same history, returning a [`DstRace`](Dst.md#instruction-scheduling), with `Later` the later `UNPACR` and `AllDatumsAreZeroDiffers` saying whether their `AllDatumsAreZero` differ; any earlier `UNPACR` on the unpacker counts, and one of another thread is ordered before it only by a hand-over behind such a `STALLWAIT` by that thread:
+
+```c
+// Whether Earlier's AllDatumsAreZero and Later's differ.
+bool AllDatumsAreZeroDiffers(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+
+DstRace UNPACRZeroAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Opcode == UNPACR && !Earlier.Srcs.Bit[1] && !Later.Srcs.Bit[1] &&
+      AllDatumsAreZeroDiffers(Earlier, Later) && !UnpackerWaitedFor(Earlier, Later)) {
+    return LaterUnpredictable;
+  }
+  if (Earlier.Opcode == UNPACR && Earlier.Srcs.Bit[1] && Later.Srcs.Bit[1] && AllDatumsAreZeroDiffers(Earlier, Later) &&
+      !UnpackerWaitedFor(Earlier, Later)) {
+    return LaterUnpredictable;
+  }
+  return InOrder;
+}
+```
+
 ## Performance
 
 An `UNPACR` instruction spends at least two cycles calculating the initial input address: uncompressed data requires exactly two cycles, whereas compressed data requires more. For the duration of these cycles, the issuing thread cannot start its next instruction, nor any can other thread start an `UNPACR` instruction. Once these cycles are complete, execution proceeds in a pipelined fashion, with the primary bottleneck being the fetching of bytes from L1.
