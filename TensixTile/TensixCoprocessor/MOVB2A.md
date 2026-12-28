@@ -207,3 +207,15 @@ This section describes Wormhole and Blackhole.
 If `MOVB2A` is used, then on the next cycle, the only instructions that the Matrix Unit (FPU) can accept are `MOVD2A` and `MOVB2A`. If a thread presents any other Matrix Unit (FPU) instruction, then hardware will automatically stall the thread for one cycle. On Blackhole, this restriction instead applies for the next two cycles, and the automatic stall is for up to two cycles.
 
 `MOVB2A` must not start exactly three cycles after the Matrix Unit (FPU) starts an `MVMUL`, `DOTPV`, `ELWADD`, `ELWSUB`, `ELWMUL`, `GAPOOL` or `GMPOOL`; doing so is `UndefinedBehavior`. In practice, one entry of an internal queue is lost for good, after which the `Dst` writes of later instructions from that list can go to the wrong rows or be dropped. As the Matrix Unit (FPU) can start an instruction later than the thread issues it, counting instructions (or `NOP`s) between the two is not a reliable way to avoid this; one reliable way is to use [`STALLWAIT`](STALLWAIT.md) (with block bit B6 and condition code C7, or C4 on Blackhole) prior to `MOVB2A`.
+
+`MOVB2AAfterMatrixUnit` is that paragraph as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), returning a [`DstRace`](Dst.md#instruction-scheduling), with `Later` the `MOVB2A`; the arithmetic counts at any distance unless a `STALLWAIT` on the Matrix Unit holds the `MOVB2A`, and on another thread unless its thread waited so before signalling the `MOVB2A`'s thread:
+
+```c
+DstRace MOVB2AAfterMatrixUnit(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Opcode in {MVMUL, DOTPV, ELWADD, ELWSUB, ELWMUL, GAPOOL, GMPOOL} &&
+      !WaitedFor(Earlier, TTArchitecture == Wormhole ? 7 : 4, Later)) {
+    return RaceUndefined;
+  }
+  return InOrder;
+}
+```
