@@ -176,8 +176,7 @@ void QuasarPack(uint32_t p, bool Tile, bool Row, bool Inc, uint9_t SrcTileIdx, u
     Desc.TileZ = BufferDescriptorTable[BufferDescriptorTableSel].TileZ;
   }
   bool MX = IsMXFormat(Desc.Format);
-  if (!QuasarPackPairIsLegal(InFormat, Desc.Format) || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
-   || !TileShapeIsLegal(Desc) || (MX && Desc.TileY == 1)) {
+  if (!QuasarPackPairIsLegal(InFormat, Desc.Format) || !DescriptorIsLegal(Desc)) {
     UndefinedBehavior();
   }
   if (MX && (PackerConfig.L1_ACC || Row)) {
