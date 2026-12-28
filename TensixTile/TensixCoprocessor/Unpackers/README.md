@@ -133,7 +133,7 @@ Each thread has an argument mailbox for each unpacker: up to eight 32-bit argume
 |0|9:8, 13:10|The face index of the face forms and of a row broadcast, and the row index of the row forms and of a row broadcast (the counters still added)|
 |1|19:0, 27:20|The descriptor's `L1Base` and `Format`; the source tile is then tile 0 of that buffer, from the `Src` face and row counters alone|
 
-After an unpack that took an argument, other than `UNPACR_TILE_MISC` with `TileIdxInc`, the `Src` tile counter does not step. Other unpacks take no argument. The argument mailboxes have no known usage, and many of their cases are `UndefinedBehavior` (below), so software should not use them: an unpack that takes an argument, and a store to or load from a mailbox's window, is `NonContractualBehavior`. With `ARG_FIFO_MODE` set, an unpack the mailbox does not serve (an `_INC` form, a strided form, a tilize, `RV_UNPACR`), and `UNPACR_TILE_MISC`, are `UndefinedBehavior`, and mode 1 with a buffer descriptor whose `L1Limit` is nonzero (a FIFO) is `UnsupportedFunctionality`. The two fields of unpacker `u` are `THCON_UNPACKER<u>_REG0_ENABLE_ARG_FIFO` and `THCON_UNPACKER<u>_REG0_ARG_FIFO_MODE`.
+The argument mailboxes have no known usage, and many of their cases are `UndefinedBehavior` (below), so software should not use them. The two fields of unpacker `u` are `THCON_UNPACKER<u>_REG0_ENABLE_ARG_FIFO` and `THCON_UNPACKER<u>_REG0_ARG_FIFO_MODE`.
 
 ```c
 struct {
@@ -182,7 +182,7 @@ uint32_t QuasarArgMailboxLoad(uint32_t u) {
 }
 ```
 
-RISCV T<sub>i</sub> reaches thread i's three mailboxes through 1 KiB windows at `0x0081_2000`, `0x0081_2400` and `0x0081_2800`, for unpackers 0, 1 and 2. A 32-bit store to offsets `0x000` through `0x00F` of a window appends the word stored (and so does one to offsets `0x010` through `0x040`, which is `NonContractualBehavior`), and one to offsets `0x041` through `0x3FF` empties the mailbox, whatever it stores (`QuasarArgMailboxStore`). A load from the window returns 1 while the mailbox is empty and 0 otherwise (`QuasarArgMailboxLoad`); the RISCV also records it as a hung memory access, which makes the load `NonContractualBehavior`. Every access waits while the mailbox holds eight arguments, until an unpack takes one: an access that no queued unpack will satisfy waits for good, which is `UndefinedBehavior`. Emptying or polling a mailbox is ordered after the thread's earlier unpacks only once they have taken their arguments: software waits for the unpacker (a [`STALLWAIT`](../STALLWAIT.md)) first. Stores narrower than 32 bits, and every store by RISCV T0, whose stores push 128-bit lines, are `UnsupportedFunctionality`.
+RISCV T<sub>i</sub> reaches thread i's three mailboxes through 1 KiB windows at `0x0081_2000`, `0x0081_2400` and `0x0081_2800`, for unpackers 0, 1 and 2. A store to a window and a load from it do as `QuasarArgMailboxStore` and `QuasarArgMailboxLoad` say. Every access waits while the mailbox holds eight arguments, until an unpack takes one: an access that no queued unpack will satisfy waits for good, which is `UndefinedBehavior`. Emptying or polling a mailbox is ordered after the thread's earlier unpacks only once they have taken their arguments: software waits for the unpacker (a [`STALLWAIT`](../STALLWAIT.md)) first. Stores narrower than 32 bits are `UnsupportedFunctionality`.
 
 ### Functional model of an unpack on Quasar
 
