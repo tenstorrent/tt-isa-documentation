@@ -76,3 +76,35 @@ Four instructions set and step the counters: [`SET_SRC_TILE_FACE_ROW_IDX`](SET_S
 |7|All five engines|
 
 Within one thread, these instructions take effect in program order with the thread's unpacks and packs: an instruction for an engine waits until the engine has taken its counters for every earlier unpack or pack of that thread. There is no such ordering between threads, so software must not let two threads use one engine at the same time.
+
+`EngineAcrossThreads` is this rule as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), for unpackers 0 and 1 and packer 0, with `Engines` saying which engines an `UNPACR`, `PACR` or one of the four instructions above uses; an instruction of another thread is ordered before `Later` only by a hand-over behind a [`STALLWAIT`](STALLWAIT.md) on the engine's condition by that thread:
+
+```c
+enum EngineRace : uint1_t {
+  InOrder,       // As if Earlier finished before Later started
+  RaceUndefined, // UndefinedBehavior: which thread's counters or work the engine takes depends on timing
+};
+
+// The engines I uses: an UNPACR's unpacker, a PACR's packer, or for the four instructions above the engines EngineSel
+// selects (all five for an INC_ with TileFaceRowSel other than 0). Bits 0, 1, 2: unpackers 0, 1, 2; bits 3, 4:
+// packers 0, 1.
+uint5_t Engines(const IssuedInstruction& I);
+
+EngineRace EngineAcrossThreads(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Engines(Earlier).Bit[0] && Engines(Later).Bit[0] && Earlier.Thread != Later.Thread &&
+        !WaitedFor(Earlier, 1, Later)) {
+      return RaceUndefined;
+    }
+    if (Engines(Earlier).Bit[1] && Engines(Later).Bit[1] && Earlier.Thread != Later.Thread &&
+        !WaitedFor(Earlier, 2, Later)) {
+      return RaceUndefined;
+    }
+    if (Engines(Earlier).Bit[3] && Engines(Later).Bit[3] && Earlier.Thread != Later.Thread &&
+        !WaitedFor(Earlier, 4, Later)) {
+      return RaceUndefined;
+    }
+  }
+  return InOrder;
+}
+```
