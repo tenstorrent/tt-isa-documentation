@@ -67,7 +67,7 @@ case 3: *(uint8_t*)GPR = *(uint8_t*)L1Address; break;
 
 Various mechanisms exist to wait for the read to have completed, including [`STALLWAIT`](STALLWAIT.md) (with condition bit C0), [`FLUSHDMA`](FLUSHDMA.md) (with condition bit C0), and [RISCV TTSync](../BabyRISCV/TTSync.md). In _most_ cases it also suffices to just let some cycles elapse, for example by issuing seven [`DMANOP`](DMANOP.md) instructions after `LOADIND`, though such an approach is inherently racy.
 
-On Quasar, which has no `FLUSHDMA`, an instruction of the same thread that reads or writes a GPR the read writes, before the thread has waited for it (with `STALLWAIT` on condition bit C0, or by a RISCV T<sub>i</sub> learning that its pushed instructions have drained), is `UndefinedBehavior`.
+On Quasar, which has no `FLUSHDMA`, an instruction of the same thread that reads or writes a GPR the read writes, before the thread has waited for it (with `STALLWAIT` on condition bit C0, or by a RISCV T<sub>i</sub> learning that its pushed instructions have drained), is `UndefinedBehavior`. [`LOADREG`'s `GPRAccessAfterLoad`](LOADREG.md#instruction-scheduling) is that rule as a function.
 
 ## Performance
 

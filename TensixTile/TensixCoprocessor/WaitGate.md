@@ -167,7 +167,8 @@ bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const
 // Wormhole and Blackhole, an instruction of its thread issued between them (the Wait Gate passes a thread's
 // instructions in order).
 bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
-  if (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask) != 0) {
+  uint9_t Counted = TTArchitecture == Quasar ? 0x15f : 0x1ff; // B5 and B7 can hold nothing on Quasar (STALLWAIT.md)
+  if (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask & Counted) != 0) {
     return true;
   }
   if (Wait.Opcode != STALLWAIT || TTArchitecture == Quasar) {

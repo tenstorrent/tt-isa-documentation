@@ -58,7 +58,7 @@ If a Tensix instruction cannot enter the pipeline (for one of the reasons outlin
 
 This section describes Wormhole and Blackhole.
 
-The scheduling rules of instructions that write the configuration, or read it or the GPRs, are functions over the Wait Gate's [instruction history](WaitGate.md#instruction-history) that return a `ConfigRace`: [`WRCFG`'s](WRCFG.md#instruction-scheduling), [`REG2FLOP`'s](REG2FLOP.md#instruction-scheduling), [`CFGSHIFTMASK`'s](CFGSHIFTMASK.md#instruction-scheduling), [`RDCFG`'s](RDCFG.md#instruction-scheduling) and [`RMWCIB`'s](RMWCIB.md#instruction-scheduling). Each thread has its own GPRs, so `ReadsGprOf` and `WritesGprOf` only relate instructions of one thread.
+The scheduling rules of instructions that write the configuration, or read it or the GPRs, are functions over the Wait Gate's [instruction history](WaitGate.md#instruction-history) that return a `ConfigRace`: [`WRCFG`'s](WRCFG.md#instruction-scheduling), [`REG2FLOP`'s](REG2FLOP.md#instruction-scheduling), [`CFGSHIFTMASK`'s](CFGSHIFTMASK.md#instruction-scheduling), [`RDCFG`'s](RDCFG.md#instruction-scheduling), [`LOADREG`'s](LOADREG.md#instruction-scheduling) and [`RMWCIB`'s](RMWCIB.md#instruction-scheduling). Each thread has its own GPRs, so `ReadsGprOf` and `WritesGprOf` only relate instructions of one thread.
 
 ```c
 enum ConfigRace : uint3_t {
@@ -69,15 +69,16 @@ enum ConfigRace : uint3_t {
                           // UnpredictableValue
   LastWriteUnpredictable, // The GPR both write ends up holding either one's value: UnpredictableValue
   BothUnpredictable,      // The ResultReg of each is UnpredictableValue
+  RaceUndefined,          // UndefinedBehavior: which of the two takes effect first depends on timing
 };
 
 // Whether Later consumes a word (or a field) of the configuration that Earlier writes.
 bool ConsumesConfig(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
-// Whether Later, on Earlier's thread, reads a GPR that Earlier writes.
+// Whether Later, on Earlier's thread, reads a GPR that Earlier writes (any part of it, a 16-bit half included).
 bool ReadsGprOf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
-// Whether Later, on Earlier's thread, writes a GPR that Earlier writes.
+// Whether Later, on Earlier's thread, writes a GPR that Earlier writes (any part of it, a 16-bit half included).
 bool WritesGprOf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 ```
 
