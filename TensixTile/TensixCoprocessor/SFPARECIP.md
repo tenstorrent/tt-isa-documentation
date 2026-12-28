@@ -1,6 +1,6 @@
 # `SFPARECIP` (Vectorized approximate floating-point reciprocal or exponential)
 
-**Summary:** Performs lanewise FP32 reciprocal (`1/x`) or lanewise FP32 exponential (<code>e<sup>x</sup></code>). In both cases, the computation is [approximate](#approximation-accuracy). Software may wish to follow this instruction with other instructions to improve the accuracy (for example performing a few Newton-Raphson iterations), or precede it with other instructions to reduce the input range down to where the approximation works best.
+**Summary:** Performs lanewise FP32 reciprocal (`1/x`) or lanewise FP32 exponential of `|x|` given the sign of `x` (so <code>e<sup>x</sup></code> only for non-negative `x`). In both cases, the computation is [approximate](#approximation-accuracy). Software may wish to follow this instruction with other instructions to improve the accuracy (for example performing a few Newton-Raphson iterations), or precede it with other instructions to reduce the input range down to where the approximation works best.
 
 Wormhole and Quasar do not have this instruction. On Quasar, its opcode is [`SFPNONLINEAR`](SFPNONLINEAR.md).
 
