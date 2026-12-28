@@ -482,14 +482,18 @@ void QuasarPackWriteZero(BufferDescriptor Desc, uint32_t L1Address) {
 // L1Limit moves back by the FIFO's size.
 uint32_t QuasarPackFIFO(BufferDescriptor Desc, uint32_t Address) {
   uint32_t Word = Address / 16;
-  if (Desc.L1Limit == 0 || Word <= Desc.L1Limit) {
-    return Address;
+  uint32_t Result = Address;
+  if (Desc.L1Limit != 0 && Word > Desc.L1Limit) {
+    uint32_t Size = Desc.L1Limit - Desc.L1Base + 1;
+    if (Word - Size > Desc.L1Limit) {
+      UnsupportedFunctionality(); // More than one FIFO size past L1Limit
+    }
+    Result = Address - 16 * Size;
   }
-  uint32_t Size = Desc.L1Limit - Desc.L1Base + 1;
-  if (Word - Size > Desc.L1Limit) {
-    UnsupportedFunctionality(); // More than one FIFO size past L1Limit
+  if (Result >= 0x400000) {
+    UnsupportedFunctionality(); // Past the end of L1
   }
-  return Address - 16 * Size;
+  return Result;
 }
 
 // The low L1DatumBits(Desc.Format) bits of Bits as datum L1Datum of the buffer, at byte L1Address: a datum of fewer

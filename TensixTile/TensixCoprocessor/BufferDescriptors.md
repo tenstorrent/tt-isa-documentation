@@ -151,12 +151,12 @@ uint32_t L1ScaleAddress(BufferDescriptor d, uint32_t k) {
 }
 ```
 
-Which datums an instruction reads or writes, and any layout of its own, is described with the instruction. An unpack reading past the end of L1 is `UndefinedBehavior` (`UnpackL1Address`, below), and a pack writing past it is `UnsupportedFunctionality`.
+Which datums an instruction reads or writes, and any layout of its own, is described with the instruction. An unpack reading past the end of L1 is `UndefinedBehavior` (`UnpackL1Address`, below), and a pack writing past it is `UnsupportedFunctionality` (`QuasarPackFIFO`, below).
 
 ## FIFO buffers
 
 With `L1Limit` nonzero, the buffer is a FIFO of `Size = L1Limit - L1Base + 1` 16-byte words, and an address in a word `W` past word `L1Limit` reaches into the FIFO instead:
-* A pack writes the byte [`QuasarPackFIFO`](Packers/README.md#functional-model-of-a-pack-on-quasar) gives: word `W - Size`, and a word more than one `Size` past `L1Limit` is `UnsupportedFunctionality`, as is a pack whose words span more than `Size` words.
+* A pack writes the byte [`QuasarPackFIFO`](Packers/README.md#functional-model-of-a-pack-on-quasar) gives; a pack whose words span more than `Size` words is `UnsupportedFunctionality`.
 * An unpack reads the byte `UnpackL1Address` gives: `Sequential` is true for an unpack that reads its datums in order (the tile, face and row forms, and the tiles that `UNPACR_TILE_MISC` writes to `SrcA` and `SrcB`), with `FirstWord` the 16-byte word of its first datum, and false for any other read (a strided form, a tilize, a row broadcast, an MX scale); a sequential read can go round the FIFO more than once.
 
 ```c
