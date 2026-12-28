@@ -369,7 +369,8 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
         StrideSets = 0;
       }
     }
-    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, K1 + j, Ks + j, ZeroScale, StrideSets);
+    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, K1 + j, Ks + j, ZeroScale, StrideSets,
+                      !Broadcast, K1);
   }
   // The format records; a four-set write into SrcB writes no row, but records its register format all the same.
   QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + Count - 1) / 16);
@@ -438,22 +439,54 @@ void QuasarUnpackWaitDst(uint32_t FirstRow, uint32_t LastRow, uint8_t InFormat, 
   }
 }
 
-// A datum as the unpacker reads it from L1 (described below): d is its byte (an element of fewer than eight bits in
-// its high bits, INT4 and UINT4 widened to a byte as FormatConversion.md says), h its 16 bits, w its 32 bits, and
-// Scale its MX block's scale.
+// A datum as the unpacker reads it from L1: d is its byte (an element of fewer than eight bits in its high bits,
+// INT4 and UINT4 widened to a byte as FormatConversion.md says), h its 16 bits, w its 32 bits, and Scale its MX
+// block's scale.
 struct QuasarL1Datum {
   uint8_t d;
   uint16_t h;
   uint32_t w;
   uint8_t Scale;
 };
-QuasarL1Datum QuasarUnpackRead(BufferDescriptor Desc, uint32_t L1Datum, uint32_t ScaleDatum);
+// Datum L1Datum of the buffer, with the scale of datum ScaleDatum. Sequential is true for one of a run of datums
+// read in order from datum FirstDatum on.
+QuasarL1Datum QuasarUnpackRead(BufferDescriptor Desc, uint32_t L1Datum, uint32_t ScaleDatum, bool Sequential,
+                               uint32_t FirstDatum) {
+  QuasarL1Datum x;
+  x.Scale = 0;
+  if (IsMXFormat(Desc.Format)) {
+    x.Scale = *(uint8_t*)UnpackL1Address(Desc, L1ScaleAddress(Desc, ScaleDatum), false, 0);
+  }
+  uint32_t a = UnpackL1Address(Desc, L1DatumAddress(Desc, L1Datum), Sequential,
+                               L1DatumAddress(Desc, FirstDatum) / 16);
+  uint8_t b = *(uint8_t*)a;
+  uint32_t Bits = L1DatumBits(Desc.Format);
+  uint32_t i = L1Datum % DatumsPerTile(Desc);
+  uint8_t d = b;
+  if (Bits == 4) {
+    d = 0;
+    d.Bits[7:4] = b.Bits(4 * (i % 2), 4);
+  } else if (Bits == 2) {
+    d = 0;
+    d.Bits[7:6] = b.Bits(2 * (i % 4), 2);
+  }
+  if (Desc.Format == INT4) {
+    d = (d & 0x80) | d.Bits[6:4];
+  } else if (Desc.Format == UINT4) {
+    d = d >> 4;
+  }
+  x.d = d;
+  x.h = Bits >= 16 ? (*(uint8_t*)(a + 1) << 8) | b : 0;
+  x.w = Bits == 32 ? (*(uint8_t*)(a + 3) << 24) | (*(uint8_t*)(a + 2) << 16) | x.h : 0;
+  return x;
+}
 
 // Datum L1Datum of the buffer, with the scale of datum ScaleDatum (0 with ZeroScale), converted to the register
 // format OutFormat and written to datum RegDatum of the target's bank (StrideSets: see QuasarUnpackStore).
 void QuasarUnpackWrite(uint32_t Target, BufferDescriptor Desc, uint8_t OutFormat, uint32_t RegDatum, uint32_t L1Datum,
-                       uint32_t ScaleDatum, bool ZeroScale, uint32_t StrideSets) {
-  QuasarL1Datum x = QuasarUnpackRead(Desc, L1Datum, ScaleDatum);
+                       uint32_t ScaleDatum, bool ZeroScale, uint32_t StrideSets, bool Sequential,
+                       uint32_t FirstDatum) {
+  QuasarL1Datum x = QuasarUnpackRead(Desc, L1Datum, ScaleDatum, Sequential, FirstDatum);
   if (ZeroScale) {
     x.Scale = 0;
   }
@@ -637,4 +670,4 @@ void QuasarUnpackMetadataDone() {
 }
 ```
 
-`QuasarUnpackRead` reads datum `L1Datum` of the buffer, with the scale of datum `ScaleDatum` for an MX format, at the L1 addresses [`L1DatumAddress` and `L1ScaleAddress`](../BufferDescriptors.md#layout-in-l1) give, each through [`UnpackL1Address`](../BufferDescriptors.md#fifo-buffers). `QuasarUnpackDatum` and the widening of `INT4` and `UINT4` are with the [format conversion](FormatConversion.md#quasar), `PackedSrcRow` and `PackedSrcUpper` with [`SrcA` and `SrcB`](../SrcASrcB.md), `Adj32`, `Adj32Low`, `DstEncodeBF16`, `DstWait` and `DstLast` with [`Dst`](../Dst.md), and `SrcSUnpackerDone` with [`SrcS`](../SrcS.md). For `Target` 4, `QuasarUnpackWriteMetadata` writes the byte to byte `RegDatum` of the bank of `SrcB`'s sparsity metadata that unpacker 0 writes (`MetadataStoreBank`), marking it written, in place of `SrcA`, which it leaves as it was; and `QuasarUnpackMetadataDone` hands the metadata of bank `MetadataBank` to the Matrix Unit and moves both bank numbers (see [`SrcA` and `SrcB`](../SrcASrcB.md)). [`SETDVALID`](../SETDVALID.md#quasar) moves `MetadataBank` alone, so after it the two can name different banks. Unlike `SrcA` and `SrcB`, `Dst` and `SrcS` have no per-datum zero flags: an unpack into `Dst` marks each row it writes as valid (`DstRowValid`), the row holding the high halves of a `Dst32b` row. The format records are written whether or not the unpack hands its bank on, and an unpack into `Dst` whose rows lie in both banks records in both.
+`L1DatumAddress` and `L1ScaleAddress` are with [buffer descriptors](../BufferDescriptors.md#layout-in-l1), and `UnpackL1Address` with their [FIFO buffers](../BufferDescriptors.md#fifo-buffers). `QuasarUnpackDatum` and the widening of `INT4` and `UINT4` are with the [format conversion](FormatConversion.md#quasar), `PackedSrcRow` and `PackedSrcUpper` with [`SrcA` and `SrcB`](../SrcASrcB.md), `Adj32`, `Adj32Low`, `DstEncodeBF16`, `DstWait` and `DstLast` with [`Dst`](../Dst.md), and `SrcSUnpackerDone` with [`SrcS`](../SrcS.md). For `Target` 4, `QuasarUnpackWriteMetadata` writes the byte to byte `RegDatum` of the bank of `SrcB`'s sparsity metadata that unpacker 0 writes (`MetadataStoreBank`), marking it written, in place of `SrcA`, which it leaves as it was; and `QuasarUnpackMetadataDone` hands the metadata of bank `MetadataBank` to the Matrix Unit and moves both bank numbers (see [`SrcA` and `SrcB`](../SrcASrcB.md)). [`SETDVALID`](../SETDVALID.md#quasar) moves `MetadataBank` alone, so after it the two can name different banks. Unlike `SrcA` and `SrcB`, `Dst` and `SrcS` have no per-datum zero flags: an unpack into `Dst` marks each row it writes as valid (`DstRowValid`), the row holding the high halves of a `Dst32b` row. The format records are written whether or not the unpack hands its bank on, and an unpack into `Dst` whose rows lie in both banks records in both.

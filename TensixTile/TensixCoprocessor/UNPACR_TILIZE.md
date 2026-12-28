@@ -143,7 +143,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
         RegRow = QuasarSetStrideRow(RegRow, 4);
       }
     }
-    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, L1Datum, L1Datum, false, StrideSets);
+    QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, L1Datum, L1Datum, false, StrideSets, false, 0);
   }
   if (Transpose16 && Target == 1 && SrcB[Unpackers[1].SrcBank].Packed) {
     UnsupportedFunctionality(); // The record of a tilize that writes no datum over a packed bank

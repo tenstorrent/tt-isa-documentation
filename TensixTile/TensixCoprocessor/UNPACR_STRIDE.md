@@ -127,7 +127,7 @@ for (unsigned i = 0; i < 8; ++i) {
         QuasarUnpackWriteMaskValue(Target, Desc, OutFormat, 16 * RegRow + RegCol, StrideSets);
       }
     } else {
-      QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, L1Datum, L1Datum, false, StrideSets);
+      QuasarUnpackWrite(Target, Desc, OutFormat, 16 * RegRow + RegCol, L1Datum, L1Datum, false, StrideSets, false, 0);
     }
   }
 }
