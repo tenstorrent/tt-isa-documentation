@@ -109,7 +109,8 @@ struct IssuedInstruction {
                           // when they start executing (RMWCIB.md's list)
 };
 
-// Per thread, every instruction that has passed its Wait Gate, oldest first
+// Per thread, every instruction that has passed its Wait Gate (and every POP_TILES and PUSH_TILES, which leave the
+// thread without passing it), oldest first
 IssuedInstruction Issued[TTArchitecture == Quasar ? 4 : 3][];
 
 // The SEMPOST whose increment let the SEMWAIT Wait pass.
@@ -163,10 +164,46 @@ bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const
   return false;
 }
 
-// Whether the STALLWAIT or SEMWAIT Wait holds Later at the Wait Gate: its block mask holds Later or, for a STALLWAIT on
-// Wormhole and Blackhole, an instruction of its thread issued between them (the Wait Gate passes a thread's
-// instructions in order).
+// Whether Wait is known to be met before Later leaves its thread: Wait holds Later, or an instruction of its thread
+// issued before Later on that thread, or, with Later on another thread, one at or before a SEMPOST that a SEMWAIT
+// holding Later saw. A later wait instruction counts like any other instruction: only if Wait holds it.
+bool WaitMetBefore(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
+  if (Wait.Opcode != STALLWAIT && Wait.Opcode != SEMWAIT && Wait.Opcode != WAIT_TILES && Wait.Opcode != WAIT_FREE) {
+    return false;
+  }
+  if (Wait.Thread == Later.Thread) {
+    if (Wait.Index < Later.Index && Holds(Wait, Later)) {
+      return true;
+    }
+    for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
+      if (Insn.Index > Wait.Index && Insn.Index < Later.Index && Holds(Wait, Insn)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  for (const IssuedInstruction& Semwait : Issued[Later.Thread]) {
+    if (Semwait.Index < Later.Index && Semwait.Opcode == SEMWAIT && Holds(Semwait, Later)) {
+      const IssuedInstruction& Post = PostSeenBy(Semwait);
+      if (Post.Thread == Wait.Thread) {
+        for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
+          if (Insn.Index > Wait.Index && Insn.Index <= Post.Index && Holds(Wait, Insn)) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
+// Whether the wait instruction Wait (STALLWAIT, SEMWAIT, WAIT_TILES or WAIT_FREE) holds Later at the Wait Gate: its
+// block mask holds Later or, for a STALLWAIT on Wormhole and Blackhole, an instruction of its thread issued between
+// them (the Wait Gate passes a thread's instructions in order).
 bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
+  if (Later.Opcode in {MOP_CFG, POP_TILES, PUSH_TILES}) {
+    return false; // No block mask holds these, not even 0x1ff (STALLWAIT.md)
+  }
   uint9_t Counted = TTArchitecture == Quasar ? 0x15f : 0x1ff; // B5 and B7 can hold nothing on Quasar (STALLWAIT.md)
   if (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask & Counted) != 0) {
     return true;
