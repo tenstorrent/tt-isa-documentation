@@ -40,4 +40,4 @@ bool Inc;        // true for the _INC forms
 QuasarPack(Packer, true, false, Inc, SrcTileIdx, DstTileIdx, 0, 0, 0, 0, 0, 0, DescSel, ClrDatValid);
 ```
 
-`QuasarPack` is described with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar). It reads a tile's rows from register row `(Src.Tile + SrcTileIdx) * RowsPerTile + Src.Face * 16 + Src.Row` (the face term only for a tile of four faces, `RowsPerTile` being `DatumsPerTile / 16`), plus `SRC_ADDR_OFFSET`, and writes them from datum `(Dst.Tile + DstTileIdx) * DatumsPerTile + Dst.Face * DatumsPerFace + Dst.Row * 16` of the buffer that descriptor `DescSel` describes, where each tile, face and row index adds its packer's counter of that name. Without `_INC` the indices are 0 in these sums, and the `_INC` forms step the two tile counters by `SrcTileIdx` and `DstTileIdx` afterwards. With `ClrDatValid`, the pack hands its rows back, and sets its packer's three `Src` counters to zero.
+`QuasarPack` is described with the [packers](Packers/README.md#functional-model-of-a-pack-on-quasar).
