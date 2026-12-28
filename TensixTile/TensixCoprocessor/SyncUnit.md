@@ -210,17 +210,30 @@ The tile's data-movement cores also see counters 0 to 15 of each Tensix coproces
 
 ### RISCV access to tile counters
 
-Each RISCV T<sub>i</sub> (i from 0 to 3) has the tile counters mapped into its address space, starting at address `0x0080C000`: register `r` of counter `i` is at `0x0080C000 + 32 * i + 4 * r`, and bits 1 and 0 of the address are ignored. A store to register `r` is `UpdateTileCounter(i, r, Data & 0xFFFF)`: bits 31 through 16 of the data are ignored, as is the data of a reset (register 1), and a store to register 0, 5, 6 or 7 changes nothing. A load returns a 16-bit value, zero-extended:
+Each RISCV T<sub>i</sub> (i from 0 to 3) has the tile counters mapped into its address space, starting at address `0x0080C000`: register `r` of counter `i` is at `0x0080C000 + 32 * i + 4 * r`, and bits 1 and 0 of the address are ignored. A store of `Data` there is `TileCounterStore(i, r, Data)`, and a load returns `TileCounterLoad(i, r)`:
 
-|Register `r`|Store|Load|
-|---|---|---|
-|0|Nothing|0|
-|1|Reset `Posted` and `Acked`|0|
-|2|`Posted += Data`|`TilesAvailable(i)`|
-|3|`Acked += Data`|`SpaceAvailable(i)`|
-|4|`Capacity = Data`|`Capacity`|
-|5|Nothing|`Posted`|
-|6|Nothing|`Acked`|
-|7|Nothing|The counter's error bit: 0 unless an update was `UndefinedBehavior`|
+```c
+void TileCounterStore(uint5_t i, uint3_t r, uint32_t Data) {
+  if (r in {0, 5, 6, 7}) {
+    NonContractualBehavior(); // Current hardware changes nothing
+  }
+  UpdateTileCounter(i, r, Data & 0xffff);
+}
 
-A store to register 0, 5, 6 or 7, or a load from register 0 or 1, is `NonContractualBehavior`; current hardware does what the table says.
+uint32_t TileCounterLoad(uint5_t i, uint3_t r) {
+  if (r in {0, 1}) {
+    NonContractualBehavior(); // Current hardware returns 0
+  }
+  uint16_t Value = 0;
+  switch (r) {
+  case 2: Value = TilesAvailable(i); break;
+  case 3: Value = SpaceAvailable(i); break;
+  case 4: Value = TileCounters[i].Capacity; break;
+  case 5: Value = TileCounters[i].Posted; break;
+  case 6: Value = TileCounters[i].Acked; break;
+  case 7: Value = 0; break; // The counter's error bit: 0 unless an update was UndefinedBehavior
+  default: break;
+  }
+  return Value;
+}
+```
