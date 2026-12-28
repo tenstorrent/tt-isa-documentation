@@ -117,7 +117,7 @@ uint32_t DatumsPerTile(BufferDescriptor d) {
 }
 ```
 
-An unpack or pack whose descriptor has a shape other than these six, or an MX format with the 16x1x1 shape, is `UndefinedBehavior`. A pack whose descriptor has a nonzero `L1Limit` below its `L1Base` is `UndefinedBehavior` too.
+An unpack or pack whose descriptor has a shape other than these six, an MX format with the 16x1x1 shape, or a nonzero `L1Limit` below its `L1Base`, is `UndefinedBehavior`.
 
 ## Layout in L1
 
