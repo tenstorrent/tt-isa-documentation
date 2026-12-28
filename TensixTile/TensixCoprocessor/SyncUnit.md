@@ -39,7 +39,7 @@ struct {
   if (TTArchitecture == Quasar) {
     bool Held = false; // Whether thread HeldBy holds the mutex
   }
-} Mutex[8]; // Index 1 is not a mutex, nor (on Blackhole) are indices 5 to 7, nor (on Quasar) are indices 6 and 7
+} Mutex[8]; // Not mutexes: index 1 on Wormhole, 1 and 5 to 7 on Blackhole, 6 and 7 on Quasar
 ```
 
 Quasar has four threads, so there `HeldBy` can name any of them, and `Held` says whether the mutex is held at all.

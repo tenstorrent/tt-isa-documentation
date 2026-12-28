@@ -5,7 +5,7 @@
 **Backend execution unit:** [Sync Unit](SyncUnit.md)
 
 > [!TIP]
-> Blackhole only has four mutexes per Tensix tile, whereas Wormhole has seven and Quasar six.
+> Blackhole only has four mutexes per Tensix tile, whereas Wormhole has seven, and Quasar six in each of a tile's four Tensix coprocessors.
 
 ## Syntax
 
