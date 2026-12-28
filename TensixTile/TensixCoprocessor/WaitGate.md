@@ -120,7 +120,11 @@ struct IssuedInstruction {
 // thread without passing it), oldest first
 IssuedInstruction Issued[TTArchitecture == Quasar ? 4 : 3][];
 
-// The SEMPOST whose increment let the SEMWAIT Wait pass.
+// Whether Wait is a SEMWAIT that a SEMPOST's increment let pass. A SEMWAIT that passed on a semaphore value already
+// there, or left by SEMINIT, SEMGET or a RISCV store, saw no SEMPOST, and orders nothing below.
+bool SawPost(const IssuedInstruction& Wait);
+
+// The SEMPOST whose increment let the SEMWAIT Wait pass, when SawPost(Wait).
 const IssuedInstruction& PostSeenBy(const IssuedInstruction& Wait);
 
 // Whether Later was issued after Earlier: later in Earlier's thread, or behind a SEMWAIT of its thread that saw
@@ -130,7 +134,7 @@ bool IssuedAfter(const IssuedInstruction& Later, const IssuedInstruction& Earlie
     return Later.Index > Earlier.Index;
   }
   for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
-    if (Wait.Opcode == SEMWAIT && WaitMetBefore(Wait, Later)) {
+    if (SawPost(Wait) && WaitMetBefore(Wait, Later)) {
       const IssuedInstruction& Post = PostSeenBy(Wait);
       if (&Post == &Earlier || IssuedAfter(Post, Earlier)) {
         return true;
@@ -163,7 +167,7 @@ bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const
     return InstructionsBetween(Earlier, Later) >= N;
   }
   for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
-    if (Wait.Index < Later.Index && Wait.Opcode == SEMWAIT && Holds(Wait, Later) &&
+    if (Wait.Index < Later.Index && SawPost(Wait) && Holds(Wait, Later) &&
         PostSeenBy(Wait).Thread == Earlier.Thread && PostSeenBy(Wait).Index >= Earlier.Index + N) {
       return true;
     }
@@ -190,7 +194,7 @@ bool WaitMetBefore(const IssuedInstruction& Wait, const IssuedInstruction& Later
     return false;
   }
   for (const IssuedInstruction& Semwait : Issued[Later.Thread]) {
-    if (Semwait.Index < Later.Index && Semwait.Opcode == SEMWAIT && Holds(Semwait, Later)) {
+    if (Semwait.Index < Later.Index && SawPost(Semwait) && Holds(Semwait, Later)) {
       const IssuedInstruction& Post = PostSeenBy(Semwait);
       if (Post.Thread == Wait.Thread) {
         for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
@@ -261,7 +265,7 @@ bool WaitedFor(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstr
     return StallWaitBetween(Earlier, Cond, Later);
   }
   for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
-    if (Wait.Index < Later.Index && Wait.Opcode == SEMWAIT && Holds(Wait, Later) &&
+    if (Wait.Index < Later.Index && SawPost(Wait) && Holds(Wait, Later) &&
         StallWaitBetween(Earlier, Cond, PostSeenBy(Wait))) {
       return true;
     }
