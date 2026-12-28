@@ -226,23 +226,27 @@ uint32_t ReplayMmioLoad(uint32_t Offset) {
   if ((Offset & 3) != 0 || Offset >= 0x200) {
     UnsupportedFunctionality(); // Not a word offset, or outside the entries and the mutexes
   }
+  uint32_t Value = 0;
   if (Offset < 0x100) {
     if (!Recorded[CurrentThread][ReplayMmioEntry(Offset)]) {
-      return UnpredictableValue();
+      Value = UnpredictableValue();
+    } else {
+      Value = ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)];
     }
-    return ReplayBuffer[CurrentThread][ReplayMmioEntry(Offset)];
+  } else {
+    uint32_t Which = (!State.Banked || Offset.Bit[3]) ? Offset.Bit[2] : State.MmioBank;
+    switch (Offset.Bits[4:2]) {
+    case 0: Value = State.Mutex[Which]; break;
+    case 1: Value = State.Mutex[1 - Which]; break;
+    case 2: Value = State.Mutex[0]; break;
+    case 3: Value = State.Mutex[1]; break;
+    case 4: Value = State.WriteBank; break;
+    case 5: Value = State.ReadBank; break;
+    case 6: Value = State.MmioBank; break;
+    default: break;
+    }
   }
-  uint32_t Which = (!State.Banked || Offset.Bit[3]) ? Offset.Bit[2] : State.MmioBank;
-  switch (Offset.Bits[4:2]) {
-  case 0: return State.Mutex[Which];
-  case 1: return State.Mutex[1 - Which];
-  case 2: return State.Mutex[0];
-  case 3: return State.Mutex[1];
-  case 4: return State.WriteBank;
-  case 5: return State.ReadBank;
-  case 6: return State.MmioBank;
-  default: return 0;
-  }
+  return Value;
 }
 ```
 
