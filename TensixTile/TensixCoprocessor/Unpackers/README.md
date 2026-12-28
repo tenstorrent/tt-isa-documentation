@@ -265,8 +265,7 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
     Desc.Format = Arg.Bits[27:20];
   }
   if (!QuasarUnpackPairIsLegal(Desc.Format, OutFormat, Target == 2 || Target == 3)
-   || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
-   || !TileShapeIsLegal(Desc) || (IsMXFormat(Desc.Format) && Desc.TileY == 1)) {
+   || !DescriptorIsLegal(Desc)) {
     UndefinedBehavior();
   }
   if (Transpose && Target == 2) {

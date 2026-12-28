@@ -282,7 +282,7 @@ Errors detected in the Tensix coprocessor are reported through hardware IRQ 3 of
 |`35 - i`, for thread `i`|The instruction's opcode (bits 31 to 24)|RISCV T<sub>i</sub> pushed an instruction whose opcode no Tensix instruction has|The instruction|
 |`5 + u`, for unpacker `u` (0 to 2)|0|An unpack whose formats are not a legal pair (`QuasarUnpackPairIsLegal` in the [unpackers' functional model](TensixCoprocessor/Unpackers/README.md#functional-model-of-an-unpack-on-quasar))|0|
 |`5 + u`|1|An unpack whose [buffer descriptor](TensixCoprocessor/BufferDescriptors.md) has a nonzero `L1Limit` below its `L1Base`|0|
-|`5 + u`|2|An unpack whose buffer descriptor has a tile shape that `TileShapeIsLegal` rejects|0|
+|`5 + u`|2|An unpack whose buffer descriptor has a tile shape that `TileShapeIsLegal` rejects, or an MX format with the 16x1x1 shape (for a tilize, any shape but 16x16x4)|0|
 |`8 + p`, for packer `p` (0 or 1)|0, 1, 2|A pack with the same three faults, in the same order (`QuasarPackPairIsLegal` for the formats)|0|
 |12|`SemaphoreError.Kind`|A [Tensix semaphore error](TensixCoprocessor/SyncUnit.md#semaphores), for example 2 for a post to a semaphore that no `SEMINIT` has initialized|`SemaphoreError.Which`|
 |13|2|A post to a [global semaphore](GlobalRegisters.md#global-semaphores) that has not been set since reset|`1 << s`, for global semaphore `s`|

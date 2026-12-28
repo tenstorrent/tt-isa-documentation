@@ -108,6 +108,11 @@ bool TileShapeIsLegal(BufferDescriptor d) {
   return d.TileZ == 1 && d.TileY in {1, 2, 4, 8, 16};
 }
 
+bool DescriptorIsLegal(BufferDescriptor d) {
+  return TileShapeIsLegal(d) && !(IsMXFormat(d.Format) && d.TileY == 1)
+      && !(d.L1Limit != 0 && d.L1Limit < d.L1Base);
+}
+
 uint32_t DatumsPerFace(BufferDescriptor d) {
   return 16 * d.TileY;
 }
@@ -117,7 +122,7 @@ uint32_t DatumsPerTile(BufferDescriptor d) {
 }
 ```
 
-An unpack or pack whose descriptor has a shape other than these six, an MX format with the 16x1x1 shape, or a nonzero `L1Limit` below its `L1Base`, is `UndefinedBehavior`.
+An unpack or pack whose descriptor is not `DescriptorIsLegal` is `UndefinedBehavior`.
 
 ## Layout in L1
 

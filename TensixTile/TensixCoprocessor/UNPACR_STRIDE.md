@@ -64,8 +64,7 @@ Desc.TileX = BufferDescriptorTable[DescSel].TileX;
 Desc.TileY = BufferDescriptorTable[DescSel].TileY;
 Desc.TileZ = BufferDescriptorTable[DescSel].TileZ;
 if (!QuasarUnpackPairIsLegal(Desc.Format, OutFormat, Target >= 2)
- || (Desc.L1Limit != 0 && Desc.L1Limit < Desc.L1Base)
- || !TileShapeIsLegal(Desc) || (IsMXFormat(Desc.Format) && Desc.TileY == 1)) {
+ || !DescriptorIsLegal(Desc)) {
   UndefinedBehavior();
 }
 if (Transpose && Target == 2) {
@@ -181,6 +180,6 @@ uint19_t QuasarUnpackMaskValue(uint8_t OutFormat, uint32_t m) {
 }
 ```
 
-`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `TileShapeIsLegal`, `IsMXFormat`, `DatumsPerTile` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile; its address is as `L1DatumAddress` gives, past that tile's MX scale section or padding, and in a FIFO buffer it is read as the [FIFO rules](BufferDescriptors.md#fifo-buffers) say for a strided read. Every datum of the eight rows is read, masked or not, and with `TRANSPOSE` a masked datum moves as an unmasked one does. `QuasarUnpackStore`, `QuasarUnpackRecord` and `QuasarSetStrideRow` are with the unpackers too, and so is `QuasarUnpackWaitDst`. A masked datum's value lands in its cell as a converted datum does, zero flags included.
+`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `DescriptorIsLegal`, `DatumsPerTile` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). A row's 16-datum group is a datum index into the buffer, so it can lie in a later tile; its address is as `L1DatumAddress` gives, past that tile's MX scale section or padding, and in a FIFO buffer it is read as the [FIFO rules](BufferDescriptors.md#fifo-buffers) say for a strided read. Every datum of the eight rows is read, masked or not, and with `TRANSPOSE` a masked datum moves as an unmasked one does. `QuasarUnpackStore`, `QuasarUnpackRecord` and `QuasarSetStrideRow` are with the unpackers too, and so is `QuasarUnpackWaitDst`. A masked datum's value lands in its cell as a converted datum does, zero flags included.
 
 `UNPACR_DEST_STRIDE` writes `Dst` through unpacker 0, with its bank, waits and hand-off as for `UNPACR_DEST_ROW`. `UNPACK_STRIDE_OFFSET[i]` counts 16-datum groups. With unpacker 0's or 1's `UNPACR_STRIDE_SET_STRIDE`, `UNPACR0_STRIDE` and `UNPACR1_STRIDE` move each row as [`UNPACR_TILE_MISC`](UNPACR_TILE_MISC.md)'s set stride does, by `SET_STRIDE_MODE`; a four-set write into `SrcB` writes no row, but the bank still records the register format. With `MXFP4_2x_A` or `MXFP4_2x_B`, each datum is one half of a packed cell, as for every unpack into `SrcA` or `SrcB`, and a masked datum's value is taken as `FP16` or `TF32`; `UNPACR1_STRIDE` with two-set set stride is then `UnsupportedFunctionality`. `Src.Face`, `Src.Row` and `Dst.Face` are left as they were.
