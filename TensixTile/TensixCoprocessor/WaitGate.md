@@ -195,6 +195,20 @@ bool StallWaitBetween(const IssuedInstruction& Earlier, uint5_t Cond, const Issu
   return false;
 }
 
+// Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> with all nine block bits that holds Later.
+bool StallWaitBlockingAllBetween(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
+  if (Earlier.Thread != Later.Thread) {
+    return false;
+  }
+  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
+    if (Wait.Index > Earlier.Index && Wait.Index < Later.Index && Wait.Opcode == STALLWAIT &&
+        Wait.ConditionMask.Bit[Cond] && Wait.BlockMask == 0x1ff) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later, or, when Later is on
 // another thread, that holds a SEMPOST which a SEMWAIT holding Later saw.
 bool WaitedFor(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {

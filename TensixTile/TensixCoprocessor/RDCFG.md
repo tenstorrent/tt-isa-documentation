@@ -59,10 +59,17 @@ On Blackhole, assuming no contention, it is fully pipelined, so an `RDCFG` instr
 | `RDCFG` starting while a [Scalar Unit (ThCon)](ScalarUnit.md) instruction which writes the same GPR is still executing (the thread can start it while an earlier `ADDDMAREG`, `SUBDMAREG`, `MULDMAREG`, `BITWOPDMAREG`, `SHIFTDMAREG` or `CMPDMAREG` is) | Blackhole | The Scalar Unit's write can land after `RDCFG`'s, so the GPR holds either the configuration value or the Scalar Unit's result: `UnpredictableValue` | A `STALLWAIT` with condition C0 and block mask B7 between the two; inserting NOPs is not a reliable alternative |
 | The thread's instruction right before `RDCFG` is an [`ADDDMAREG`](ADDDMAREG.md), [`SUBDMAREG`](SUBDMAREG.md), [`MULDMAREG`](MULDMAREG.md), [`BITWOPDMAREG`](BITWOPDMAREG.md), [`SHIFTDMAREG`](SHIFTDMAREG.md) or [`CMPDMAREG`](CMPDMAREG.md) writing the GPR that `RDCFG` writes | Quasar | The Configuration Unit and the Scalar Unit (ThCon) run side by side, so that GPR ends up an `UnpredictableValue()` | A [`STALLWAIT`](STALLWAIT.md) that waits for the Scalar Unit and blocks every unit, placed between the two |
 
-`RDCFGRace` is the Wormhole and Blackhole rows as a function over the Wait Gate's instruction history, in the terms of the [Configuration Unit](ConfigurationUnit.md#instruction-scheduling), with `Earlier` issued before `Later`. Two threads' `RDCFG`s can be issued on the same cycle unless the second is issued after a hand-over: a [`SEMWAIT`](SEMWAIT.md) that holds it saw a [`SEMPOST`](SEMPOST.md) issued after the first by its thread.
+`RDCFGRace` is the rows as a function over the Wait Gate's instruction history, in the terms of the [Configuration Unit](ConfigurationUnit.md#instruction-scheduling), with `Earlier` issued before `Later`. Two threads' `RDCFG`s can be issued on the same cycle unless the second is issued after a hand-over: a [`SEMWAIT`](SEMWAIT.md) that holds it saw a [`SEMPOST`](SEMPOST.md) issued after the first by its thread.
 
 ```c
 ConfigRace RDCFGRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Opcode in {ADDDMAREG, SUBDMAREG, MULDMAREG, BITWOPDMAREG, SHIFTDMAREG, CMPDMAREG} &&
+        Later.Opcode == RDCFG && WritesGprOf(Earlier, Later) && InstructionsBetween(Earlier, Later) < 1) {
+      return LastWriteUnpredictable;
+    }
+    return InOrder;
+  }
   if (TTArchitecture == Wormhole && Earlier.Opcode == RDCFG && Later.Opcode == RDCFG &&
       Earlier.Thread != Later.Thread && !InstructionsSinceAtLeast(Earlier, 1, Later)) {
     return BothUnpredictable;

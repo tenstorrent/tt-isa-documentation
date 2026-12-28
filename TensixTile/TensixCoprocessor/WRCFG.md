@@ -75,3 +75,22 @@ ConfigRace ConfigUseAfterWRCFG(const IssuedInstruction& Earlier, const IssuedIns
   return InOrder;
 }
 ```
+
+On Quasar, `WRCFGAfterGPRWrite` is the fourth row as a function over the Wait Gate's instruction history: `Earlier` writes a GPR, `Later` is the `WRCFG`.
+
+```c
+ConfigRace WRCFGAfterGPRWrite(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Opcode in {ADDDMAREG, SUBDMAREG, MULDMAREG, BITWOPDMAREG, SHIFTDMAREG, CMPDMAREG} &&
+        ReadsGprOf(Earlier, Later) && InstructionsBetween(Earlier, Later) < 2 &&
+        !StallWaitBlockingAllBetween(Earlier, 0, Later)) {
+      return LaterUnpredictable;
+    }
+    if (Earlier.Opcode == RDCFG && ReadsGprOf(Earlier, Later) && InstructionsBetween(Earlier, Later) < 1 &&
+        !StallWaitBlockingAllBetween(Earlier, 0, Later)) {
+      return LaterUnpredictable;
+    }
+  }
+  return InOrder;
+}
+```
