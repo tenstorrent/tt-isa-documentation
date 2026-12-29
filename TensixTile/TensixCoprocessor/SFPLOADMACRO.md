@@ -291,11 +291,7 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
     // With a store, mark all four rows of its group as defined, and the four rows of the group the store writes,
     // which an InstructionTemplate offset can move (QuasarLoadMacroSchedule).
     if (HasStore) {
-      uint8_t StoreBits = LoadMacroConfig[0].Sequence[MacroIndex] >> 24;
-      uint10_t StoreRow = Addr;
-      if (StoreBits.Bit[7] && (StoreBits & 7) >= 4) {
-        StoreRow += LoadMacroConfig[0].InstructionTemplate[(StoreBits & 7) - 4].Bits[11:1] << 1;
-      }
+      uint10_t StoreRow = Addr + (QuasarStoreOffset(LoadMacroConfig[0].Sequence[MacroIndex] >> 24) << 1);
       if (StoreIs32b && StoreRow >= 512) {
         UndefinedBehavior(); // The offset moves the store past the last Dst32b row
       }
@@ -333,14 +329,20 @@ bool LoadMacroInsertValid;
 After `QuasarLoadMacro`, the `SFPLOADMACRO` calls `QuasarLoadMacroSchedule` with its `MacroIndex`, the `VD` the load formed, `StoreMode`, the `SrcS` bank `WriteBank` the store writes (0 for `Dst`), and a `StoreAddr` holding `Done` in bit 10, whether the load was of `SrcS` in bit 9, and bits 9:1 of the row the load formed (`Addr`) in bits 8:0:
 
 ```c
+// What the store's sequence byte adds to the store's row, in pairs of rows: with bit 7 set, the bits 11:1 of the
+// InstructionTemplate the byte selects.
+uint11_t QuasarStoreOffset(uint8_t StoreBits) {
+  if (StoreBits.Bit[7] && (StoreBits & 7) >= 4) {
+    return LoadMacroConfig[0].InstructionTemplate[(StoreBits & 7) - 4].Bits[11:1];
+  }
+  return 0;
+}
+
 void QuasarLoadMacroSchedule(uint2_t MacroIndex, uint3_t Ld, uint11_t StoreAddr, uint4_t StoreMode, uint1_t Bank) {
   for (unsigned u = 0; u < 4; ++u) {
     uint8_t SequenceBits = LoadMacroConfig[0].Sequence[MacroIndex] >> (u * 8);
     uint3_t Sel = SequenceBits & 7;
-    uint11_t Offset = 0;
-    if (u == 3 && SequenceBits.Bit[7] && Sel >= 4) {
-      Offset = LoadMacroConfig[0].InstructionTemplate[Sel - 4].Bits[11:1];
-    }
+    uint11_t Offset = u == 3 ? QuasarStoreOffset(SequenceBits) : 0;
     LoadMacroInsert[u] = {Sel, Ld, (SequenceBits & 0x40) != 0, (SequenceBits & 0x80) != 0, StoreAddr + Offset, StoreMode, Bank};
     LoadMacroInsertDelay[u] = SequenceBits.Bits[5:3];
   }
