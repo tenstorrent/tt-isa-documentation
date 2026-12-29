@@ -29,7 +29,7 @@ WaitGate[CurrentThread].LatchedWaitInstruction.NumTiles = NumTiles;
 WaitGate[CurrentThread].LatchedWaitInstruction.BlockMask = BlockMask ? BlockMask : (1u << 6);
 ```
 
-The [Wait Gate](WaitGate.md) then evaluates the latched wait instruction every cycle, forgetting it once `TileCountForWait(TileCounter, false) >= NumTiles`: space available, less what the [`PUSH_TILES`](PUSH_TILES.md) already queued for the counter (by any thread) will post. Instructions it blocks can pass from the next cycle on. A `NumTiles` of zero never waits. As for `STALLWAIT`, the new latched wait takes effect immediately, so the instruction after `WAIT_FREE` is always subject to the block mask for at least one cycle, and a new wait instruction never replaces a latched one: it waits until the latched one has been forgotten.
+The [Wait Gate](WaitGate.md) then evaluates the latched wait instruction every cycle, forgetting it once `NumTiles` is zero or `TileCountForWait(TileCounter, false) >= NumTiles`: space available, less what the [`PUSH_TILES`](PUSH_TILES.md) already queued for the counter (by any thread) will post. Instructions it blocks can pass from the next cycle on. As for `STALLWAIT`, the new latched wait takes effect immediately, so the instruction after `WAIT_FREE` is always subject to the block mask for at least one cycle, and a new wait instruction never replaces a latched one: it waits until the latched one has been forgotten.
 
 ## Block mask
 
