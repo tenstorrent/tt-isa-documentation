@@ -37,7 +37,7 @@ The block mask is [`STALLWAIT`'s](STALLWAIT.md#block-mask). Packs need B2 (or B0
 
 ## Instruction scheduling
 
-A pack that the wait does not hold, issued after `WAIT_FREE` while the wait may still be unresolved, is `UndefinedBehavior`, as whether the space has been freed when it writes L1 depends on timing. So is a [`PUSH_TILES`](PUSH_TILES.md) of the same counter right behind `WAIT_FREE` in the same thread, with no instruction the wait holds between them: no block mask holds `PUSH_TILES`, so it can post tiles before the wait is met. An instruction the wait holds, such as the pack that writes the tiles, removes both hazards.
+A pack that the wait does not hold, issued after `WAIT_FREE` while the wait may still be unresolved, is `UndefinedBehavior`, as whether the space has been freed when it writes L1 depends on timing. So is a [`PUSH_TILES`](PUSH_TILES.md) of the same counter right behind `WAIT_FREE` in the same thread, with no instruction the wait holds between them: no block mask holds `PUSH_TILES`, so it can post tiles before the wait is met. An instruction the wait holds, such as the pack that writes the tiles, removes both hazards. Both rules apply whatever `NumTiles` is, 0 included, though a wait with a `NumTiles` of 0 is met without counting anything: they ask for that sequence, not only for the space to have been freed.
 
 `WaitFreeRace` is these rules as a function, in the terms of [`WAIT_TILES`'s](WAIT_TILES.md#instruction-scheduling), with `Earlier` the `WAIT_FREE`:
 
