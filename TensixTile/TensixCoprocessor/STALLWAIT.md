@@ -170,6 +170,7 @@ On Quasar, the exact set of instructions blocked from starting by each bit is:
 |None, not even all nine bits together|`MOP_CFG`, `POP_TILES`, `PUSH_TILES`|
 
 On Quasar, also:
+* A `STALLWAIT`, `SEMWAIT`, `WAIT_TILES` or `WAIT_FREE` waits behind any latched wait of its thread, whatever that wait's block mask, B4 alone included.
 * B4 blocks nothing, as Quasar has no mover.
 * `MOP` and `REPLAY` are processed by the MOP Expander and the Replay Expander, so never reach the Wait Gate. Neither does a [`RESOURCEDECL`](RESOURCEDECL.md) that RISCV pushes: its Tensix-TRISC sync unit takes it, so no wait holds it back. A `RESOURCEDECL` from the MOP Expander or the replay buffer stops the thread instead (`UndefinedBehavior`).
 * `PUSH_TILES` and `POP_TILES` leave the thread for their own queues without passing the Wait Gate, so they pass any latched wait: only an earlier instruction of the same thread that is still held keeps them back.
@@ -179,7 +180,7 @@ On Quasar, also:
 
 As the blocking happens at the Wait Gate, and instructions pass through the Wait Gate in order, once the first blocked instruction reaches the Wait Gate, no instructions of any kind can pass through the Wait Gate until the `STALLWAIT`'s conditions are met.
 
-So a `STALLWAIT` orders a later instruction after the instructions issued before the `STALLWAIT` that one of its conditions waits for (e.g. C1 for the thread's instructions in Unpacker 0) only if its block mask holds that later instruction or one between the `STALLWAIT` and it. On Wormhole and Blackhole every block mask holds another `STALLWAIT` (on Blackhole, a `SEMWAIT` too), so one of those behind it is enough. A `STALLWAIT` whose block mask holds none of them orders nothing: everything behind it passes the Wait Gate before its conditions are met.
+So a `STALLWAIT` orders a later instruction after the instructions issued before the `STALLWAIT` that one of its conditions waits for (e.g. C1 for the thread's instructions in Unpacker 0) only if its block mask holds that later instruction or one between the `STALLWAIT` and it. On Wormhole and Blackhole every block mask holds another `STALLWAIT` (on Blackhole, a `SEMWAIT` too), and on Quasar every latched wait holds a `STALLWAIT`, `SEMWAIT`, `WAIT_TILES` or `WAIT_FREE`, so one of those behind it is enough. A `STALLWAIT` whose block mask holds none of them orders nothing: everything behind it passes the Wait Gate before its conditions are met.
 
 An instruction issued after the `STALLWAIT` is not ordered by it, even if it comes before the instruction the `STALLWAIT` holds: the conditions can be met before that instruction's work in the unit is done. For example, on Blackhole, an `UNPACR` with `FlipSrc` between a `STALLWAIT` with B6 and C1 and the `CLEARDVALID` it holds can still be giving its bank to the Matrix Unit when the `CLEARDVALID` runs. To order such an instruction, put another `STALLWAIT` after it.
 

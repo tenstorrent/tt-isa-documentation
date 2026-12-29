@@ -35,7 +35,8 @@ Logic within the Wait Gate then inspects this state every cycle, where `Instruct
 auto& Wait = WaitGate[CurrentThread].LatchedWaitInstruction;
 if (Wait.Opcode != NOP) {
   // On Quasar, B5 and B7 can drop out of Wait.BlockMask for a cycle (STALLWAIT's Quasar block mask notes)
-  if (Wait.BlockMask == 0x1FF || (BlockMaskBits(Instruction.Opcode) & Wait.BlockMask) != 0) {
+  if (Wait.BlockMask == 0x1FF || (BlockMaskBits(Instruction.Opcode) & Wait.BlockMask) != 0 ||
+      (TTArchitecture == Quasar && Instruction.Opcode in {STALLWAIT, SEMWAIT, WAIT_TILES, WAIT_FREE})) {
     // Instruction waits at the gate for this cycle.
   }
   if (WaitConditionsMet(Wait)) {
@@ -232,18 +233,20 @@ bool WaitMetBefore(const IssuedInstruction& Wait, const IssuedInstruction& Later
 }
 
 // Whether the wait instruction Wait (STALLWAIT, SEMWAIT, WAIT_TILES or WAIT_FREE) holds Later at the Wait Gate: its
-// block mask holds Later or, for a STALLWAIT or SEMWAIT on every chip, an instruction of its thread issued between
-// them (the Wait Gate passes a thread's instructions in order). An instruction between them counts only with the bits
-// Quasar counts (Counted), or all nine bits. MOP_CFG as Later is never held; POP_TILES and PUSH_TILES as Later are
-// never held directly, but are held behind a held instruction (STALLWAIT.md: "only an earlier instruction of the same
-// thread that is still held keeps them back").
+// block mask holds Later or, on Quasar, Later is one of those four waits whatever Wait.BlockMask; or, for a STALLWAIT
+// or SEMWAIT on every chip, an instruction of its thread issued between them is held (the Wait Gate passes a thread's
+// instructions in order). Between them, a wait likewise counts whatever the mask on Quasar; otherwise only the bits
+// Quasar counts (Counted), or all nine bits, count. MOP_CFG as Later is never held; POP_TILES and PUSH_TILES as Later
+// are never held directly, but are held behind a held instruction (STALLWAIT.md: "only an earlier instruction of the
+// same thread that is still held keeps them back").
 bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
   if (Later.Opcode == MOP_CFG) {
     return false; // No block mask holds MOP_CFG (STALLWAIT.md)
   }
   uint9_t Counted = TTArchitecture == Quasar ? 0x15f : 0x1ff; // B5 and B7 can hold nothing on Quasar (STALLWAIT.md)
   if (Later.Opcode != POP_TILES && Later.Opcode != PUSH_TILES &&
-      (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask & Counted) != 0)) {
+      ((TTArchitecture == Quasar && Later.Opcode in {STALLWAIT, SEMWAIT, WAIT_TILES, WAIT_FREE}) ||
+       (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask & Counted) != 0))) {
     return true;
   }
   if (Wait.Opcode != STALLWAIT && Wait.Opcode != SEMWAIT) {
@@ -252,7 +255,8 @@ bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
   for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
     if (Insn.Index > Wait.Index && Insn.Index < Later.Index &&
         Insn.Opcode != MOP_CFG && Insn.Opcode != POP_TILES && Insn.Opcode != PUSH_TILES &&
-        (Wait.BlockMask == 0x1ff || (BlockMaskBits(Insn.Opcode) & Wait.BlockMask & Counted) != 0)) {
+        ((TTArchitecture == Quasar && Insn.Opcode in {STALLWAIT, SEMWAIT, WAIT_TILES, WAIT_FREE}) ||
+         (Wait.BlockMask == 0x1ff || (BlockMaskBits(Insn.Opcode) & Wait.BlockMask & Counted) != 0))) {
       return true;
     }
   }
