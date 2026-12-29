@@ -186,6 +186,22 @@ bool UnpackerWaitedFor(const IssuedInstruction& Earlier, const IssuedInstruction
   return (OnUnpacker(Earlier, 0) && WaitedFor(Earlier, 1, Later)) ||
          (OnUnpacker(Earlier, 1) && WaitedFor(Earlier, 2, Later)) || BankWaitedFor(Earlier, Later);
 }
+
+// Whether Earlier and Later are UNPACRs on one unpacker and Later's thread issued another UNPACR on that
+// unpacker between them.
+bool UNPACRBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Thread != Later.Thread || Earlier.Opcode != UNPACR || Later.Opcode != UNPACR ||
+      Earlier.Srcs.Bit[1] != Later.Srcs.Bit[1]) {
+    return false;
+  }
+  for (const auto& Insn : Issued[Later.Thread]) {
+    if (Insn.Index > Earlier.Index && Insn.Index < Later.Index && Insn.Opcode == UNPACR &&
+        Insn.Srcs.Bit[1] == Earlier.Srcs.Bit[1]) {
+      return true;
+    }
+  }
+  return false;
+}
 ```
 
 A release of a `Src` bank that doesn't wait for it ([`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank), or the flip bits of [`SETRWC`](SETRWC.md)) races the give of that bank, by an `UNPACR` with `FlipSrc` or an `UNPACR_NOP`, until the bank has arrived: `GiveWaitedFor`. On Quasar, for a give by an `UNPACR_NOP` (`Give.GivesSrc`), a `STALLWAIT` on the Matrix Unit's bank condition (C13 for `SrcA`, C14 for `SrcB`) that holds the release also counts, with no other thread's give-back since the give. Another thread's give-back of a bank of that `Src` counts against the bank having arrived unless that thread issued it before the give (or the instruction that read the bank) or after the release, as `IssuedAfter` says.
