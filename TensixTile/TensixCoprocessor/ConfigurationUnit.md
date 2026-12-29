@@ -56,7 +56,7 @@ If a Tensix instruction cannot enter the pipeline (for one of the reasons outlin
 
 ## Instruction scheduling
 
-This section describes Wormhole and Blackhole.
+`ConfigRace`, `ReadsGprOf` and `WritesGprOf` below are shared by all three chips: Quasar's rules in [`WRCFG`](WRCFG.md#instruction-scheduling), [`RDCFG`](RDCFG.md#instruction-scheduling) and [`LOADREG`](LOADREG.md#instruction-scheduling) use them too. The rest of this section describes Wormhole and Blackhole.
 
 The scheduling rules of instructions that write the configuration, or read it or the GPRs, are functions over the Wait Gate's [instruction history](WaitGate.md#instruction-history) that return a `ConfigRace`: [`WRCFG`'s](WRCFG.md#instruction-scheduling), [`REG2FLOP`'s](REG2FLOP.md#instruction-scheduling), [`CFGSHIFTMASK`'s](CFGSHIFTMASK.md#instruction-scheduling), [`RDCFG`'s](RDCFG.md#instruction-scheduling), [`LOADREG`'s](LOADREG.md#instruction-scheduling) and [`RMWCIB`'s](RMWCIB.md#instruction-scheduling). Each thread has its own GPRs, so `ReadsGprOf` and `WritesGprOf` only relate instructions of one thread.
 
