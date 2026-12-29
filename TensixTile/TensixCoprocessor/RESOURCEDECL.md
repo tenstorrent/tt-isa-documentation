@@ -61,7 +61,7 @@ Each instruction that RISCV T<sub>i</sub> pushes counts as touching the resource
 
 The descriptions of RISCV access to `Config` and the GPRs elsewhere assume the resources after reset.
 
-An `sw` to the push address plus 4, 8 or 12 (rather than the push address itself) holding a `RESOURCEDECL` changes nothing and pushes nothing; this is `NonContractualBehavior`.
+RISCV T<sub>i</sub> can push a `RESOURCEDECL` through any address of its [push ranges](../BabyRISCV/PushTensixInstruction.md#quasar) whose bits 3:2 are clear, so through the push address plus 16 as well as the push address itself. An `sw` holding a `RESOURCEDECL` at an address there with bits 3:2 not both clear (the push address plus 4, 8, 12 or 20, for example) changes nothing and pushes nothing; this is `NonContractualBehavior`.
 
 ## Undefined behavior
 
