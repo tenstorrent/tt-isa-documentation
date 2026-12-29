@@ -395,17 +395,6 @@ bool StoreLanded(const IssuedInstruction& Earlier, const IssuedInstruction& Late
   return !Earlier.HeldStore || Between >= 2 || BlockMaskBits(Issued[Later.Thread][Later.Index - 1].Opcode) == 0x100;
 }
 
-// Quasar: whether an SFPLOADMACRO of Earlier's thread issued before Earlier has a scheduled store that can still be
-// waiting when Later accesses Dst, so the issue stage holds a Matrix Unit write until it has written.
-bool EarlierStoreWaiting(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
-  for (const auto& Prev : Issued[Earlier.Thread]) {
-    if (Prev.Index < Earlier.Index && Prev.ScheduledStore && StoreMayStillBeWaiting(Prev, Later)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Client == Unpacker && SameCells(Earlier, Later) && !WaitedFor(Earlier, 1, Later)) {
     if (Later.Reads) {
@@ -435,8 +424,7 @@ DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction&
         (StoreMayStillBeWaiting(Earlier, Later) || Earlier.Thread != Later.Thread)) {
       return LaterUnpredictable; // It can read the cells' old contents
     }
-    if (Later.Client == MatrixUnit && Later.Writes && (RightBehind(Earlier, Later) || Earlier.Thread != Later.Thread) &&
-        !EarlierStoreWaiting(Earlier, Later)) {
+    if (Later.Client == MatrixUnit && Later.Writes && (RightBehind(Earlier, Later) || Earlier.Thread != Later.Thread)) {
       return LaterUnpredictable; // The issue stage can miss the store: either write can land last
     }
   }
