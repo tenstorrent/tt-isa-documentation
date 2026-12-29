@@ -37,7 +37,17 @@ Each thread's instructions then pass through, in order:
 |Instruction FIFO|8 instructions|The MOP Expander and the [Replay Expander](../TensixCoprocessor/REPLAY.md)|
 |Instruction buffer|2 instructions|The Replay Expander and the [Wait Gate](../TensixCoprocessor/WaitGate.md)|
 
-Between them they hold at most 30 pushed instructions: once 30 of the thread's instructions are waiting in them (for example one held at the Wait Gate and 29 behind it), the next push waits, and RISCV T<sub>i</sub> with it, until the thread's instructions move on. A push is complete once its instruction is in the MOP buffer.
+What limits pushes is not the buffers' sizes but RISCV T<sub>i</sub>'s tracking of the instructions it pushes, the tracking that [`REPLAY`](../TensixCoprocessor/REPLAY.md#instruction-scheduling) and [`RESOURCEDECL`](../TensixCoprocessor/RESOURCEDECL.md) describe: it has room for 30. Each tracked instruction takes a place when it is pushed, and once 30 places are taken (for example by one instruction held at the Wait Gate and 29 behind it), the next push waits, and RISCV T<sub>i</sub> with it, until a place is given back:
+
+|Pushed|Place given back|
+|---|---|
+|Any instruction not listed below|When it leaves the instruction buffer: as it passes the Wait Gate, or for `PUSH_TILES` and `POP_TILES`, as it enters its [queue](../TensixCoprocessor/SyncUnit.md#tile-counters)|
+|`MOP`, or `REPLAY` with `Load` clear|When the last instruction it expands to leaves the instruction buffer; the instructions it expands to take no place|
+|`REPLAY` with `Load` set and `Exec` clear, and the next `Count` instructions pushed after it|Take no place|
+|`REPLAY` with `Load` set and `Exec` set|Never (a hardware bug); the instructions it loads take a place each, as any other|
+|`MOP_CFG`, `RESOURCEDECL`|Take no place|
+
+A push also waits while the MOP buffer holds 29 or more instructions, which can happen only when some of them take no place. A push is complete once its instruction is in the MOP buffer.
 
 RISCV T0 through T3 also fuse [`.ttinsn`](#ttinsn-instruction-set-extension) instructions, as Blackhole's RISCV T0 / T1 / T2 do. Each core's bundle cache (16 entries on RISCV T0 and T2, 32 on RISCV T1 and T3) records a `.ttinsn` together with the up to three `.ttinsn` instructions at the addresses right after it, under the first one's address, and a later fetch of that address pushes all of them. `DisTriscCache` ([`cfg0`](CSRs.md) bit 18) turns this off. An entry keeps its instructions when the code at its addresses changes: `fence.i` does not clear the bundle cache, while a reset, setting `DisTriscCache`, or writing 1 to the core's bit of the debug register `RISCV_IC_INVALIDATE` (bit 3 - i for RISCV T<sub>i</sub>, so bit 0 is RISCV T3's; it also clears the core's instruction cache) does. Due to a hardware bug, when the bundle cache is busy it can also record an entry holding a `.ttinsn` from further along the code in place of the one that follows, and then every fetch of that address pushes the wrong Tensix instruction. Which fetches do this depends on timing software cannot control, so on Quasar software should set `DisTriscCache` before its first `.ttinsn` and leave it set.
 
