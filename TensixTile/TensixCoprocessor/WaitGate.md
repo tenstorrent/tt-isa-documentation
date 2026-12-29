@@ -225,60 +225,36 @@ bool WaitMetBefore(const IssuedInstruction& Wait, const IssuedInstruction& Later
     return false;
   }
   if (Wait.Thread == Later.Thread) {
-    if (Wait.Index < Later.Index && Holds(Wait, Later)) {
-      return true;
-    }
-    for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
-      if (Insn.Index > Wait.Index && Insn.Index < Later.Index && Holds(Wait, Insn)) {
-        return true;
-      }
-    }
-    return false;
+    return (Wait.Index < Later.Index && Holds(Wait, Later)) ||
+           Any(Between(Wait, Later), Insn => HoldsDirectly(Wait, Insn));
   }
-  for (const IssuedInstruction& Semwait : Issued[Later.Thread]) {
-    if (Semwait.Index < Later.Index && SawPost(Semwait) && Holds(Semwait, Later)) {
-      const IssuedInstruction& Post = PostSeenBy(Semwait);
-      if (Post.Thread == Wait.Thread) {
-        for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
-          if (Insn.Index > Wait.Index && Insn.Index <= Post.Index && Holds(Wait, Insn)) {
-            return true;
-          }
-        }
-      }
-    }
-  }
-  return false;
+  return Any(Before(Later), Semwait =>
+               SawPost(Semwait) && Holds(Semwait, Later) &&
+               PostSeenBy(Semwait).Thread == Wait.Thread && PostSeenBy(Semwait).Index > Wait.Index &&
+               (HoldsDirectly(Wait, PostSeenBy(Semwait)) ||
+                Any(Between(Wait, PostSeenBy(Semwait)), Insn => HoldsDirectly(Wait, Insn))));
 }
 
-// Whether the wait instruction Wait (STALLWAIT, SEMWAIT, WAIT_TILES or WAIT_FREE) holds Later at the Wait Gate: its
-// block mask holds Later or, on Quasar, Later is one of those four waits whatever Wait.BlockMask; or, for a STALLWAIT
-// or SEMWAIT on every chip, an instruction of its thread issued between them is held (the Wait Gate passes a thread's
-// instructions in order). Between them, a wait likewise counts whatever the mask on Quasar; otherwise only the bits
-// Quasar counts (Counted), or all nine bits, count. MOP_CFG as Later is never held; POP_TILES and PUSH_TILES as Later
-// are never held directly, but are held behind a held instruction (STALLWAIT.md: "only an earlier instruction of the
-// same thread that is still held keeps them back").
-bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
-  if (Later.Opcode == MOP_CFG) {
-    return false; // No block mask holds MOP_CFG (STALLWAIT.md)
+// Whether the wait instruction Wait holds Insn at the Wait Gate by its own block mask, not behind another held
+// instruction: on Quasar, any of the four wait instructions whatever the mask.
+bool HoldsDirectly(const IssuedInstruction& Wait, const IssuedInstruction& Insn) {
+  if (Insn.Opcode == MOP_CFG || Insn.Opcode == POP_TILES || Insn.Opcode == PUSH_TILES) {
+    return false; // No block mask holds MOP_CFG; POP_TILES and PUSH_TILES are never held directly (STALLWAIT.md)
   }
   uint9_t Counted = TTArchitecture == Quasar ? 0x15f : 0x1ff; // B5 and B7 can hold nothing on Quasar (STALLWAIT.md)
-  if (Later.Opcode != POP_TILES && Later.Opcode != PUSH_TILES &&
-      ((TTArchitecture == Quasar && Later.Opcode in {STALLWAIT, SEMWAIT, WAIT_TILES, WAIT_FREE}) ||
-       (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask & Counted) != 0))) {
-    return true;
-  }
-  if (Wait.Opcode != STALLWAIT && Wait.Opcode != SEMWAIT) {
-    return false;
-  }
-  for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
-    if (Insn.Index > Wait.Index && Insn.Index < Later.Index &&
-        Insn.Opcode != MOP_CFG && Insn.Opcode != POP_TILES && Insn.Opcode != PUSH_TILES &&
-        ((TTArchitecture == Quasar && Insn.Opcode in {STALLWAIT, SEMWAIT, WAIT_TILES, WAIT_FREE}) ||
-         (Wait.BlockMask == 0x1ff || (BlockMaskBits(Insn.Opcode) & Wait.BlockMask & Counted) != 0))) {
-      return true;
-    }
-  }
-  return false;
+  return (TTArchitecture == Quasar && Insn.Opcode in {STALLWAIT, SEMWAIT, WAIT_TILES, WAIT_FREE}) ||
+         Wait.BlockMask == 0x1ff || (BlockMaskBits(Insn.Opcode) & Wait.BlockMask & Counted) != 0;
+}
+
+// Whether the wait instruction Wait (STALLWAIT, SEMWAIT, WAIT_TILES or WAIT_FREE) holds Later at the Wait Gate: it
+// holds Later directly (HoldsDirectly), or, for a STALLWAIT or SEMWAIT on every chip, an instruction of its thread
+// issued between them is held directly (the Wait Gate passes a thread's instructions in order). MOP_CFG as Later
+// is never held; POP_TILES and PUSH_TILES as Later are never held directly, but are held behind a held instruction
+// (STALLWAIT.md: "only an earlier instruction of the same thread that is still held keeps them back").
+bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
+  return Later.Opcode != MOP_CFG &&
+         (HoldsDirectly(Wait, Later) ||
+          (Wait.Opcode in {STALLWAIT, SEMWAIT} && Any(Between(Wait, Later), Insn => HoldsDirectly(Wait, Insn))));
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later.
