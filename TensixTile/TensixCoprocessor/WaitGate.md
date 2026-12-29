@@ -86,6 +86,8 @@ bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
 
 Some scheduling rules ([`Dst`'s](Dst.md#instruction-scheduling), for one) are functions of the instructions that have passed the Wait Gates: they ask about `Later` and every `Earlier` with `IssuedBefore(Earlier, Later)`. Instructions of two threads are only ordered by a [`SEMWAIT`](SEMWAIT.md) seeing a [`SEMPOST`](SEMPOST.md) (or, for one waiting while the semaphore is at its maximum, a [`SEMGET`](SEMGET.md)), from the first instruction the `SEMWAIT` holds on.
 
+In these functions an instruction is issued when it passes its thread's Wait Gate (`POP_TILES` and `PUSH_TILES` when they leave the thread); its unit can start it later than that, and it accesses a register while it reads or writes it, until its unit has finished with it. Two instructions are ordered when the earlier one's accesses are done before the later one's begin, which a wait instruction or a hand-over between them gives; a number of instructions issued between two, where a rule counts them, stands in for elapsed cycles, and orders nothing by itself. A rule's result is the hazard the architecture has (`UndefinedBehavior`, an `UnpredictableValue()`); where the history doesn't show that a pair is ordered, a function returns the hazard even if the hardware keeps that pair in order. So the functions are conservative in places: a `SEMWAIT` on several semaphores passes only once each is nonzero, so it is behind a post of every one of them, but `PostSeenBy` names one post; and `WaitedFor`, `WaitMetBefore` and `InstructionsSinceAtLeast` look through one hand-over, not a chain of them (thread 0 posting to thread 1, which then posts to thread 2), though `IssuedAfter` follows chains.
+
 ```c
 struct IssuedInstruction {
   uint2_t Thread;
@@ -120,13 +122,14 @@ struct IssuedInstruction {
 // thread without passing it), oldest first
 IssuedInstruction Issued[TTArchitecture == Quasar ? 4 : 3][];
 
-// Whether Wait is a SEMWAIT that a SEMPOST's increment let pass, or one waiting while its semaphore is at its maximum
-// that a SEMGET's decrement let pass. A SEMWAIT that passed on a semaphore value already there, or left by SEMINIT,
-// SEMGET (not at its maximum) or a RISCV store, saw no post, and orders nothing below.
+// Whether Wait is a SEMWAIT that passed on a semaphore value a SEMPOST's increment left, whether the SEMPOST came
+// before or after the SEMWAIT, or one waiting while its semaphore is at its maximum that a SEMGET's decrement let pass.
+// A SEMWAIT that passed on a value left by SEMINIT, a SEMGET (not at its maximum) or a RISCV store saw no post, and
+// orders nothing below.
 bool SawPost(const IssuedInstruction& Wait);
 
-// The SEMPOST whose increment, or the SEMGET whose decrement (for a SEMWAIT waiting while its semaphore is at its
-// maximum), let the SEMWAIT Wait pass, when SawPost(Wait).
+// The SEMPOST whose increment left the value the SEMWAIT Wait passed on, or the SEMGET whose decrement let it pass
+// (for a SEMWAIT waiting while its semaphore is at its maximum), when SawPost(Wait).
 const IssuedInstruction& PostSeenBy(const IssuedInstruction& Wait);
 
 // Whether Later was issued after Earlier: later in Earlier's thread, or behind a SEMWAIT of its thread that saw
@@ -159,7 +162,7 @@ int32_t InstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstru
   if (Earlier.Thread != Later.Thread || Earlier.Index >= Later.Index) {
     return -1; // Counts never carry across threads
   }
-  return Later.Index - Earlier.Index - 1;
+  return Later.Index - Earlier.Index - 1; // POP_TILES and PUSH_TILES count like any other entry
 }
 
 // Whether N or more instructions were issued after Earlier and before Later: of Earlier's thread, or, when Later is on
