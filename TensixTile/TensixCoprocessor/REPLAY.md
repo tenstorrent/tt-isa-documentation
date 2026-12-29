@@ -180,7 +180,7 @@ On Blackhole, a `REPLAY` with `Load` set and `Exec` clear is further restricted 
 
 This section describes Quasar.
 
-The functional model's order is what software sees, except in the cases below, each `UndefinedBehavior` because the hardware's timing decides the outcome. In each, "while a `REPLAY` with `Load` clear may still be running" means from that `REPLAY` through any `REPLAY`s with `Load` set and `Exec` clear that follow it and the instructions they load, with no other instruction between them reaching the Replay Expander:
+The functional model's order is what software sees, except in the cases below, each `UndefinedBehavior` because the hardware's timing decides the outcome. In each, "while a `REPLAY` with `Load` clear may still be running" means from that `REPLAY` through any `REPLAY`s with `Load` set and `Exec` clear that follow it and the instructions they load, with no other instruction between them reaching the Replay Expander, and until the thread's RISCV learns through [`CoprocessorDoneCheck`](../BabyRISCV/TTSync.md) that every instruction it pushed before had drained:
 * A `REPLAY` with `Load` set and `Exec` clear, starting in the bank that a `REPLAY` with `Load` clear and `SetMutex` set hands over, while that `REPLAY` may still be running: it records into the bank at once if it arrives before that `REPLAY` has finished, and waits for the mutex if after.
 * A `REPLAY` with `Load` set and `Exec` set while a `REPLAY` with `Load` clear may still be running: if it arrives before that `REPLAY` has finished, that `REPLAY` does not emit the rest of its instructions (a hardware bug).
 
@@ -195,6 +195,7 @@ struct ExpanderInstruction {
   bool Exec;       // A REPLAY's Exec
   bool SetMutex;   // A REPLAY's SetMutex
   bool Loaded;     // One of the Count instructions that a REPLAY with Load set takes
+  bool AfterDrain; // Before it, the thread's RISCV learned through CoprocessorDoneCheck that all before it had drained
   uint1_t Bank;    // A REPLAY's Bank in QuasarReplay: the bank it uses, and the mutex it waits on or sets
   bool Guarded;    // A REPLAY that waits on Mutex[Bank]: any when banked, one starting in the lower half when unbanked
 };
@@ -212,10 +213,12 @@ bool StartsInHandedOverBank(const ExpanderInstruction& Earlier, const ExpanderIn
 auto Between(const ExpanderInstruction& A, const ExpanderInstruction& B);
 
 // Whether the REPLAY Earlier, with Load clear, may still be running when Later reaches the Replay Expander:
-// every instruction between them is a REPLAY with Load set and Exec clear, or one that such a REPLAY loads.
+// every instruction between them is a REPLAY with Load set and Exec clear, or one that such a REPLAY loads, and
+// RISCV learned of no drain after Earlier.
 bool ReplayMayStillBeRunning(const ExpanderInstruction& Earlier, const ExpanderInstruction& Later) {
   return Earlier.Thread == Later.Thread && Earlier.Opcode == REPLAY && !Earlier.Load && Earlier.Index < Later.Index &&
-         All(Between(Earlier, Later), x => x.Loaded || (x.Opcode == REPLAY && x.Load && !x.Exec));
+         !Later.AfterDrain &&
+         All(Between(Earlier, Later), x => !x.AfterDrain && (x.Loaded || (x.Opcode == REPLAY && x.Load && !x.Exec)));
 }
 
 enum ReplayRace : uint1_t {
