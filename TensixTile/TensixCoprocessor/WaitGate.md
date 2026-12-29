@@ -123,6 +123,16 @@ struct IssuedInstruction {
 // thread without passing it), oldest first
 IssuedInstruction Issued[TTArchitecture == Quasar ? 4 : 3][];
 
+// Sequences of entries of Issued, for Any and All (Glossary.md), each entry itself, not a copy:
+// Before(I) is I's thread's entries before I, oldest first: Issued[I.Thread][0] to Issued[I.Thread][I.Index - 1].
+auto Before(const IssuedInstruction& I);
+// Between(A, B) is A's thread's entries after A and before B, oldest first: Issued[A.Thread][A.Index + 1] to
+// Issued[A.Thread][B.Index - 1]. It is empty when A and B are on different threads, so a function that asks that
+// nothing between them does something first checks that they are on one thread.
+auto Between(const IssuedInstruction& A, const IssuedInstruction& B);
+// AllIssued is every entry of every thread's Issued, in no order: it orders nothing across threads.
+auto AllIssued();
+
 // Per thread, for each CoprocessorDoneCheck load of its RISCV that returned, oldest first: the Index the next
 // instruction issued from that thread takes (a drain is not an instruction and has no entry in Issued)
 uint32_t Drains[TTArchitecture == Quasar ? 4 : 3][];

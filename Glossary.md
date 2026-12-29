@@ -174,3 +174,28 @@ bool s = x.Bit[15];        // false
 uint4_t m = x.Bits(8, 4);  // 0xc
 x.Bits[3:0] = 0xa;         // x is now 0x3c0a
 ```
+
+## Any, All and IterSetBits
+
+`Any` and `All` test a condition over the items of a collection (an array, or a sequence such as
+[`Between`](TensixTile/TensixCoprocessor/WaitGate.md#instruction-history)), written `x => Expr`, where `x` names each
+item in turn:
+* `Any(Items, x => Expr)` is `true` if `Expr` is `true` for some item, and `false` for an empty collection.
+* `All(Items, x => Expr)` is `true` if `Expr` is `true` for every item, and `true` for an empty collection.
+
+Both test the items in the collection's order and stop at the first item that decides the result. `x` is the item
+itself, not a copy, so `&x == &Other` asks whether it is the same item as `Other`. `Expr` changes no state. There is
+no `None`: `!Any(Items, x => Expr)` is `true` when no item meets `Expr`.
+
+`IterSetBits(Mask)` is the indices of the bits set in the integer `Mask`, in increasing order, so
+`for (uint32_t i : IterSetBits(Mask))` visits each set bit once, lowest first.
+
+```c
+template <typename C, typename F> bool Any(const C& Items, F Expr);
+template <typename C, typename F> bool All(const C& Items, F Expr);
+template <typename T> auto IterSetBits(T Mask); // The indices, lowest first
+
+uint8_t Mask = 0x29;                             // Bits 0, 3 and 5
+bool Some = Any(IterSetBits(Mask), i => i > 4);  // true
+bool Every = All(IterSetBits(Mask), i => i < 4); // false
+```
