@@ -39,7 +39,7 @@ The block mask is [`STALLWAIT`'s](STALLWAIT.md#block-mask). Unpacks need B3 (or 
 
 An unpack that the wait does not hold, issued after `WAIT_TILES` while the wait may still be unresolved, is `UndefinedBehavior`, as whether the tiles have been posted when it reads L1 depends on timing. So is a [`POP_TILES`](POP_TILES.md) of the same counter right behind `WAIT_TILES` in the same thread, with no instruction the wait holds between them: no block mask holds `POP_TILES`, so it can acknowledge tiles before the wait is met. An instruction the wait holds, such as the unpack that reads the tiles, removes both hazards.
 
-`WaitTilesRace` is these rules as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), with `Earlier` the `WAIT_TILES` and `SameTileCounter` saying whether `Later` reads the tiles of, or acknowledges, its `TileCounter`; an unpack or `POP_TILES` of that counter on another thread races unless a hand-over shows the wait met:
+`WaitTilesRace` is these rules as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), with `Earlier` the `WAIT_TILES` and `SameTileCounter` saying whether `Later` reads the tiles of, or acknowledges, its `TileCounter`; an unpack of that counter on another thread races unless a hand-over shows the wait met (a `POP_TILES` races only on the wait's own thread):
 
 ```c
 enum TileRace : uint1_t {

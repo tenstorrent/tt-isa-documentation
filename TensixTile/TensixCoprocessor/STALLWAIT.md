@@ -183,7 +183,7 @@ So a `STALLWAIT` orders a later instruction after the instructions issued before
 
 An instruction issued after the `STALLWAIT` is not ordered by it, even if it comes before the instruction the `STALLWAIT` holds: the conditions can be met before that instruction's work in the unit is done. For example, on Blackhole, an `UNPACR` with `FlipSrc` between a `STALLWAIT` with B6 and C1 and the `CLEARDVALID` it holds can still be giving its bank to the Matrix Unit when the `CLEARDVALID` runs. To order such an instruction, put another `STALLWAIT` after it.
 
-If multiple block bits are set in the block mask, then an instruction will be blocked if it is blocked by _any_ of the selected block bits. In particular, if all block bits are set, then all instructions will be blocked from passing through the Wait Gate: the `STALLWAIT` will be the last instruction executed by the thread until the selected conditions are met.
+If multiple block bits are set in the block mask, then an instruction will be blocked if it is blocked by _any_ of the selected block bits. In particular, if all block bits are set, then all instructions will be blocked from passing through the Wait Gate: the `STALLWAIT` will be the last instruction of the thread to pass the Wait Gate until the selected conditions are met. Instructions that never pass it (`MOP_CFG`, and on Quasar `PUSH_TILES` and `POP_TILES` with no held instruction before them) can still leave the thread; see the table above.
 
 ## Condition mask
 
