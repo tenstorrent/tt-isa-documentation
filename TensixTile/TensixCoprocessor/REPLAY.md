@@ -249,7 +249,7 @@ RISCV keeps track of the Tensix instructions it pushes, so that its own accesses
 
 ## RISCV access on Quasar
 
-On Quasar, RISCV T<sub>i</sub> can access the replay buffer and mutexes of Tensix thread T<sub>i</sub> with 32-bit loads and stores at `INSTRN_BUF_BASE + 0x400 + Offset`, or at `INSTRN_BUF_BASE + 0xC00 + Offset`, which is the same. Offsets `0x000` through `0x0FC` address entries and `0x100` through `0x1FF` the mutexes; accesses of other sizes are `UnsupportedFunctionality`. A load from the [push window](../BabyRISCV/PushTensixInstruction.md#quasar)'s other two quarters, `INSTRN_BUF_BASE + Offset` and `INSTRN_BUF_BASE + 0x800 + Offset`, reads the same as one here, whereas a store there pushes an instruction. Entries ignore the offset's bits above the buffer's (or bank's) index, so on T0 and T2, for example, offset `0x080` addresses entry 0, and the mutex words ignore bits 5 to 7.:
+On Quasar, RISCV T<sub>i</sub> can access the replay buffer and mutexes of Tensix thread T<sub>i</sub> with 32-bit loads and stores at `INSTRN_BUF_BASE + 0x400 + Offset`, or at `INSTRN_BUF_BASE + 0xC00 + Offset`, which is the same. Offsets `0x000` through `0x0FC` address entries and `0x100` through `0x1FF` the mutexes; accesses of other sizes are `UnsupportedFunctionality`. A load from the [push window](../BabyRISCV/PushTensixInstruction.md#quasar)'s other two quarters, `INSTRN_BUF_BASE + Offset` and `INSTRN_BUF_BASE + 0x800 + Offset`, reads the same as one here, whereas a store there pushes an instruction. Entries ignore the offset's bits above the buffer's (or bank's) index, so on T0 and T2, for example, offset `0x080` addresses entry 0, and the mutex words ignore bits 5 to 7:
 
 ```c
 uint32_t ReplayMmioEntry(uint32_t Offset) {
@@ -285,7 +285,7 @@ uint32_t ReplayMmioLoad(uint32_t Offset) {
   auto& State = ReplayBanks[CurrentThread];
   if ((Offset & 3) != 0 || Offset >= 0x200) {
     UnsupportedFunctionality(); // Not a word offset, or outside the entries and the mutexes (current silicon reads
-                                // 0x200 through 0x3FF as Offset - 0x100)
+                                // 0x200 through 0x3FF as the mutex word at 0x100 | (Offset & 0x1F))
   }
   uint32_t Value = 0;
   if (Offset < 0x100) {
