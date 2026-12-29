@@ -65,7 +65,7 @@ On Blackhole, assuming no contention, it is fully pipelined, so an `RDCFG` instr
 ConfigRace RDCFGRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (TTArchitecture == Quasar) {
     if (Earlier.Opcode in {ADDDMAREG, SUBDMAREG, MULDMAREG, BITWOPDMAREG, SHIFTDMAREG, CMPDMAREG} &&
-        Later.Opcode == RDCFG && WritesGprOf(Earlier, Later) && InstructionsBetween(Earlier, Later) < 1) {
+        Later.Opcode == RDCFG && WritesGprOf(Earlier, Later) && RightBehind(Earlier, Later)) {
       return LastWriteUnpredictable;
     }
     return InOrder;

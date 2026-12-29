@@ -197,6 +197,11 @@ int32_t InstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstru
   return Later.Index - Earlier.Index - 1; // POP_TILES and PUSH_TILES count like any other entry
 }
 
+// Whether Later is pushed right after Earlier, with no instruction between them.
+bool RightBehind(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  return InstructionsBetween(Earlier, Later) == 0;
+}
+
 // Whether N or more instructions were issued after Earlier and before Later: of Earlier's thread, or, when Later is on
 // another thread, of Earlier's thread up to and including a SEMPOST or SEMGET that a SEMWAIT holding Later saw.
 bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const IssuedInstruction& Later) {

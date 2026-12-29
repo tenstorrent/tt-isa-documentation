@@ -278,11 +278,6 @@ In addition, each half of `Dst` (either rows 0 through 511 of `DstBits`, or rows
 Among the pairs `BlackholeDstRace` doesn't name, a `PACR` issued right behind an `ELWADD` that waits behind eight `ELWMUL`s, or behind an `SFPSTORE` or a [`ZEROACC`](ZEROACC.md) of the same thread, packs what they wrote.
 
 ```c
-// Whether Later is pushed right after Earlier, with no instruction between them.
-bool RightBehind(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
-  return InstructionsBetween(Earlier, Later) == 0;
-}
-
 // Wormhole: the number of instructions that Earlier's thread issued between Earlier and Later that are unrelated to
 // both, as ZEROACC's rule counts them (-1 across threads).
 int32_t UnrelatedInstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later);

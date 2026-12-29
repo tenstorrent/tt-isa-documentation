@@ -86,8 +86,7 @@ ConfigRace WRCFGAfterGPRWrite(const IssuedInstruction& Earlier, const IssuedInst
         !StallWaitBlockingAllBetween(Earlier, 0, Later)) {
       return LaterUnpredictable;
     }
-    if (Earlier.Opcode == RDCFG && ReadsGprOf(Earlier, Later) && InstructionsBetween(Earlier, Later) < 1 &&
-        !StallWaitBlockingAllBetween(Earlier, 0, Later)) {
+    if (Earlier.Opcode == RDCFG && ReadsGprOf(Earlier, Later) && RightBehind(Earlier, Later)) {
       return LaterUnpredictable;
     }
   }
