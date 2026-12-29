@@ -296,9 +296,12 @@ bool MatrixUnitBusyBesidesMovesAt(const IssuedInstruction& Insn) {
   return false;
 }
 
-// Whether the scheduled store Earlier can still be waiting to write when Later accesses Dst: Later comes fewer than
-// 4 + Delay cycles after the SFPLOADMACRO, if the store's delay counts cycles, or before the SFPNOPs which drain the
-// schedule and two more instructions, if it counts instructions. A Later on another thread is clear of the store once
+// Whether the scheduled store Earlier can still be waiting to write when Later accesses Dst: Later accesses Dst fewer
+// than 4 + Delay cycles after the SFPLOADMACRO, if the store's delay counts cycles, or before the SFPNOPs which drain
+// the schedule and two more instructions, if it counts instructions. The cycle counted is the one Later accesses Dst
+// in, after any wait for the half: the Vector Unit holds the half for seven cycles after the SFPLOADMACRO, so a Matrix
+// Unit instruction or an unpack accesses it no sooner than 8 cycles after, and only a store whose delay counts cycles
+// and is 5 or more, or counts instructions, can still be waiting. A Later on another thread is clear of the store once
 // the SFPLOADMACRO's thread has drained its schedule before handing the half over.
 bool StoreMayStillBeWaiting(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
