@@ -182,6 +182,60 @@ The functional model's order is what software sees, except in the cases below, e
 * A `REPLAY` with `Load` set and `Exec` clear, starting in the bank that a `REPLAY` with `Load` clear and `SetMutex` set hands over, while that `REPLAY` may still be running: it records into the bank at once if it arrives before that `REPLAY` has finished, and waits for the mutex if after.
 * A `REPLAY` with `Load` set and `Exec` set while a `REPLAY` with `Load` clear may still be running: if it arrives before that `REPLAY` has finished, that `REPLAY` does not emit the rest of its instructions (a hardware bug).
 
+`ReplayAfterReplay` is these two cases as a function over the Replay Expander's input, `ExpanderInput`, returning a `ReplayRace`, with `StartsInHandedOverBank` saying whether a `REPLAY` with `Load` set starts in the bank that an earlier `REPLAY` hands over:
+
+```c
+struct ExpanderInstruction {
+  uint2_t Thread;
+  uint32_t Index;  // ExpanderInput[Thread][Index] is this entry
+  uint8_t Opcode;
+  bool Load;       // A REPLAY's Load
+  bool Exec;       // A REPLAY's Exec
+  bool SetMutex;   // A REPLAY's SetMutex
+  bool Loaded;     // One of the Count instructions that a REPLAY with Load set takes
+};
+
+// Per thread, every instruction in the order it reached the thread's Replay Expander, oldest first
+ExpanderInstruction ExpanderInput[4][];
+
+// Whether the REPLAY Later, with Load set, starts in the bank that the REPLAY Earlier hands over.
+bool StartsInHandedOverBank(const ExpanderInstruction& Earlier, const ExpanderInstruction& Later);
+
+// Whether the REPLAY Earlier, with Load clear, may still be running when Later reaches the Replay Expander:
+// every instruction between them is a REPLAY with Load set and Exec clear, or one that such a REPLAY loads.
+bool ReplayMayStillBeRunning(const ExpanderInstruction& Earlier, const ExpanderInstruction& Later) {
+  if (Earlier.Thread != Later.Thread || Earlier.Opcode != REPLAY || Earlier.Load || Later.Index <= Earlier.Index) {
+    return false;
+  }
+  for (const ExpanderInstruction& Insn : ExpanderInput[Later.Thread]) {
+    if (Insn.Index > Earlier.Index && Insn.Index < Later.Index && !Insn.Loaded &&
+        !(Insn.Opcode == REPLAY && Insn.Load && !Insn.Exec)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+enum ReplayRace : uint1_t {
+  InOrder,       // As if Earlier finished before Later started
+  RaceUndefined, // UndefinedBehavior: the hardware's timing decides the outcome
+};
+
+ReplayRace ReplayAfterReplay(const ExpanderInstruction& Earlier, const ExpanderInstruction& Later) {
+  if (TTArchitecture == Quasar) {
+    if (Earlier.Opcode == REPLAY && !Earlier.Load && Earlier.SetMutex && Later.Opcode == REPLAY && Later.Load &&
+        !Later.Exec && StartsInHandedOverBank(Earlier, Later) && ReplayMayStillBeRunning(Earlier, Later)) {
+      return RaceUndefined;
+    }
+    if (Earlier.Opcode == REPLAY && !Earlier.Load && Later.Opcode == REPLAY && Later.Load && Later.Exec &&
+        ReplayMayStillBeRunning(Earlier, Later)) {
+      return RaceUndefined;
+    }
+  }
+  return InOrder;
+}
+```
+
 RISCV keeps track of the Tensix instructions it pushes, so that its own accesses to Tensix state can wait for older instructions that use the same state. A `MOP`, or a `REPLAY` with `Load` clear, is tracked until the last instruction it expands to leaves the frontend; a `REPLAY` with `Load` set and `Exec` clear, and the `Count` instructions pushed after it, are not tracked. The following are therefore also `UndefinedBehavior`:
 * A `REPLAY` with `Load` set and `Exec` set pushed by RISCV: the RISCV keeps track of it forever (a hardware bug), and enough of them stop it from pushing instructions at all.
 * A `MOP` or `MOP_CFG` pushed by RISCV among the `Count` instructions after a `REPLAY` with `Load` set and `Exec` clear: RISCV counts the instructions it pushes, whereas the Replay Expander counts the instructions that the MOP Expander emits.
