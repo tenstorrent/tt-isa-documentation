@@ -296,6 +296,9 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
       if (StoreBits.Bit[7] && (StoreBits & 7) >= 4) {
         StoreRow += LoadMacroConfig[0].InstructionTemplate[(StoreBits & 7) - 4].Bits[11:1] << 1;
       }
+      if (StoreIs32b && StoreRow >= 512) {
+        UndefinedBehavior(); // The offset moves the store past the last Dst32b row
+      }
       for (unsigned i = 0; i < 4; ++i) {
         uint10_t Row = (Addr & ~3) + i;
         uint10_t Moved = (StoreRow & ~3) + i;
