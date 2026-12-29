@@ -208,19 +208,14 @@ bool StartsInHandedOverBank(const ExpanderInstruction& Earlier, const ExpanderIn
   return Earlier.Opcode == REPLAY && Later.Load && Later.Guarded && Later.Bank == Earlier.Bank;
 }
 
+// Between(A, B) is ExpanderInput[A.Thread][A.Index + 1] to ExpanderInput[A.Thread][B.Index - 1], empty across threads.
+auto Between(const ExpanderInstruction& A, const ExpanderInstruction& B);
+
 // Whether the REPLAY Earlier, with Load clear, may still be running when Later reaches the Replay Expander:
 // every instruction between them is a REPLAY with Load set and Exec clear, or one that such a REPLAY loads.
 bool ReplayMayStillBeRunning(const ExpanderInstruction& Earlier, const ExpanderInstruction& Later) {
-  if (Earlier.Thread != Later.Thread || Earlier.Opcode != REPLAY || Earlier.Load || Later.Index <= Earlier.Index) {
-    return false;
-  }
-  for (const ExpanderInstruction& Insn : ExpanderInput[Later.Thread]) {
-    if (Insn.Index > Earlier.Index && Insn.Index < Later.Index && !Insn.Loaded &&
-        !(Insn.Opcode == REPLAY && Insn.Load && !Insn.Exec)) {
-      return false;
-    }
-  }
-  return true;
+  return Earlier.Thread == Later.Thread && Earlier.Opcode == REPLAY && !Earlier.Load && Earlier.Index < Later.Index &&
+         All(Between(Earlier, Later), x => x.Loaded || (x.Opcode == REPLAY && x.Load && !x.Exec));
 }
 
 enum ReplayRace : uint1_t {
