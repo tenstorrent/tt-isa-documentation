@@ -1,10 +1,10 @@
 # `ZEROSRC` (Set `SrcA` and/or `SrcB` to zero)
 
-**Summary:** Set either all or half of `SrcA` or `SrcB` (or both) to `0` or floating-point negative infinity (`SrcA` only, and Wormhole only).
+**Summary:** Set either all or half of `SrcA` or `SrcB` (or both) to `0`, or to floating-point negative infinity (`SrcA` only on Wormhole, either on Quasar, neither on Blackhole).
 
-Only two forms are supported: clearing both banks of both `SrcA` and `SrcB` (`BothBanks` alone), and clearing the Matrix Unit's current bank of `SrcA` and/or `SrcB` (`SingleBankMatrixUnit` alone). Every other form, including `NegativeInfSrcA`, is `NonContractualBehavior`.
+On Wormhole and Blackhole, only two forms are supported: clearing both banks of both `SrcA` and `SrcB` (`BothBanks` alone), and clearing the Matrix Unit's current bank of `SrcA` and/or `SrcB` (`SingleBankMatrixUnit` alone). Every other form, including `NegativeInfSrcA`, is `NonContractualBehavior`.
 
-On Quasar, every form is supported, both `SrcA` and `SrcB` can be set to negative infinity in five formats, and clearing to zero also sets the zero flags.
+On Quasar, both `SrcA` and `SrcB` can be set to negative infinity in five formats, clearing to zero also sets the zero flags, and every form is supported except those its functional model marks `NonContractualBehavior` (clearing nothing, `BothBanks` with `SingleBankMatrixUnit`, a format bit without `NegativeInf`) or `UndefinedBehavior` (`PackedFmt` with `IntFmt`).
 
 **Backend execution unit:** [Matrix Unit (FPU)](MatrixUnit.md)
 
