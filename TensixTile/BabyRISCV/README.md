@@ -336,8 +336,8 @@ Each of RISCV T0 through T3 sees the same memory map. Where a range reaches a un
 |`0x0080_C000` to `0x0080_C3FF`|[Tile counters](../TensixCoprocessor/SyncUnit.md#riscv-access-to-tile-counters)|
 |`0x0080_D000` to `0x0080_DFFF`|[GPRs](../TensixCoprocessor/ScalarUnit.md#gprs) of the core's own thread|
 |`0x0080_E000` to `0x0080_E083`|[MOP Expander configuration](../TensixCoprocessor/MOPExpander.md) of the core's own thread|
-|`0x0080_F000` to `0x0080_F3FF`,<br/>`0x0080_F800` to `0x0080_FBFF`|[Push Tensix instruction](PushTensixInstruction.md#quasar) to the core's own thread|
-|`0x0080_F400` to `0x0080_F5FF`|[Replay buffer and mutexes](../TensixCoprocessor/REPLAY.md#riscv-access-on-quasar) of the core's own thread|
+|`0x0080_F000` to `0x0080_F3FF`,<br/>`0x0080_F800` to `0x0080_FBFF`|Stores: [push Tensix instruction](PushTensixInstruction.md#quasar) to the core's own thread; loads: as at `0x0080_F400` to `0x0080_F7FF`|
+|`0x0080_F400` to `0x0080_F5FF`,<br/>`0x0080_FC00` to `0x0080_FDFF`|[Replay buffer and mutexes](../TensixCoprocessor/REPLAY.md#riscv-access-on-quasar) of the core's own thread, the second range the same as the first|
 |`0x0081_0080` to `0x0081_00FF`|[Tensix semaphores](../TensixCoprocessor/SyncUnit.md#riscv-access-to-semaphores)|
 |`0x0081_1000` to `0x0081_1FFF`|Mailboxes between the four cores (not described here)|
 |`0x0081_2000` to `0x0081_2BFF`|[Argument mailboxes](../TensixCoprocessor/Unpackers/README.md#argument-mailboxes) of unpackers 0, 1 and 2, for the core's own thread|
