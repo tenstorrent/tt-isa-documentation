@@ -195,7 +195,8 @@ struct ExpanderInstruction {
   bool Exec;       // A REPLAY's Exec
   bool SetMutex;   // A REPLAY's SetMutex
   bool Loaded;     // One of the Count instructions that a REPLAY with Load set takes
-  bool AfterDrain; // Before it, the thread's RISCV learned through CoprocessorDoneCheck that all before it had drained
+  bool AfterDrain; // Between the previous entry and this one, the thread's RISCV learned through CoprocessorDoneCheck
+                   // that every earlier entry had drained: set on the first entry after such a drain only
   uint1_t Bank;    // A REPLAY's Bank in QuasarReplay: the bank it uses, and the mutex it waits on or sets
   bool Guarded;    // A REPLAY that waits on Mutex[Bank]: any when banked, one starting in the lower half when unbanked
 };
