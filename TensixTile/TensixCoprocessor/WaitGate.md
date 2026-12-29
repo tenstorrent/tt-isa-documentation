@@ -122,6 +122,24 @@ struct IssuedInstruction {
 // thread without passing it), oldest first
 IssuedInstruction Issued[TTArchitecture == Quasar ? 4 : 3][];
 
+// Per thread, for each CoprocessorDoneCheck load of its RISCV that returned, oldest first: the Index the next
+// instruction issued from that thread takes (a drain is not an instruction and has no entry in Issued)
+uint32_t Drains[TTArchitecture == Quasar ? 4 : 3][];
+
+// Whether, after issuing Earlier and before issuing Later, the thread's RISCV learned through
+// CoprocessorDoneCheck that every instruction it had pushed, Earlier included, had drained (BabyRISCV/TTSync.md).
+bool DrainedBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (Earlier.Thread != Later.Thread) {
+    return false;
+  }
+  for (uint32_t Index : Drains[Later.Thread]) {
+    if (Index > Earlier.Index && Index <= Later.Index) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Whether Wait is a SEMWAIT that passed on a semaphore value a SEMPOST's increment left, whether the SEMPOST came
 // before or after the SEMWAIT, or one waiting while its semaphore is at its maximum that a SEMGET's decrement let pass.
 // A SEMWAIT that passed on a value left by SEMINIT, a SEMGET (not at its maximum) or a RISCV store saw no post, and
