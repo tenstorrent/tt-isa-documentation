@@ -133,6 +133,7 @@ for (unsigned i = 0; i < 8; ++i) {
   }
 }
 QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, R0 / 16 + 7);
+QuasarUnpacker0Record(Target, SetStride ? 2 : 0, 2);
 
 // The address counters (ADCs.md): Src.Tile steps by 1 << TileIdx with TileIdxInc, wrapped at WRAP_TILE_DIM tiles
 // unless that is 0; Dst.Tile by Pow2Inc of RowIdx's bits 3 and 4; Dst.Row by DstRowInc, or to 0 if DstRowInc is 0,
@@ -181,4 +182,4 @@ uint19_t QuasarUnpackMaskValue(uint8_t OutFormat, uint32_t m) {
 }
 ```
 
-`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `DescriptorIsLegal`, `DatumsPerTile` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackRead`, `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). `QuasarUnpackStore`, `QuasarUnpackRecord` and `QuasarSetStrideRow` are with the unpackers too, and so is `QuasarUnpackWaitDst`.
+`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `DescriptorIsLegal`, `DatumsPerTile` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackRead`, `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). `QuasarUnpackStore`, `QuasarUnpackRecord`, `QuasarUnpacker0Record` and `QuasarSetStrideRow` are with the unpackers too, and so is `QuasarUnpackWaitDst`.

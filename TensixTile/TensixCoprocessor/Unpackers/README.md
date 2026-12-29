@@ -374,6 +374,8 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
   }
   // The format records; a four-set write into SrcB writes no row, but records its register format all the same.
   QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + Count - 1) / 16);
+  QuasarUnpacker0Record(Target, SetStride ? 2 : 0,
+                        (Target != 0 || SetStride) ? 2 : (R0 + Count - 1) / 16 >= 32 ? 1 : 0);
 
   // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
   // by the _TILE_INC forms' indices; the face and row counters by the _FACE_INC and _ROW_INC forms' indices, each
@@ -629,6 +631,17 @@ void QuasarUnpackRecord(uint32_t Target, uint8_t InFormat, uint8_t OutFormat, ui
       DstBanks[((LastRow / Half) % 2) ^ DstClients[0].Bank].FormatRecord = Record;
     }
   }
+}
+
+// Unpacker 0's records of its last write (SrcASrcB.md), which unpackers 1 and 2 leave alone: whether it was to Dst,
+// and MoveStride and MoveHalf, which the moves into SrcA read.
+void QuasarUnpacker0Record(uint32_t Target, uint2_t MoveStride, uint2_t MoveHalf) {
+  if (TTArchitecture != Quasar || Target == 1 || Target == 3) {
+    return; // Quasar's unpacker 0 only
+  }
+  Unpackers[0].WroteDst = Target == 2;
+  Unpackers[0].MoveStride = MoveStride;
+  Unpackers[0].MoveHalf = MoveHalf;
 }
 
 // With SetDatValid, the unpack hands its bank on: SrcA's and SrcB's to the Matrix Unit, with OutFormat as the bank's

@@ -149,6 +149,7 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
     UnsupportedFunctionality(); // The record of a tilize that writes no datum over a packed bank
   }
   QuasarUnpackRecord(Target, Desc.Format, OutFormat, R0 / 16, (R0 + 1023) / 16);
+  QuasarUnpacker0Record(Target, Target != 2 && L1DatumBits(Desc.Format) == 16 ? 1 : SetStride ? 2 : 0, 2);
 
   // The address counters (ADCs.md): the tile counters step by Pow2Inc of the bits where the face forms keep their tile
   // steps, or by 1 with Operand0 bits 26 and 25, Src.Tile wrapped at WRAP_TILE_DIM tiles unless that is 0; the face
@@ -175,4 +176,4 @@ void QuasarUnpackTilize(uint2_t UnpackSel, uint2_t CntrResetMask, uint2_t DstFac
 }
 ```
 
-`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `DescriptorIsLegal` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWaitDst`, `QuasarUnpackWrite`, `QuasarUnpackRecord`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit`, `QuasarSetStrideRow` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). The order in which the datums are written is not described here. Into `SrcB`, the first Matrix Unit instruction to read the bank after a tilize gives it over can read datums of the tilize's last writes with their old exponents (a [hardware bug](SrcASrcB.md#hardware-bug-the-first-srcb-read-after-an-unpack-on-quasar)).
+`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `DescriptorIsLegal` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWaitDst`, `QuasarUnpackWrite`, `QuasarUnpackRecord`, `QuasarUnpacker0Record`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit`, `QuasarSetStrideRow` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). The order in which the datums are written is not described here. Into `SrcB`, the first Matrix Unit instruction to read the bank after a tilize gives it over can read datums of the tilize's last writes with their old exponents (a [hardware bug](SrcASrcB.md#hardware-bug-the-first-srcb-read-after-an-unpack-on-quasar)).
