@@ -294,16 +294,14 @@ bool MatrixUnitBusyBesidesMovesAt(const IssuedInstruction& Insn) {
                                       !StallWaitBetween(Earlier, TTArchitecture == Wormhole ? 7 : 4, Insn));
 }
 
-// Whether Later may access Dst in a cycle in which the scheduled store Earlier has yet to write, or has only just
-// written. Blackhole: Later accesses Dst fewer than 4 + Delay cycles after the SFPLOADMACRO (the store writes in cycle
-// 3 + Delay), if the store's delay counts cycles, or before the SFPNOPs which drain the schedule and two more
-// instructions, if it counts instructions. The cycle counted is the one Later accesses Dst in, after any wait for the
-// half: the Vector Unit holds the half for seven cycles after the SFPLOADMACRO, so a Matrix Unit instruction or an
-// unpack accesses it no sooner than 8 cycles after, and only a store whose delay counts cycles and is 5 or more, or
-// counts instructions, can be met. Quasar: the store writes in cycle W, three cycles after the cycle it executes in,
-// and Later accesses Dst in a cycle no later than W + 2 (W, W + 1 and W + 2 included). Each counts the fewest cycles
-// Later can take to get there. A Later on another thread is clear of the store once the SFPLOADMACRO's thread has
-// drained its schedule before handing the half over.
+// Blackhole: whether Later may access Dst in a cycle in which the scheduled store Earlier has yet to write, or has
+// only just written: fewer than 4 + Delay cycles after the SFPLOADMACRO (the store writes in cycle 3 + Delay), if the
+// store's delay counts cycles, or before the SFPNOPs which drain the schedule and two more instructions, if it counts
+// instructions. The cycle counted is the one Later accesses Dst in, after any wait for the half: the Vector Unit holds
+// the half for seven cycles after the SFPLOADMACRO, so a Matrix Unit instruction or an unpack accesses it no sooner
+// than 8 cycles after, and only a store whose delay counts cycles and is 5 or more, or counts instructions, can be met.
+// It counts the fewest cycles Later can take to get there. A Later on another thread is clear of the store once the
+// SFPLOADMACRO's thread has drained its schedule before handing the half over.
 bool StoreMayMeetAccess(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
 DstRace BlackholeDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
@@ -415,8 +413,7 @@ DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction&
     return LaterUnpredictable; // The held store can write the cells after it
   }
   if (Earlier.ScheduledStore && SameCells(Earlier, Later) && !WaitedFor(Earlier, 18, Later)) {
-    if (((Later.Client == MatrixUnit && Later.Reads) || Later.Client == Packer) &&
-        (StoreMayMeetAccess(Earlier, Later) || Earlier.Thread != Later.Thread)) {
+    if ((Later.Client == MatrixUnit && Later.Reads) || Later.Client == Packer) {
       return LaterUnpredictable; // It can read the cells' old contents
     }
     if (Later.Client == MatrixUnit && Later.Writes && (RightBehind(Earlier, Later) || Earlier.Thread != Later.Thread)) {
