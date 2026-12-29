@@ -127,7 +127,8 @@ enum SrcRace : uint2_t {
 
 // Whether Insn is an instruction for Unpacker U: an UNPACR (one to Dst is unpacker 0's), UNPACR_NOP or SETDVALID.
 bool OnUnpacker(const IssuedInstruction& Insn, uint32_t U) {
-  return Insn.Opcode in {UNPACR, UNPACR_NOP, SETDVALID} && (Insn.Srcs.Bit[U] || (U == 0 && Insn.Client == Unpacker));
+  return (BlockMaskBits(Insn.Opcode) == 0x009 || Insn.Opcode == SETDVALID) &&
+         (Insn.Srcs.Bit[U] || (U == 0 && Insn.Client == Unpacker));
 }
 
 // Whether Give's thread issued no instruction for Unpacker U after Give and before Insn.
@@ -187,7 +188,7 @@ bool UnpackerWaitedFor(const IssuedInstruction& Earlier, const IssuedInstruction
 }
 ```
 
-A release of a `Src` bank that doesn't wait for it ([`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank), or the flip bits of [`SETRWC`](SETRWC.md)) races the give of that bank, by an `UNPACR` with `FlipSrc` or an `UNPACR_NOP`, until the bank has arrived: `GiveWaitedFor`. Another thread's give-back of a bank of that `Src` counts against the bank having arrived unless that thread issued it before the give (or the instruction that read the bank) or after the release, as `IssuedAfter` says.
+A release of a `Src` bank that doesn't wait for it ([`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank), or the flip bits of [`SETRWC`](SETRWC.md)) races the give of that bank, by an `UNPACR` with `FlipSrc` or an `UNPACR_NOP`, until the bank has arrived: `GiveWaitedFor`. On Quasar, for a give by an `UNPACR_NOP` (`Give.GivesSrc`), a `STALLWAIT` on the Matrix Unit's bank condition (C13 for `SrcA`, C14 for `SrcB`) that holds the release also counts, with no other thread's give-back since the give. Another thread's give-back of a bank of that `Src` counts against the bank having arrived unless that thread issued it before the give (or the instruction that read the bank) or after the release, as `IssuedAfter` says.
 
 ```c
 // Whether Later's thread gave back no bank of Src U after Earlier and before Later.
@@ -215,16 +216,21 @@ bool NoOtherThreadGaveBack(const IssuedInstruction& Since, uint32_t U, const Iss
 }
 
 // Whether the bank that Give (an UNPACR with FlipSrc, or an UNPACR_NOP that gives a bank) gave the Matrix Unit has
-// arrived before Later: waited for as WaitedFor says on that Unpacker's condition (C1, or C2 for SrcB), or after Give,
-// Later's thread issued a Matrix Unit instruction that reads that Src and gives none of its banks back, and gave none
-// back between that instruction and Later; either way with no other thread's give-back of that Src since the give (or
-// that instruction) as NoOtherThreadGaveBack says.
+// arrived before Later: waited for as WaitedFor says on that Unpacker's condition (C1, or C2 for SrcB), or, on Quasar
+// for an UNPACR_NOP give, on the Matrix Unit's bank condition (C13 for SrcA, C14 for SrcB), or after Give, Later's
+// thread issued a Matrix Unit instruction that reads that Src and gives none of its banks back, and gave none back
+// between that instruction and Later; either way with no other thread's give-back of that Src since the give (or that
+// instruction) as NoOtherThreadGaveBack says.
 bool GiveWaitedFor(const IssuedInstruction& Give, const IssuedInstruction& Later) {
   for (uint32_t U = 0; U < 2; ++U) {
     if (!OnUnpacker(Give, U)) {
       continue;
     }
     if (WaitedFor(Give, 1 + U, Later) && NoOtherThreadGaveBack(Give, U, Later)) {
+      return true;
+    }
+    if (TTArchitecture == Quasar && Give.GivesSrc &&
+        WaitedFor(Give, 13 + U, Later) && NoOtherThreadGaveBack(Give, U, Later)) {
       return true;
     }
     for (const auto& Read : Issued[Later.Thread]) {

@@ -84,7 +84,7 @@ bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
 
 ## Instruction history
 
-Some scheduling rules ([`Dst`'s](Dst.md#instruction-scheduling), for one) are functions of the instructions that have passed the Wait Gates: they ask about `Later` and every `Earlier` with `IssuedBefore(Earlier, Later)`. Instructions of two threads are only ordered by a [`SEMWAIT`](SEMWAIT.md) seeing a [`SEMPOST`](SEMPOST.md), from the first instruction the `SEMWAIT` holds on.
+Some scheduling rules ([`Dst`'s](Dst.md#instruction-scheduling), for one) are functions of the instructions that have passed the Wait Gates: they ask about `Later` and every `Earlier` with `IssuedBefore(Earlier, Later)`. Instructions of two threads are only ordered by a [`SEMWAIT`](SEMWAIT.md) seeing a [`SEMPOST`](SEMPOST.md) (or, for one waiting while the semaphore is at its maximum, a [`SEMGET`](SEMGET.md)), from the first instruction the `SEMWAIT` holds on.
 
 ```c
 struct IssuedInstruction {
@@ -120,15 +120,17 @@ struct IssuedInstruction {
 // thread without passing it), oldest first
 IssuedInstruction Issued[TTArchitecture == Quasar ? 4 : 3][];
 
-// Whether Wait is a SEMWAIT that a SEMPOST's increment let pass. A SEMWAIT that passed on a semaphore value already
-// there, or left by SEMINIT, SEMGET or a RISCV store, saw no SEMPOST, and orders nothing below.
+// Whether Wait is a SEMWAIT that a SEMPOST's increment let pass, or one waiting while its semaphore is at its maximum
+// that a SEMGET's decrement let pass. A SEMWAIT that passed on a semaphore value already there, or left by SEMINIT,
+// SEMGET (not at its maximum) or a RISCV store, saw no post, and orders nothing below.
 bool SawPost(const IssuedInstruction& Wait);
 
-// The SEMPOST whose increment let the SEMWAIT Wait pass, when SawPost(Wait).
+// The SEMPOST whose increment, or the SEMGET whose decrement (for a SEMWAIT waiting while its semaphore is at its
+// maximum), let the SEMWAIT Wait pass, when SawPost(Wait).
 const IssuedInstruction& PostSeenBy(const IssuedInstruction& Wait);
 
 // Whether Later was issued after Earlier: later in Earlier's thread, or behind a SEMWAIT of its thread that saw
-// Earlier or a SEMPOST issued after Earlier and holds Later or an instruction between them.
+// Earlier or a SEMPOST or SEMGET issued after Earlier and holds Later or an instruction between them.
 bool IssuedAfter(const IssuedInstruction& Later, const IssuedInstruction& Earlier) {
   if (Later.Thread == Earlier.Thread) {
     return Later.Index > Earlier.Index;
@@ -161,7 +163,7 @@ int32_t InstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstru
 }
 
 // Whether N or more instructions were issued after Earlier and before Later: of Earlier's thread, or, when Later is on
-// another thread, of Earlier's thread up to and including a SEMPOST that a SEMWAIT holding Later saw.
+// another thread, of Earlier's thread up to and including a SEMPOST or SEMGET that a SEMWAIT holding Later saw.
 bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const IssuedInstruction& Later) {
   if (Earlier.Thread == Later.Thread) {
     return InstructionsBetween(Earlier, Later) >= N;
@@ -176,8 +178,8 @@ bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const
 }
 
 // Whether Wait is known to be met before Later leaves its thread: Wait holds Later, or an instruction of its thread
-// issued before Later on that thread, or, with Later on another thread, one at or before a SEMPOST that a SEMWAIT
-// holding Later saw. A later wait instruction counts like any other instruction: only if Wait holds it.
+// issued before Later on that thread, or, with Later on another thread, one at or before a SEMPOST or SEMGET that a
+// SEMWAIT holding Later saw. A later wait instruction counts like any other instruction: only if Wait holds it.
 bool WaitMetBefore(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
   if (Wait.Opcode != STALLWAIT && Wait.Opcode != SEMWAIT && Wait.Opcode != WAIT_TILES && Wait.Opcode != WAIT_FREE) {
     return false;
@@ -209,21 +211,27 @@ bool WaitMetBefore(const IssuedInstruction& Wait, const IssuedInstruction& Later
 }
 
 // Whether the wait instruction Wait (STALLWAIT, SEMWAIT, WAIT_TILES or WAIT_FREE) holds Later at the Wait Gate: its
-// block mask holds Later or, for a STALLWAIT on Wormhole and Blackhole, an instruction of its thread issued between
-// them (the Wait Gate passes a thread's instructions in order).
+// block mask holds Later or, for a STALLWAIT or SEMWAIT on every chip, an instruction of its thread issued between
+// them (the Wait Gate passes a thread's instructions in order). An instruction between them counts only with the bits
+// Quasar counts (Counted), or all nine bits. MOP_CFG as Later is never held; POP_TILES and PUSH_TILES as Later are
+// never held directly, but are held behind a held instruction (STALLWAIT.md: "only an earlier instruction of the same
+// thread that is still held keeps them back").
 bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
-  if (Later.Opcode in {MOP_CFG, POP_TILES, PUSH_TILES}) {
-    return false; // No block mask holds these, not even 0x1ff (STALLWAIT.md)
+  if (Later.Opcode == MOP_CFG) {
+    return false; // No block mask holds MOP_CFG (STALLWAIT.md)
   }
   uint9_t Counted = TTArchitecture == Quasar ? 0x15f : 0x1ff; // B5 and B7 can hold nothing on Quasar (STALLWAIT.md)
-  if (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask & Counted) != 0) {
+  if (Later.Opcode != POP_TILES && Later.Opcode != PUSH_TILES &&
+      (Wait.BlockMask == 0x1ff || (BlockMaskBits(Later.Opcode) & Wait.BlockMask & Counted) != 0)) {
     return true;
   }
-  if (Wait.Opcode != STALLWAIT || TTArchitecture == Quasar) {
+  if (Wait.Opcode != STALLWAIT && Wait.Opcode != SEMWAIT) {
     return false;
   }
   for (const IssuedInstruction& Insn : Issued[Wait.Thread]) {
-    if (Insn.Index > Wait.Index && Insn.Index < Later.Index && (BlockMaskBits(Insn.Opcode) & Wait.BlockMask) != 0) {
+    if (Insn.Index > Wait.Index && Insn.Index < Later.Index &&
+        Insn.Opcode != MOP_CFG && Insn.Opcode != POP_TILES && Insn.Opcode != PUSH_TILES &&
+        (Wait.BlockMask == 0x1ff || (BlockMaskBits(Insn.Opcode) & Wait.BlockMask & Counted) != 0)) {
       return true;
     }
   }
@@ -259,7 +267,7 @@ bool StallWaitBlockingAllBetween(const IssuedInstruction& Earlier, uint5_t Cond,
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later, or, when Later is on
-// another thread, that holds a SEMPOST which a SEMWAIT holding Later saw.
+// another thread, that holds a SEMPOST or SEMGET which a SEMWAIT holding Later saw.
 bool WaitedFor(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
   if (Later.Thread == Earlier.Thread) {
     return StallWaitBetween(Earlier, Cond, Later);
