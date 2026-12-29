@@ -30,10 +30,10 @@ The high-level contents at this address are:
 |`NIU_BASE + 0x0800`|`0xFFB2_0800` to `0xFFB2_0843`|[NIU request initiator](#niu-request-initiators) #1|Read / write|
 |`NIU_BASE + 0x0844`|`0xFFB2_0844` to `0xFFB2_084B`|[NIU identification details](#niu-identification-details) (again)|Read only|
 |`NIU_BASE + 0x0864`|`0xFFB2_0864` to `0xFFB2_086B`|[NIU request FIFO status](#niu-request-fifos) (again)|Read only|
-|`NIU_BASE + 0x1000`|`0xFFB2_1000` to `0xFFB2_102B`|[NIU request initiator](#niu-request-initiators) #2|Read / write|
+|`NIU_BASE + 0x1000`|`0xFFB2_1000` to `0xFFB2_1043`|[NIU request initiator](#niu-request-initiators) #2|Read / write|
 |`NIU_BASE + 0x1044`|`0xFFB2_1044` to `0xFFB2_104B`|[NIU identification details](#niu-identification-details) (again)|Read only|
 |`NIU_BASE + 0x1064`|`0xFFB2_1064` to `0xFFB2_106B`|[NIU request FIFO status](#niu-request-fifos) (again)|Read only|
-|`NIU_BASE + 0x1800`|`0xFFB2_1800` to `0xFFB2_182B`|[NIU request initiator](#niu-request-initiators) #3|Read / write|
+|`NIU_BASE + 0x1800`|`0xFFB2_1800` to `0xFFB2_1843`|[NIU request initiator](#niu-request-initiators) #3|Read / write|
 |`NIU_BASE + 0x1844`|`0xFFB2_1844` to `0xFFB2_184B`|[NIU identification details](#niu-identification-details) (again)|Read only|
 |`NIU_BASE + 0x1864`|`0xFFB2_1864` to `0xFFB2_186B`|[NIU request FIFO status](#niu-request-fifos) (again)|Read only|
 
