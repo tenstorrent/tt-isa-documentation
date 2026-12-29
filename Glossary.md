@@ -107,6 +107,29 @@ UndefinedBehavior, whichever fits; the number of UnsupportedFunctionality cases 
 Promotion of a feature to supported status is a one-way, contract-binding change subject to the same
 evidence requirements articulated for UndefinedBehavior above.
 
+## Scheduling and hazard rules
+
+The scheduling and hazard rules in this specification (the minimum instruction counts between
+dependent instructions, the waits, and the explicit synchronization) are a sound, decidable
+discipline. A program that obeys them works. A program that breaks one results in UndefinedBehavior,
+or in whatever other category the rule states, even if it would happen to work on the hardware.
+
+Rice's theorem says that every non-trivial semantic property of programs in a general model of
+computation is undecidable. A particular chip has finitely many states, so whether a given program can go
+wrong on it is decidable in principle, by exploring every state, but at a cost no checker could pay, and a
+rule set exact enough to decide it would have to describe the whole design. These rules instead choose
+soundness at a cost that is easy to check: they reject some programs that would never fail. Those false
+positives are accepted by design, and the bounds are set so that obeying them costs real software little.
+
+"I studied the hardware design and can prove my code never fails" is therefore not the bar, however
+sound the proof. This specification intentionally does not encode every fact about the hardware, and
+a checker should not have to reason about every such fact. The rules are an intentionally simplified
+model with false positives.
+
+Accordingly, the rules are stated in terms of instruction order and counts, waits, and explicit
+synchronization, never timing or data values. What happens when a rule is broken is not specified
+beyond its category.
+
 ## TTArchitecture
 
 `TTArchitecture` is a pseudocode primitive that evaluates to a constant identifying the current
