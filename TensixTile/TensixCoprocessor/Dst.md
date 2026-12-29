@@ -114,7 +114,7 @@ On Quasar, the Matrix Unit (its moves out of `Dst` included) reads every datum o
 
 Not every client consults them; [`ZEROACC`](ZEROACC.md) says how each reads an undefined row. In particular, `ZEROACC` doesn't give the Vector Unit (SFPU) zeros: [`SFPLOAD`](SFPLOAD.md) of an undefined row is `UndefinedBehavior` on Wormhole and Blackhole, and on Quasar loads the row's stored bits, so software that wants zeros in `Dst` for the Vector Unit to read must write them, e.g. with [`SFPSTORE`](SFPSTORE.md).
 
-If writes to `Dst` from different clients (Matrix Unit, Vector Unit, unpacker, and on Blackhole RISCV T) execute in the same cycle and would set the valid bits of physical rows in the same 256-row group that are congruent modulo 8, only one valid bit is set: that of the row whose number is the bitwise OR of theirs, which can be none of them, so `DstRowValid` of those rows is `UnpredictableValue`. Software must not let such writes race with each other. On Blackhole, if a `ZEROACC` executes in the same cycle as a Vector Unit or unpacker write to `Dst`, the write's update of `DstRowValid` is lost, even if the `ZEROACC` targets other rows (e.g. the other half of a double-buffered `Dst`), so `DstRowValid` of the rows it writes is `UnpredictableValue`; software must not let such writes race with another thread's `ZEROACC` either.
+If writes to `Dst` from different clients (Matrix Unit, Vector Unit, unpacker, and on Blackhole RISCV T) execute in the same cycle and would set the valid bits of physical rows in the same 256-row group that are congruent modulo 8, only one valid bit is set: that of the row whose number is the bitwise OR of theirs, which can be none of them, so `DstRowValid` of those rows is `UnpredictableValue`. Software must not let such writes race with each other. On Blackhole, if a `ZEROACC` executes in the same cycle as a Vector Unit or unpacker write to `Dst`, the write's update of `DstRowValid` is lost, even if the `ZEROACC` targets other rows (e.g. the other half of a double-buffered `Dst`), so `DstRowValid` of the rows it writes is `UnpredictableValue`; software must not let such writes race with another thread's `ZEROACC` either. In one thread, an `SFPSTORE` right behind a `ZEROACC` that waits at issue behind earlier Matrix Unit (FPU) work, a `ZEROACC` right behind an `SFPSTORE` that [`SFPMAD`'s stall](SFPMAD.md#instruction-scheduling) holds back, and a `ZEROACC` after an unpack to `Dst` that can still be writing meet that way (`BlackholeDstRace`, below, gives the cases).
 
 On Quasar, the 1024 entries of `DstRowValid` are four groups of 256 (entries 0 through 255, 256 through 511, 512 through 767 and 768 through 1023), and in a cycle in which a `ZEROACC` updates any entry of a group, every other update of that group is lost, whatever rows the two name: a write to `Dst` by an unpack, an `SFPSTORE` or a RISCV T store in the same cycle as a `ZEROACC` leaves the valid bits of the rows it writes in that group as they were, though its data lands (Matrix Unit writes, which go through the Matrix Unit in order with the `ZEROACC`, are not affected). After a `ZEROACC` that marked those rows undefined, the Matrix Unit and the packers then read them as zero, while the Vector Unit reads the data written. A `Dst32b` row's entry is `DstRowValid[Adj32(Row)]`, so all of one bank's `Dst32b` rows are in one group: with 32-bit `Dst`, a `ZEROACC` anywhere in a bank meets every write to that bank. Whether the two execute in the same cycle depends on timing, so `DstRowValid` of each row such a write writes in a group the `ZEROACC` updates is `UnpredictableValue()`, unless the two are ordered. In one thread, a [`STALLWAIT`](STALLWAIT.md#quasar) between them orders them if its condition waits for the earlier one's unit (C1 after an unpack, which Unpacker 0 does, C18 after an `SFPSTORE`, C6 after the `ZEROACC`) and its block mask holds the later one (B3 for an unpack, B8 for an `SFPSTORE`, B6 for the `ZEROACC`). Between two threads, the first thread's `STALLWAIT` followed by a [`SEMPOST`](SEMPOST.md) (or a [`SEMGET`](SEMGET.md) releasing a `SEMWAIT` waiting at the semaphore's maximum) that the second thread waits for with [`SEMWAIT`](SEMWAIT.md) before the later one orders them. A RISCV T store to `Dst` must likewise not race with a `ZEROACC` of the same group.
 
@@ -183,7 +183,8 @@ enum DstRace : uint3_t {
   InOrder,               // As if Earlier finished before Later started
   LaterUnpredictable,    // What Later reads or writes in the cells both access is UnpredictableValue
   EarlierUnpredictable,  // What the PACR Earlier reads there, so its output, is UnpredictableValue
-  RowValidUnpredictable, // DstRowValid of the rows the unpack or SFPSTORE writes in that group is UnpredictableValue
+  RowValidUnpredictable, // DstRowValid of the rows the unpack or SFPSTORE writes (on Quasar, in that group) is
+                         // UnpredictableValue
   HalfUnpredictable,     // In their half, every cell either writes, and what Later reads, is UnpredictableValue
   RaceUndefined,         // UndefinedBehavior
 };
@@ -330,6 +331,24 @@ DstRace BlackholeDstRace(const IssuedInstruction& Earlier, const IssuedInstructi
   if (Earlier.HeldStore && (Later.Client == MatrixUnit || Later.Client == ZeroAcc) && RightBehind(Earlier, Later) &&
       SameCells(Earlier, Later)) {
     return LaterUnpredictable; // The Matrix Unit instruction can get to Dst first
+  }
+  if (Earlier.Client == ZeroAcc && MatrixUnitBusyBesidesMovesAt(Earlier) && Later.Client == VectorUnit &&
+      Later.Writes && RightBehind(Earlier, Later)) {
+    return RowValidUnpredictable; // The SFPSTORE's DstRowValid update can be lost
+  }
+  if (Earlier.HeldStore && Later.Client == ZeroAcc && RightBehind(Earlier, Later)) {
+    return RowValidUnpredictable; // The SFPSTORE's DstRowValid update can be lost
+  }
+  if (Earlier.Client == Unpacker && Later.Client == ZeroAcc && !WaitedFor(Earlier, 1, Later)) {
+    return RowValidUnpredictable; // The unpack's DstRowValid update can be lost
+  }
+  if (Earlier.Client == ZeroAcc && (Later.Client == Unpacker || (Later.Client == VectorUnit && Later.Writes)) &&
+      Earlier.Thread != Later.Thread && !WaitedFor(Earlier, 4, Later)) {
+    return RowValidUnpredictable; // The unpack's or SFPSTORE's DstRowValid update can be lost
+  }
+  if (Earlier.Client == VectorUnit && Earlier.Writes && Later.Client == ZeroAcc && Earlier.Thread != Later.Thread &&
+      !WaitedFor(Earlier, 11, Later)) {
+    return RowValidUnpredictable; // The SFPSTORE's DstRowValid update can be lost
   }
   return InOrder;
 }
