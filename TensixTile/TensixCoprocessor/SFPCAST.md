@@ -8,11 +8,11 @@
 |1 (`SFPCAST_MOD1_RND_STOCH`)|Sign-magnitude integer to FP32, stochastic rounding|As Wormhole|As Wormhole|
 |2|Reserved|Two's complement integer absolute value (†)|Sign-magnitude integer to two's complement integer|
 |3|Reserved|Between two's complement and sign-magnitude integers, either direction (‡)|Two's complement integer to sign-magnitude integer|
-|4|Reserved|Reserved|FP32 to sign-magnitude integer, round to nearest with ties to even|
+|4|Reserved|Reserved|FP32 to sign-magnitude integer, round to nearest with ties to even after truncation to 8 fraction bits|
 |5|Reserved|Reserved|FP32 to sign-magnitude integer, stochastic rounding|
 |6, 7|Reserved|Reserved|`UnsupportedFunctionality`|
 
-Values of `Mod1` above 7 are reserved; on Quasar, 14 and 15 are `UnsupportedFunctionality`, as 6 and 7 are. Conversion from a sign-magnitude integer to FP32 is exact for inputs <code>|x| ≤ 2<sup>24</sup></code>; larger inputs can require rounding.
+Values of `Mod1` above 7 are reserved; on Quasar, 14 and 15 are `UnsupportedFunctionality`, as 6 and 7 are. Conversion from a sign-magnitude integer to FP32 is exact for inputs <code>|x| ≤ 2<sup>24</sup></code>; larger inputs can require rounding. On Quasar, `Mod1` 4 drops the bits below 2<sup>-8</sup> before it rounds, so for example `0x3F000001` (just above 0.5) gives 0, and `0x40200001` (just above 2.5) gives 2.
 
 (†) Two's complement absolute value, except that <code>-2<sup>31</sup></code> is left unchanged. This encoding was intended to do something else, but due to a hardware bug, it ends up computing the absolute value. It is documented merely so that all encodings of `SFPCAST` have defined behavior; software is strongly encouraged to use [`SFPABS`](SFPABS.md) instead.
 
@@ -95,7 +95,7 @@ lanewise {
         } else if (Exp < 120) {
           Mag = 0;
         } else {
-          // The magnitude as 31.8 fixed point, rounded to an integer.
+          // The magnitude truncated to 31.8 fixed point (the bits below 2^-8 dropped), then rounded to an integer.
           uint64_t Fix = (uint64_t(0x800000 | c.Bits[22:0]) << (Exp - 120)) >> 22;
           bool RoundUp;
           if (Mod1 == SFPCAST_MOD1_FP32_TO_SM32_STOCH) {
