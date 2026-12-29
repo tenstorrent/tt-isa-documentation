@@ -118,11 +118,12 @@ To avoid the bug, before the first Matrix Unit instruction that reads a `SrcB` b
 On Wormhole and Blackhole, the scheduling rules of instructions that clear or give a bank behind an `UNPACR`, such as [`SETDVALID`'s](SETDVALID.md#instruction-scheduling) and [`ZEROSRC`'s](ZEROSRC.md#instruction-scheduling), are functions over the Wait Gate's [instruction history](WaitGate.md#instruction-history) that return a `SrcRace`. `UnpackerWaitedFor` says when the Unpacker has finished an earlier instruction: after a wait on its condition, or, as above, after an instruction that waits for the bank an `UNPACR` with `FlipSrc` gave.
 
 ```c
-enum SrcRace : uint2_t {
-  InOrder,              // As if Earlier finished before Later started
-  EarlierUnpredictable, // Every datum the UNPACR Earlier writes is UnpredictableValue, in whichever bank it lands
-  RaceUndefined,        // UndefinedBehavior: which of the two takes effect first depends on timing
-  LaterUnpredictable,   // Datums Later reads from Src are UnpredictableValue
+enum SrcRace : uint3_t {
+  InOrder,                  // As if Earlier finished before Later started
+  EarlierUnpredictable,     // Every datum the UNPACR Earlier writes is UnpredictableValue, in whichever bank it lands
+  RaceUndefined,            // UndefinedBehavior: which of the two takes effect first depends on timing
+  LaterUnpredictable,       // Datums Later reads from Src are UnpredictableValue
+  LaterWritesUnpredictable, // Every datum the UNPACR Later writes, to Dst or to Src, is UnpredictableValue
 };
 
 // Whether Insn is an instruction for Unpacker U: an UNPACR (one to Dst is unpacker 0's), UNPACR_NOP or SETDVALID.

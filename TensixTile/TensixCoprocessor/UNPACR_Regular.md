@@ -1082,20 +1082,20 @@ DstRace UNPACRFormatAfterUNPACR(const IssuedInstruction& Earlier, const IssuedIn
 }
 ```
 
-`UNPACRZeroAfterUNPACR` is the table's `AllDatumsAreZero` row as a function over the same history, returning a [`DstRace`](Dst.md#instruction-scheduling), with `Later` the later `UNPACR` and `AllDatumsAreZeroDiffers` saying whether their `AllDatumsAreZero` differ; only the previous `UNPACR` on the unpacker in its thread counts (`UNPACRBetween`), and one of another thread is ordered before it only by a hand-over behind such a `STALLWAIT` by that thread:
+`UNPACRZeroAfterUNPACR` is the table's `AllDatumsAreZero` row as a function over the same history, returning a [`SrcRace`](SrcASrcB.md#instruction-scheduling) (every datum the later `UNPACR` writes, to `Dst` or to `SrcA` or `SrcB`, whether or not the earlier one wrote the same place), with `Later` the later `UNPACR` and `AllDatumsAreZeroDiffers` saying whether their `AllDatumsAreZero` differ; only the previous `UNPACR` on the unpacker in its thread counts (`UNPACRBetween`), and one of another thread is ordered before it only by a hand-over behind such a `STALLWAIT` by that thread:
 
 ```c
 // Whether Earlier's AllDatumsAreZero and Later's differ.
 bool AllDatumsAreZeroDiffers(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
-DstRace UNPACRZeroAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+SrcRace UNPACRZeroAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Opcode == UNPACR && !Earlier.Srcs.Bit[1] && !Later.Srcs.Bit[1] &&
       AllDatumsAreZeroDiffers(Earlier, Later) && !UnpackerWaitedFor(Earlier, Later) && !UNPACRBetween(Earlier, Later)) {
-    return LaterUnpredictable;
+    return LaterWritesUnpredictable;
   }
   if (Earlier.Opcode == UNPACR && Earlier.Srcs.Bit[1] && Later.Srcs.Bit[1] && AllDatumsAreZeroDiffers(Earlier, Later) &&
       !UnpackerWaitedFor(Earlier, Later) && !UNPACRBetween(Earlier, Later)) {
-    return LaterUnpredictable;
+    return LaterWritesUnpredictable;
   }
   return InOrder;
 }
