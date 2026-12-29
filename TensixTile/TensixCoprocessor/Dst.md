@@ -377,7 +377,7 @@ DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction&
     if (Later.Reads) {
       return LaterUnpredictable; // It can get in before the unpack writes the row
     }
-    if ((Later.Client == MatrixUnit && Later.Writes) || Later.Client == ZeroAcc) {
+    if (Later.Client == MatrixUnit && Later.Writes) {
       return LaterUnpredictable; // The unpack can write the row after it
     }
   }
