@@ -102,7 +102,7 @@ struct ReplayBankState {
   uint1_t ReadBank;   // The bank that a REPLAY with Load clear replays from; 0 at reset
   uint1_t MmioBank;   // The bank that RISCV's accesses to entries reach; 0 at reset
   bool    Mutex[2];   // Whether each bank has been handed over to RISCV; false at reset
-  bool    NoLoadYet;  // Whether no REPLAY with Load set has completed since reset; true at reset
+  bool    Enabled;    // Whether replay execution is enabled; false at reset (see below)
 };
 ReplayBankState ReplayBanks[4]; // [Tensix thread]; Quasar only. WriteBank, ReadBank, MmioBank and Mutex[1] stay 0 while unbanked
 // RISCV T<i>'s soft reset leaves ReplayBuffer[i], Recorded[i] and ReplayBanks[i] as they were
@@ -129,8 +129,8 @@ void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool
   }
   uint32_t Bank = !State.Banked ? 0 : Load ? State.WriteBank : State.ReadBank;
   uint32_t First = Bank * BankSize + Offset;
-  if (!Load && State.NoLoadYet) {
-    UndefinedBehavior(); // A REPLAY with Load clear before any REPLAY with Load set
+  if (!Load && !State.Enabled) {
+    UndefinedBehavior(); // Current silicon passes the REPLAY itself on, and the thread executes nothing more
   }
   // Unbanked, Mutex[0] guards only REPLAYs that start in the lower half of the buffer
   while (State.Mutex[Bank] && (State.Banked || Offset < Depth / 2)) {
@@ -148,7 +148,7 @@ void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool
         Emit(Loaded);
       }
     }
-    State.NoLoadYet = false;
+    State.Enabled = true;
   } else {
     for (unsigned i = 0; i < Length; ++i) {
       if (!Recorded[CurrentThread][First + i]) {
@@ -169,6 +169,8 @@ void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool
   }
 }
 ```
+
+Replay execution is enabled, and stays enabled until reset, once either a `REPLAY` with `Load` set has completed, or RISCV has stored a value with bit 0 clear to any of the thread's mutex words, even one that changes nothing, such as mutex 1 of an unbanked buffer (see [RISCV access on Quasar](#riscv-access-on-quasar)). So software can fill the buffer with stores and enable it with such a store, without a `REPLAY` with `Load` set. A `REPLAY` with `Load` clear that reaches the Replay Expander before then is `UndefinedBehavior`: on current hardware the thread executes nothing more, even once replay is enabled.
 
 A bank whose `Mutex` is set belongs to RISCV until RISCV clears the mutex (see [RISCV access on Quasar](#riscv-access-on-quasar)); nothing else clears it. While it is set, a `REPLAY` that starts in that bank waits, and every later instruction of the thread waits behind it, so a thread that never gets its mutex cleared never moves again.
 
@@ -270,7 +272,7 @@ void ReplayMmioStore(uint32_t Offset, uint32_t Value) {
       if (State.Banked) {
         State.MmioBank ^= 1;
       }
-      State.NoLoadYet = false;
+      State.Enabled = true;
     }
   }
 }
