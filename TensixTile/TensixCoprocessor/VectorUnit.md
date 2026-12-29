@@ -377,7 +377,7 @@ The Vector Unit has four sticky flags, which software reads in bits 0 to 3 of th
 uint4_t StickyFlags = 0; // Quasar only: bit 0 overflow, bit 1 denormal, bit 2 infinity, bit 3 NaN
 ```
 
-Instructions only set flags. In each lane that is enabled as the instruction begins, it sets the flags the table below gives, whichever `LReg` it writes (one that ignores writes included). A store to `STICKY_BITS` that writes its byte 0 sets `StickyFlags` to bits 0 to 3 of the value stored, so storing 0 clears all four. `STICKY_BITS` is a debug register with no known software use, and its flags are shared by all four threads, so software should not rely on them: a load or store of `STICKY_BITS` is `NonContractualBehavior`.
+Instructions only set flags. In each lane that is enabled as the instruction begins, it sets the flags the table below gives, whichever `LReg` it writes (one that ignores writes included). A store to `STICKY_BITS` that writes its byte 0 sets `StickyFlags` to bits 0 to 3 of the value stored, so storing 0 clears all four. A load or store of `STICKY_BITS` is `NonContractualBehavior`: its flags are shared by all four threads, and a contract would put flag tracking on every Matrix Unit, Vector Unit and pack operation in a conforming simulator.
 
 |Instructions|Overflow (bit 0)|Denormal (bit 1)|Infinity (bit 2)|NaN (bit 3)|
 |---|---|---|---|---|
