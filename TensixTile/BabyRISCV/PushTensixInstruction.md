@@ -37,7 +37,7 @@ Each thread's instructions then pass through, in order:
 |Instruction FIFO|8 instructions|The MOP Expander and the [Replay Expander](../TensixCoprocessor/REPLAY.md)|
 |Instruction buffer|2 instructions|The Replay Expander and the [Wait Gate](../TensixCoprocessor/WaitGate.md)|
 
-What limits pushes is not the buffers' sizes but RISCV T<sub>i</sub>'s tracking of the instructions it pushes, the tracking that [`REPLAY`](../TensixCoprocessor/REPLAY.md#instruction-scheduling) and [`RESOURCEDECL`](../TensixCoprocessor/RESOURCEDECL.md) describe: it has room for 30. Each tracked instruction takes a place when it is pushed, and once 30 places are taken (for example by one instruction held at the Wait Gate and 29 behind it), the next push waits, and RISCV T<sub>i</sub> with it, until a place is given back:
+What limits pushes is not the buffers' sizes but RISCV T<sub>i</sub>'s tracking of the instructions it pushes, the tracking that [`REPLAY`](../TensixCoprocessor/REPLAY.md#instruction-scheduling) and [`RESOURCEDECL`](../TensixCoprocessor/RESOURCEDECL.md) describe: it has room for 30. Each tracked instruction takes a place when it is pushed, and once 30 places are taken (for example by one instruction held at the Wait Gate and 29 behind it), the next push of an instruction that takes a place waits, and RISCV T<sub>i</sub> with it, until a place is given back; instructions that take no place are still pushed meanwhile:
 
 |Pushed|Place given back|
 |---|---|
