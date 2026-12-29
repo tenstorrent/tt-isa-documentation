@@ -479,7 +479,8 @@ void QuasarPackWriteZero(BufferDescriptor Desc, uint32_t L1Address) {
 }
 
 // The byte a pack's byte address Address reaches: in a FIFO buffer (BufferDescriptors.md), a 16-byte word past
-// L1Limit moves back by the FIFO's size.
+// L1Limit moves back by the FIFO's size. It maps one address only, and does not check the rule that a pack's words
+// span at most the FIFO's size (BufferDescriptors.md), beyond which two of them could reach one word.
 uint32_t QuasarPackFIFO(BufferDescriptor Desc, uint32_t Address) {
   uint32_t Word = Address / 16;
   uint32_t Result = Address;
