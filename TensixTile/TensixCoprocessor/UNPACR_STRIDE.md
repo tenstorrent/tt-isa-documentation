@@ -46,7 +46,7 @@ if (UnpackerConfig.SELF_CHECK_EN) {
 if (UnpackerConfig.ENABLE_ARG_FIFO && UnpackerConfig.ARG_FIFO_MODE) {
   UndefinedBehavior(); // Mode 1 of the argument mailbox, which does not serve this unpack
 }
-bool SetStride = Target != 2 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE;
+bool SetStride = Target <= 1 && UnpackerConfig.UNPACR_STRIDE_SET_STRIDE;
 bool Packed = OutFormat == MXFP4_2x_A || OutFormat == MXFP4_2x_B;
 bool Transpose = UnpackerConfig.TRANSPOSE;
 if (Transpose && SetStride) {
@@ -100,6 +100,7 @@ for (unsigned i = 0; i < 8; ++i) {
                                                            : i * UnpackerConfig.UNPACK_STRIDE_OFFSET[0];
   for (unsigned c = 0; c < 16; ++c) {
     uint32_t L1Datum = 16 * (G0 + Delta) + c;
+    QuasarUnpackRead(Desc, L1Datum, L1Datum, false, 0); // Masked or not, written or not
     // With TRANSPOSE, row and column swap within the 16-row box, as for every unpack.
     uint32_t RegRow = R0 / 16 + i;
     uint32_t RegCol = c;
@@ -180,4 +181,4 @@ uint19_t QuasarUnpackMaskValue(uint8_t OutFormat, uint32_t m) {
 }
 ```
 
-`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `DescriptorIsLegal`, `DatumsPerTile` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). Every datum of the eight rows is read, masked or not. Only `UNPACR0_STRIDE` and `UNPACR1_STRIDE` take set stride, by unpacker 0's or 1's `UNPACR_STRIDE_SET_STRIDE`. `QuasarUnpackStore`, `QuasarUnpackRecord` and `QuasarSetStrideRow` are with the unpackers too, and so is `QuasarUnpackWaitDst`.
+`QuasarUnpackPairIsLegal` and the [format conversion](Unpackers/FormatConversion.md#quasar) are as for every unpack, `DescriptorIsLegal`, `DatumsPerTile` and `L1DatumBits` are with the [buffer descriptors](BufferDescriptors.md), and `QuasarUnpackRead`, `QuasarUnpackWrite`, `QuasarUnpackWriteUnitCrossed`, `QuasarUnpackIs32Bit` and `QuasarUnpackHandOff` are with the [unpackers](Unpackers/README.md#functional-model-of-an-unpack-on-quasar). `QuasarUnpackStore`, `QuasarUnpackRecord` and `QuasarSetStrideRow` are with the unpackers too, and so is `QuasarUnpackWaitDst`.
