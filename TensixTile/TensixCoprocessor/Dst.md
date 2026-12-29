@@ -212,12 +212,7 @@ After issuing a Matrix Unit (FPU) instruction which writes to `Dst`, then for th
 ```c
 // Whether, after the PACR Earlier, its thread waited as WaitedFor says on C3 + i for each packer i that Earlier uses.
 bool WaitedForPackers(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
-  for (uint32_t i = 0; i < 4; ++i) {
-    if (Earlier.Packers.Bit[i] && !WaitedFor(Earlier, 3 + i, Later)) {
-      return false;
-    }
-  }
-  return true;
+  return All(IterSetBits(Earlier.Packers), i => WaitedFor(Earlier, 3 + i, Later));
 }
 
 DstRace WormholeDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
@@ -295,13 +290,8 @@ int32_t UnrelatedInstructionsBetween(const IssuedInstruction& Earlier, const Iss
 // Whether Insn can be issued while the Matrix Unit still has earlier work from its thread other than MOVA2D and MOVB2D:
 // work not waited for by a STALLWAIT on the Matrix Unit (C7 on Wormhole, C4 on Blackhole) which holds Insn.
 bool MatrixUnitBusyBesidesMovesAt(const IssuedInstruction& Insn) {
-  for (const auto& Earlier : Issued[Insn.Thread]) {
-    if (Earlier.Index < Insn.Index && BlockMaskBits(Earlier.Opcode) == 0x040 && !(Earlier.Opcode in {MOVA2D, MOVB2D}) &&
-        !StallWaitBetween(Earlier, TTArchitecture == Wormhole ? 7 : 4, Insn)) {
-      return true;
-    }
-  }
-  return false;
+  return Any(Before(Insn), Earlier => BlockMaskBits(Earlier.Opcode) == 0x040 && !(Earlier.Opcode in {MOVA2D, MOVB2D}) &&
+                                      !StallWaitBetween(Earlier, TTArchitecture == Wormhole ? 7 : 4, Insn));
 }
 
 // Whether Later may access Dst in a cycle in which the scheduled store Earlier has yet to write, or has only just

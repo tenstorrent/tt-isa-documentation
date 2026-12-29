@@ -207,15 +207,9 @@ uint8_t LRegAccesses(const IssuedInstruction& Insn);
 // Whether a Vector Unit instruction that accesses none of the LRegs Earlier writes late was issued after Earlier and
 // before Later, as IssuedAfter says.
 bool UnrelatedVectorUnitInstructionBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
-  for (const auto& Thread : Issued) {
-    for (const auto& Insn : Thread) {
-      if (BlockMaskBits(Insn.Opcode) == 0x100 && (LRegAccesses(Insn) & LateLRegWrites(Earlier)) == 0 &&
-          IssuedAfter(Insn, Earlier) && IssuedAfter(Later, Insn)) {
-        return true;
-      }
-    }
-  }
-  return false;
+  return Any(AllIssued(), Insn => BlockMaskBits(Insn.Opcode) == 0x100 &&
+                                  (LRegAccesses(Insn) & LateLRegWrites(Earlier)) == 0 && IssuedAfter(Insn, Earlier) &&
+                                  IssuedAfter(Later, Insn));
 }
 
 LRegRace LRegAfterLateWrite(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
