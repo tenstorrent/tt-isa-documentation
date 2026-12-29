@@ -377,8 +377,9 @@ void QuasarUnpack(uint32_t Target, bool Tile, bool Row, bool Inc, uint8_t SrcTil
 
   // The address counters step (ADCs.md): the tile counters by Pow2Inc of the face and row forms' tile steps, or
   // by the _TILE_INC forms' indices; the face and row counters by the _FACE_INC and _ROW_INC forms' indices, each
-  // wrapped at the tile's faces or rows; the Src tile counter at WRAP_TILE_DIM tiles, unless that is 0, and not at all
-  // after a mailbox argument.
+  // wrapped at the tile's faces or rows; the Src tile counter by 0 when a mailbox argument gives the source tile (a
+  // served form without Inc: UNPACR_TILE_MISC with TileIdxInc still steps), and wrapped at WRAP_TILE_DIM tiles,
+  // unless that is 0, whatever the step.
   uint9_t SrcTileInc = (ArgMode0 || ArgMode1) && !Inc ? 0 : !Tile ? (1 << SrcTileStep) >> 1 : Inc ? SrcTileIdx : 0;
   uint9_t DstTileInc = !Tile ? (1 << DstTileStep) >> 1 : Inc ? DstTileIdx : 0;
   uint18_t NewSrcTile = AddressCounters[u].Src.Tile + SrcTileInc;
