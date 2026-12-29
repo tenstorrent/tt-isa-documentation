@@ -51,13 +51,14 @@ Various mechanisms exist to wait for the read to have completed, including [`STA
 
 On Quasar, which has no `FLUSHDMA`, an instruction of the same thread that reads or writes `GPRs[CurrentThread][ResultReg]` before the thread has waited for the read (with `STALLWAIT` on condition bit C0, or by a RISCV T<sub>i</sub> learning that its pushed instructions have drained) is `UndefinedBehavior`.
 
-`GPRAccessAfterLoad` is that rule, for `LOADREG`, [`LOADIND`](LOADIND.md) and [`ATINCGET`](ATINCGET.md), as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history) returning a [`ConfigRace`](ConfigurationUnit.md#instruction-scheduling); on Quasar a `STALLWAIT`'s B5 and B7 hold nothing, as [`Holds`](WaitGate.md#instruction-history) says; and a drain counts only between the two (`DrainedBetween`): a wait latched before the drain may still be latched after it:
+`GPRAccessAfterLoad` is that rule, for `LOADREG`, [`LOADIND`](LOADIND.md), [`ATINCGET`](ATINCGET.md) and [`ATINCGETPTR`](ATINCGETPTR.md), as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history) returning a [`ConfigRace`](ConfigurationUnit.md#instruction-scheduling); the GPRs it compares on `Earlier`'s side are those the read writes when its data returns, not `LOADIND`'s offset half, which the Scalar Unit writes as it executes the `LOADIND`; on Quasar a `STALLWAIT`'s B5 and B7 hold nothing, as [`Holds`](WaitGate.md#instruction-history) says; and a drain counts only between the two (`DrainedBetween`): a wait latched before the drain may still be latched after it:
 
 ```c
 ConfigRace GPRAccessAfterLoad(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (TTArchitecture == Quasar) {
-    if (Earlier.Opcode in {LOADREG, LOADIND, ATINCGET} && (ReadsGprOf(Earlier, Later) || WritesGprOf(Earlier, Later)) &&
-        !StallWaitBetween(Earlier, 0, Later) && !DrainedBetween(Earlier, Later)) {
+    if (Earlier.Opcode in {LOADREG, LOADIND, ATINCGET, ATINCGETPTR} &&
+        (ReadsGprOf(Earlier, Later) || WritesGprOf(Earlier, Later)) && !StallWaitBetween(Earlier, 0, Later) &&
+        !DrainedBetween(Earlier, Later)) {
       return RaceUndefined;
     }
   }

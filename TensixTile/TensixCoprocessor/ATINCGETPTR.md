@@ -86,7 +86,7 @@ atomic {
 GPRs[CurrentThread][ResultReg] = OriginalValue;
 ```
 
-On Quasar, an instruction of the same thread that reads or writes `GPRs[CurrentThread][ResultReg]` before the thread has waited for the atomic (with [`STALLWAIT`](STALLWAIT.md) on condition bit C0, or by a RISCV T<sub>i</sub> learning that its pushed instructions have drained) is `UndefinedBehavior`.
+On Quasar, an instruction of the same thread that reads or writes `GPRs[CurrentThread][ResultReg]` before the thread has waited for the atomic (with [`STALLWAIT`](STALLWAIT.md) on condition bit C0, or by a RISCV T<sub>i</sub> learning that its pushed instructions have drained) is `UndefinedBehavior`. [`LOADREG`'s `GPRAccessAfterLoad`](LOADREG.md#instruction-scheduling) is that rule as a function.
 
 ## Performance
 

@@ -75,10 +75,12 @@ enum ConfigRace : uint3_t {
 // Whether Later consumes a word (or a field) of the configuration that Earlier writes.
 bool ConsumesConfig(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
-// Whether Later, on Earlier's thread, reads a GPR that Earlier writes (any part of it, a 16-bit half included).
+// Whether Later, on Earlier's thread, reads a GPR that Earlier writes (any part of it, a 16-bit half or a byte
+// included, whichever part Earlier writes).
 bool ReadsGprOf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
-// Whether Later, on Earlier's thread, writes a GPR that Earlier writes (any part of it, a 16-bit half included).
+// Whether Later, on Earlier's thread, writes a GPR that Earlier writes (any part of it, a 16-bit half or a byte
+// included, whichever part Earlier writes).
 bool WritesGprOf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 ```
 
