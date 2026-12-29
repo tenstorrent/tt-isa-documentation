@@ -268,6 +268,22 @@ Whatever the `ZEROSRC`'s choice of bank, the two instructions also share the `Sr
 
 With `WaitLikeUnpacr` false, this instruction waits until the Matrix Unit's current bank belongs to the Unpackers, so it does not overlap a `ZEROSRC` that the Matrix Unit issues while still using that bank. With `WaitLikeUnpacr` true it waits only for `UnpackBank`, so it can execute while the Matrix Unit is using the other bank; software must not let it race with any `ZEROSRC` that has `SingleBankMatrixUnit` or `BothBanks` set. Whether the two clear in the same cycle depends on timing (e.g. when the two are issued by different threads with nothing ordering them), so if they can, every datum in both banks of the register this instruction clears, and in every bank the `ZEROSRC` clears, is `UnpredictableValue`. A clear and a `ZEROSRC` that one thread issues never clear in the same cycle, in either order, though a `ZEROSRC` of the bank the clear writes can take effect before the clear does: see [`ZEROSRC`](ZEROSRC.md#instruction-scheduling).
 
+`ClearBesideZEROSRC` is the same-cycle rule as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), returning a [`SrcRace`](SrcASrcB.md#instruction-scheduling), with either instruction as `Earlier`. It takes every `ZEROSRC` and every clear, whatever `SingleBankMatrixUnit`, `BothBanks` and `WaitLikeUnpacr` are. Two threads' clear and `ZEROSRC` are ordered by a hand-over behind a `STALLWAIT` on the Unpacker (C1 or C2) when the clear comes first, or on the Matrix Unit (C7) when the `ZEROSRC` does:
+
+```c
+SrcRace ClearBesideZEROSRC(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Wormhole && Earlier.ClearsSrc && Later.Opcode == ZEROSRC && Earlier.Thread != Later.Thread &&
+      !UnpackerWaitedFor(Earlier, Later)) {
+    return BanksUnpredictable;
+  }
+  if (TTArchitecture == Wormhole && Earlier.Opcode == ZEROSRC && Later.ClearsSrc && Earlier.Thread != Later.Thread &&
+      !WaitedFor(Earlier, 7, Later)) {
+    return BanksUnpredictable;
+  }
+  return InOrder;
+}
+```
+
 ## Giving a bank to the Matrix Unit
 
 This section describes Wormhole. On Blackhole, a clear's `SetDvalid` gives the bank instead ([above](#functional-model-blackhole)).
@@ -298,6 +314,18 @@ if (WhichUnpacker == 0) {
 This mode does not automatically wait at the Wait Gate to ensure that `AllowedClient == SrcClient::Unpackers`, so unless sequenced after an [`UNPACR` (Move datums from L1 to `SrcA` or `SrcB` or `Dst`)](UNPACR_Regular.md) or an `UNPACR_NOP` [clear](#clearing-srca-or-srcb) which performs the desired wait, software may wish to use [`STALLWAIT`](STALLWAIT.md) (with block bit B3 and condition code C8 or C9) prior to `UNPACR_NOP`.
 
 The bank switch is sequenced after previous instructions to the same unpacker, but not after all of their writes to `SrcA` or `SrcB`: if an [`UNPACR`](UNPACR_Regular.md) to the same unpacker is still writing when this instruction executes, the last datums of that `UNPACR` (for example the last 8 or 16 of a 256-datum unpack) can be missing from the bank given to the Matrix Unit, and are then written to the other bank once that bank is the Unpackers' (at the rows the hand-over's reset of the row pointer gives), so every datum that `UNPACR` writes is `UnpredictableValue` in both banks from the hand-over on: the hazard is this hand-over's, and a later instruction that gives either bank on or back adds none. This holds for an `UNPACR` with `FlipSrc` too: its last datums can miss the bank its own `FlipSrc` gives and land in the bank this instruction gives. Whether this happens depends on how long the `UNPACR` takes (its datum count, formats and `Throttle_mode`); a few instructions between the two can be enough, but not always. To be safe, software should use [`STALLWAIT`](STALLWAIT.md) (with block bit B3 and condition code C1 for unpacker 0, or C2 for unpacker 1) between such an `UNPACR` and `UNPACR_NOP`, or give the bank to the Matrix Unit with the `UNPACR`'s own `FlipSrc` instead.
+
+`GiveAfterUNPACR` is this rule as a function over the Wait Gate's [instruction history](WaitGate.md#instruction-history), returning a [`SrcRace`](SrcASrcB.md#instruction-scheduling), with `Later` the `UNPACR_NOP` that gives the bank, `UnpackerWaitedFor` saying when the `UNPACR` has finished, and `ClearBetween` ([`SrcA` and `SrcB`](SrcASrcB.md#instruction-scheduling)) a clear between them, which comes after the `UNPACR`'s writes:
+
+```c
+SrcRace GiveAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  if (TTArchitecture == Wormhole && Earlier.Opcode == UNPACR && Later.GivesSrc && (Earlier.Srcs & Later.Srcs) != 0 &&
+      !UnpackerWaitedFor(Earlier, Later) && !ClearBetween(Earlier, Later)) {
+    return EarlierUnpredictable;
+  }
+  return InOrder;
+}
+```
 
 ## MMIO register write
 

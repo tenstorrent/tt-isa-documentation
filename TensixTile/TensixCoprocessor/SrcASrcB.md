@@ -124,6 +124,7 @@ enum SrcRace : uint3_t {
   RaceUndefined,            // UndefinedBehavior: which of the two takes effect first depends on timing
   LaterUnpredictable,       // Datums Later reads from Src are UnpredictableValue
   LaterWritesUnpredictable, // Every datum the UNPACR Later writes, to Dst or to Src, is UnpredictableValue
+  BanksUnpredictable,       // Every datum of both banks of each register either clears is UnpredictableValue
 };
 
 // Whether Insn is an instruction for Unpacker U: an UNPACR (one to Dst is unpacker 0's), UNPACR_NOP or SETDVALID.
@@ -225,6 +226,13 @@ bool UNPACRBetween(const IssuedInstruction& Earlier, const IssuedInstruction& La
     }
   }
   return false;
+}
+
+// Whether Later's thread issued an UNPACR_NOP clear of Earlier's Src after Earlier and before Later: on Wormhole a
+// clear comes after every write of the unpacker's earlier UNPACRs (UNPACR_NOP.md).
+bool ClearBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  return Earlier.Thread == Later.Thread &&
+         Any(Between(Earlier, Later), I => I.ClearsSrc && (I.Srcs & Earlier.Srcs) != 0);
 }
 ```
 
