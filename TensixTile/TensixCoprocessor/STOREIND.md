@@ -83,7 +83,7 @@ if (TTArchitecture == Quasar) {
 }
 
 switch (OffsetIncrement) {
-case 0: *Offset = OffsetVal + 0; break;
+case 0: break;
 case 1: *Offset = OffsetVal + 2; break;
 case 2: *Offset = OffsetVal + 4; break;
 case 3: *Offset = OffsetVal + 16; break;
@@ -139,7 +139,7 @@ if (TTArchitecture == Quasar) {
 *(uint32_t*)Addr = GPRs[CurrentThread][DataReg];
 
 switch (OffsetIncrement) {
-case 0: *Offset = OffsetVal + 0; break;
+case 0: break;
 case 1: *Offset = OffsetVal + 2; break;
 case 2: *Offset = OffsetVal + 4; break;
 case 3: *Offset = OffsetVal + 16; break;

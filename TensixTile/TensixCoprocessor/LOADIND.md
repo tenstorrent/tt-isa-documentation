@@ -45,7 +45,7 @@ if (L1Address >= TENSIX_SRAM_SIZE) { UndefinedBehavior(); } // Address must be i
 if (TTArchitecture == Quasar && GPRs[CurrentThread][AddrReg] >= TENSIX_SRAM_SIZE / 16) { UndefinedBehavior(); }
 
 switch (OffsetIncrement) {
-case 0: *Offset = OffsetVal + 0; break;
+case 0: break;
 case 1: *Offset = OffsetVal + 2; break;
 case 2: *Offset = OffsetVal + 4; break;
 case 3: *Offset = OffsetVal + 16; break;
