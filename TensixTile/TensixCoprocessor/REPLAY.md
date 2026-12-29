@@ -195,13 +195,18 @@ struct ExpanderInstruction {
   bool Exec;       // A REPLAY's Exec
   bool SetMutex;   // A REPLAY's SetMutex
   bool Loaded;     // One of the Count instructions that a REPLAY with Load set takes
+  uint1_t Bank;    // A REPLAY's Bank in QuasarReplay: the bank it uses, and the mutex it waits on or sets
+  bool Guarded;    // A REPLAY that waits on Mutex[Bank]: any when banked, one starting in the lower half when unbanked
 };
 
 // Per thread, every instruction in the order it reached the thread's Replay Expander, oldest first
 ExpanderInstruction ExpanderInput[4][];
 
-// Whether the REPLAY Later, with Load set, starts in the bank that the REPLAY Earlier hands over.
-bool StartsInHandedOverBank(const ExpanderInstruction& Earlier, const ExpanderInstruction& Later);
+// Whether the REPLAY Later, with Load set, starts in the bank that the REPLAY Earlier hands over. Unbanked, Earlier
+// hands over the lower half, wherever it starts, and a REPLAY that starts in the upper half never waits.
+bool StartsInHandedOverBank(const ExpanderInstruction& Earlier, const ExpanderInstruction& Later) {
+  return Earlier.Opcode == REPLAY && Later.Load && Later.Guarded && Later.Bank == Earlier.Bank;
+}
 
 // Whether the REPLAY Earlier, with Load clear, may still be running when Later reaches the Replay Expander:
 // every instruction between them is a REPLAY with Load set and Exec clear, or one that such a REPLAY loads.
