@@ -87,7 +87,7 @@ bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
 
 Some scheduling rules ([`Dst`'s](Dst.md#instruction-scheduling), for one) are functions of the instructions that have passed the Wait Gates: they ask about `Later` and every `Earlier` with `IssuedBefore(Earlier, Later)`. Instructions of two threads are only ordered by a [`SEMWAIT`](SEMWAIT.md) seeing a [`SEMPOST`](SEMPOST.md) (or, for one waiting while the semaphore is at its maximum, a [`SEMGET`](SEMGET.md)), from the first instruction the `SEMWAIT` holds on.
 
-In these functions an instruction is issued when it passes its thread's Wait Gate (`POP_TILES` and `PUSH_TILES` when they leave the thread); its unit can start it later than that, and it accesses a register while it reads or writes it, until its unit has finished with it. Two instructions are ordered when the earlier one's accesses are done before the later one's begin, which a wait instruction or a hand-over between them gives; a number of instructions issued between two, where a rule counts them, stands in for elapsed cycles, and orders nothing by itself. A rule's result is the hazard the architecture has (`UndefinedBehavior`, an `UnpredictableValue()`); where the history doesn't show that a pair is ordered, a function returns the hazard even if the hardware keeps that pair in order. So the functions are conservative in places: a `SEMWAIT` on several semaphores passes only once each is nonzero, so it is behind a post of every one of them, but `PostSeenBy` names one post; and `WaitedFor`, `WaitMetBefore` and `InstructionsSinceAtLeast` look through one hand-over, not a chain of them (thread 0 posting to thread 1, which then posts to thread 2), though `IssuedAfter` follows chains.
+In these functions an instruction is issued when it passes its thread's Wait Gate (`POP_TILES` and `PUSH_TILES` when they leave the thread); its unit can start it later than that, and it accesses a register while it reads or writes it, until its unit has finished with it. Two instructions are ordered when the earlier one's accesses are done before the later one's begin, which a wait instruction or a hand-over between them gives; a number of instructions issued between two, where a rule counts them, stands in for elapsed cycles, and orders nothing by itself. A rule's result is the hazard the architecture has (`UndefinedBehavior`, an `UnpredictableValue()`); where the history doesn't show that a pair is ordered, a function returns the hazard even if the hardware keeps that pair in order. So the functions are conservative in places: a `SEMWAIT` on several semaphores passes only once each is nonzero, so it is behind a post of every one of them, but `PostSeenBy` names one post; and `WaitedFor`, `WaitMetBefore` and `InstructionsSinceAtLeast` look through one hand-over, not a chain of them (thread 0 posting to thread 1, which then posts to thread 2), though `IssuedAfter` follows chains; and a drain (`DrainedBetween`: a RISCV learning that every instruction issued before some point has finished) orders only the GPR accesses of [`GPRAccessAfterLoad`](LOADREG.md#instruction-scheduling), though it finishes everything issued before it.
 
 ```c
 struct IssuedInstruction {
@@ -133,12 +133,15 @@ auto Between(const IssuedInstruction& A, const IssuedInstruction& B);
 // AllIssued is every entry of every thread's Issued, in no order: it orders nothing across threads.
 auto AllIssued();
 
-// Per thread, for each CoprocessorDoneCheck load of its RISCV that returned, oldest first: the Index the next
-// instruction issued from that thread takes (a drain is not an instruction and has no entry in Issued)
+// Per thread, for each CoprocessorDoneCheck load of its RISCV that returned, oldest first: the Index of the first
+// instruction of that thread issued after the load found the thread with no instruction in flight, so that every
+// instruction issued before it had finished (a drain is not an instruction and has no entry in Issued). RISCV can push
+// more while the load is outstanding; one issued after that point, even before RISCV has the load's result, is not
+// covered.
 uint32_t Drains[TTArchitecture == Quasar ? 4 : 3][];
 
-// Whether, after issuing Earlier and before issuing Later, the thread's RISCV learned through
-// CoprocessorDoneCheck that every instruction it had pushed, Earlier included, had drained (BabyRISCV/TTSync.md).
+// Whether, after Earlier was issued and before Later was, a CoprocessorDoneCheck load of the thread's RISCV found the
+// thread with no instruction in flight, so that Earlier had finished (BabyRISCV/TTSync.md).
 bool DrainedBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Thread != Later.Thread) {
     return false;
