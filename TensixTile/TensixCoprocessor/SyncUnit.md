@@ -149,6 +149,10 @@ uint16_t SpaceAvailable(uint5_t i) {
 Every change to a counter is one update, which `Update` selects:
 ```c
 void UpdateTileCounter(uint5_t i, uint3_t Update, uint16_t Data) {
+  if ((Update == 2 && Data > SpaceAvailable(i)) || (Update == 3 && Data > TilesAvailable(i))) {
+    // A post past the free space, or an acknowledgement of tiles not yet posted
+    UndefinedBehavior(); // Current hardware detects it only when the count left, modulo 2^16, exceeds the capacity
+  }
   switch (Update) {
   case 1: TileCounters[i].Posted = 0; TileCounters[i].Acked = 0; break; // Reset; Capacity is kept
   case 2: TileCounters[i].Posted += Data; break;
@@ -158,7 +162,7 @@ void UpdateTileCounter(uint5_t i, uint3_t Update, uint16_t Data) {
   }
   uint16_t Available = TileCounters[i].Posted - TileCounters[i].Acked; // TilesAvailable(i)
   if (Available > TileCounters[i].Capacity) {
-    // An acknowledgement of tiles not yet posted, a post past the free space, or a capacity below what is available
+    // A capacity below what is available (and the cases above where the count does not wrap)
     UndefinedBehavior(); // Current hardware sets the counter's sticky error bit and reports an error
   }
 }
