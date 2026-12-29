@@ -184,20 +184,22 @@ enum DstRace : uint3_t {
   LaterUnpredictable,    // What Later reads in the cells both access is UnpredictableValue, and so is what the
                          // cells Later writes there hold afterwards, whichever of the two writes lands last
   EarlierUnpredictable,  // What the PACR Earlier reads there, so its output, is UnpredictableValue
-  RowValidUnpredictable, // DstRowValid of the rows the unpack or SFPSTORE writes (on Quasar, in that group) is
-                         // UnpredictableValue
+  RowValidUnpredictable, // DstRowValid of the rows whose DstRowValid the unpack, SFPSTORE or SFPLOADMACRO sets (on
+                         // Quasar, in that group) is UnpredictableValue
   HalfUnpredictable,     // In their half, every cell either writes, and what Later reads, is UnpredictableValue
   RaceUndefined,         // UndefinedBehavior
 };
 
 // Whether the two access a common Dst cell (or row valid bit), or the same half of Dst. Each compares the
-// accesses the rule names: Earlier's writes (with the row valid bits they set: an SFPSTORE sets all four rows
-// of its group, however many lanes it enables) or reads, against Later's reads or writes. An SFPLOADMACRO
-// reads where its load reads and writes where its scheduled store writes (on Quasar, at the store's own address,
-// which an InstructionTemplate offset can move from the load's rows).
+// accesses the rule names: Earlier's writes or reads against Later's reads or writes, and a ZEROACC's row valid
+// bits against those the other sets (an SFPSTORE sets all four rows of its group, however many lanes it enables).
+// An SFPLOADMACRO reads where its load reads and writes where its scheduled store writes (on Quasar, at the
+// store's own address, which an InstructionTemplate offset can move from the load's rows, and it sets the row
+// valid bits of both groups of four rows).
 bool SameCells(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 bool SameHalf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
-// Whether the two write entries of DstRowValid in one of its four groups of 256 (Quasar).
+// Whether the two write entries of DstRowValid in one of its four groups of 256 (Quasar). An SFPLOADMACRO with a
+// store writes those of its load's rows and of its store's, as it issues.
 bool SameRowValidGroup(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 ```
 
