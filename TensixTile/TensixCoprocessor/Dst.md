@@ -189,7 +189,11 @@ enum DstRace : uint3_t {
   RaceUndefined,         // UndefinedBehavior
 };
 
-// Whether the two access a common Dst cell (or row valid bit), or the same half of Dst.
+// Whether the two access a common Dst cell (or row valid bit), or the same half of Dst. Each compares the
+// accesses the rule names: Earlier's writes (with the row valid bits they set: an SFPSTORE sets all four rows
+// of its group, however many lanes it enables) or reads, against Later's reads or writes. An SFPLOADMACRO
+// reads where its load reads and writes where its scheduled store writes (on Quasar, at the store's own address,
+// which an InstructionTemplate offset can move from the load's rows).
 bool SameCells(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 bool SameHalf(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 // Whether the two write entries of DstRowValid in one of its four groups of 256 (Quasar).
@@ -302,8 +306,9 @@ bool MatrixUnitBusyBesidesMovesAt(const IssuedInstruction& Insn) {
 // the schedule and two more instructions, if it counts instructions. The cycle counted is the one Later accesses Dst
 // in, after any wait for the half: the Vector Unit holds the half for seven cycles after the SFPLOADMACRO, so a Matrix
 // Unit instruction or an unpack accesses it no sooner than 8 cycles after, and only a store whose delay counts cycles
-// and is 5 or more, or counts instructions, can still be waiting. A Later on another thread is clear of the store once
-// the SFPLOADMACRO's thread has drained its schedule before handing the half over.
+// and is 5 or more, or counts instructions, can still be waiting. On Quasar: Later accesses Dst before the store has
+// written (three cycles after the cycle it executes in) or in the two cycles after. A Later on another thread is clear
+// of the store once the SFPLOADMACRO's thread has drained its schedule before handing the half over.
 bool StoreMayStillBeWaiting(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
 DstRace BlackholeDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
@@ -377,7 +382,7 @@ A RISCV write (to a semaphore, or to L1) isn't ordered after the Tensix instruct
 
 ### Races on Quasar
 
-On Quasar, nothing makes the Vector Unit (SFPU) and the Matrix Unit (FPU) wait for each other's accesses to the same cells of `Dst`, nor an [`SFPLOAD`](SFPLOAD.md) wait for an [`SFPSTORE`](SFPSTORE.md) of the same cells, nor any access wait for an unpack to `Dst`, which writes its rows some cycles after it is issued, nor a write wait for a [`PACR`](PACR.md) on packer 0, which reads its rows for as long as it is in the packer. Within a thread, such a pair is ordered by the instructions between them; between two threads, only by a hand-over (`WaitedFor`): the thread that issued `Earlier` waits on its unit's [condition](STALLWAIT.md#quasar) (C1 for an unpack to `Dst`, C4 for a `PACR`, C6 for a Matrix Unit (FPU) instruction, C18 for an `SFPSTORE`) with a block mask that holds its `SEMPOST` (or, for a `SEMWAIT` waiting at the semaphore's maximum, its `SEMGET`), and a `SEMWAIT` that saw it holds `Later`. A held `SFPSTORE` is one that the `LReg` interlock holds back because it stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late. [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) and [`SFPSTORE`](SFPSTORE.md#instruction-scheduling) give the rules for an `SFPLOAD` after a Matrix Unit (FPU) write and for an `SFPSTORE` after any write.
+On Quasar, nothing makes the Vector Unit (SFPU) and the Matrix Unit (FPU) wait for each other's accesses to the same cells of `Dst`, nor an [`SFPLOAD`](SFPLOAD.md) wait for an [`SFPSTORE`](SFPSTORE.md) of the same cells, nor any access wait for an unpack to `Dst`, which writes its rows some cycles after it is issued, nor a write wait for a [`PACR`](PACR.md) on packer 0, which reads its rows for as long as it is in the packer. Within a thread, such a pair is ordered by the instructions between them; between two threads, only by a hand-over (`WaitedFor`): the thread that issued `Earlier` waits on its unit's [condition](STALLWAIT.md#quasar) (C1 for an unpack to `Dst`, C4 for a `PACR`, C6 for a Matrix Unit (FPU) instruction, C18 for an `SFPSTORE`) with a block mask that holds its `SEMPOST` (or, for a `SEMWAIT` waiting at the semaphore's maximum, its `SEMGET`), and a `SEMWAIT` that saw it holds `Later`. A held `SFPSTORE` is one that the `LReg` interlock holds back because it stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late. An `SFPSTORE` that an [`SFPLOADMACRO`](SFPLOADMACRO.md#instruction-scheduling) schedules writes some cycles after the `SFPLOADMACRO`, which is `Earlier` for it (`ScheduledStore`). [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) and [`SFPSTORE`](SFPSTORE.md#instruction-scheduling) give the rules for an `SFPLOAD` after a Matrix Unit (FPU) write and for an `SFPSTORE` after any write.
 
 ```c
 // Quasar: whether Later, on the thread of the SFPSTORE Earlier, is far enough behind it for Dst to have the store's
@@ -389,6 +394,17 @@ bool StoreLanded(const IssuedInstruction& Earlier, const IssuedInstruction& Late
     return false;
   }
   return !Earlier.HeldStore || Between >= 2 || BlockMaskBits(Issued[Later.Thread][Later.Index - 1].Opcode) == 0x100;
+}
+
+// Quasar: whether an SFPLOADMACRO of Earlier's thread issued before Earlier has a scheduled store that can still be
+// waiting when Later accesses Dst, so the issue stage holds a Matrix Unit write until it has written.
+bool EarlierStoreWaiting(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  for (const auto& Prev : Issued[Earlier.Thread]) {
+    if (Prev.Index < Earlier.Index && Prev.ScheduledStore && StoreMayStillBeWaiting(Prev, Later)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
@@ -414,6 +430,16 @@ DstRace QuasarDstRace(const IssuedInstruction& Earlier, const IssuedInstruction&
   if (Earlier.HeldStore && Later.Client == MatrixUnit && Later.Writes && SameCells(Earlier, Later) &&
       InstructionsBetween(Earlier, Later) < 1 && !(WaitedFor(Earlier, 18, Later) && Earlier.Thread != Later.Thread)) {
     return LaterUnpredictable; // The held store can write the cells after it
+  }
+  if (Earlier.ScheduledStore && SameCells(Earlier, Later) && !WaitedFor(Earlier, 18, Later)) {
+    if (((Later.Client == MatrixUnit && Later.Reads) || Later.Client == Packer) &&
+        (StoreMayStillBeWaiting(Earlier, Later) || Earlier.Thread != Later.Thread)) {
+      return LaterUnpredictable; // It can read the cells' old contents
+    }
+    if (Later.Client == MatrixUnit && Later.Writes && (RightBehind(Earlier, Later) || Earlier.Thread != Later.Thread) &&
+        !EarlierStoreWaiting(Earlier, Later)) {
+      return LaterUnpredictable; // The issue stage can miss the store: either write can land last
+    }
   }
   if (Earlier.Client == ZeroAcc && (Later.Client == Unpacker || (Later.Client == VectorUnit && Later.Writes)) &&
       SameRowValidGroup(Earlier, Later) && !WaitedFor(Earlier, 6, Later)) {
