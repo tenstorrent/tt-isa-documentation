@@ -234,8 +234,6 @@ void ExecuteELWADDDI(bool FlipSrcA, bool FlipSrcB, bool AddDst, bool BroadcastSr
 }
 ```
 
-Each offset is added before the row is aligned, as `ELWADD`'s `DstRow` is: `ELWADDDI` uses aligned 8-row blocks of `SrcA`, `SrcB` and `Dst`, so an odd `SrcAAddr`, `SrcBAddr` or `DstRow` names rows the alignment drops, except that with `BroadcastSrcBRow` the `SrcB` row is used as it is.
-
 When `SrcAAddr` is 2, 3, 10 or 11, `ELWADDDI` without `BroadcastSrcBRow` reads `SrcB` with the two 4-row halves of its aligned 8-row block swapped whenever the `Dst` row is even and bit 2 of it differs from bit 2 of the `SrcB` row: output row `i` of the block takes row `i ^ 4` of `SrcB`'s block (`SwapSrcBHalves` in `QuasarElementwise`). This is a hardware erratum, and relying on it is `NonContractualBehavior`: software that wants the plain result keeps the `SrcB` and `Dst` rows in the same 4-row half, or avoids those `SrcAAddr` values.
 
 ## Quasar
