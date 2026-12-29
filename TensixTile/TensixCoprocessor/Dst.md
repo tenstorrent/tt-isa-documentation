@@ -333,8 +333,7 @@ DstRace BlackholeDstRace(const IssuedInstruction& Earlier, const IssuedInstructi
       StoreMayStillBeWaiting(Earlier, Later)) {
     return HalfUnpredictable;
   }
-  if (Earlier.HeldStore && (Later.Client == MatrixUnit || Later.Client == ZeroAcc) && RightBehind(Earlier, Later) &&
-      SameCells(Earlier, Later)) {
+  if (Earlier.HeldStore && Later.Client == MatrixUnit && RightBehind(Earlier, Later) && SameCells(Earlier, Later)) {
     return LaterUnpredictable; // The Matrix Unit instruction can get to Dst first
   }
   if (Earlier.Client == ZeroAcc && MatrixUnitBusyBesidesMovesAt(Earlier) && Later.Client == VectorUnit &&
