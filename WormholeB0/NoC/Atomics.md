@@ -214,9 +214,9 @@ The `L1Accumulate` functions are those of the packers' [L1 accumulation](../../T
 
 On Wormhole, only the low two bits of `Fmt` are used: `Fmt & 3` is `0` for 4x fp32, `1` for 8x fp16, `2` for 8x bf16 and `3` for 4x sign-magnitude int32, each lane added as by the packers' L1 accumulation with Wormhole's integer rules, so for example `Fmt` `4` is an fp32 addition there.
 
-The operation will be performed in the address space of the tile(s) identified by `NOC_TARG_ADDR_HI`, at address `NOC_TARG_ADDR_LO & ~0xf`. The operation is always performed on 16 bytes of L1; it is not possible to selectively enable a subset of lanes.
+The operation will be performed in the address space of the tile(s) identified by `NOC_TARG_ADDR_MID`, at address `NOC_TARG_ADDR_LO & ~0xf`. The operation is always performed on 16 bytes of L1; it is not possible to selectively enable a subset of lanes.
 
-If `NOC_CMD_RESP_MARKED` is set, then at some later point in time, in the address space of the tile identified by `NOC_RET_ADDR_HI`:
+If `NOC_CMD_RESP_MARKED` is set, then at some later point in time, in the address space of the tile identified by `NOC_RET_ADDR_MID`:
 ```c
 *(uint32_t*)NOC_RET_ADDR_LO = UnpredictableValue();
 memory_barrier;
