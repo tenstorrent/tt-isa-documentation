@@ -166,20 +166,26 @@ bool GivesBank(const IssuedInstruction& Insn, uint32_t U) {
   return OnUnpacker(Insn, U) && (Insn.FlipSrc || Insn.GivesSrc || Insn.Opcode == SETDVALID);
 }
 
-// Whether the give P of a bank of Unpacker U's Src is followed, up to and including Give, by another give of that Src
-// from its thread with no bank of it given back between them, so that the Matrix Unit may still have P's bank when
-// Give's thread waits for Give's.
-bool GivenAgainBeforeGivenBack(const IssuedInstruction& P, uint32_t U, const IssuedInstruction& Give) {
-  return NothingGivenBackBetween(P, U, Give) ||
-         Any(Between(P, Give), Q => GivesBank(Q, U) && NothingGivenBackBetween(P, U, Q));
-}
-
 // Whether the bank Give gives the Matrix Unit must be the next one the Matrix Unit waits for, not an earlier bank it
-// may still have: no other thread gives a bank of Unpacker U's Src, and Give's thread gave one back between each two
-// of its gives of one up to Give.
+// may still have: no other thread gives a bank of Unpacker U's Src anywhere in the history, even after Give, and no two
+// of Give's thread's gives of one, up to Give, come with no give-back between them. Once two do, it stays false for
+// every later give of that Src, even after both banks are given back.
 bool GivesNextBank(const IssuedInstruction& Give, uint32_t U) {
-  return !Any(AllIssued(), Other => Other.Thread != Give.Thread && GivesBank(Other, U)) &&
-         !Any(Before(Give), P => GivesBank(P, U) && GivenAgainBeforeGivenBack(P, U, Give));
+  if (Any(AllIssued(), Other => Other.Thread != Give.Thread && GivesBank(Other, U))) {
+    return false;
+  }
+  bool Outstanding = false; // A give of a bank of Src U by Give's thread not yet followed by a give-back of one
+  for (const auto& I : Before(Give)) {
+    if (GivesBank(I, U)) {
+      if (Outstanding) {
+        return false;
+      }
+      Outstanding = true;
+    } else if (I.GivesBack.Bit[U]) {
+      Outstanding = false;
+    }
+  }
+  return !Outstanding; // Give itself gives a bank
 }
 
 // Whether, with or after Earlier (an instruction for an Unpacker), its thread gave that Unpacker's bank to the Matrix
