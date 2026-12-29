@@ -181,7 +181,8 @@ enum DstClient : uint3_t { MatrixUnit, ZeroAcc, VectorUnit, Unpacker, Packer };
 
 enum DstRace : uint3_t {
   InOrder,               // As if Earlier finished before Later started
-  LaterUnpredictable,    // What Later reads or writes in the cells both access is UnpredictableValue
+  LaterUnpredictable,    // What Later reads in the cells both access is UnpredictableValue, and so is what the
+                         // cells Later writes there hold afterwards, whichever of the two writes lands last
   EarlierUnpredictable,  // What the PACR Earlier reads there, so its output, is UnpredictableValue
   RowValidUnpredictable, // DstRowValid of the rows the unpack or SFPSTORE writes (on Quasar, in that group) is
                          // UnpredictableValue
