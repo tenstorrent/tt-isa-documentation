@@ -629,7 +629,9 @@ QuasarPackParts QuasarPackRound(QuasarPackFormat f, uint1_t Sign, uint9_t Exp, u
 
 // An INT32 datum (sign and magnitude) to INT8 or UINT8: the magnitude shifted right by Descale, rounded to
 // nearest with ties to even (with Stochastic, up when the bits shifted out, left-aligned, exceed Count with its low
-// nine bits clear), saturated at 127 or 255; the sign kept, also on a zero result.
+// nine bits clear), saturated at 127 or 255; the sign kept, also on a zero result. At a Descale of 31, the bit that
+// decides a tie is the sign bit (Lsb is Word.Bit[31]), so 0xC0000000 (-0.5) rounds to a magnitude of 1 and
+// 0x40000000 (+0.5) to 0.
 QuasarPackParts QuasarPackRoundInt(bool Signed8, uint32_t Word, uint5_t Descale, bool Stochastic, uint32_t Count) {
   QuasarPackParts r;
   bool Lsb = Word.Bit[Descale];
@@ -778,7 +780,7 @@ uint32_t QuasarPackL1Bits(uint8_t Format, QuasarPackParts p) {
 }
 ```
 
-An INT32 datum packed to INT8 or UINT8 can first be shifted right (`Descale`), by an amount from a table of 64 bytes that both packers share, `INT_DESCALE_VALUES_SEC0_V` through `INT_DESCALE_VALUES_SEC15_V` (`Values` below: byte `k` is bits `8 * (k % 4)` through `8 * (k % 4) + 7` of `INT_DESCALE_VALUES_SEC<k / 4>_V`). `Enable` is `THCON_PACKER<p>_REG0_INT_DESCALE_ENABLE` and `Mode` is `THCON_PACKER<p>_REG0_INT_DESCALE_MODE`. The shift is the low five bits of a byte chosen by the datum's register row `Row` (as the [edge mask](EdgeMasking.md#quasar) takes it) and its column `Col`; in mode 1, by the row's tile, from the buffer descriptor's tile shape (`TileY` and `TileZ`).
+An INT32 datum packed to INT8 or UINT8 can first be shifted right (`Descale`), by an amount from a table of 64 bytes that both packers share, `INT_DESCALE_VALUES_SEC0_V` through `INT_DESCALE_VALUES_SEC15_V` (`Values` below: byte `k` is bits `8 * (k % 4)` through `8 * (k % 4) + 7` of `INT_DESCALE_VALUES_SEC<k / 4>_V`). `Enable` is `THCON_PACKER<p>_REG0_INT_DESCALE_ENABLE` and `Mode` is `THCON_PACKER<p>_REG0_INT_DESCALE_MODE`. The shift is the low five bits of a byte chosen by the datum's register row `Row` (as the [edge mask](EdgeMasking.md#quasar) takes it) and its column `Col`; in mode 1, by the row's tile (for a 16x16x4 tile, the row's face), from the buffer descriptor's tile shape (`TileY` and `TileZ`).
 
 ```c
 uint5_t QuasarPackDescale(bool Enable, uint3_t Mode, uint8_t Values[64], uint8_t TileY, uint8_t TileZ, uint10_t Row,
