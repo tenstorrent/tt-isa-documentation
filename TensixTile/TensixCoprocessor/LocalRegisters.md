@@ -145,7 +145,7 @@ In the table, _Storage_ means a write sets the register and a read returns what 
 |`0x0080_02EC` + 4 * `i`, `i` from 0 to 7|`TRISC_L1_END_ADDR[i]`|`0x7FFFFF`|Storage|
 |`0x0080_030C` + 4 * `i`, `i` from 0 to 41|`ADDR_COUNTER_DEBUG[i]`|`0x0`|Hardware state|
 
-* `STICKY_BITS`: the Vector Unit (bits 3-0), Matrix Unit (bits 7-4) and packers (bits 15-8) set their bits; a read returns the hardware's value, which is not described here, and a write is `NonContractualBehavior`.
+* `STICKY_BITS`: the Vector Unit (bits 3-0, [described there](VectorUnit.md#sticky-flags)), Matrix Unit (bits 7-4) and packers (bits 15-8) set their bits. The flags are shared by all four threads, and a load or store of `STICKY_BITS` is `NonContractualBehavior`.
 * `WALL_CLOCK_0` and `WALL_CLOCK_1` are the low and high halves of a 64-bit counter of clock cycles since reset. A read or write of `WALL_CLOCK_0` copies the counter's high half into `WALL_CLOCK_1_AT`, so reading `WALL_CLOCK_0` and then `WALL_CLOCK_1_AT` gives one consistent 64-bit value. A write of `WALL_CLOCK_0` changes nothing else; a write of `WALL_CLOCK_1` is not described here, and a write of `WALL_CLOCK_1_AT` is `UnsupportedFunctionality`.
 * `TRISC_MAILBOX[m]`: a write pushes onto the [mailbox](../BabyRISCV/Mailboxes.md) from RISCV T<sub>m % 4</sub> to RISCV T<sub>m / 4</sub>, and a read pops from it.
 * `CHICKEN_BITS`: bit 28 (`allow_unsafe_sempost_semget`) is described with [`SEMPOST` and `SEMGET`](SyncUnit.md#semaphores); what the other bits disable is not described here.
