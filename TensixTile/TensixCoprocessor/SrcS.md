@@ -21,7 +21,7 @@ struct {
 } SrcSClients[TTArchitecture == Quasar ? 4 : 0]; // 0: Unpacker 2, 1: Vector Unit reads, 2: Vector Unit writes, 3: Packer 1
 ```
 
-Each bank is 24 rows of 16 datums of 16 bits, in [`Dst`](Dst.md)'s 16-bit layouts. A bank can also be viewed as 12 rows of 32-bit datums, in `Dst`'s 32-bit layouts: the high 16 bits of 32-bit row `r` are 16-bit row `8 * (r / 4) + r % 4`, and its low 16 bits are the 16-bit row four rows on. `FormatRecord` is an 8-bit [format code](BufferDescriptors.md#format-codes): an unpack to `SrcS` with `SetDatValid` records its register format in the bank it hands over (an `UNPACR_NOP` or `SETDVALID` hand-over records none).
+Each bank is 24 rows of 16 datums of 16 bits, in [`Dst`](Dst.md)'s 16-bit layouts. A bank can also be viewed as 12 rows of 32-bit datums, in `Dst`'s 32-bit layouts: the high 16 bits of 32-bit row `r` are 16-bit row `8 * (r / 4) + r % 4`, and its low 16 bits are the 16-bit row four rows on. `FormatRecord` is an 8-bit [format code](BufferDescriptors.md#format-codes): an unpack to `SrcS` with `SetDatValid` records its register format in the bank it hands over (a `SETDVALID` hand-over records none).
 
 Each client accesses the bank its `Bank` names: Unpacker 2's writes, the Vector Unit's reads ([`SFPLOAD`](SFPLOAD.md) with bit 10 of `Imm11` set) and its writes ([`SFPSTORE`](SFPSTORE.md) likewise), and Packer 1's reads. An access of a 16-bit row 24 or above, or a 32-bit row 12 or above, is `UndefinedBehavior`.
 
@@ -34,7 +34,7 @@ The banks go round from Unpacker 2 to the Vector Unit to Packer 1 and back. Each
 In the model:
 
 ```c
-// Unpacker 2 has filled its bank: an unpack to SrcS with SetDatValid, or UNPACR_NOP or SETDVALID handing
+// Unpacker 2 has filled its bank: an unpack to SrcS with SetDatValid, or SETDVALID handing
 // over Unpacker 2's bank.
 void SrcSUnpackerDone() {
   SrcSBanks[SrcSClients[0].Bank].DataValid = true;
