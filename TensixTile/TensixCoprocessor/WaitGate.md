@@ -225,10 +225,8 @@ bool WaitMetBefore(const IssuedInstruction& Wait, const IssuedInstruction& Later
            Any(Between(Wait, Later), Insn => HoldsDirectly(Wait, Insn));
   }
   return Any(Before(Later), Semwait =>
-               SawPost(Semwait) && Holds(Semwait, Later) &&
-               PostSeenBy(Semwait).Thread == Wait.Thread && PostSeenBy(Semwait).Index > Wait.Index &&
-               (HoldsDirectly(Wait, PostSeenBy(Semwait)) ||
-                Any(Between(Wait, PostSeenBy(Semwait)), Insn => HoldsDirectly(Wait, Insn))));
+               SawPost(Semwait) && Holds(Semwait, Later) && PostSeenBy(Semwait).Thread == Wait.Thread &&
+               WaitMetBefore(Wait, PostSeenBy(Semwait)));
 }
 
 // Whether the wait instruction Wait holds Insn at the Wait Gate by its own block mask, not behind another held
