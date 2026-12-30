@@ -120,7 +120,7 @@ On Wormhole and Blackhole, the scheduling rules of instructions that clear or gi
 ```c
 enum SrcRace : uint3_t {
   InOrder,                  // As if Earlier finished before Later started
-  EarlierUnpredictable,     // Every datum the UNPACR Earlier writes is UnpredictableValue, in whichever bank it lands
+  EarlierUnpredictable,     // Every datum Earlier writes or clears is UnpredictableValue, in whichever bank it lands
   RaceUndefined,            // UndefinedBehavior: which of the two takes effect first depends on timing
   LaterUnpredictable,       // Datums Later reads from Src are UnpredictableValue
   LaterWritesUnpredictable, // Every datum the UNPACR Later writes, to Dst or to Src, is UnpredictableValue
