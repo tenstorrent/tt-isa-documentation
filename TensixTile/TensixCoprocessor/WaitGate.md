@@ -156,7 +156,8 @@ bool DrainedBetween(const IssuedInstruction& Earlier, const IssuedInstruction& L
 bool SawPost(const IssuedInstruction& Wait);
 
 // The SEMPOST whose increment left the value the SEMWAIT Wait passed on, or the SEMGET whose decrement let it pass
-// (for a SEMWAIT waiting while its semaphore is at its maximum), when SawPost(Wait).
+// (for a SEMWAIT waiting while its semaphore is at its maximum), when SawPost(Wait). Where more than one qualifies (a
+// SEMWAIT on several semaphores, or a value that two posts left), the rules must hold whichever one it names.
 const IssuedInstruction& PostSeenBy(const IssuedInstruction& Wait);
 
 // Whether Later was issued after Earlier: later in Earlier's thread, or behind a SEMWAIT of its thread that saw
