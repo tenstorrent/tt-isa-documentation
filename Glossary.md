@@ -111,8 +111,9 @@ evidence requirements articulated for UndefinedBehavior above.
 
 The scheduling and hazard rules in this specification (the minimum instruction counts between
 dependent instructions, the waits, and the explicit synchronization) are a sound, decidable
-discipline. A program that obeys them works. A program that breaks one results in UndefinedBehavior,
-or in whatever other category the rule states, even if it would happen to work on the hardware.
+discipline. A program that obeys them is free of the hazards they describe. A program that breaks
+one results in UndefinedBehavior, or in whatever other category the rule states, even if it would
+happen to work on the hardware.
 
 Rice's theorem says that every non-trivial semantic property of programs in a general model of
 computation is undecidable. A particular chip has finitely many states, so whether a given program can go
