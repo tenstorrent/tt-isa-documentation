@@ -59,7 +59,7 @@ Unpacker Unpackers[2];
 
 When a bank is given to the Matrix Unit, by `UNPACR` with `FlipSrc`, by the set-dvalid form of [`UNPACR_NOP`](UNPACR_NOP.md#giving-a-bank-to-the-matrix-unit) or by [`SETDVALID`](SETDVALID.md), the row pointer that goes back to `SRCA_SET_Base` or `SRCB_SET_Base` (times 16) is, on Wormhole, that of `WriteThread`, read from `WriteThread`'s `ThreadConfig`, whichever thread gives the bank. For `UNPACR` with `FlipSrc` that is the issuing thread; for `UNPACR_NOP` or `SETDVALID` issued by a thread other than the one that last unpacked, the issuing thread's own row pointer is left as it is. This matters only when a thread's `SRCA_SET_Base` or `SRCB_SET_Base` is nonzero. On Blackhole, a bank given by an [`UNPACR_NOP`](UNPACR_NOP.md#functional-model-blackhole) leaves every row pointer as it is.
 
-On Wormhole and Blackhole, an `UNPACR` with `FlipSrc` gives its bank only when the unpacker finishes it, after everything the thread gave that unpacker before it. So a Matrix Unit (FPU) instruction that waits for that bank (one that reads it, such as [`MOVA2D`](MOVA2D.md), [`MOVB2D`](MOVB2D.md) or [`ELWADD`](ELWADD.md)) comes after all of the thread's work on that unpacker, if that `UNPACR` was the thread's last instruction on the unpacker: where a scheduling rule asks the thread to wait for the unpacker (condition C1 or C2), such an instruction of the same thread does that too, and so does any later instruction (`BankWaitedFor`, [below](#instruction-scheduling)). Such an instruction waits for the bank the Matrix Unit is on, though: if the Matrix Unit still has a bank given to it earlier and not yet given back, it uses that bank without waiting, so this holds only when the Matrix Unit has given back every bank given to it before (`GivesNextBank`).
+On Wormhole and Blackhole, an `UNPACR` with `FlipSrc` gives its bank only when the unpacker finishes it, after everything the thread gave that unpacker before it. So a Matrix Unit (FPU) instruction that waits for that bank (one that reads it, such as [`MOVA2D`](MOVA2D.md), [`MOVB2D`](MOVB2D.md) or [`ELWADD`](ELWADD.md)) comes after all of the thread's work on that unpacker, if that `UNPACR` was the thread's last instruction on the unpacker: where a scheduling rule asks the thread to wait for the unpacker (condition C1 or C2), such an instruction of the same thread does that too, and so does any later instruction (`BankWaitedFor`, [below](#instruction-scheduling)). Such an instruction waits for the bank the Matrix Unit is on, though, which is the oldest bank given to it and not yet given back: the `UNPACR`'s only once the Matrix Unit has given back every bank given to it before (`OnGivenBank`).
 
 ### Hardware bug: `SrcB` clock gating on Blackhole
 
@@ -93,7 +93,7 @@ On Blackhole, unpacker 0 can start writing the datums of one [`UNPACR`](UNPACR_R
 
 Whether two `UNPACR`s come that close depends on how fast they reach the unpacker and on how many datums the first one writes: it has been seen when both come from a [`REPLAY`](REPLAY.md) buffer and the first writes more than one group of 64 datums, and not when each `UNPACR` is pushed by a RISCV store. `NOP`s between the two do not avoid it: depending on the length of the first `UNPACR`, adding `NOP`s can turn a sequence that was safe into one that is not.
 
-To avoid the bug, when consecutive `UNPACR`s on unpacker 0 differ in whether they write to `Dst`, software puts a [`STALLWAIT`](STALLWAIT.md) between them that blocks unpacker instructions (block bit B3) until the thread has no instruction left in unpacker 0 (condition C1). This includes the `UNPACR` to `SrcA` that avoids the bug in the previous section, when it comes right after the last `UNPACR` to `Dst`. `STALLWAIT` sees only the issuing thread's instructions: if the two `UNPACR`s come from different threads, the first thread waits on C1 before it lets the second go ahead.
+To avoid the bug, when consecutive `UNPACR`s on unpacker 0 differ in whether they write to `Dst`, software puts a [`STALLWAIT`](STALLWAIT.md) between them that blocks unpacker instructions (block bit B3) until the thread has no instruction left in unpacker 0 (condition C1); after an `UNPACR` to `SrcA` with `FlipSrc`, a Matrix Unit instruction that waits for the bank it gave does the same (`UnpackerWaitedFor`). This includes the `UNPACR` to `SrcA` that avoids the bug in the previous section, when it comes right after the last `UNPACR` to `Dst`. `STALLWAIT` sees only the issuing thread's instructions: if the two `UNPACR`s come from different threads, the first thread waits on C1 before it lets the second go ahead.
 
 ### Hardware bug: the first `SrcB` read after an unpack on Quasar
 
@@ -133,22 +133,17 @@ bool OnUnpacker(const IssuedInstruction& Insn, uint32_t U) {
          (Insn.Srcs.Bit[U] || (U == 0 && Insn.Client == Unpacker));
 }
 
-// Whether Give's thread issued no instruction for Unpacker U after Give and before Insn (false across threads).
-bool NothingForUnpackerBetween(const IssuedInstruction& Give, uint32_t U, const IssuedInstruction& Insn) {
-  return Give.Thread == Insn.Thread && !Any(Between(Give, Insn), Other => OnUnpacker(Other, U));
-}
-
 // Whether Insn waits for the Matrix Unit to have the bank of Unpacker U's Src that Give gave it: Insn is a Matrix Unit
-// instruction that reads that Src, or a STALLWAIT on that bank's condition holds it, and nothing for U comes between
-// Give and that instruction or STALLWAIT.
+// instruction that reads that Src, or a STALLWAIT on that bank's condition holds it, and the Matrix Unit is on Give's
+// bank as that instruction or STALLWAIT issues (OnGivenBank).
 bool WaitsForBank(const IssuedInstruction& Give, uint32_t U, const IssuedInstruction& Insn) {
-  if (Insn.Client == MatrixUnit && Insn.Srcs.Bit[U] && NothingForUnpackerBetween(Give, U, Insn)) {
+  if (Insn.Client == MatrixUnit && Insn.Srcs.Bit[U] && OnGivenBank(Give, U, Insn)) {
     return true;
   }
   for (const auto& Wait : Issued[Give.Thread]) {
     if (Wait.Index > Give.Index && Wait.Index < Insn.Index && Wait.Opcode == STALLWAIT &&
         Wait.ConditionMask.Bit[TTArchitecture == Wormhole ? 10 + U : 7 + U] && Holds(Wait, Insn) &&
-        NothingForUnpackerBetween(Give, U, Wait)) {
+        OnGivenBank(Give, U, Wait)) {
       return true;
     }
   }
@@ -161,32 +156,29 @@ bool GivesBank(const IssuedInstruction& Insn, uint32_t U) {
   return OnUnpacker(Insn, U) && (Insn.FlipSrc || Insn.GivesSrc || Insn.Opcode == SETDVALID);
 }
 
-// Whether the bank Give gives the Matrix Unit must be the next one the Matrix Unit waits for, not an earlier bank it
-// may still have: no other thread gives a bank of Unpacker U's Src anywhere in the history, even after Give, and no two
-// of Give's thread's gives of one, up to Give, come with no give-back between them. Once two do, it stays false for
-// every later give of that Src, even after both banks are given back.
-bool GivesNextBank(const IssuedInstruction& Give, uint32_t U) {
-  if (Any(AllIssued(), Other => Other.Thread != Give.Thread && GivesBank(Other, U))) {
+// Whether the Matrix Unit's current bank of Unpacker U's Src, as Insn issues, is the one Give gave it: it takes banks
+// in the order they are given and gives them back in that order, so it is on the oldest give not yet given back. That
+// is Give when Give's thread made as many gives of that Src before Give as give-backs of one before Insn, and no other
+// thread gives or gives back a bank of that Src anywhere in the history.
+bool OnGivenBank(const IssuedInstruction& Give, uint32_t U, const IssuedInstruction& Insn) {
+  if (Any(AllIssued(), Other => Other.Thread != Give.Thread && (GivesBank(Other, U) || Other.GivesBack.Bit[U]))) {
     return false;
   }
-  bool Outstanding = false; // A give of a bank of Src U by Give's thread not yet followed by a give-back of one
-  for (const auto& I : Before(Give)) {
-    if (GivesBank(I, U)) {
-      if (Outstanding) {
-        return false;
-      }
-      Outstanding = true;
+  int64_t NotGivenBack = 0; // Gives before Give not given back before Insn
+  for (const auto& I : Before(Insn)) {
+    if (I.Index < Give.Index && GivesBank(I, U)) {
+      ++NotGivenBack;
     } else if (I.GivesBack.Bit[U]) {
-      Outstanding = false;
+      --NotGivenBack;
     }
   }
-  return !Outstanding; // Give itself gives a bank
+  return NotGivenBack == 0;
 }
 
 // Whether, with or after Earlier (an instruction for an Unpacker), its thread gave that Unpacker's bank to the Matrix
 // Unit by an UNPACR with FlipSrc, and Later is or comes after an instruction that waits for the Matrix Unit to have
 // that bank: the bank is given once the Unpacker has finished Earlier. Such an instruction waits for the Matrix Unit's
-// current bank, which is the one the UNPACR gives only when GivesNextBank says so.
+// current bank, which is the one the UNPACR gave only when OnGivenBank says so.
 bool BankWaitedFor(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Thread != Later.Thread) {
     return false;
@@ -194,7 +186,7 @@ bool BankWaitedFor(const IssuedInstruction& Earlier, const IssuedInstruction& La
   for (uint32_t U = 0; U < 2; ++U) {
     for (const auto& Give : Issued[Later.Thread]) {
       if (OnUnpacker(Earlier, U) && Give.Index >= Earlier.Index && Give.Index < Later.Index && Give.FlipSrc &&
-          OnUnpacker(Give, U) && GivesNextBank(Give, U)) {
+          OnUnpacker(Give, U)) {
         for (const auto& Insn : Issued[Later.Thread]) {
           if (Insn.Index > Give.Index && Insn.Index <= Later.Index && WaitsForBank(Give, U, Insn)) {
             return true;
