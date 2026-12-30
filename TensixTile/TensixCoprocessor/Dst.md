@@ -280,7 +280,7 @@ Among the pairs `BlackholeDstRace` doesn't name, a `PACR` issued right behind an
 ```c
 // Wormhole: the number of instructions that Earlier's thread issued between Earlier and Later that are unrelated to
 // both, as ZEROACC's rule counts them (-1 across threads).
-int32_t UnrelatedInstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
+int64_t UnrelatedInstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
 // Whether Insn can be issued while the Matrix Unit still has earlier work from its thread other than MOVA2D, MOVB2D and
 // ZEROACC: work not waited for by a STALLWAIT on the Matrix Unit (C7 on Wormhole, C4 on Blackhole) which holds Insn.
@@ -381,7 +381,7 @@ On Quasar, nothing makes the Vector Unit (SFPU) and the Matrix Unit (FPU) wait f
 // data: an instruction between them, or, if the LReg interlock held Earlier (HeldStore), two, or one that is a Vector
 // Unit (SFPU) instruction.
 bool StoreLanded(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
-  int32_t Between = InstructionsBetween(Earlier, Later);
+  int64_t Between = InstructionsBetween(Earlier, Later);
   if (Between < 1) {
     return false;
   }

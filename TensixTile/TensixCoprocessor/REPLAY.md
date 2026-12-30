@@ -189,7 +189,7 @@ The functional model's order is what software sees, except in the cases below, e
 ```c
 struct ExpanderInstruction {
   uint2_t Thread;
-  uint32_t Index;  // ExpanderInput[Thread][Index] is this entry
+  uint64_t Index;  // ExpanderInput[Thread][Index] is this entry
   uint8_t Opcode;
   bool Load;       // A REPLAY's Load
   bool Exec;       // A REPLAY's Exec

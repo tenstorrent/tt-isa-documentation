@@ -94,7 +94,7 @@ The functions are over the whole history since reset, not a window of it. An ins
 ```c
 struct IssuedInstruction {
   uint2_t Thread;
-  uint32_t Index;         // Issued[Thread][Index] is this entry
+  uint64_t Index;         // Issued[Thread][Index] is this entry
   uint8_t Opcode;
   uint9_t BlockMask;      // STALLWAIT and SEMWAIT
   uint_t<TTArchitecture == Quasar ? 21 : 15> ConditionMask; // STALLWAIT
@@ -140,7 +140,7 @@ auto AllIssued();
 // instruction issued before it had finished (a drain is not an instruction and has no entry in Issued). RISCV can push
 // more while the load is outstanding; one issued after that point, even before RISCV has the load's result, is not
 // covered.
-uint32_t Drains[TTArchitecture == Quasar ? 4 : 3][];
+uint64_t Drains[TTArchitecture == Quasar ? 4 : 3][];
 
 // Whether, after Earlier was issued and before Later was, a CoprocessorDoneCheck load of the thread's RISCV found the
 // thread with no instruction in flight, so that Earlier had finished (BabyRISCV/TTSync.md).
@@ -186,7 +186,7 @@ bool IssuedBefore(const IssuedInstruction& Earlier, const IssuedInstruction& Lat
   return !IssuedAfter(Earlier, Later);
 }
 
-int32_t InstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+int64_t InstructionsBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Thread != Later.Thread || Earlier.Index >= Later.Index) {
     return -1; // Counts never carry across threads
   }
@@ -200,7 +200,7 @@ bool RightBehind(const IssuedInstruction& Earlier, const IssuedInstruction& Late
 
 // Whether N or more instructions were issued after Earlier and before Later: of Earlier's thread, or, when Later is on
 // another thread, of Earlier's thread up to and including a SEMPOST or SEMGET that a SEMWAIT holding Later saw.
-bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const IssuedInstruction& Later) {
+bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int64_t N, const IssuedInstruction& Later) {
   if (Earlier.Thread == Later.Thread) {
     return InstructionsBetween(Earlier, Later) >= N;
   }
