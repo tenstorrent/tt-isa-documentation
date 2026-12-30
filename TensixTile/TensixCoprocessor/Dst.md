@@ -238,9 +238,13 @@ DstRace WormholeDstRace(const IssuedInstruction& Earlier, const IssuedInstructio
   if (StartsLate(Earlier) && Later.Client == Packer && SameCells(Earlier, Later) && !WaitedFor(Earlier, 7, Later)) {
     return LaterUnpredictable; // The interlock doesn't cover moves
   }
-  if (Earlier.Client == VectorUnit && Earlier.Writes && Later.Client == MatrixUnit && Later.Reads &&
-      SameCells(Earlier, Later) && !WaitedFor(Earlier, 14, Later)) {
-    return LaterUnpredictable; // Nothing makes the Matrix Unit wait for an SFPSTORE
+  if (Later.Client == MatrixUnit && !WaitedFor(Earlier, 14, Later)) {
+    if (Earlier.Client == VectorUnit && Earlier.Writes && Later.Reads && SameCells(Earlier, Later)) {
+      return LaterUnpredictable; // Nothing makes the Matrix Unit wait for an SFPSTORE
+    }
+    if (Earlier.ScheduledStore && Later.Writes && SameHalf(Earlier, Later)) {
+      return RaceUndefined; // In practice the Matrix Unit's write is lost
+    }
   }
   return InOrder;
 }
@@ -265,7 +269,7 @@ The waits that order each pair (if the two instructions are on different threads
 | Matrix Unit (FPU) instructions which write `Dst` | `STALLWAIT` condition C7, before an unpack to `Dst` starts |
 | A `PACR` | `STALLWAIT` conditions C3 through C6 with block bits B6 and B8 before reads or writes, or work in the other half of `Dst` |
 | A late `MOVA2D` or `MOVB2D` | `STALLWAIT` condition C7 with block bit B2 before a `PACR` |
-| An `SFPSTORE` | `STALLWAIT` condition C14 with block bit B6 before a Matrix Unit (FPU) instruction that reads its cells |
+| An `SFPSTORE` | `STALLWAIT` condition C14 with block bit B6 before a Matrix Unit (FPU) instruction that reads its cells, or for one an `SFPLOADMACRO` schedules, that writes its half |
 
 A RISCV write (to a semaphore, or to L1) isn't ordered after the Tensix instructions its thread issued earlier, so it can't take the place of these waits. Once C1 is met, an unpack's writes are in `Dst`, and no further delay is needed.
 
@@ -290,16 +294,6 @@ bool MatrixUnitBusyBesidesMovesAt(const IssuedInstruction& Insn) {
                                       !StallWaitBetween(Earlier, TTArchitecture == Wormhole ? 7 : 4, Insn));
 }
 
-// Blackhole: whether Later may access Dst in a cycle in which the scheduled store Earlier has yet to write, or has
-// only just written: fewer than 4 + Delay cycles after the SFPLOADMACRO (the store writes in cycle 3 + Delay), if the
-// store's delay counts cycles, or before the SFPNOPs which drain the schedule and two more instructions, if it counts
-// instructions. The cycle counted is the one Later accesses Dst in, after any wait for the half: the Vector Unit holds
-// the half for seven cycles after the SFPLOADMACRO, so a Matrix Unit instruction or an unpack accesses it no sooner
-// than 8 cycles after, and only a store whose delay counts cycles and is 5 or more, or counts instructions, can be met.
-// It counts the fewest cycles Later can take to get there. A Later on another thread is clear of the store once the
-// SFPLOADMACRO's thread has drained its schedule before handing the half over.
-bool StoreMayMeetAccess(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
-
 DstRace BlackholeDstRace(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Client == Unpacker && !WaitedFor(Earlier, 1, Later)) {
     if (Later.Client == MatrixUnit && Later.Writes) {
@@ -319,7 +313,7 @@ DstRace BlackholeDstRace(const IssuedInstruction& Earlier, const IssuedInstructi
     return LaterUnpredictable;
   }
   if (Earlier.ScheduledStore && (Later.Client == MatrixUnit || Later.Client == Unpacker) && SameHalf(Earlier, Later) &&
-      StoreMayMeetAccess(Earlier, Later)) {
+      !WaitedFor(Earlier, 11, Later)) {
     return HalfUnpredictable;
   }
   if (Earlier.HeldStore && Later.Client == MatrixUnit && RightBehind(Earlier, Later) && SameCells(Earlier, Later)) {
@@ -367,7 +361,7 @@ The waits that order each pair (if the two instructions are on different threads
 | Matrix Unit (FPU) instructions which write `Dst` | Condition C4, before an unpack to `Dst` starts |
 | A `PACR` | Condition C3 with block bits B6 and B8, and B3 too when an unpack to `Dst` may be the next writer |
 | A late `MOVA2D` or `MOVB2D` | Condition C4 with block bit B2 ([`MOVB2D`](MOVB2D.md#instruction-scheduling)) |
-| An `SFPLOADMACRO` that schedules a store | No wait: spacing, as `StoreMayMeetAccess` says |
+| An `SFPLOADMACRO` that schedules a store | Condition C11 with block bit B6 before a Matrix Unit (FPU) instruction in its half, B3 before an unpack to `Dst` |
 | A held `SFPSTORE` | `STALLWAIT` with block bit B6 and condition C11, which orders the two regardless |
 
 A RISCV write (to a semaphore, or to L1) isn't ordered after the Tensix instructions its thread issued earlier, so it can't take the place of these waits. To hand a half of `Dst` that Matrix Unit (FPU) instructions wrote to a packer on another thread, one wait is all the thread needs: `STALLWAIT` with block bit B1 and condition C4 (and C11 if Vector Unit (SFPU) instructions also wrote the half), then `SEMPOST`. A `SEMPOST` behind that wait is seen only once those instructions' results are in `Dst`, so no further delay (`NOP`s or other padding) is needed, whatever the number of fidelity phases and whether `Dst` holds 16-bit or 32-bit data; the same wait before a `SEMPOST` that lets another thread unpack to `Dst` keeps the unpack's writes clear of the Matrix Unit's. Likewise, once C1 is met, an unpack's writes are in `Dst`.
