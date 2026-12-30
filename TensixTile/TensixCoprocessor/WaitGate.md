@@ -143,15 +143,8 @@ uint32_t Drains[TTArchitecture == Quasar ? 4 : 3][];
 // Whether, after Earlier was issued and before Later was, a CoprocessorDoneCheck load of the thread's RISCV found the
 // thread with no instruction in flight, so that Earlier had finished (BabyRISCV/TTSync.md).
 bool DrainedBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
-  if (Earlier.Thread != Later.Thread) {
-    return false;
-  }
-  for (uint32_t Index : Drains[Later.Thread]) {
-    if (Index > Earlier.Index && Index <= Later.Index) {
-      return true;
-    }
-  }
-  return false;
+  return Earlier.Thread == Later.Thread &&
+         Any(Drains[Later.Thread], Index => Index > Earlier.Index && Index <= Later.Index);
 }
 
 // Whether Wait is a SEMWAIT that passed on a semaphore value a SEMPOST's increment left, whether the SEMPOST came

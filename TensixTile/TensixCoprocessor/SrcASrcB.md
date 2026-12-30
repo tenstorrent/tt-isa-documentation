@@ -133,14 +133,9 @@ bool OnUnpacker(const IssuedInstruction& Insn, uint32_t U) {
          (Insn.Srcs.Bit[U] || (U == 0 && Insn.Client == Unpacker));
 }
 
-// Whether Give's thread issued no instruction for Unpacker U after Give and before Insn.
+// Whether Give's thread issued no instruction for Unpacker U after Give and before Insn (false across threads).
 bool NothingForUnpackerBetween(const IssuedInstruction& Give, uint32_t U, const IssuedInstruction& Insn) {
-  for (const auto& Other : Issued[Give.Thread]) {
-    if (Other.Index > Give.Index && Other.Index < Insn.Index && OnUnpacker(Other, U)) {
-      return false;
-    }
-  }
-  return true;
+  return Give.Thread == Insn.Thread && !Any(Between(Give, Insn), Other => OnUnpacker(Other, U));
 }
 
 // Whether Insn waits for the Matrix Unit to have the bank of Unpacker U's Src that Give gave it: Insn is a Matrix Unit
@@ -245,28 +240,16 @@ bool ClearBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Lat
 A release of a `Src` bank that doesn't wait for it ([`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank), or the flip bits of [`SETRWC`](SETRWC.md)) races the give of that bank, by an `UNPACR` with `FlipSrc` or an `UNPACR_NOP`, until the bank has arrived: `GiveWaitedFor`. On Quasar, for a give by an `UNPACR_NOP` (`Give.GivesSrc`), a `STALLWAIT` on the Matrix Unit's bank condition (C13 for `SrcA`, C14 for `SrcB`) that holds the release counts in place of one on the Unpacker's condition, with no other thread's give-back since the give: the `UNPACR_NOP` gives the bank a few cycles after it executes, so the Unpacker's condition can be met before the bank is the Matrix Unit's ([`CLEARDVALID`](CLEARDVALID.md#ordering-after-an-unpacr-that-gives-the-same-bank)). Another thread's give-back of a bank of that `Src` counts against the bank having arrived unless that thread issued it before the give (or the instruction that read the bank) or after the release, as `IssuedAfter` says.
 
 ```c
-// Whether Later's thread gave back no bank of Src U after Earlier and before Later.
+// Whether Later's thread gave back no bank of Src U after Earlier and before Later (false across threads).
 bool NothingGivenBackBetween(const IssuedInstruction& Earlier, uint32_t U, const IssuedInstruction& Later) {
-  for (const auto& Other : Issued[Later.Thread]) {
-    if (Other.Index > Earlier.Index && Other.Index < Later.Index && Other.GivesBack.Bit[U]) {
-      return false;
-    }
-  }
-  return true;
+  return Earlier.Thread == Later.Thread && !Any(Between(Earlier, Later), Other => Other.GivesBack.Bit[U]);
 }
 
 // Whether no thread but Later's gave a bank of Src U back in an instruction issued neither before Since (as IssuedAfter
 // says) nor after Later: when another thread's give-back takes effect isn't known, so it may come between them.
 bool NoOtherThreadGaveBack(const IssuedInstruction& Since, uint32_t U, const IssuedInstruction& Later) {
-  for (const auto& Thread : Issued) {
-    for (const auto& Other : Thread) {
-      if (Other.Thread != Later.Thread && Other.GivesBack.Bit[U] && !IssuedAfter(Since, Other) &&
-          !IssuedAfter(Other, Later)) {
-        return false;
-      }
-    }
-  }
-  return true;
+  return !Any(AllIssued(), Other => Other.Thread != Later.Thread && Other.GivesBack.Bit[U] &&
+              !IssuedAfter(Since, Other) && !IssuedAfter(Other, Later));
 }
 
 // Whether the bank that Give (an UNPACR with FlipSrc, or an UNPACR_NOP that gives a bank) gave the Matrix Unit has
