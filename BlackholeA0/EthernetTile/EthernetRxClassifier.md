@@ -42,7 +42,8 @@ All frames are assigned one of the following EOP codes:
 |16|Drop|Error, fragment count|
 |17|Drop|Error, preamble size|
 |18|Drop|Error, PCS decode|
-|≥&nbsp;19|Drop|Reserved|
+|19|Drop|Error, frame longer than stage 1's buffer (assigned by stage 1, see below)|
+|≥&nbsp;20|Drop|Reserved|
 
 The `EOP_STATUS_GOOD_LO` register contains a bitmask, with one bit per EOP code. A value of `true` corresponds to "Keep", whereas a value of `false` corresponds to "Drop". The default value of `EOP_STATUS_GOOD_LO` is `0x1f`, corresponding to the "Default" column in the above table.
 
@@ -55,6 +56,27 @@ Codes 32 and above are meant to be kept or dropped by `EOP_STATUS_GOOD_HI` (`0xF
 |First&nbsp;bit|#&nbsp;Bits|Purpose|
 |--:|--:|---|
 |0|32|Bitmask|
+
+A frame longer than the 4608 bytes that stage 1 can hold is cut short and dropped with EOP code 19, which stage 1 assigns itself (the MAC doesn't use it). Each such overflow sets bit 8 of `ERR_STAT_RAW` (bit 10 for the preemptible buffer, see below) while it lasts, and bit 8 (or 10) of `ERR_STAT` until software writes that bit to `ERR_CLEAR`, provided that the same bit of `ERR_ENABLE` is set. `ERR_ENABLE` resets to `0`, so nothing is latched in `ERR_STAT` until software enables it.
+
+Stage 1 has two buffers, one for express frames and one for preemptible frames (IEEE 802.3br); without frame preemption, every frame is an express frame. Each counts the frames it drops:
+
+### `RXPKT_BUF_E_ERRSTAT`, `RXPKT_BUF_P_ERRSTAT`
+
+**Address:** `0xFFB9_80F8` (express buffer), `0xFFB9_80FC` (preemptible buffer)
+
+|First&nbsp;bit|#&nbsp;Bits|Purpose|
+|--:|--:|---|
+|0|16|Number of frames dropped by this buffer, wrapping around from `0xFFFF` to `0`|
+|16|8|Reserved|
+|24|6|EOP code of the most recently dropped frame|
+|30|2|Reserved|
+
+### `ERR_ENABLE`, `ERR_STAT_RAW`, `ERR_STAT`, `ERR_CLEAR`
+
+**Address:** `0xFFB9_80D0`, `0xFFB9_80D4`, `0xFFB9_80D8`, `0xFFB9_80DC` respectively
+
+Of the 17 error conditions in these registers, two concern this stage: bit 8 is an overflow of the express buffer, and bit 10 an overflow of the preemptible buffer. `ERR_STAT_RAW` shows each condition as it currently is. `ERR_STAT` latches each condition whose bit is set in `ERR_ENABLE`, and writing a `1` to a bit of `ERR_CLEAR` clears that bit of `ERR_STAT`.
 
 ## 3. Extract some headers from the frame, and augment them slightly
 
