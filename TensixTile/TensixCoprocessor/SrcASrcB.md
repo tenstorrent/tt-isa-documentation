@@ -272,27 +272,21 @@ bool NoOtherThreadGaveBack(const IssuedInstruction& Since, uint32_t U, const Iss
 // Whether the bank that Give (an UNPACR with FlipSrc, or an UNPACR_NOP that gives a bank) gave the Matrix Unit has
 // arrived before Later: waited for as WaitedFor says on that Unpacker's condition (C1, or C2 for SrcB), or, on Quasar
 // for an UNPACR_NOP give, on the Matrix Unit's bank condition (C13 for SrcA, C14 for SrcB) instead, or after Give,
-// Later's thread issued a Matrix Unit instruction that reads that Src and gives none of its banks back, and gave none
-// back between that instruction and Later; either way with no other thread's give-back of that Src since the give (or
-// that instruction) as NoOtherThreadGaveBack says.
+// Later's thread read that Src with a Matrix Unit instruction that gives none of its banks back and gave none back
+// until Later; either way with no other thread's give-back since the give (or that read) (NoOtherThreadGaveBack).
 bool GiveWaitedFor(const IssuedInstruction& Give, const IssuedInstruction& Later) {
   for (uint32_t U = 0; U < 2; ++U) {
     if (!OnUnpacker(Give, U)) {
       continue;
     }
-    if (!(TTArchitecture == Quasar && Give.GivesSrc) && WaitedFor(Give, 1 + U, Later) &&
+    if (WaitedFor(Give, TTArchitecture == Quasar && Give.GivesSrc ? 13 + U : 1 + U, Later) &&
         NoOtherThreadGaveBack(Give, U, Later)) {
       return true;
     }
-    if (TTArchitecture == Quasar && Give.GivesSrc &&
-        WaitedFor(Give, 13 + U, Later) && NoOtherThreadGaveBack(Give, U, Later)) {
+    if (Any(Before(Later), Read => IssuedAfter(Read, Give) && Read.Client == MatrixUnit && Read.Srcs.Bit[U] &&
+                                  !Read.GivesBack.Bit[U] && NothingGivenBackBetween(Read, U, Later) &&
+                                  NoOtherThreadGaveBack(Read, U, Later))) {
       return true;
-    }
-    for (const auto& Read : Issued[Later.Thread]) {
-      if (Read.Index < Later.Index && IssuedAfter(Read, Give) && Read.Client == MatrixUnit && Read.Srcs.Bit[U] &&
-          !Read.GivesBack.Bit[U] && NothingGivenBackBetween(Read, U, Later) && NoOtherThreadGaveBack(Read, U, Later)) {
-        return true;
-      }
     }
   }
   return false;
@@ -302,20 +296,24 @@ bool GiveWaitedFor(const IssuedInstruction& Give, const IssuedInstruction& Later
 [`MOVD2A`](MOVD2A.md), [`MOVD2B`](MOVD2B.md) and [`MOVB2A`](MOVB2A.md) write the Matrix Unit's bank of their `Src` without waiting for the Matrix Unit to have it, so while the Unpackers still own that bank, they race an [`UNPACR`](UNPACR_Regular.md) into it or an [`UNPACR_NOP`](UNPACR_NOP.md#clearing-srca-or-srcb) that clears it, in either order and whichever rows each writes. `SrcMoveAfterUnpack` (the move later) and `UnpackAfterSrcMove` (the move earlier) say when the two are ordered: after the Matrix Unit has the bank (`MatrixUnitHasBank`), or, with the move later and the Unpacker's instruction from another thread, once that thread has waited for the Unpacker to finish it (`STALLWAIT` condition C1, or C2 for `SrcB`) before signalling the move's thread. A [`STALLWAIT`](STALLWAIT.md) on the Matrix Unit finishing (C7, or C4 on Blackhole) doesn't order them. Another thread's give-back of a bank of that `Src` counts against the Matrix Unit having it unless that thread issued it before the wait or after the move, as `IssuedAfter` says.
 
 ```c
-// Whether the Matrix Unit has the bank that Move (a MOVD2A, MOVD2B or MOVB2A) writes: before Move, its thread issued a
-// Matrix Unit instruction that reads that Src and gives none of its banks back, or a STALLWAIT on that bank's
-// condition that holds Move, and gave none of that Src's banks back after it, nor did another thread
-// (NoOtherThreadGaveBack).
+// Whether I (an instruction of Later's thread before Later) holds the Matrix Unit's bank of Src U until Later: I reads
+// that Src as a Matrix Unit instruction giving none of its banks back, or is a STALLWAIT on that bank's condition
+// (C10/C11 Wormhole, C7/C8 Blackhole, C13/C14 Quasar) that holds Later, and from I until Later Later's thread gave no
+// bank of that Src back (NothingGivenBackBetween) nor did another (NoOtherThreadGaveBack).
+bool BankHeldSince(const IssuedInstruction& I, uint32_t U, const IssuedInstruction& Later) {
+  return ((I.Client == MatrixUnit && I.Srcs.Bit[U] && !I.GivesBack.Bit[U]) ||
+          (I.Opcode == STALLWAIT &&
+           I.ConditionMask.Bit[(TTArchitecture == Wormhole ? 10 : TTArchitecture == Blackhole ? 7 : 13) + U] &&
+           Holds(I, Later))) &&
+         NothingGivenBackBetween(I, U, Later) && NoOtherThreadGaveBack(I, U, Later);
+}
+
+// Whether the Matrix Unit has the bank that Move (a MOVD2A, MOVD2B or MOVB2A) writes: before Move, its thread issued an
+// instruction that holds that bank until Move (BankHeldSince).
 bool MatrixUnitHasBank(const IssuedInstruction& Move) {
   for (uint32_t U = 0; U < 2; ++U) {
-    for (const auto& Wait : Issued[Move.Thread]) {
-      if (Move.MoveSrcs.Bit[U] && Wait.Index < Move.Index && NothingGivenBackBetween(Wait, U, Move) &&
-          NoOtherThreadGaveBack(Wait, U, Move) &&
-          ((Wait.Client == MatrixUnit && Wait.Srcs.Bit[U] && !Wait.GivesBack.Bit[U]) ||
-           (Wait.Opcode == STALLWAIT && Wait.ConditionMask.Bit[TTArchitecture == Wormhole ? 10 + U : 7 + U] &&
-            Holds(Wait, Move)))) {
-        return true;
-      }
+    if (Move.MoveSrcs.Bit[U] && Any(Before(Move), Wait => BankHeldSince(Wait, U, Move))) {
+      return true;
     }
   }
   return false;
@@ -342,19 +340,10 @@ SrcRace UnpackAfterSrcMove(const IssuedInstruction& Earlier, const IssuedInstruc
 On Quasar, the [stale exponents](#hardware-bug-the-first-srcb-read-after-an-unpack-on-quasar) above are a rule of the same kind: `SrcReadAfterHandOver` returns `LaterUnpredictable` for a Matrix Unit instruction (`Later`) that may read them. After a `CLEARDVALID` or `SETRWC` (`Earlier`) that gives `SrcA`'s bank back, that is a read of `SrcA` with no instruction between the two in its thread, or a read on another thread unless the clearing thread waited with a `STALLWAIT` on C13 before signalling it (`WaitedFor`). After an unpack with `SetDatValid`, an `UNPACR_NOP` or a `SETDVALID` (`Earlier`) that gives a `SrcB` bank to the Matrix Unit, it is a read of `SrcB` however long after, unless the reader's thread, after the give as `IssuedAfter` says, waited with a `STALLWAIT` on C14 that holds the read or read `SrcB` itself, and no bank of `SrcB` was given back since (`SawGivenBank`). The function counts every datum the read takes from that `Src`, not only those from the unpacker's last write, and takes every give as the one that gave the bank the read takes, as the history doesn't say which bank each instruction uses. A `STALLWAIT` on C14 latched before another thread's give, with no `SrcB` bank the Matrix Unit's yet, also avoids the bug: it waits for that give, and the read behind it has been seen to read every datum the unpack wrote. The function still asks for a wait issued after the give, as the history doesn't say whether a bank was the Matrix Unit's when the wait was latched.
 
 ```c
-// Whether, after Give, Later's thread waited for the Matrix Unit to have its bank of Src U (Quasar: a STALLWAIT on C13,
-// or C14 for SrcB, that holds Later) or read Src U with a Matrix Unit instruction that gives none of its banks back,
-// and gave none of that Src's banks back from then until Later, nor did another thread (NoOtherThreadGaveBack).
+// Whether, after Give, Later's thread issued an instruction that holds the Matrix Unit's bank of Src U until Later
+// (BankHeldSince).
 bool SawGivenBank(const IssuedInstruction& Give, uint32_t U, const IssuedInstruction& Later) {
-  for (const auto& Insn : Issued[Later.Thread]) {
-    if (Insn.Index < Later.Index && IssuedAfter(Insn, Give) && NothingGivenBackBetween(Insn, U, Later) &&
-        NoOtherThreadGaveBack(Insn, U, Later) &&
-        ((Insn.Client == MatrixUnit && Insn.Srcs.Bit[U] && !Insn.GivesBack.Bit[U]) ||
-         (Insn.Opcode == STALLWAIT && Insn.ConditionMask.Bit[13 + U] && Holds(Insn, Later)))) {
-      return true;
-    }
-  }
-  return false;
+  return Any(Before(Later), Insn => IssuedAfter(Insn, Give) && BankHeldSince(Insn, U, Later));
 }
 
 SrcRace SrcReadAfterHandOver(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
