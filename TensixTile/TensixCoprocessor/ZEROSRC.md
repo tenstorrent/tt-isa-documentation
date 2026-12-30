@@ -132,7 +132,7 @@ On Wormhole and Blackhole, an instruction between the two orders them as `Unpack
 SrcRace ZEROSRCAfterUnpack(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (TTArchitecture == Quasar) {
     if (BlockMaskBits(Earlier.Opcode) == 0x009 && (Earlier.Srcs & Later.Srcs) != 0 &&
-        !WaitedFor(Earlier, Earlier.Srcs.Bit[0] ? 1 : 2, Later)) {
+        !WaitedFor(Earlier, Earlier.Srcs.Bit[1] ? 2 : 1, Later)) {
       return RaceUndefined;
     }
     return InOrder;

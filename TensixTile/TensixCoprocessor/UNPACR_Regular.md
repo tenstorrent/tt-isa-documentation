@@ -1070,12 +1070,8 @@ DstRace SETC16AfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruct
 bool BFP2Switch(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
 DstRace UNPACRFormatAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
-  if (TTArchitecture == Blackhole && Earlier.Opcode == UNPACR && !Earlier.Srcs.Bit[1] && !Later.Srcs.Bit[1] &&
-      BFP2Switch(Earlier, Later) && !WaitedFor(Earlier, 1, Later)) {
-    return RaceUndefined;
-  }
-  if (TTArchitecture == Blackhole && Earlier.Opcode == UNPACR && Earlier.Srcs.Bit[1] && Later.Srcs.Bit[1] &&
-      BFP2Switch(Earlier, Later) && !WaitedFor(Earlier, 2, Later)) {
+  if (TTArchitecture == Blackhole && Earlier.Opcode == UNPACR && BFP2Switch(Earlier, Later) &&
+      Earlier.Srcs.Bit[1] == Later.Srcs.Bit[1] && !WaitedFor(Earlier, Earlier.Srcs.Bit[1] ? 2 : 1, Later)) {
     return RaceUndefined;
   }
   return InOrder;
@@ -1089,11 +1085,7 @@ DstRace UNPACRFormatAfterUNPACR(const IssuedInstruction& Earlier, const IssuedIn
 bool AllDatumsAreZeroDiffers(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
 SrcRace UNPACRZeroAfterUNPACR(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
-  if (Earlier.Opcode == UNPACR && !Earlier.Srcs.Bit[1] && !Later.Srcs.Bit[1] &&
-      AllDatumsAreZeroDiffers(Earlier, Later) && !UnpackerWaitedFor(Earlier, Later) && !UNPACRBetween(Earlier, Later)) {
-    return LaterWritesUnpredictable;
-  }
-  if (Earlier.Opcode == UNPACR && Earlier.Srcs.Bit[1] && Later.Srcs.Bit[1] && AllDatumsAreZeroDiffers(Earlier, Later) &&
+  if (Earlier.Opcode == UNPACR && AllDatumsAreZeroDiffers(Earlier, Later) && Earlier.Srcs.Bit[1] == Later.Srcs.Bit[1] &&
       !UnpackerWaitedFor(Earlier, Later) && !UNPACRBetween(Earlier, Later)) {
     return LaterWritesUnpredictable;
   }
