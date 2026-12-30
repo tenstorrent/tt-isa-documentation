@@ -204,13 +204,9 @@ bool InstructionsSinceAtLeast(const IssuedInstruction& Earlier, int32_t N, const
   if (Earlier.Thread == Later.Thread) {
     return InstructionsBetween(Earlier, Later) >= N;
   }
-  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
-    if (Wait.Index < Later.Index && SawPost(Wait) && Holds(Wait, Later) &&
-        PostSeenBy(Wait).Thread == Earlier.Thread && PostSeenBy(Wait).Index >= Earlier.Index + N) {
-      return true;
-    }
-  }
-  return false;
+  return Any(Before(Later), Wait =>
+               SawPost(Wait) && Holds(Wait, Later) &&
+               PostSeenBy(Wait).Thread == Earlier.Thread && PostSeenBy(Wait).Index >= Earlier.Index + N);
 }
 
 // Whether Wait is known to be met before Later leaves its thread: Wait holds Later, or an instruction of its thread
@@ -253,30 +249,16 @@ bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later.
 bool StallWaitBetween(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
-  if (Earlier.Thread != Later.Thread) {
-    return false;
-  }
-  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
-    if (Wait.Index > Earlier.Index && Wait.Index < Later.Index && Wait.Opcode == STALLWAIT &&
-        Wait.ConditionMask.Bit[Cond] && Holds(Wait, Later)) {
-      return true;
-    }
-  }
-  return false;
+  return Earlier.Thread == Later.Thread &&
+         Any(Between(Earlier, Later), Wait =>
+               Wait.Opcode == STALLWAIT && Wait.ConditionMask.Bit[Cond] && Holds(Wait, Later));
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> with all nine block bits that holds Later.
 bool StallWaitBlockingAllBetween(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
-  if (Earlier.Thread != Later.Thread) {
-    return false;
-  }
-  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
-    if (Wait.Index > Earlier.Index && Wait.Index < Later.Index && Wait.Opcode == STALLWAIT &&
-        Wait.ConditionMask.Bit[Cond] && Wait.BlockMask == 0x1ff) {
-      return true;
-    }
-  }
-  return false;
+  return Earlier.Thread == Later.Thread &&
+         Any(Between(Earlier, Later), Wait =>
+               Wait.Opcode == STALLWAIT && Wait.ConditionMask.Bit[Cond] && Wait.BlockMask == 0x1ff);
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later, or, when Later is on
@@ -285,13 +267,9 @@ bool WaitedFor(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstr
   if (Later.Thread == Earlier.Thread) {
     return StallWaitBetween(Earlier, Cond, Later);
   }
-  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
-    if (Wait.Index < Later.Index && SawPost(Wait) && Holds(Wait, Later) &&
-        StallWaitBetween(Earlier, Cond, PostSeenBy(Wait))) {
-      return true;
-    }
-  }
-  return false;
+  return Any(Before(Later), Wait =>
+               SawPost(Wait) && Holds(Wait, Later) &&
+               StallWaitBetween(Earlier, Cond, PostSeenBy(Wait)));
 }
 
 // Whether Matrix Unit instruction Insn can be issued while the Matrix Unit still has earlier work from its thread:

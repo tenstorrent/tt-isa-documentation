@@ -294,12 +294,7 @@ bool BankHeldSince(const IssuedInstruction& I, uint32_t U, const IssuedInstructi
 // Whether the Matrix Unit has the bank that Move (a MOVD2A, MOVD2B or MOVB2A) writes: before Move, its thread issued an
 // instruction that holds that bank until Move (BankHeldSince).
 bool MatrixUnitHasBank(const IssuedInstruction& Move) {
-  for (uint32_t U = 0; U < 2; ++U) {
-    if (Move.MoveSrcs.Bit[U] && Any(Before(Move), Wait => BankHeldSince(Wait, U, Move))) {
-      return true;
-    }
-  }
-  return false;
+  return Any(IterSetBits(Move.MoveSrcs), U => Any(Before(Move), Wait => BankHeldSince(Wait, U, Move)));
 }
 
 SrcRace SrcMoveAfterUnpack(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
