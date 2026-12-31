@@ -66,7 +66,7 @@ All of these behaviors are NonContractualBehaviors and these opcode values are l
 
 ## Performance
 
-The figures in this section are Wormhole-specific; relative ratios between instructions broadly apply to Blackhole, but absolute throughput and product-specific tile counts differ.
+The figures in this section are Wormhole's. Blackhole's Matrix Unit (FPU) runs these instructions at the same rate per cycle, so at Blackhole's standard 1.35 GHz clock rate each figure is 1.35 times larger (5.530 TFLOP/s for `MVMUL` with one fidelity phase); a Blackhole ASIC's Tensix tile count is in [its overview](../../BlackholeA0/README.md).
 
 Theoretical maximum performance per Matrix Unit (FPU), running at Wormhole's standard 1 GHz clock rate:
 
