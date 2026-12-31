@@ -374,7 +374,7 @@ bool KeepFirst(Datum a, Datum b) {
 
 ## Quasar
 
-On Quasar, `GMPOOL` reduces the aligned 16x16 block of `SrcA` to one row by `max` along each column, and takes the `max` of that row with the top row of an aligned 8x16 block of `Dst`, writing the result there and zero to the other seven rows. There is no `ArgMax`. `SrcB` is read as on the other Quasar Matrix Unit instructions: row `i` of `SrcA` is paired with datum `i` of the top row of an aligned 8x16 block of `SrcB`, and software should hold `1.0` there (a pair whose `SrcB` datum is zero is left out). Any other `SrcB` datum scales the key of its `SrcA` datum by its exponent, which is `NonContractualBehavior`. The `max` compares sign-magnitude keys, so `-0` is below `+0`, and a NaN among the datums taken, or in `Dst`, gives the canonical NaN.
+On Quasar, `GMPOOL` takes the `max` of each column of the aligned 16x16 block of `SrcA` and of the top row of an aligned 8x16 block of `Dst`, as `QuasarMaxPool` below computes.
 
 ```c
 // The comparison key of a pair: a sign, a 9-bit exponent and a 10-bit mantissa. The exponent is the
