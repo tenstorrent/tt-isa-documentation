@@ -89,8 +89,11 @@ auto& ConfigState = Config[StateID];
 // Determine the data formats.
 uint4_t SrcAStyle;
 bool UseDst32b;
-uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
-uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB; // Read only by TruncateSrc, which only Wormhole applies
+uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val
+                                                                : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+// Read only by TruncateSrc, which only Wormhole applies
+uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
 if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
   SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
 }
@@ -155,7 +158,8 @@ for (unsigned i = 0; i < NumRows; ++i) {
   for (unsigned j = 0; j < 16; ++j) {
     uint19_t SrcBVal = TruncateSrc(SrcB[MatrixUnit.SrcBBank][SrcBRow + (BroadcastSrcBRow ? 0 : i)][j], SrcBFmt);
     switch (SrcAStyle) {
-    case INT8: SrcBMatrix[i][j].i = ReadSrcInt8(SrcBVal & (FidelityPhase.Bit[1] ? 0x40fff : 0x7f0ff), FlushDenormals); break;
+    case INT8: SrcBMatrix[i][j].i = ReadSrcInt8(SrcBVal & (FidelityPhase.Bit[1] ? 0x40fff : 0x7f0ff),
+                                                FlushDenormals); break;
     case BF16: SrcBMatrix[i][j].f = SrcBFidelityBits(SrcDecodeBF16(SrcBVal), FidelityPhase); break;
     case FP16: SrcBMatrix[i][j].f = SrcBFidelityBits(SrcDecodeFP16(SrcBVal), FidelityPhase); break;
     case TF32: SrcBMatrix[i][j].f = SrcBFidelityBits(SrcDecodeTF32(SrcBVal), FidelityPhase); break;
@@ -221,9 +225,9 @@ for (unsigned i = 0; i < NumRows; i += BroadcastSrcBRow ? 2 : 1) {
 }
 
 // Mark rows of Dst as valid. Without BroadcastSrcBRow, this is the set of rows written above,
-// less rows 0 through 3 if bit 2 of DstRow was set (see below). With BroadcastSrcBRow, it is instead the whole upper half of the aligned 8x16 block of
-// Dst, plus the single row DstRow, which is neither a subset nor a superset of the rows written
-// above.
+// less rows 0 through 3 if bit 2 of DstRow was set (see below). With BroadcastSrcBRow, it is instead the
+// whole upper half of the aligned 8x16 block of Dst, plus the single row DstRow, which is neither a subset
+// nor a superset of the rows written above.
 if (BroadcastSrcBRow) {
   for (unsigned i = 0; i < 8; ++i) {
     uint10_t Row = (DstRow & 0x3f8) + i;
@@ -349,11 +353,13 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   auto& ConfigState = Config[0];
 
   // Determine the data formats.
-  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val
+                                                                  : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
   if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
     SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
   }
-  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                  : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
   if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
     SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
   }
@@ -482,10 +488,14 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
             }
             // Halves of products 0 to 7 go to the multipliers (lower to lane r0, upper to r1), those of
             // products 8 to 15 to the pairs of halves (lower to r0, upper to r1).
-            QuasarPair PL = {AL.Exp, BL.Exp, 0x80 | (AL.Man << 6), 0x80 | (BL.Man << 6), 0, 0, AL.Sign, BL.Sign, AL.ManZero, BL.ManZero, AL.ExpZero, BL.ExpZero};
-            QuasarPair PU = {AU.Exp, BU.Exp, 0x80 | (AU.Man << 6), 0x80 | (BU.Man << 6), 0, 0, AU.Sign, BU.Sign, AU.ManZero, BU.ManZero, AU.ExpZero, BU.ExpZero};
-            QuasarFp4Pair QL = {AL.Exp, BL.Exp, AL.Man, BL.Man, AL.Sign, BL.Sign, AL.ManZero, BL.ManZero, AL.ExpZero, BL.ExpZero};
-            QuasarFp4Pair QU = {AU.Exp, BU.Exp, AU.Man, BU.Man, AU.Sign, BU.Sign, AU.ManZero, BU.ManZero, AU.ExpZero, BU.ExpZero};
+            QuasarPair PL = {AL.Exp, BL.Exp, 0x80 | (AL.Man << 6), 0x80 | (BL.Man << 6),
+                             0, 0, AL.Sign, BL.Sign, AL.ManZero, BL.ManZero, AL.ExpZero, BL.ExpZero};
+            QuasarPair PU = {AU.Exp, BU.Exp, 0x80 | (AU.Man << 6), 0x80 | (BU.Man << 6),
+                             0, 0, AU.Sign, BU.Sign, AU.ManZero, BU.ManZero, AU.ExpZero, BU.ExpZero};
+            QuasarFp4Pair QL = {AL.Exp, BL.Exp, AL.Man, BL.Man, AL.Sign, BL.Sign,
+                                AL.ManZero, BL.ManZero, AL.ExpZero, BL.ExpZero};
+            QuasarFp4Pair QU = {AU.Exp, BU.Exp, AU.Man, BU.Man, AU.Sign, BU.Sign,
+                                AU.ManZero, BU.ManZero, AU.ExpZero, BU.ExpZero};
             if (k < 8) {
               p[k] = PL;
               p[8 + k] = PU;
@@ -531,8 +541,12 @@ void QuasarMatrixMultiply(bool FlipSrcA, bool FlipSrcB, bool OneRow, bool Sparse
   }
 
   // Record the format the bank now holds: with INT8_math_enabled INT32 for INT8 and UINT8, none (0xff)
-  // for the rest; with Fp32_enabled FP32, none for INT8 and UINT8; else FP16 or BF16 for those and their MXFP4_2x formats, none (0xff) for the rest.
-  DstBanks[Bank].FormatRecord = INT8MathEnabled ? (SrcAFmt in {INT8, UINT8} ? INT32 : 0xff) : Fp32Enabled ? (SrcAFmt in {INT8, UINT8} ? 0xff : FP32) : (SrcAFmt in {FP16, MXFP4_2x_A}) ? FP16 : (SrcAFmt in {BF16, MXFP4_2x_B}) ? BF16 : 0xff;
+  // for the rest; with Fp32_enabled FP32, none for INT8 and UINT8; else FP16 or BF16 for those and their
+  // MXFP4_2x formats, none (0xff) for the rest.
+  DstBanks[Bank].FormatRecord = INT8MathEnabled ? (SrcAFmt in {INT8, UINT8} ? INT32 : 0xff)
+                                                : Fp32Enabled ? (SrcAFmt in {INT8, UINT8} ? 0xff : FP32)
+                                                : (SrcAFmt in {FP16, MXFP4_2x_A}) ? FP16
+                                                : (SrcAFmt in {BF16, MXFP4_2x_B}) ? BF16 : 0xff;
 
   // Possibly flip source banks; giving SrcB back also drops its sparsity metadata.
   if (FlipSrcA) {

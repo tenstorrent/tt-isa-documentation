@@ -92,8 +92,11 @@ auto& ConfigState = Config[StateID];
 // Determine the data formats.
 uint4_t SrcAStyle;
 bool UseDst32b;
-uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
-uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB; // Read only by TruncateSrc, which only Wormhole applies
+uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val
+                                                                : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+// Read only by TruncateSrc, which only Wormhole applies
+uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
 if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
   SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
 }
@@ -149,7 +152,8 @@ FidelityPhase &= 3;
 for (unsigned i = 0; i < 8; ++i) {
   for (unsigned j = 0; j < 16; ++j) {
     uint19_t SrcAVal = TruncateSrc(SrcA[MatrixUnit.SrcABank][SrcARow + i][j], SrcAFmt);
-    uint19_t SrcBVal = TruncateSrc(SrcB[MatrixUnit.SrcBBank][SrcBRow + (BroadcastSrcBRow ? 0 : i)][BroadcastSrcBCol0 ? 0 : j], SrcBFmt);
+    uint19_t SrcBVal = TruncateSrc(SrcB[MatrixUnit.SrcBBank][SrcBRow + (BroadcastSrcBRow ? 0 : i)]
+                                       [BroadcastSrcBCol0 ? 0 : j], SrcBFmt);
     if (SrcAStyle == INT8) {
       int32_t SrcAValInt = ReadSrcInt8(SrcAVal & (FidelityPhase.Bit[0] ? 0x41fff : 0x4e0ff), true);
       int32_t SrcBValInt = ReadSrcInt8(SrcBVal & (FidelityPhase.Bit[1] ? 0x40fff : 0x7f0ff), FlushDenormals);

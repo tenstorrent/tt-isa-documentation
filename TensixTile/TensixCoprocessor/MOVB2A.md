@@ -47,11 +47,13 @@ Once dispatched to the Matrix Unit (FPU):
 if (TTArchitecture == Quasar) {
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
-  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val
+                                                                  : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
   if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
     SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
   }
-  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                  : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
   if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
     SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
   }
@@ -132,7 +134,8 @@ if (TTArchitecture == Quasar) {
 }
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
 auto& ConfigState = Config[StateID];
-uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
 if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
   SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
 }

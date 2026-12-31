@@ -49,7 +49,8 @@ if (TTArchitecture == Quasar) {
   // Determine the data formats: the SrcA format the move converts for, and the format the Dst
   // data is read as (the record of the Dst bank it is read from, or with Dstacc_override the
   // format the Matrix Unit's arithmetic would write).
-  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val
+                                                                  : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
   if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
     SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
   }
@@ -100,7 +101,11 @@ if (TTArchitecture == Quasar) {
   uint1_t Bank = UseDst32b ? Row.Bit[8] : Row.Bit[9];
   uint8_t Rec = DstBanks[Bank].FormatRecord;
   if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
-    Rec = Fp32Enabled ? FP32 : INT8MathEnabled ? INT32 : SrcAFmt == MXFP4_2x_A ? FP16 : SrcAFmt == MXFP4_2x_B ? BF16 : SrcAFmt;
+    Rec = Fp32Enabled ? FP32
+        : INT8MathEnabled ? INT32
+        : SrcAFmt == MXFP4_2x_A ? FP16
+        : SrcAFmt == MXFP4_2x_B ? BF16
+        : SrcAFmt;
   }
   if (!UseDst32b && !UseDst32bLo && (Rec in {INT32, FP32, TF32})) {
     // 32-bit data read through a 16-bit access (the format of math done under Fp32_enabled or
@@ -116,7 +121,8 @@ if (TTArchitecture == Quasar) {
     for (unsigned Column = 0; Column < 16; ++Column) {
       uint10_t HiRow = (UseDst32b || UseDst32bLo) ? Adj32(Row + i) : Row + i;
       uint16_t Hi = DstBits[HiRow][Column];
-      uint16_t Lo = (UseDst32b || UseDst32bLo) ? DstBits[Adj32Low(Row + i)][Column] : DstBits[(Row + i) | 0x100][Column];
+      uint16_t Lo = (UseDst32b || UseDst32bLo) ? DstBits[Adj32Low(Row + i)][Column]
+                                               : DstBits[(Row + i) | 0x100][Column];
       if (!DstRowValid[HiRow] && !ConfigState.ALU_ACC_CTRL_Zero_Flag_disabled_dst) {
         Hi = 0;
         Lo = 0;
@@ -168,7 +174,8 @@ if (ThreadConfig[CurrentThread].FP16A_FORCE_Enable) {
   UseDst32b = false;
   SrcAStyle = FP16;
 } else {
-  uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val
+                                                                  : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
   if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
     if (SrcA[MatrixUnit.SrcABank].AllowedClient == SrcClient::MatrixUnit) {
       SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];

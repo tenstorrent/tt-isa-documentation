@@ -98,8 +98,11 @@ if (TTArchitecture == Blackhole) {
 // Determine the data formats.
 uint4_t SrcAStyle, DstStyle;
 bool UseDst32b;
-uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
-uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB; // Read only by TruncateSrc, which only Wormhole applies
+uint4_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val
+                                                                : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+// Read only by TruncateSrc, which only Wormhole applies
+uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
 if ((TTArchitecture == Blackhole) && !ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
   SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
 }
@@ -493,11 +496,13 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
   auto& ConfigState = Config[0];
 
   // Determine the data formats.
-  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
+  uint8_t SrcAFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcA_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcA_val
+                                                                  : ConfigState.ALU_FORMAT_SPEC_REG0_SrcA;
   if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCA_FMT_Base) {
     SrcAFmt = ImpliedSrcAFmt[MatrixUnit.SrcABank];
   }
-  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+  uint8_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                  : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
   if (!ThreadConfig[CurrentThread].DISABLE_IMPLIED_SRCB_FMT_Base) {
     SrcBFmt = ImpliedSrcBFmt[MatrixUnit.SrcBBank];
   }
@@ -623,8 +628,11 @@ void QuasarMaxPool(bool FlipSrcA, bool FlipSrcB, uint3_t AddrMod, uint11_t DstRo
   }
 
   // Record the format the bank now holds: with INT8_math_enabled INT32 for INT8 and UINT8, none (0xff)
-  // for the rest; with Fp32_enabled FP32, none for INT8 and UINT8; else FP16 or BF16 for those, none (0xff) for the rest.
-  DstBanks[Bank].FormatRecord = INT8MathEnabled ? (SrcAFmt in {INT8, UINT8} ? INT32 : 0xff) : Fp32Enabled ? (SrcAFmt in {INT8, UINT8} ? 0xff : FP32) : (SrcAFmt in {FP16, BF16}) ? SrcAFmt : 0xff;
+  // for the rest; with Fp32_enabled FP32, none for INT8 and UINT8; else FP16 or BF16 for those, none (0xff)
+  // for the rest.
+  DstBanks[Bank].FormatRecord = INT8MathEnabled ? (SrcAFmt in {INT8, UINT8} ? INT32 : 0xff)
+                                                : Fp32Enabled ? (SrcAFmt in {INT8, UINT8} ? 0xff : FP32)
+                                                : (SrcAFmt in {FP16, BF16}) ? SrcAFmt : 0xff;
 
   // Possibly flip source banks.
   if (FlipSrcA) {
