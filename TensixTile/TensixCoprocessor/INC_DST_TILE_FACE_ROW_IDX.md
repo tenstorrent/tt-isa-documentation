@@ -38,7 +38,7 @@ for (unsigned e = 0; e < 5; ++e) {
 }
 ```
 
-The additions are modulo 2<sup>18</sup> (`Tile`, `Face`) or 2<sup>11</sup> (`Row`). An increment of `Tile` is not wrapped at the tile count that bounds an unpack's own `Tile` steps.
+An increment of `Tile` is not wrapped at the tile count that bounds an unpack's own `Tile` steps.
 
 ## Instruction scheduling
 
