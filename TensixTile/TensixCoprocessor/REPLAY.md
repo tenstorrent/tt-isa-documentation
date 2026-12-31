@@ -170,7 +170,7 @@ void QuasarReplay(uint10_t Index, uint10_t Count, bool Last, bool SetMutex, bool
 }
 ```
 
-Replay execution is enabled, and stays enabled until reset, once either a `REPLAY` with `Load` set has completed, or RISCV has stored a value with bit 0 clear to any of the thread's mutex words, even one that changes nothing, such as mutex 1 of an unbanked buffer (see [RISCV access on Quasar](#riscv-access-on-quasar)). So software can fill the buffer with stores and enable it with such a store, without a `REPLAY` with `Load` set. A `REPLAY` with `Load` clear that reaches the Replay Expander before then is `UndefinedBehavior`: on current hardware the thread executes nothing more, even once replay is enabled.
+Software can fill the buffer with stores and enable replay by storing a value with bit 0 clear to one of the thread's mutex words (even mutex 1 of an unbanked buffer), without a `REPLAY` with `Load` set (see [RISCV access on Quasar](#riscv-access-on-quasar)).
 
 A bank whose `Mutex` is set belongs to RISCV until RISCV clears the mutex (see [RISCV access on Quasar](#riscv-access-on-quasar)); nothing else clears it. While it is set, a `REPLAY` that starts in that bank waits, and every later instruction of the thread waits behind it, so a thread that never gets its mutex cleared never moves again.
 
