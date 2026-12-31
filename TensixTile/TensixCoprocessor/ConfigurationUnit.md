@@ -72,7 +72,8 @@ enum ConfigRace : uint3_t {
   RaceUndefined,          // UndefinedBehavior: which of the two takes effect first depends on timing
 };
 
-// Whether Later consumes a word (or a field) of the configuration that Earlier writes.
+// Whether the functional model on Later's page reads a field of a configuration word that Earlier writes, in the
+// configuration state Earlier writes.
 bool ConsumesConfig(const IssuedInstruction& Earlier, const IssuedInstruction& Later);
 
 // Whether Later, on Earlier's thread, reads a GPR that Earlier writes (any part of it, a 16-bit half or a byte
