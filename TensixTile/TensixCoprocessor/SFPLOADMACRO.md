@@ -172,7 +172,7 @@ If an instruction scheduled via `SFPLOADMACRO` arrives at a sub-unit on the same
 
 ## Quasar
 
-On Quasar, the `SFPLOAD` part of `SFPLOADMACRO` loads from `Dst` as Quasar's [`SFPLOAD`](SFPLOAD.md#quasar) does, or with bit 10 of `Imm11` set from `SrcS`, with `VD` formed from `VDLo` and bit 0 of the address the load forms, as on Wormhole and Blackhole; bit 0 of `Imm11` is part of the address rather than reserved. `MOD0_FMT_SRCB` on `SrcS` is `UndefinedBehavior` (a hardware bug: the load takes no format). On `Dst`, with `ALU_FORMAT_SPEC_REG_Dstacc_override` set, `MOD0_FMT_SRCB` resolves without the format record, as for [`SFPLOAD`](SFPLOAD.md#quasar). The `Dst` row is formed for the wider of the load and the store, and the load reads that very row: with the Vector Unit's `Dst` bank at 1 and a load and store of different widths, the 16-bit one has bit 8 of its row flipped rather than bit 9, so it lands in bank 0, in the other half of the 32-bit row (`NonContractualBehavior`). A store to `Dst` leaves the bank's format record as it is. Scheduling a store to `SrcS` while a store with `Done` that an earlier `SFPLOADMACRO` scheduled into the same bank has yet to execute is `UnsupportedFunctionality`. `MOD0_FMT_INT32_ALL` is not a stack access here: the load, from `Dst` or `SrcS`, is a `MOD0_FMT_INT32` load (with its row formed as for any 32-bit load, and lane predication applying), the stack pointer `RWCs[CurrentThread].Sp` does not move, and a store scheduled in that mode is described [below](#what-quasars-sub-units-execute). All of this is `NonContractualBehavior`. The copies of `LoadMacroConfig` for the eight lanes of each row (lanes `8 * r` through `8 * r + 7` take copies 0 through 7) must have the same `Sequence` and `Misc`, else the behavior is `UndefinedBehavior`.
+On Quasar, the `SFPLOAD` part of `SFPLOADMACRO` loads from `Dst` as Quasar's [`SFPLOAD`](SFPLOAD.md#quasar) does, or with bit 10 of `Imm11` set from `SrcS`. Scheduling a store to `SrcS` while a store with `Done` that an earlier `SFPLOADMACRO` scheduled into the same bank has yet to execute is `UnsupportedFunctionality`. The copies of `LoadMacroConfig` for the eight lanes of each row (lanes `8 * r` through `8 * r + 7` take copies 0 through 7) must have the same `Sequence` and `Misc`, else the behavior is `UndefinedBehavior`.
 
 ```c
 void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t Imm11) {
@@ -193,7 +193,7 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
       UndefinedBehavior(); // A hardware bug: a load of SrcS takes no format
     }
     if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
-      // The format record is not read; see above.
+      // The format record is not read.
       uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base
                                                                      : ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
       Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : Fmt.Bit[2] ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
@@ -257,7 +257,7 @@ void QuasarLoadMacro(uint2_t MacroIndex, uint2_t VDLo, uint4_t Mod0, uint3_t Add
     Addr += ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset;
     Addr += (RWCs[CurrentThread].Sp + ConfigState.DEST_SP_BASE_Base) & 3;
     if (LoadIs32b != StoreIs32b && HasStore && DstClients[2].Bank) {
-      NonContractualBehavior(); // The 16-bit access goes to bank 0, at this row: see above
+      NonContractualBehavior(); // The 16-bit access goes to bank 0, in the other half of the 32-bit row
     }
     Addr ^= Is32b ? (DstClients[2].Bank << 8) : (DstClients[2].Bank << 9);
     if (Is32b && Addr >= 512) {
