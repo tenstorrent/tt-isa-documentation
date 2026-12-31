@@ -198,7 +198,7 @@ On Wormhole, the Vector Unit (SFPU) also has `RingStage`, the last stage of the 
 uint32_t RingStage[4] = {0, 0, 0, 0}; // Wormhole only; one per group of eight lanes
 ```
 
-`SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` and `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` set it whichever lanes are enabled, even when written to `LoadMacroConfig.InstructionTemplate` rather than executed, and nothing else changes it. `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` was meant to shift `0` into the first lane of each group, but shifts in `RingStage` instead, so what it writes there is the last lane of each group of `vc` of the most recent of those two modes.
+`SFPSHFT2_MOD1_SUBVEC_SHFLROR1_AND_COPY4` and `SFPSHFT2_MOD1_SUBVEC_SHFLROR1` set it even when written to `LoadMacroConfig.InstructionTemplate` rather than executed, and nothing else changes it. `SFPSHFT2_MOD1_SUBVEC_SHFLSHR1` was meant to shift `0` into the first lane of each group, but shifts in `RingStage` instead.
 
 Supporting definitions:
 ```c
