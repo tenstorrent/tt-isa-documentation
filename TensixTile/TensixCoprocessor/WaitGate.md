@@ -85,11 +85,13 @@ bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
 
 ## Instruction history
 
-Some scheduling rules ([`Dst`'s](Dst.md#instruction-scheduling), for one) are functions of the instructions that have passed the Wait Gates: they ask about `Later` and every `Earlier` with `IssuedBefore(Earlier, Later)`. Instructions of two threads are only ordered by a [`SEMWAIT`](SEMWAIT.md) seeing a [`SEMPOST`](SEMPOST.md) (or, for one waiting while the semaphore is at its maximum, a [`SEMGET`](SEMGET.md)), from the first instruction the `SEMWAIT` holds on.
+Some scheduling rules ([`Dst`'s](Dst.md#instruction-scheduling), for one) are functions of the instructions that have passed the Wait Gates: they ask about `Later` and every `Earlier` with `IssuedBefore(Earlier, Later)`. Instructions of two threads are only ordered by a [`SEMWAIT`](SEMWAIT.md) seeing a [`SEMPOST`](SEMPOST.md) (or, for one waiting while the semaphore is at its maximum, a [`SEMGET`](SEMGET.md)), from the first instruction the `SEMWAIT` holds on, or, on Wormhole and Blackhole, by a hand-over through RISCV B, from the first instruction pushed after it.
+
+A hand-over through RISCV B is a load of RISCV B that tells it how far thread `i` has got, followed by a push to thread `j` (`j` may be `i`). The load is either a load from `PCBuf[i]` ([PCBufs.md](../BabyRISCV/PCBufs.md#memory-map)), which returns once thread `i` has no instruction in flight, or a load of one of thread `i`'s GPRs (RISCV B's window at `REGFILE_BASE` holds every thread's) that returns the value an instruction of thread `i` wrote, not a value a RISCV store left. The push is an instruction RISCV B pushes to thread `j` after it has the load's result, or the first instruction RISCV T<sub>j</sub> pushes after it reads from its `PCBuf` a value that RISCV B pushed after it had the load's result (RISCV B gets the result before a later request only by waiting for it: [memory ordering](../BabyRISCV/MemoryOrdering.md), such as a fence after the load). `BHandOvers` records each one. Nothing else RISCV B sees, such as an L1 word a RISCV T writes after its own `CoprocessorDoneCheck`, is a hand-over.
 
 In these functions an instruction is issued when it passes its thread's Wait Gate (`POP_TILES` and `PUSH_TILES` when they leave the thread); its unit can start it later than that, and it accesses a register while it reads or writes it, until its unit has finished with it. Two instructions are ordered when the earlier one's accesses are done before the later one's begin, which a wait instruction or a hand-over between them gives; a number of instructions issued between two, where a rule counts them, stands in for elapsed cycles, and orders nothing by itself. A rule's result is the hazard the architecture has (`UndefinedBehavior`, an `UnpredictableValue()`); where the history doesn't show that a pair is ordered, a function returns the hazard even if the hardware keeps that pair in order. So the functions are conservative in places: a `SEMWAIT` on several semaphores passes only once each is nonzero, so it is behind a post of every one of them, but `PostSeenBy` names one post; and `WaitedFor`, `WaitMetBefore` and `InstructionsSinceAtLeast` look through one hand-over, not a chain of them (thread 0 posting to thread 1, which then posts to thread 2), though `IssuedAfter` follows chains, as does `WaitedFor` through `Dst`'s data-valid bits on Quasar; and a drain (`DrainedBetween`: a RISCV learning that every instruction issued before some point has finished) orders only the GPR accesses of [`GPRAccessAfterLoad`](LOADREG.md#instruction-scheduling), though it finishes everything issued before it.
 
-The functions are over the whole history since reset, not a window of it. An instruction stays a possible `Earlier` until a wait or a hand-over orders it before `Later`, however many instructions come between; `OnGivenBank` and `NoOtherThreadGaveBack` look at every give and give-back of a `Src` in the history, on other threads before and after `Later`; `MatrixUnitBusyAt` and `StartsLate` look at all of a thread's earlier Matrix Unit work; and `IssuedAfter` follows hand-overs back any distance. A checker that keeps only part of the history must keep every entry these can still reach: dropping one can hide a hazard. The history ends at a point where every thread is drained at once: each thread's RISCV has had a `CoprocessorDoneCheck` load find its thread with no instruction in flight, no thread issued an instruction from the first of these loads to the last (as before a kernel is launched through memory), and each thread's last wait instruction, if any, holds an instruction issued after it (a wait still latched is not in flight, so the loads don't wait for it). Every instruction issued before that point has finished, so the functions start over from it with `Issued` and `Drains` empty, and a semaphore value left by an instruction issued before it counts as one `SEMINIT` left, except that for `OnGivenBank`, `AllIssued` and `Before` still reach back to reset, as a drain gives no bank back.
+The functions are over the whole history since reset, not a window of it. An instruction stays a possible `Earlier` until a wait or a hand-over orders it before `Later`, however many instructions come between; `OnGivenBank` and `NoOtherThreadGaveBack` look at every give and give-back of a `Src` in the history, on other threads before and after `Later`; `MatrixUnitBusyAt` and `StartsLate` look at all of a thread's earlier Matrix Unit work; and `IssuedAfter` follows hand-overs back any distance. A checker that keeps only part of the history must keep every entry these can still reach: dropping one can hide a hazard. The history ends at a point where every thread is drained at once: each thread's RISCV has had a `CoprocessorDoneCheck` load find its thread with no instruction in flight, no thread issued an instruction from the first of these loads to the last (as before a kernel is launched through memory), and each thread's last wait instruction, if any, holds an instruction issued after it (a wait still latched is not in flight, so the loads don't wait for it). Every instruction issued before that point has finished, so the functions start over from it with `Issued`, `Drains` and `BHandOvers` empty, and a semaphore value left by an instruction issued before it counts as one `SEMINIT` left, except that for `OnGivenBank`, `AllIssued` and `Before` still reach back to reset, as a drain gives no bank back.
 
 ```c
 struct IssuedInstruction {
@@ -143,6 +145,25 @@ auto AllIssued();
 // covered.
 uint64_t Drains[TTArchitecture == Quasar ? 4 : 3][];
 
+// Per thread j, a hand-over through RISCV B to it for each load of RISCV B that RISCV B or RISCV Tj pushed to thread j
+// after, as described above, oldest first. A load from PCBuf[i] gives From i, Seen the number of instructions thread i
+// had issued when the load found it with no instruction in flight, and Drained true; a load of thread i's GPR gives
+// From i, Seen the Index of the instruction whose value it returned plus 1, and Drained false.
+struct BHandOver {
+  uint2_t From;   // The thread the load told RISCV B about
+  uint64_t Seen;  // Issued[From][0] to Issued[From][Seen - 1] had passed the Wait Gate when the load returned
+  bool Drained;   // And had finished
+  uint64_t To;    // The Index of the first instruction of thread j pushed after the hand-over
+};
+BHandOver BHandOvers[3][];
+
+// Whether the hand-over H, from BHandOvers[Later.Thread], is behind Earlier and before Later: Earlier, or an
+// instruction issued after it, had passed the Wait Gate when RISCV B's load returned, and Later was pushed after it.
+bool HandedOver(const BHandOver& H, const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
+  return H.To <= Later.Index && H.Seen > 0 &&
+         (&Issued[H.From][H.Seen - 1] == &Earlier || IssuedAfter(Issued[H.From][H.Seen - 1], Earlier));
+}
+
 // Whether, after Earlier was issued and before Later was, a CoprocessorDoneCheck load of the thread's RISCV found the
 // thread with no instruction in flight, so that Earlier had finished (BabyRISCV/TTSync.md).
 bool DrainedBetween(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
@@ -162,7 +183,8 @@ bool SawPost(const IssuedInstruction& Wait);
 const IssuedInstruction& PostSeenBy(const IssuedInstruction& Wait);
 
 // Whether Later was issued after Earlier: later in Earlier's thread, or behind a SEMWAIT of its thread that saw
-// Earlier or a SEMPOST or SEMGET issued after Earlier and holds Later or an instruction between them.
+// Earlier or a SEMPOST or SEMGET issued after Earlier and holds Later or an instruction between them, or pushed after
+// a hand-over through RISCV B behind Earlier.
 bool IssuedAfter(const IssuedInstruction& Later, const IssuedInstruction& Earlier) {
   if (Later.Thread == Earlier.Thread) {
     return Later.Index > Earlier.Index;
@@ -175,7 +197,7 @@ bool IssuedAfter(const IssuedInstruction& Later, const IssuedInstruction& Earlie
       }
     }
   }
-  return false;
+  return Any(BHandOvers[Later.Thread], H => HandedOver(H, Earlier, Later));
 }
 
 // Whether Earlier can reach Dst ahead of Later: its thread issued it first, or it is on another thread and wasn't
@@ -267,11 +289,17 @@ bool StallWaitBlockingAllBetween(const IssuedInstruction& Earlier, uint5_t Cond,
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later, or, when Later is on
-// another thread, that holds a SEMPOST or SEMGET which a SEMWAIT holding Later saw; or, on Quasar, a hand-over through
-// Dst's data-valid bits holds Later.
+// another thread, that holds a SEMPOST or SEMGET which a SEMWAIT holding Later saw; or Later was pushed after a
+// hand-over through RISCV B from Earlier's thread that saw Earlier finished, or saw an instruction after Earlier that
+// such a STALLWAIT holds; or, on Quasar, a hand-over through Dst's data-valid bits holds Later.
 bool WaitedFor(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
   if (TTArchitecture == Quasar && DstHandOver(Earlier, Cond, Later)) {
     return true; // A hand-over through Dst's data-valid bits (Dst.md)
+  }
+  if (Any(BHandOvers[Later.Thread], H =>
+            H.To <= Later.Index && H.From == Earlier.Thread && Earlier.Index < H.Seen &&
+            (H.Drained || StallWaitBetween(Earlier, Cond, Issued[H.From][H.Seen - 1])))) {
+    return true; // A hand-over through RISCV B
   }
   if (Later.Thread == Earlier.Thread) {
     return StallWaitBetween(Earlier, Cond, Later);
