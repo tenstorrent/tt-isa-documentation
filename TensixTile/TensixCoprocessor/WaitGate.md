@@ -87,7 +87,7 @@ bool WaitConditionsMet(const LatchedWaitInstruction& Wait) {
 
 Some scheduling rules ([`Dst`'s](Dst.md#instruction-scheduling), for one) are functions of the instructions that have passed the Wait Gates: they ask about `Later` and every `Earlier` with `IssuedBefore(Earlier, Later)`. Instructions of two threads are only ordered by a [`SEMWAIT`](SEMWAIT.md) seeing a [`SEMPOST`](SEMPOST.md) (or, for one waiting while the semaphore is at its maximum, a [`SEMGET`](SEMGET.md)), from the first instruction the `SEMWAIT` holds on.
 
-In these functions an instruction is issued when it passes its thread's Wait Gate (`POP_TILES` and `PUSH_TILES` when they leave the thread); its unit can start it later than that, and it accesses a register while it reads or writes it, until its unit has finished with it. Two instructions are ordered when the earlier one's accesses are done before the later one's begin, which a wait instruction or a hand-over between them gives; a number of instructions issued between two, where a rule counts them, stands in for elapsed cycles, and orders nothing by itself. A rule's result is the hazard the architecture has (`UndefinedBehavior`, an `UnpredictableValue()`); where the history doesn't show that a pair is ordered, a function returns the hazard even if the hardware keeps that pair in order. So the functions are conservative in places: a `SEMWAIT` on several semaphores passes only once each is nonzero, so it is behind a post of every one of them, but `PostSeenBy` names one post; and `WaitedFor`, `WaitMetBefore` and `InstructionsSinceAtLeast` look through one hand-over, not a chain of them (thread 0 posting to thread 1, which then posts to thread 2), though `IssuedAfter` follows chains; and a drain (`DrainedBetween`: a RISCV learning that every instruction issued before some point has finished) orders only the GPR accesses of [`GPRAccessAfterLoad`](LOADREG.md#instruction-scheduling), though it finishes everything issued before it.
+In these functions an instruction is issued when it passes its thread's Wait Gate (`POP_TILES` and `PUSH_TILES` when they leave the thread); its unit can start it later than that, and it accesses a register while it reads or writes it, until its unit has finished with it. Two instructions are ordered when the earlier one's accesses are done before the later one's begin, which a wait instruction or a hand-over between them gives; a number of instructions issued between two, where a rule counts them, stands in for elapsed cycles, and orders nothing by itself. A rule's result is the hazard the architecture has (`UndefinedBehavior`, an `UnpredictableValue()`); where the history doesn't show that a pair is ordered, a function returns the hazard even if the hardware keeps that pair in order. So the functions are conservative in places: a `SEMWAIT` on several semaphores passes only once each is nonzero, so it is behind a post of every one of them, but `PostSeenBy` names one post; and `WaitedFor`, `WaitMetBefore` and `InstructionsSinceAtLeast` look through one hand-over, not a chain of them (thread 0 posting to thread 1, which then posts to thread 2), though `IssuedAfter` follows chains, as does `WaitedFor` through `Dst`'s data-valid bits on Quasar; and a drain (`DrainedBetween`: a RISCV learning that every instruction issued before some point has finished) orders only the GPR accesses of [`GPRAccessAfterLoad`](LOADREG.md#instruction-scheduling), though it finishes everything issued before it.
 
 The functions are over the whole history since reset, not a window of it. An instruction stays a possible `Earlier` until a wait or a hand-over orders it before `Later`, however many instructions come between; `OnGivenBank` and `NoOtherThreadGaveBack` look at every give and give-back of a `Src` in the history, on other threads before and after `Later`; `MatrixUnitBusyAt` and `StartsLate` look at all of a thread's earlier Matrix Unit work; and `IssuedAfter` follows hand-overs back any distance. A checker that keeps only part of the history must keep every entry these can still reach: dropping one can hide a hazard. The history ends at a point where every thread is drained at once: each thread's RISCV has had a `CoprocessorDoneCheck` load find its thread with no instruction in flight, no thread issued an instruction from the first of these loads to the last (as before a kernel is launched through memory), and each thread's last wait instruction, if any, holds an instruction issued after it (a wait still latched is not in flight, so the loads don't wait for it). Every instruction issued before that point has finished, so the functions start over from it with `Issued` and `Drains` empty, and a semaphore value left by an instruction issued before it counts as one `SEMINIT` left, except that for `OnGivenBank`, `AllIssued` and `Before` still reach back to reset, as a drain gives no bank back.
 
@@ -179,10 +179,14 @@ bool IssuedAfter(const IssuedInstruction& Later, const IssuedInstruction& Earlie
 }
 
 // Whether Earlier can reach Dst ahead of Later: its thread issued it first, or it is on another thread and wasn't
-// issued after Later.
+// issued after Later, nor (on Quasar) held behind Later by a hand-over through Dst's data-valid bits.
 bool IssuedBefore(const IssuedInstruction& Earlier, const IssuedInstruction& Later) {
   if (Earlier.Thread == Later.Thread) {
     return Earlier.Index < Later.Index;
+  }
+  if (TTArchitecture == Quasar && (Later.Reads || Later.Writes) &&
+      DstHandOver(Later, DstUnitCondition(Later), Earlier)) {
+    return false;
   }
   return !IssuedAfter(Earlier, Later);
 }
@@ -263,8 +267,12 @@ bool StallWaitBlockingAllBetween(const IssuedInstruction& Earlier, uint5_t Cond,
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later, or, when Later is on
-// another thread, that holds a SEMPOST or SEMGET which a SEMWAIT holding Later saw.
+// another thread, that holds a SEMPOST or SEMGET which a SEMWAIT holding Later saw; or, on Quasar, a hand-over through
+// Dst's data-valid bits holds Later.
 bool WaitedFor(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
+  if (TTArchitecture == Quasar && DstHandOver(Earlier, Cond, Later)) {
+    return true; // A hand-over through Dst's data-valid bits (Dst.md)
+  }
   if (Later.Thread == Earlier.Thread) {
     return StallWaitBetween(Earlier, Cond, Later);
   }

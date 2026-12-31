@@ -368,9 +368,45 @@ A RISCV write (to a semaphore, or to L1) isn't ordered after the Tensix instruct
 
 ### Races on Quasar
 
-On Quasar, nothing makes the Vector Unit (SFPU) and the Matrix Unit (FPU) wait for each other's accesses to the same cells of `Dst`, nor an [`SFPLOAD`](SFPLOAD.md) wait for an [`SFPSTORE`](SFPSTORE.md) of the same cells, nor any access wait for an unpack to `Dst`, which writes its rows some cycles after it is issued, nor a write wait for a [`PACR`](PACR.md) on packer 0, which reads its rows for as long as it is in the packer. Within a thread, such a pair is ordered by the instructions between them; between two threads, only by a hand-over (`WaitedFor`): the thread that issued `Earlier` waits on its unit's [condition](STALLWAIT.md#quasar) (C1 for an unpack to `Dst`, C4 for a `PACR`, C6 for a Matrix Unit (FPU) instruction, C18 for an `SFPSTORE`) with a block mask that holds its `SEMPOST` (or, for a `SEMWAIT` waiting at the semaphore's maximum, its `SEMGET`), and a `SEMWAIT` that saw it holds `Later`. A [`ZEROACC`](ZEROACC.md) takes effect before a later unpack to `Dst` or `SFPSTORE` of its own thread writes, so only one of another thread can lose its `DstRowValid` update to it. A held `SFPSTORE` is one that the `LReg` interlock holds back because it stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late. An `SFPSTORE` that an [`SFPLOADMACRO`](SFPLOADMACRO.md#instruction-scheduling) schedules writes some cycles after the `SFPLOADMACRO`, which is `Earlier` for it (`ScheduledStore`). [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) and [`SFPSTORE`](SFPSTORE.md#instruction-scheduling) give the rules for an `SFPLOAD` after a Matrix Unit (FPU) write and for an `SFPSTORE` after any write.
+On Quasar, nothing makes the Vector Unit (SFPU) and the Matrix Unit (FPU) wait for each other's accesses to the same cells of `Dst`, nor an [`SFPLOAD`](SFPLOAD.md) wait for an [`SFPSTORE`](SFPSTORE.md) of the same cells, nor any access wait for an unpack to `Dst`, which writes its rows some cycles after it is issued, nor a write wait for a [`PACR`](PACR.md) on packer 0, which reads its rows for as long as it is in the packer. Within a thread, such a pair is ordered by the instructions between them; between two threads, only by a hand-over (`WaitedFor`): the thread that issued `Earlier` waits on its unit's [condition](STALLWAIT.md#quasar) (C1 for an unpack to `Dst`, C4 for a `PACR`, C6 for a Matrix Unit (FPU) instruction, C18 for an `SFPSTORE`) with a block mask that holds its `SEMPOST` (or, for a `SEMWAIT` waiting at the semaphore's maximum, its `SEMGET`), and a `SEMWAIT` that saw it holds `Later`. A [`ZEROACC`](ZEROACC.md) takes effect before a later unpack to `Dst` or `SFPSTORE` of its own thread writes, so only one of another thread can lose its `DstRowValid` update to it. A hand-over through `Dst`'s data-valid bits also orders a pair, in any threads (`DstHandOver`, which `WaitedFor` counts): a "last" toggles the bits, and an access whose own `DstWait` passed on a bit that the "last" toggled last (`DstWaitSawToggle`, which the history doesn't record) is behind it, as is what a `STALLWAIT` on that access's unit's condition, after it, holds. The "last" is behind `Earlier` when `Earlier`'s thread waited on `Earlier`'s unit's condition before it, as for a `SEMPOST`; when `Earlier` is a Matrix Unit (FPU) write or a `ZEROACC` and the "last" a later [`CLEARDVALID`](CLEARDVALID.md) of its thread (both go through the Matrix Unit in order); or when `Earlier` is an unpack to `Dst` and the "last" that of an unpack to `Dst` with `SetDatValid`, `Earlier` itself or one issued after it (Unpacker 0 writes in the order its instructions were issued, and the "last" comes with the final write). So hand-overs chain: a client that waited on the bits and then toggles them hands on what was handed to it. Only the access's own wait counts: a Matrix Unit (FPU) instruction waiting in `DstWait` doesn't hold back its thread's later Vector Unit (SFPU) instructions. A held `SFPSTORE` is one that the `LReg` interlock holds back because it stores an `LReg` that the Vector Unit (SFPU) instruction before it writes a cycle late. An `SFPSTORE` that an [`SFPLOADMACRO`](SFPLOADMACRO.md#instruction-scheduling) schedules writes some cycles after the `SFPLOADMACRO`, which is `Earlier` for it (`ScheduledStore`). [`SFPLOAD`](SFPLOAD.md#instruction-scheduling) and [`SFPSTORE`](SFPSTORE.md#instruction-scheduling) give the rules for an `SFPLOAD` after a Matrix Unit (FPU) write and for an `SFPSTORE` after any write.
 
 ```c
+// Quasar: whether Insn's DstWait passed on a data-valid bit that the "last" (DstLast) of Last toggled last.
+bool DstWaitSawToggle(const IssuedInstruction& Last, const IssuedInstruction& Insn);
+
+// Quasar: the STALLWAIT condition that waits for the unit of the Dst access Insn.
+uint5_t DstUnitCondition(const IssuedInstruction& Insn) {
+  if (Insn.Client == Unpacker) {
+    return 1;
+  }
+  if (Insn.Client == Packer) {
+    return 4;
+  }
+  return Insn.Client == VectorUnit ? 18 : 6;
+}
+
+// Quasar: whether the "last" Last toggles Dst's data-valid bits after Earlier's accesses are done.
+bool LastAfter(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Last) {
+  if (((Earlier.Client == MatrixUnit && Earlier.Writes) || Earlier.Client == ZeroAcc) && Last.Opcode == CLEARDVALID &&
+      Last.Thread == Earlier.Thread && Last.Index > Earlier.Index) {
+    return true;
+  }
+  if (Earlier.Client == Unpacker && Last.Client == Unpacker && (&Last == &Earlier || IssuedAfter(Last, Earlier))) {
+    return true;
+  }
+  return WaitedFor(Earlier, Cond, Last);
+}
+
+// Quasar: whether a hand-over through Dst's data-valid bits holds Later: Later's own DstWait, or that of a Dst access
+// of its thread which a STALLWAIT on that access's unit's condition, after it, holds Later, saw the toggle of a "last"
+// that is behind Earlier.
+bool DstHandOver(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
+  return Any(AllIssued(), Last => Any(AllIssued(), Insn =>
+               DstWaitSawToggle(Last, Insn) &&
+               (&Insn == &Later || StallWaitBetween(Insn, DstUnitCondition(Insn), Later)) &&
+               LastAfter(Earlier, Cond, Last)));
+}
+
 // Quasar: whether Later, on the thread of the SFPSTORE Earlier, is far enough behind it for Dst to have the store's
 // data: an instruction between them, or, if the LReg interlock held Earlier (HeldStore), two, or one that is a Vector
 // Unit (SFPU) instruction.
