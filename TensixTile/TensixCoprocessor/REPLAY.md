@@ -30,7 +30,8 @@ The Replay Expander sits in the frontend of the Tensix coprocessor, after the MO
 
 ```c
 // [Tensix thread][entry]: there's an expander per thread. Blackhole sets every entry of ReplayBuffer to zero at reset;
-// Wormhole and Quasar do not reset them. Wormhole and Blackhole have 32 entries per thread; Quasar has ReplayDepth(Thread).
+// Wormhole and Quasar do not reset them.
+// Wormhole and Blackhole have 32 entries per thread; Quasar has ReplayDepth(Thread).
 Instruction ReplayBuffer[TTArchitecture == Quasar ? 4 : 3][64];
 bool Recorded[TTArchitecture == Quasar ? 4 : 3][64]; // Whether each entry has been written since reset; false at reset
 
@@ -85,7 +86,8 @@ void WormholeBlackholeReplay(uint32_t Bits, uint5_t Index, uint6_t CountField, b
   } else {
     for (unsigned i = 0; i < Count; ++i) {
       if (!Recorded[CurrentThread][(Index + i) % 32]) {
-        UndefinedBehavior(); // The entry holds zero (Blackhole), which is not an instruction, or an arbitrary value (Wormhole)
+        // The entry holds zero (Blackhole), which is not an instruction, or an arbitrary value (Wormhole)
+        UndefinedBehavior();
       }
       Emit(ReplayBuffer[CurrentThread][(Index + i) % 32]);
     }
@@ -104,7 +106,8 @@ struct ReplayBankState {
   bool    Mutex[2];   // Whether each bank has been handed over to RISCV; false at reset
   bool    Enabled;    // Whether replay execution is enabled; false at reset (see below)
 };
-ReplayBankState ReplayBanks[4]; // [Tensix thread]; Quasar only. WriteBank, ReadBank, MmioBank and Mutex[1] stay 0 while unbanked
+// [Tensix thread]; Quasar only. WriteBank, ReadBank, MmioBank and Mutex[1] stay 0 while unbanked
+ReplayBankState ReplayBanks[4];
 // RISCV T<i>'s soft reset leaves ReplayBuffer[i], Recorded[i] and ReplayBanks[i] as they were
 
 uint32_t ReplayDepth(uint32_t Thread) {

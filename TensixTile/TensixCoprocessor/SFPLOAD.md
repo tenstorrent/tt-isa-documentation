@@ -96,7 +96,8 @@ if (Mod0 == MOD0_FMT_SRCB) {
   if (ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled) {
     Mod0 = MOD0_FMT_FP32; // NB: Functionally identical to MOD0_FMT_INT32.
   } else {
-    uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+    uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                    : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
     if ((TTArchitecture == Blackhole) && ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable) {
       SrcBFmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base;
     }
@@ -145,9 +146,12 @@ if (VD < 8) {
       case MOD0_FMT_FP32:      Datum = DstDecodeFP32(Dst32b[Row][Column]); break;
       case MOD0_FMT_INT32:     Datum = DstDecodeFP32(Dst32b[Row][Column]); break;
       case MOD0_FMT_INT32_ALL: Datum = DstDecodeFP32(Dst32b[Row][Column]); break;
-      case MOD0_FMT_INT32_SM:  Datum = DstDecodeFP32(Dst32b[Row][Column]); if (TTArchitecture == Wormhole) { Datum = SignMagToTwosComp(Datum); } break;
-      case MOD0_FMT_INT8:      Datum = TTArchitecture == Wormhole ? SignMag8ToSignMag32(Dst16b[Row][Column]) : SignMag9ToSignMag32(Dst16b[Row][Column]); break;
-      case MOD0_FMT_INT8_COMP: Datum = SignMag11ToSignMag32(Dst16b[Row][Column]); if (TTArchitecture == Wormhole) { Datum = SignMagToTwosComp(Datum); } break;
+      case MOD0_FMT_INT32_SM:  Datum = DstDecodeFP32(Dst32b[Row][Column]);
+        if (TTArchitecture == Wormhole) { Datum = SignMagToTwosComp(Datum); } break;
+      case MOD0_FMT_INT8:      Datum = TTArchitecture == Wormhole ? SignMag8ToSignMag32(Dst16b[Row][Column])
+                                                                  : SignMag9ToSignMag32(Dst16b[Row][Column]); break;
+      case MOD0_FMT_INT8_COMP: Datum = SignMag11ToSignMag32(Dst16b[Row][Column]);
+        if (TTArchitecture == Wormhole) { Datum = SignMagToTwosComp(Datum); } break;
       case MOD0_FMT_LO16_ONLY: Datum = (LReg[VD][Lane].u32 & 0xffff0000) | Dst16b[Row][Column]; break;
       case MOD0_FMT_HI16_ONLY: Datum = (Dst16b[Row][Column] << 16) | (LReg[VD][Lane].u32 & 0x0000ffff); break;
       case MOD0_FMT_INT16:     Datum = SignMag16ToSignMag32(Dst16b[Row][Column]); break;

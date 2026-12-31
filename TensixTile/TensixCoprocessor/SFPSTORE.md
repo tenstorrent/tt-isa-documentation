@@ -97,7 +97,8 @@ if (Mod0 == MOD0_FMT_SRCB) {
   if (ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled) {
     Mod0 = MOD0_FMT_FP32;
   } else {
-    uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
+    uint4_t SrcBFmt = ConfigState.ALU_FORMAT_SPEC_REG_SrcB_override ? ConfigState.ALU_FORMAT_SPEC_REG_SrcB_val
+                                                                    : ConfigState.ALU_FORMAT_SPEC_REG1_SrcB;
     if ((TTArchitecture == Blackhole) && ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable) {
       SrcBFmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base;
     }
@@ -143,9 +144,11 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
       case MOD0_FMT_FP32:      Dst32b[Row][Column] = DstEncodeFP32(ToFP32(Datum)); break;
       case MOD0_FMT_INT32:     Dst32b[Row][Column] = DstEncodeFP32(Datum); break;
       case MOD0_FMT_INT32_ALL: Dst32b[Row][Column] = DstEncodeFP32(Datum); break;
-      case MOD0_FMT_INT32_SM:  Dst32b[Row][Column] = DstEncodeFP32(TTArchitecture == Wormhole ? ToSignMag(Datum) : Datum); break;
+      case MOD0_FMT_INT32_SM:  Dst32b[Row][Column] = DstEncodeFP32(TTArchitecture == Wormhole ? ToSignMag(Datum)
+                                                                                              : Datum); break;
       case MOD0_FMT_INT8:      Dst16b[Row][Column] = DstEncodeFP16(SignMag11ToFP16(Datum)); break;
-      case MOD0_FMT_INT8_COMP: Dst16b[Row][Column] = DstEncodeFP16(SignMag11ToFP16(TTArchitecture == Wormhole ? ToSignMag(Datum) : Datum)); break;
+      case MOD0_FMT_INT8_COMP: Dst16b[Row][Column] = DstEncodeFP16(SignMag11ToFP16(TTArchitecture == Wormhole
+                                                                                   ? ToSignMag(Datum) : Datum)); break;
       case MOD0_FMT_LO16_ONLY: Dst16b[Row][Column] = Datum & 0xffff; break;
       case MOD0_FMT_HI16_ONLY: Dst16b[Row][Column] = Datum >> 16; break;
       case MOD0_FMT_INT16:     Dst16b[Row][Column] = ((Datum >> 31) << 15) | (Datum & 0x7fff); break;
@@ -160,7 +163,8 @@ for (unsigned Lane = 0; Lane < 32; ++Lane) {
 }
 
 // Mark all four rows of the group as defined (see ZEROACC), however many lanes are enabled.
-bool Is32b = Mod0 in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM, MOD0_FMT_LO16, MOD0_FMT_HI16};
+bool Is32b = Mod0 in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM, MOD0_FMT_LO16,
+                      MOD0_FMT_HI16};
 for (unsigned i = 0; i < 4; ++i) {
   uint10_t Row = (Addr & ~3) + i;
   DstRowValid[Is32b ? Adj32NoSwizzle(Row) : Adj16(Row)] = true; // Indexed as described in Dst.md
@@ -283,7 +287,8 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
         Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : Fmt.Bit[2] ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
       } else {
         uint8_t Rec = DstBanks[DstClients[2].Bank].FormatRecord;
-        uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base : ConfigState.ALU_FORMAT_SPEC_REG2_Dstacc;
+        uint8_t Fmt = ThreadConfig[CurrentThread].SFPU_DEST_FMT_Enable ? ThreadConfig[CurrentThread].SFPU_DEST_FMT_Base
+                                                                       : ConfigState.ALU_FORMAT_SPEC_REG2_Dstacc;
         Mode = ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled ? MOD0_FMT_FP32 : Fmt.Bit[2] ? MOD0_FMT_BF16 : MOD0_FMT_FP16;
         switch (Rec) {
         case FP32:  Mode = MOD0_FMT_FP32; break;
@@ -300,7 +305,8 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
     }
 
     // Form the Dst row, in the Vector Unit's Dst bank.
-    bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM, MOD0_FMT_LO16, MOD0_FMT_HI16};
+    bool Is32b = Mode in {MOD0_FMT_FP32, MOD0_FMT_INT32, MOD0_FMT_INT32_ALL, MOD0_FMT_INT32_SM, MOD0_FMT_LO16,
+                          MOD0_FMT_HI16};
     bool TwoCells = Is32b && Mode != MOD0_FMT_INT32_SM;
     if (ThreadConfig[CurrentThread].DEST_TARGET_REG_CFG_MATH_Offset >= 1024) {
       NonContractualBehavior(); // Past the end of Dst: the offset wraps
@@ -321,7 +327,8 @@ void QuasarStore(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint11_t 
 
     // Record the format in the bank written, whatever the lane enables.
     // Under ALU_FORMAT_SPEC_REG_Dstacc_override, MOD0_FMT_SRCB records the format it resolved to.
-    if (Mod0 == MOD0_FMT_SRCB && ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override && ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled) {
+    if (Mod0 == MOD0_FMT_SRCB && ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override
+        && ConfigState.ALU_ACC_CTRL_SFPU_Fp32_enabled) {
       UnsupportedFunctionality(); // The format it then records is not described here
     }
     uint4_t RecordMode = ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override ? Mode : Mod0;
@@ -371,7 +378,8 @@ void QuasarStoreSrcS(uint4_t VD, uint4_t Mod0, uint3_t AddrMod, bool Done, uint1
   }
   // Quasar has a single configuration state.
   auto& ConfigState = Config[0];
-  // The SrcS bank the Vector Unit writes, which Packer 1 has finished reading by now (SrcSBanks[Bank].VectorWriteReady).
+  // The SrcS bank the Vector Unit writes, which Packer 1 has finished reading by now
+  // (SrcSBanks[Bank].VectorWriteReady).
   uint1_t Bank = SrcSClients[2].Bank;
 
   // Resolve MOD0_FMT_SRCB from the format record of the bank the Vector Unit reads.

@@ -145,7 +145,8 @@ for (auto [i, SubUnit] : std::views::enumerate({SimpleSubUnit, MADSubUnit, Round
     } else {
       Insn.VD = VD;
     }
-    Insn.Mod0 = LoadMacroConfig[Lane].Misc.UsesLoadMod0ForStore.Bit[MacroIndex] ? Mod0 : LoadMacroConfig[Lane].Misc.StoreMod0;
+    Insn.Mod0 = LoadMacroConfig[Lane].Misc.UsesLoadMod0ForStore.Bit[MacroIndex] ? Mod0
+                                                                                : LoadMacroConfig[Lane].Misc.StoreMod0;
     Insn.Imm10 = Imm10;
   }
 
@@ -313,7 +314,8 @@ On Quasar, each sub-unit has a queue of eight slots. `LoadMacroSlots[u][0]` is w
 
 ```c
 struct LoadMacroEntry {
-  uint3_t Sel;    // 0 nothing; 1 the instruction issued in that cycle; 2 SFPNOP; 3 SFPSTORE; 4..7 InstructionTemplate[Sel - 4]
+  // 0 nothing; 1 the instruction issued in that cycle; 2 SFPNOP; 3 SFPSTORE; 4..7 InstructionTemplate[Sel - 4]
+  uint3_t Sel;
   uint3_t Ld;     // The SFPLOADMACRO's VD
   bool Stage;     // Bit 6 of the sequence byte: LReg[16], the staging register, as destination (or a store's source)
   bool SrcB;      // Bit 7 of the sequence byte
@@ -343,7 +345,8 @@ void QuasarLoadMacroSchedule(uint2_t MacroIndex, uint3_t Ld, uint11_t StoreAddr,
     uint8_t SequenceBits = LoadMacroConfig[0].Sequence[MacroIndex] >> (u * 8);
     uint3_t Sel = SequenceBits & 7;
     uint11_t Offset = u == 3 ? QuasarStoreOffset(SequenceBits) : 0;
-    LoadMacroInsert[u] = {Sel, Ld, (SequenceBits & 0x40) != 0, (SequenceBits & 0x80) != 0, StoreAddr + Offset, StoreMode, Bank};
+    LoadMacroInsert[u] = {Sel, Ld, (SequenceBits & 0x40) != 0, (SequenceBits & 0x80) != 0, StoreAddr + Offset,
+                          StoreMode, Bank};
     LoadMacroInsertDelay[u] = SequenceBits.Bits[5:3];
   }
   if (LoadMacroInsert[3].Sel != 0 && (LoadMacroInsert[3].Addr >> 9) != (StoreAddr >> 9)) {

@@ -30,14 +30,19 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
 * **Rounding:** Denormals flushed to zero. Minus zero converted to positive zero. If the exponent is 8 bits wide, NaN becomes infinity (this is a potentially surprising behavior). The flush happens _after_ rounding: the bit pattern is rounded (which can carry from the mantissa into the exponent), and then the result is flushed to positive zero if its exponent is zero. Rounding to an 8-bit exponent (BF16, E8M6 or TF32) is:
 
   ```c
-  uint32_t RoundExp8(uint32_t x, uint32_t ManBits, uint8_t Count) { // x is FP32, or BF16 in the high 16 bits; ManBits is 7 (BF16), 6 (E8M6) or 10 (TF32)
+  // x is FP32, or BF16 in the high 16 bits; ManBits is 7 (BF16), 6 (E8M6) or 10 (TF32)
+  uint32_t RoundExp8(uint32_t x, uint32_t ManBits, uint8_t Count) {
     uint32_t Sign = x & 0x80000000;
     uint32_t Drop = 23 - ManBits;
     uint32_t Mag = x & 0x7fffffff & ~((1u << Drop) - 1);
-    if (x.Bits(Drop - 8, 8) >= Count) { Mag += 1u << Drop; } // Round up; with Count = 0x80, to nearest, ties away from zero; can carry into the exponent
-    if (Mag >= 0x7f800000) { return Sign | 0x7f800000; }      // Exponent 255: infinity, including from NaN
-    if (Mag < 0x00800000) { return 0; }                       // Exponent 0: positive zero, including from denormals and minus zero
-    return Sign | Mag;                                    // The result is in the high 1 + 8 + ManBits bits
+    // Round up; with Count = 0x80, to nearest, ties away from zero; can carry into the exponent
+    if (x.Bits(Drop - 8, 8) >= Count) { Mag += 1u << Drop; }
+    // Exponent 255: infinity, including from NaN
+    if (Mag >= 0x7f800000) { return Sign | 0x7f800000; }
+    // Exponent 0: positive zero, including from denormals and minus zero
+    if (Mag < 0x00800000) { return 0; }
+    // The result is in the high 1 + 8 + ManBits bits
+    return Sign | Mag;
   }
   ```
 
@@ -46,14 +51,19 @@ Handling of denormals and NaNs in the early format conversion depends on the nat
   And rounding FP16 to a 5-bit exponent (FP16 itself, or E5M6) is the same, except that NaN and infinity are not special and a carry out of exponent 31 saturates to the largest magnitude:
 
   ```c
-  uint16_t RoundExp5(uint16_t x, uint32_t ManBits, uint8_t Count) { // x is FP16; ManBits is 10 (FP16) or 6 (E5M6)
+  // x is FP16; ManBits is 10 (FP16) or 6 (E5M6)
+  uint16_t RoundExp5(uint16_t x, uint32_t ManBits, uint8_t Count) {
     uint16_t Sign = x & 0x8000;
     uint32_t Drop = 10 - ManBits;
     uint32_t Mag = x & 0x7fff & ~((1u << Drop) - 1);
-    if (((uint32_t(x) << 8 >> Drop) & 0xff) >= Count) { Mag += 1u << Drop; } // The eight bits below the kept ones end in zeros; with Count = 0x80, to nearest, ties away from zero
-    if (Mag >= 0x8000) { return Sign | (0x7fff & ~((1u << Drop) - 1)); }   // Carried out of exponent 31: the largest magnitude
-    if (Mag < 0x0400) { return 0; }                                         // Exponent 0: positive zero
-    return Sign | Mag;                                                  // The result is in the high 1 + 5 + ManBits bits
+    // The eight bits below the kept ones end in zeros; with Count = 0x80, to nearest, ties away from zero
+    if (((uint32_t(x) << 8 >> Drop) & 0xff) >= Count) { Mag += 1u << Drop; }
+    // Carried out of exponent 31: the largest magnitude
+    if (Mag >= 0x8000) { return Sign | (0x7fff & ~((1u << Drop) - 1)); }
+    // Exponent 0: positive zero
+    if (Mag < 0x0400) { return 0; }
+    // The result is in the high 1 + 5 + ManBits bits
+    return Sign | Mag;
   }
   ```
 * **Truncation:** Denormals can become zero, if that is the outcome of truncating mantissa bits. NaN can become infinity, if that is the outcome of truncating mantissa bits.
@@ -125,12 +135,15 @@ void BF16ToBFP8(const uint16_t Datums[16], const uint8_t Counts[16], uint8_t* Sh
     uint8_t Exp = Datums[i].Bits[14:7];
     uint8_t Man = (Datums[i] & 0x7f) | (Exp ? 0x80 : 0);
     uint32_t Shift = MaxExp - Exp;
-    uint32_t Bits = Shift < 24 ? (uint32_t(Man) << 16) >> Shift : 0; // The magnitude in bits 23:17, the bits below it in 16:0
-    if (Shift == 0 && (Bits >> 17) == 0x7f) { Bits &= ~0x10000u; } // Clamp 128 to 127 rather than renormalize; a count below 0x80 can still carry out
+    // The magnitude in bits 23:17, the bits below it in 16:0
+    uint32_t Bits = Shift < 24 ? (uint32_t(Man) << 16) >> Shift : 0;
+    // Clamp 128 to 127 rather than renormalize; a count below 0x80 can still carry out
+    if (Shift == 0 && (Bits >> 17) == 0x7f) { Bits &= ~0x10000u; }
     uint8_t Mag = 0;
     if (Bits != 0) {
       Mag = Bits >> 17;
-      if (Bits.Bits[16:9] >= Counts[i]) { Mag = (Mag + 1) & 0x7f; } // Round up; with Count = 0x80, to nearest, ties away from zero
+      // Round up; with Count = 0x80, to nearest, ties away from zero
+      if (Bits.Bits[16:9] >= Counts[i]) { Mag = (Mag + 1) & 0x7f; }
     }
     BFP8[i] = Mag ? ((Sign << 7) | Mag) : 0; // Never 0x80
   }
@@ -218,12 +231,14 @@ uint4_t IntermediateFormat;
 
 if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
   NonContractualBehavior(); // No known usage
-  if (TTArchitecture == Blackhole && ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val != CurrentPacker.Config[StateID].In_data_format) {
+  if (TTArchitecture == Blackhole
+      && ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val != CurrentPacker.Config[StateID].In_data_format) {
     UnsupportedFunctionality(); // Not described here: the late conversion is still from In_data_format
   }
   IntermediateFormat = ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_val;
 } else if (TTArchitecture == Blackhole) {
-  IntermediateFormat = CurrentPacker.Config[StateID].In_data_format; // ALU_FORMAT_SPEC_REG2_Dstacc has no effect on Blackhole
+  // ALU_FORMAT_SPEC_REG2_Dstacc has no effect on Blackhole
+  IntermediateFormat = CurrentPacker.Config[StateID].In_data_format;
 } else {
   IntermediateFormat = ConfigState.ALU_FORMAT_SPEC_REG2_Dstacc;
 }
@@ -231,7 +246,8 @@ if (ConfigState.ALU_FORMAT_SPEC_REG_Dstacc_override) {
 uint32_t ShiftAmount;
 if (ConfigState.INT_DESCALE_Enable) {
   if (ConfigState.INT_DESCALE_Mode) {
-    ShiftAmount = Config.INT_DESCALE_VALUES_SEC[(z & 63) >> 2].Value >> ((z & 3) * 8); // z is the packer's Z position (see below)
+    // z is the packer's Z position (see below)
+    ShiftAmount = Config.INT_DESCALE_VALUES_SEC[(z & 63) >> 2].Value >> ((z & 3) * 8);
   } else {
     ShiftAmount = Config.INT_DESCALE_VALUES_SEC0_Value;
   }
@@ -271,7 +287,8 @@ std::optional<EarlyConversion> SelectEarlyConversion() {
     switch (IntermediateFormat) {
     case INT32: return {FP32, Identity}; // Or {INT32, Bitcast}: the bits pass unchanged either way
     case FP32:
-      if (Read_raw || !Round_10b_mant) { return {FP32, Identity}; } // Or {INT32, Bitcast}: the bits pass unchanged either way
+      // Or {INT32, Bitcast}: the bits pass unchanged either way
+      if (Read_raw || !Round_10b_mant) { return {FP32, Identity}; }
       else { return {TF32, Rounding}; }
     case TF32:
       if (Read_raw) { return {FP32, Identity}; } // Or {INT32, Bitcast}: the bits pass unchanged either way
@@ -320,13 +337,16 @@ std::optional<EarlyConversion> SelectEarlyConversion() {
       return {FP32, Widened}; // Or {INT32, Widened}: the bits pass unchanged either way
     case BF16: // From BF16
       if (Read_raw) { return {BF16, Identity}; }
-      else if (Round_10b_mant) { return {TF32, Rounding}; } // Can only be used if the late conversion is from TF32 to FP16, and if available, is the preferred choice for efficiency reasons
+      // Can only be used if the late conversion is from TF32 to FP16, and if available, is the preferred choice
+      // for efficiency reasons
+      else if (Round_10b_mant) { return {TF32, Rounding}; }
       else { return {BF16, Rounding}; }
     case BFP8: // From BF16
       if (Read_raw) { return {BF16, Identity}; } // Except that it turns -0 into -infinity, so not actually an identity
       else { return {E8M6, Rounding}; }
     case FP16:
-      if (TTArchitecture == Blackhole && Round_10b_mant) { return {FP16, ExponentNarrowing}; } // From BF16, with no rounding
+      // From BF16, with no rounding
+      if (TTArchitecture == Blackhole && Round_10b_mant) { return {FP16, ExponentNarrowing}; }
       else if (Read_raw) { return {FP16, Identity}; } // From FP16
       else { return {FP16, Rounding}; } // From FP16
     case BFP8a: // From FP16
@@ -352,7 +372,8 @@ On Wormhole, if the late conversion is from BF16 to FP16, `Round_10b_mant` shoul
 For `IntermediateFormat = INT8` with `Read_32b_data = true`, each 32-bit datum `x` becomes `PackInt8(x, EarlyCount())`:
 
 ```c
-uint8_t PackInt8(uint32_t x, uint8_t Count) { // x is a sign-magnitude INT32 datum, or the bits of an FP32 datum; Count is EarlyCount()
+// x is a sign-magnitude INT32 datum, or the bits of an FP32 datum; Count is EarlyCount()
+uint8_t PackInt8(uint32_t x, uint8_t Count) {
   if (Read_raw) {
     if (Read_unsigned) { return x & 0xff; }         // Low 8 bits (of the magnitude, or of the mantissa)
     else { return ((x >> 31) << 7) | (x & 0x7f); }
@@ -362,7 +383,8 @@ uint8_t PackInt8(uint32_t x, uint8_t Count) { // x is a sign-magnitude INT32 dat
   uint32_t Mag = x & 0x7fffffff;
   uint5_t Shift = ShiftAmount & 0x1f;
   if (Shift) {
-    if (ConfigState.ALU_ROUNDING_MODE_Gasket_srnd_en) { UnsupportedFunctionality(); } // Stochastic rounding with a shift is not described here
+    // Stochastic rounding with a shift is not described here
+    if (ConfigState.ALU_ROUNDING_MODE_Gasket_srnd_en) { UnsupportedFunctionality(); }
     Mag = (Mag + (1u << (Shift - 1))) >> Shift; // Round to nearest, ties away from zero
   } else if (Count == 0 && x != 0) {
     Mag += 1; // No bits below the magnitude, so only a count of zero rounds up, even -0

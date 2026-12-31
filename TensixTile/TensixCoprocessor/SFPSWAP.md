@@ -35,15 +35,19 @@ uint32_t VDGetsMin;
 switch (Mod1) {
 case SFPSWAP_MOD1_SWAP:            /* VDGetsMin not used */    break; // Unconditional swap of VD and VC.
 case SFPSWAP_MOD1_VEC_MIN_MAX:        VDGetsMin = 0xffffffffu; break; // In all lanes, VD = min and VC = max.
-case SFPSWAP_MOD1_SUBVEC_MIN01_MAX23: VDGetsMin = 0x0000ffffu; break; // In first 16 lanes, VD = min and VC = max, opposite in last 16 lanes.
+// In first 16 lanes, VD = min and VC = max, opposite in last 16 lanes.
+case SFPSWAP_MOD1_SUBVEC_MIN01_MAX23: VDGetsMin = 0x0000ffffu; break;
 case SFPSWAP_MOD1_SUBVEC_MIN02_MAX13: VDGetsMin = 0x00ff00ffu; break;
-case SFPSWAP_MOD1_SUBVEC_MIN03_MAX12: VDGetsMin = 0xff0000ffu; break; // In first 8 lanes and last 8 lanes, VD = min and VC = max, opposite in middle 16 lanes.
-case SFPSWAP_MOD1_SUBVEC_MIN0_MAX123: VDGetsMin = 0x000000ffu; break; // In first 8 lanes, VD = min and VC = max, opposite in other 24 lanes.
+// In first 8 lanes and last 8 lanes, VD = min and VC = max, opposite in middle 16 lanes.
+case SFPSWAP_MOD1_SUBVEC_MIN03_MAX12: VDGetsMin = 0xff0000ffu; break;
+// In first 8 lanes, VD = min and VC = max, opposite in other 24 lanes.
+case SFPSWAP_MOD1_SUBVEC_MIN0_MAX123: VDGetsMin = 0x000000ffu; break;
 case SFPSWAP_MOD1_SUBVEC_MIN1_MAX023: VDGetsMin = 0x0000ff00u; break;
 case SFPSWAP_MOD1_SUBVEC_MIN2_MAX013: VDGetsMin = 0x00ff0000u; break;
 case SFPSWAP_MOD1_SUBVEC_MIN3_MAX012: VDGetsMin = 0xff000000u; break;
 default: NonContractualBehavior(); // Current silicon computes as 9
-case 9:                               VDGetsMin = 0x00000000u; break; // In all lanes, VD = max and VC = min; no enum currently defined for this mode
+// In all lanes, VD = max and VC = min; no enum currently defined for this mode
+case 9:                               VDGetsMin = 0x00000000u; break;
 }
 for (unsigned Lane = 0; Lane < 32; ++Lane) {
   // NB: All operations are lanewise; explicit Lane indexing is done

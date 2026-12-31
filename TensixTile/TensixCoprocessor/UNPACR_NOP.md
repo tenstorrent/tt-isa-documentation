@@ -108,7 +108,8 @@ Similar to a [`ZEROSRC`](ZEROSRC.md) instruction, but sequenced after previous i
 
 ```c
 if (BothBanks) {
-  UnsupportedFunctionality(); // No known usage; the wait below covers just one bank, so clearing the other races against the Matrix Unit
+  // No known usage; the wait below covers just one bank, so clearing the other races against the Matrix Unit
+  UnsupportedFunctionality();
 }
 
 uint1_t UnpackBank = Unpackers[WhichUnpacker].SrcBank;
@@ -151,7 +152,8 @@ for (unsigned Bank = 0; Bank < 2; ++Bank) {
 
 ```c
 if (Mode != 1) {
-  UnsupportedFunctionality(); // 0 and 3 free buffer space in the NoC overlay, 2 is a delay between unpacks; no known usage
+  // 0 and 3 free buffer space in the NoC overlay, 2 is a delay between unpacks; no known usage
+  UnsupportedFunctionality();
 }
 if (StreamId != 0 || MsgClrCnt != 0) {
   UnsupportedFunctionality(); // Only meaningful with other modes; no known usage
@@ -186,17 +188,19 @@ for (unsigned i = 0; i < 64; ++i) {
 
 if (SetDvalid) {
   if (Src[UnpackBank].AllowedClient != SrcClient::Unpackers) {
-    NonContractualBehavior(); // Only possible with WaitLikeUnpacr false, which waited for the Matrix Unit's bank instead
+    // Only possible with WaitLikeUnpacr false, which waited for the Matrix Unit's bank instead
+    NonContractualBehavior();
   }
   if (WhichUnpacker == 0 && ThreadConfig[CurrentThread].SRCA_SET_Base != 0) {
     UnsupportedFunctionality(); // No known usage
   }
-  // As UNPACR with FlipSrc set: the bank goes to the Matrix Unit, with the unpacker's output format as its implied format,
-  // except that a BFP4 or BFP2 input format (BFP4, BFP4a, BFP2, BFP2a) is recorded instead.
+  // As UNPACR with FlipSrc set: the bank goes to the Matrix Unit, with the unpacker's output format as its implied
+  // format, except that a BFP4 or BFP2 input format (BFP4, BFP4a, BFP2, BFP2a) is recorded instead.
   // Unlike FlipSrc, it leaves Unpackers[WhichUnpacker].SrcRow[CurrentThread] as it is.
   Src[UnpackBank].AllowedClient = SrcClient::MatrixUnit;
   uint4_t InFmt = ConfigState.THCON_SEC[WhichUnpacker].REG0_TileDescriptor.InDataFormat;
-  (WhichUnpacker ? ImpliedSrcBFmt : ImpliedSrcAFmt)[UnpackBank] = (InFmt & 3) == 3 ? InFmt : ConfigState.THCON_SEC[WhichUnpacker].REG2_Out_data_format;
+  (WhichUnpacker ? ImpliedSrcBFmt : ImpliedSrcAFmt)[UnpackBank]
+  = (InFmt & 3) == 3 ? InFmt : ConfigState.THCON_SEC[WhichUnpacker].REG2_Out_data_format;
   Unpackers[WhichUnpacker].SrcBank ^= 1;
 }
 ```
@@ -211,8 +215,10 @@ This section describes Blackhole.
 
 ```c
 uint4_t InFmt = ConfigState.THCON_SEC[WhichUnpacker].REG0_TileDescriptor.InDataFormat;
-uint4_t ClearFmt = (InFmt & 3) == 3 ? InFmt : ConfigState.THCON_SEC[WhichUnpacker].REG2_Out_data_format; // As the implied format above
-bool Unsigned = WhichUnpacker == 0 ? ConfigState.ALU_FORMAT_SPEC_REG0_SrcAUnsigned : ConfigState.ALU_FORMAT_SPEC_REG0_SrcBUnsigned;
+// As the implied format above
+uint4_t ClearFmt = (InFmt & 3) == 3 ? InFmt : ConfigState.THCON_SEC[WhichUnpacker].REG2_Out_data_format;
+bool Unsigned = WhichUnpacker == 0 ? ConfigState.ALU_FORMAT_SPEC_REG0_SrcAUnsigned
+                                   : ConfigState.ALU_FORMAT_SPEC_REG0_SrcBUnsigned;
 uint32_t Reg = WhichUnpacker == 0 ? ConfigState.UNP0_NOP_REG_CLR_VAL : ConfigState.UNP1_NOP_REG_CLR_VAL;
 
 uint19_t ClearVal;
