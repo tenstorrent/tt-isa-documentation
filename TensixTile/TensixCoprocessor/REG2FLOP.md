@@ -64,20 +64,21 @@ if (OverrideThread) {
   WhichThread = ThreadSel;
   if (WhichThread >= 3) { return; }
 }
-ADC* ADC_;
 switch (ADCSel) {
-case 0: ADC_ = &ADCs[WhichThread].Unpacker[0]; break;
-case 1: ADC_ = &ADCs[WhichThread].Unpacker[1]; break;
-case 2: ADC_ = &ADCs[WhichThread].Packers; break;
+case 0: ApplyTo(ADCs[WhichThread].Unpacker[0]); break;
+case 1: ApplyTo(ADCs[WhichThread].Unpacker[1]); break;
+case 2: ApplyTo(ADCs[WhichThread].Packers); break;
 case 3: return;
 }
-auto& Ch = ADC_->Channel[Channel];
 
-switch (XYZW) {
-case 0: Cr ? Ch.X_Cr = Value : Ch.X = Value; break;
-case 1: Cr ? Ch.Y_Cr = Value : Ch.Y = Value; break;
-case 2: Cr ? Ch.Z_Cr = Value : Ch.Z = Value; break;
-case 3: Cr ? Ch.W_Cr = Value : Ch.W = Value; break;
+void ApplyTo(ADC& ADC_) {
+  auto& Ch = ADC_.Channel[Channel];
+  switch (XYZW) {
+  case 0: if (Cr) { Ch.X_Cr = Value; } else { Ch.X = Value; } break;
+  case 1: if (Cr) { Ch.Y_Cr = Value; } else { Ch.Y = Value; } break;
+  case 2: if (Cr) { Ch.Z_Cr = Value; } else { Ch.Z = Value; } break;
+  case 3: if (Cr) { Ch.W_Cr = Value; } else { Ch.W = Value; } break;
+  }
 }
 ```
 
@@ -102,16 +103,18 @@ if (ThConCfgIndex >= (GLOBAL_CFGREG_BASE_ADDR32 - THCON_CFGREG_BASE_ADDR32)) {
 }
 
 uint1_t StateID = ThreadConfig[CurrentThread].CFG_STATE_ID_StateID;
-uint32_t* ThConCfgBase = &Config[StateID][THCON_CFGREG_BASE_ADDR32];
 
 if (SizeSel == 0) {
   NonContractualBehavior(); // No known usage
-  memcpy(&ThConCfgBase[ThConCfgIndex & ~3], &GPRs[CurrentThread][InputReg & ~3], 16);
+  // Four consecutive GPRs to four consecutive words
+  for (unsigned i = 0; i < 4; ++i) {
+    Config[StateID][THCON_CFGREG_BASE_ADDR32 + (ThConCfgIndex & ~3) + i] = GPRs[CurrentThread][(InputReg & ~3) + i];
+  }
 } else {
   if (SizeSel == 3) {
     NonContractualBehavior(); // No known usage
   }
-  ThConCfgBase[ThConCfgIndex] = GPRs[CurrentThread][InputReg];
+  Config[StateID][THCON_CFGREG_BASE_ADDR32 + ThConCfgIndex] = GPRs[CurrentThread][InputReg];
 }
 ```
 
