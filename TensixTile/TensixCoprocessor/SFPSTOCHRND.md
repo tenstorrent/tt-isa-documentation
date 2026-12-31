@@ -17,18 +17,14 @@
 
 ## Reduce floating-point precision
 
-`Mod1` 0 and 1 reduce the mantissa precision of an FP32 value down from 23 bits to 10 bits or 7 bits. The discarded mantissa bits are used for rounding. Various extreme floating-point values are also normalized away:
-* Denormals become positive zero.
-* Negative zero becomes positive zero.
-* -NaN becomes negative infinity.
-* +NaN becomes positive infinity.
+`Mod1` 0 and 1 reduce the mantissa precision of an FP32 value down from 23 bits to 10 bits or 7 bits. The discarded mantissa bits are used for rounding.
 
 These modes are intended to be used prior to an [`SFPSTORE`](SFPSTORE.md) instruction:
 * `SFPSTORE` with `MOD0_FMT_BF16`: If the mantissa precision is reduced to 7 bits, a store with `MOD0_FMT_BF16` will be exact.
 * `SFPSTORE` with `MOD0_FMT_FP16`: If the mantissa precision is reduced to either 7 or 10 bits, a store with `MOD0_FMT_FP16` will suffer no loss of mantissa precision (though there will be loss of exponent range: magnitudes below 2<sup>-14</sup> become zero, and magnitudes of 2<sup>17</sup> or more saturate to exponent 31 with an all-ones mantissa, as `SFPSTORE` describes).
 * `SFPSTORE` with `MOD0_FMT_FP32`: If the mantissa precision is reduced to either 7 or 10 bits, a store with `MOD0_FMT_FP32` will be exact, and any subsequent conversion to TF32 will also be exact.
 
-(†) On Wormhole and Blackhole, due to a hardware bug, stochastic rounding has a slight bias towards increasing the magnitude rather than being 50:50, and can even sometimes increase the magnitude of values which do not require rounding. On Blackhole, due to another hardware bug, rounding toward zero sometimes incorrectly rounds away from zero. The functional model faithfully describes all the buggy behaviors; the corrected logic would have `>` instead of `>=` when comparing `DiscardedBits` and `PRNGBits` (and thus also initialize `PRNGBits` with `0x3fffff` rather than `0x400000` for the `SFPSTOCHRND_RND_NEAREST` case).
+(†) On Wormhole and Blackhole, due to a hardware bug, stochastic rounding has a slight bias towards increasing the magnitude rather than being 50:50, and can even sometimes increase the magnitude of values which do not require rounding. On Blackhole, the same bug means that rounding toward zero sometimes incorrectly rounds away from zero. The functional model faithfully describes all the buggy behaviors; the corrected logic would have `>` instead of `>=` when comparing `DiscardedBits` and `PRNGBits` (and thus also initialize `PRNGBits` with `0x3fffff` rather than `0x400000` for the `SFPSTOCHRND_RND_NEAREST` case).
 
 > [!TIP]
 > The round to zero mode is new in Blackhole, though a hardware bug means that it rounds away from zero, by one unit in the last place kept, whenever the discarded mantissa bits are all ones: `(x & 0x1fff) == 0x1fff` for `SFPSTOCHRND_MOD1_FP32_TO_FP16A`, `(x & 0xffff) == 0xffff` for `SFPSTOCHRND_MOD1_FP32_TO_FP16B`. The carry can reach the exponent, and ±`0x7f7fffff` becomes ±infinity. Software that needs exact round to zero can clear the two lowest bits of the input first, e.g. `SFPAND` with `SFPAND_MOD1_USE_VB` and an `LReg` holding `0xfffffffc` into a temporary: those bits are always discarded, so the result is otherwise unchanged and the discarded bits are never all ones.
@@ -40,25 +36,25 @@ These modes are intended to be used prior to an [`SFPSTORE`](SFPSTORE.md) instru
 
 `Mod1` 2, 3, 6 and 7 start with FP32, round that to an integer, then clamp to -127 through +127 or -32767 through +32767, or take the absolute value and then clamp to 0 through 255 or 0 through 65535. The result is a 32-bit sign-magnitude integer, though if the absolute value was taken, the result can be interpreted as any kind of integer.
 
-(†) Due to a hardware bug, inputs in range `|x| < 0.5` are always rounded deterministically (and thus to zero), even when stochastic rounding is requested. On Wormhole and Blackhole, due to a hardware bug, stochastic rounding of inputs in range `|x| ≥ 0.5` has a slight bias towards increasing the magnitude rather than being 50:50, and can even sometimes increase the magnitude of values which do not require rounding. On Blackhole, the latter bug also means that round to zero does not always round to zero. The functional model faithfully describes all the buggy behaviors.
+(†) Due to a hardware bug, inputs in range `|x| < 0.5` are always rounded deterministically (and thus to zero), even when stochastic rounding is requested. On Wormhole and Blackhole, the stochastic-rounding bias and the Blackhole round-to-zero bug are as in [Reduce floating-point precision](#reduce-floating-point-precision), for inputs in range `|x| ≥ 0.5`. The functional model faithfully describes all the buggy behaviors.
 
 > [!TIP]
 > The round to zero mode is new in Blackhole, though a hardware bug means that the three FP32 magnitudes `0.9999998807907` / `0.9999999403954` / `1.999999880791` (`0x3f7ffffe` / `0x3f7fffff` / `0x3fffffff`), of either sign, incorrectly round away from zero, to a magnitude of 1, 1 and 2 respectively, rather than toward zero. These are the only inputs whose discarded bits are all ones. Software that needs exact round to zero can clear the two lowest bits of the input first, e.g. `SFPAND` with `SFPAND_MOD1_USE_VB` and an `LReg` holding `0xfffffffc` into a temporary: those bits are always discarded (or the input saturates either way), so the result is otherwise unchanged and the discarded bits are never all ones.
 
 > [!TIP]
-> On Quasar, round to nearest has ties to even, round to zero is exact, and stochastic rounding rounds up only when the discarded bits exceed the PRNG's (inputs with `|x| < 0.5` still become zero). A `RoundingMode` of 3 rounds stochastically there (`NonContractualBehavior`). The signed results keep the input's sign even when the magnitude is zero, and NaN becomes zero rather than maximum magnitude.
+> On Quasar, rounding behaves as in [Reduce floating-point precision](#reduce-floating-point-precision) (inputs with `|x| < 0.5` still become zero). The signed results keep the input's sign even when the magnitude is zero, and NaN becomes zero rather than maximum magnitude.
 
 ## Reduce range of sign-magnitude integer
 
 `Mod1` 4 and 5 start with a 32-bit sign-magnitude integer, shift the magnitude right by `Imm5` (with `UseImm5`) or by `LReg[VB] & 31` (the discarded bits are used for rounding), then either clamp to the range -127 through +127 or take the absolute value and then clamp to the range 0 through 255. The result remains a 32-bit sign-magnitude integer, though if the absolute value was taken, the result can be interpreted as any kind of integer.
 
-(†) On Wormhole and Blackhole, due to a hardware bug, stochastic rounding has a slight bias towards increasing the magnitude rather than being 50:50, and can even sometimes increase the magnitude of values which do not require rounding. On Blackhole, the same bug also means that round to zero does not always round to zero. The functional model faithfully describes the buggy behavior; the corrected logic would have `> PRNGBits` instead of `>= PRNGBits`.
+(†) On Wormhole and Blackhole, the stochastic-rounding bias and the Blackhole round-to-zero bug are as in [Reduce floating-point precision](#reduce-floating-point-precision). The functional model faithfully describes the buggy behavior; the corrected logic would have `> PRNGBits` instead of `>= PRNGBits`.
 
 > [!TIP]
 > The round to zero mode is new in Blackhole, though a hardware bug causes it to sometimes be incorrect when the descaling involves a shift right by more than 22 bits.
 
 > [!TIP]
-> On Quasar, round to nearest has ties to even (with a shift of 31, the bit that decides a tie is the sign bit), round to zero is exact, and stochastic rounding rounds up only when the discarded bits, aligned to 23 bits as in the functional model, exceed the PRNG's. A `RoundingMode` of 3 rounds stochastically there (`NonContractualBehavior`). `SFPSTOCHRND_MOD1_INT32_TO_INT8` keeps the input's sign even when the magnitude is zero.
+> On Quasar, rounding behaves as in [Reduce floating-point precision](#reduce-floating-point-precision); with a shift of 31, the bit that decides a tie is the sign bit, and stochastic rounding compares the discarded bits, aligned to 23 bits as in the functional model, with the PRNG's. `SFPSTOCHRND_MOD1_INT32_TO_INT8` keeps the input's sign even when the magnitude is zero.
 
 ## Syntax
 
