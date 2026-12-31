@@ -298,7 +298,7 @@ When `SrcAAddr` is 2, 3, 10 or 11, the eight-row forms read `SrcB` with the two 
 
 ## Quasar
 
-On Quasar, `MVMUL` and [`GAPOOL`](GAPOOL.md) share one model, `QuasarMatrixMultiply`, which each instruction's functional model calls. Output `(i, j)` of an aligned 8x16 block of `Dst` is its old value plus the sum over `k` of datum `k` of row `i` of an aligned 8x16 block of `SrcB` times datum `j` of row `k` of an aligned 16x16 block of `SrcA`, computed with the Matrix Unit's exact arithmetic ([`QuasarMatrixDatum`](MatrixUnitArithmetic.md#quasar)): lane r0 takes products 0 through 7 and lane r1 products 8 through 15. `Mode` 1 or 3 (`OneRow`) computes the row `DstRow` addresses and its pair row (`DstRow ^ 1`), both from the one `SrcB` row the instruction addresses, unaligned; the pair row keeps its valid bit. `Mode` 2 (`Sparse`) takes each product's 16-row block of `SrcA` from `SrcB`'s sparsity metadata instead. With MXFP4_2x formats, each `Src` cell holds two halves: lane r0 multiplies the lower halves of all 16 pairs and lane r1 the upper halves, each lane also summing eight more pairs of halves.
+On Quasar, `MVMUL` and [`GAPOOL`](GAPOOL.md) share one model, `QuasarMatrixMultiply`, which each instruction's functional model calls, computing each output datum with the Matrix Unit's exact arithmetic ([`QuasarMatrixDatum`](MatrixUnitArithmetic.md#quasar)).
 
 ```c
 // One MXFP4_2x half of a Src cell as a lane takes it: sign, mantissa bit, exponent, and its zero flags
