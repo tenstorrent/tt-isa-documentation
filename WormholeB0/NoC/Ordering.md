@@ -21,6 +21,21 @@ A write request addressed to the tile that issues it (or a broadcast with `NOC_C
 
 Software wanting to move data between overlapping ranges of one L1 should split the move into requests whose source and destination ranges do not overlap, for example by using requests of at most the distance between the two ranges, issued from the highest addresses down when moving data up (and from the lowest addresses up when moving data down), waiting for each request to complete before issuing the next.
 
+### A read request's destination before the read completes
+
+A read request writes its destination bytes in the issuing tile's L1 at some time between its issue and its response being counted. An access by the issuing tile to a destination byte that is not ordered after the read's completion races with the read: a load, an unpacker read or the source of a later NoC request gets an [UnpredictableValue](../../Glossary.md#unpredictablevalue) (the byte before the read or after it), and a store, a packer write or the destination of a later read request can be overwritten by the read. The access is ordered after the read's completion only if, after the read request was counted (on Blackhole, once it left its command buffer's FIFO: `CMD_BUF_AVAIL` in [Blackhole's memory map](../../BlackholeA0/NoC/MemoryMap.md)), one of the tile's RISCV cores read a [counter](Counters.md) showing that the read completed, and the access is ordered after that counter read:
+
+```c
+bool SawReadComplete(ReadRequest r, CounterRead c) {
+  // c is issued after r was counted
+  return (c.Counter == NIU_MST_REQS_OUTSTANDING_ID(r.TransactionId) && (c.Value & 0xFF) == 0)
+      // every read request this NIU has issued, r included, counted:
+      || (c.Counter == NIU_MST_RD_RESP_RECEIVED && c.Value == ReadRequestsIssuedBy(r.Niu));
+}
+```
+
+A counter read issued before the read request says nothing about it, even for the same transaction ID. An access by the core that did the counter read is ordered after it by program order; an access by another agent of the tile (another RISCV core, or a Tensix instruction pushed by one) is ordered after it only through something that orders the two cores, such as a store that the other core then loads, a value pushed through a [PC buffer](../../TensixTile/BabyRISCV/PCBufs.md) that the TRISC then reads, a Tensix semaphore post that a `SEMWAIT` ahead of the access sees, or the other core leaving soft reset.
+
 ## Ordering properties of two packets
 
 If two unicast packets have the same source and destination, and travel on the same NoC, then both packets will take the same route from source to destination. If two broadcast packets have the same source and same destination rectangle and same value of `NOC_CMD_BRCST_XY` and travel on the same NoC, then both packets will use the same tree of routes from source to destinations.
