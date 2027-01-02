@@ -165,10 +165,13 @@ bool OnGivenBank(const IssuedInstruction& Give, uint32_t U, const IssuedInstruct
     return false;
   }
   int64_t NotGivenBack = 0; // Gives before Give not given back before Insn
-  for (const auto& I : Before(Insn)) {
-    if (I.Index < Give.Index && GivesBank(I, U)) {
+  for (const auto& I : Before(Give)) {
+    if (GivesBank(I, U)) {
       ++NotGivenBack;
-    } else if (I.GivesBack.Bit[U]) {
+    }
+  }
+  for (const auto& I : Before(Insn)) {
+    if (I.GivesBack.Bit[U]) {
       --NotGivenBack;
     }
   }
