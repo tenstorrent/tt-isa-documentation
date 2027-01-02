@@ -65,7 +65,7 @@ The RISCV B read behavior is particularly interesting, as it waits for all three
 2. RISCV T<sub>i</sub> to be performing a read against <code>PC_BUF_BASE</code> and be blocked waiting due to `PCBuf[i].FIFO` being empty.
 3. Tensix T<sub>i</sub> to be idle, i.e. for the Tensix coprocessor to not have any in-flight instructions from Tensix thread T<sub>i</sub>. This is the same thing that RISCV T<sub>i</sub> can wait for via the [`CoprocessorDoneCheck` of TTSync](TTSync.md#coprocessordonecheck) (on Blackhole, called Manual TTSync).
 
-For the Tensix scheduling rules, such a load followed by a push of RISCV B to a Tensix thread (or to a PCBuf, whose RISCV T then pushes) is a [hand-over through RISCV B](../TensixCoprocessor/WaitGate.md#instruction-history): every instruction thread T<sub>i</sub> issued before the load is done before the pushed instruction starts.
+For the Tensix scheduling rules, such a load followed by a push that RISCV B makes to a Tensix thread (or to a PCBuf, whose RISCV T then pushes) once it has the load's result ([memory ordering](MemoryOrdering.md#enforcing-stronger-ordering): an instruction that uses the result, or on Blackhole a `fence`) is a [hand-over through RISCV B](../TensixCoprocessor/WaitGate.md#instruction-history): every instruction thread T<sub>i</sub> issued before the load is done before the pushed instruction starts.
 
 On Blackhole, while RISCV T<sub>i</sub> is blocked on a read of an empty PCBuf, its clock can be stopped; see [idle RISCV cores](../ClockGating.md#idle-riscv-cores).
 
