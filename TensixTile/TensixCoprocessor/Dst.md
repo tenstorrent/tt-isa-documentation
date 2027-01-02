@@ -239,11 +239,11 @@ DstRace WormholeDstRace(const IssuedInstruction& Earlier, const IssuedInstructio
     return LaterUnpredictable; // The interlock doesn't cover moves
   }
   if (Later.Client == MatrixUnit && !WaitedFor(Earlier, 14, Later)) {
-    if (Earlier.Client == VectorUnit && Earlier.Writes && Later.Reads && SameCells(Earlier, Later)) {
-      return LaterUnpredictable; // Nothing makes the Matrix Unit wait for an SFPSTORE
-    }
     if (Earlier.ScheduledStore && Later.Writes && SameHalf(Earlier, Later)) {
       return RaceUndefined; // In practice the Matrix Unit's write is lost
+    }
+    if (Earlier.Client == VectorUnit && Earlier.Writes && Later.Reads && SameCells(Earlier, Later)) {
+      return LaterUnpredictable; // Nothing makes the Matrix Unit wait for an SFPSTORE
     }
   }
   return InOrder;
