@@ -155,7 +155,7 @@ struct BHandOver {
   bool Drained;   // And had finished
   uint64_t To;    // The Index of the first instruction of thread j pushed after the hand-over
 };
-BHandOver BHandOvers[3][];
+BHandOver BHandOvers[TTArchitecture == Quasar ? 4 : 3][]; // Every sequence empty on Quasar
 
 // Whether the hand-over H, from BHandOvers[Later.Thread], is behind Earlier and before Later: Earlier, or an
 // instruction issued after it, had passed the Wait Gate when RISCV B's load returned, and Later was pushed after it.
