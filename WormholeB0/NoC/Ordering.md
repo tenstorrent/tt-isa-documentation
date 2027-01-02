@@ -23,15 +23,32 @@ Software wanting to move data between overlapping ranges of one L1 should split 
 
 ### A read request's destination before the read completes
 
-A read request writes its destination bytes in the issuing tile's L1 at some time between its issue and its response being counted. An access by the issuing tile to a destination byte that is not ordered after the read's completion races with the read: a load, an unpacker read or the source of a later NoC request gets an [UnpredictableValue](../../Glossary.md#unpredictablevalue) (the byte before the read or after it), and a store, a packer write or the destination of a later read request can be overwritten by the read. The access is ordered after the read's completion only if, after the read request was counted (on Blackhole, once it left its command buffer's FIFO: `CMD_BUF_AVAIL` in [Blackhole's memory map](../../BlackholeA0/NoC/MemoryMap.md)), one of the tile's RISCV cores read a [counter](Counters.md) showing that the read completed, and the access is ordered after that counter read:
+A read request writes its destination bytes in the issuing tile's L1 at some time between its issue and its response being counted. An access by the issuing tile to a destination byte that is not ordered after the read's completion races with the read: a load, an unpacker read or the source of a later NoC request gets an [UnpredictableValue](../../Glossary.md#unpredictablevalue) (the byte before the read or after it), and a store, a packer write or the destination of a later read request can be overwritten by the read. The access is ordered after the read's completion only if, after the read request was counted (on Blackhole, once it left its command buffer's FIFO: `CMD_BUF_AVAIL` in [Blackhole's memory map](../../BlackholeA0/NoC/MemoryMap.md)), one of the tile's RISCV cores read a [counter](Counters.md) of the NIU that issued it showing that the read completed, while that counter's count is exact as the functions below define, and the access is ordered after that counter read:
 
 ```c
 bool SawReadComplete(ReadRequest r, CounterRead c) {
-  // c is issued after r was counted
-  return (c.Counter == NIU_MST_REQS_OUTSTANDING_ID(r.TransactionId) && (c.Value & 0xFF) == 0)
-      // every read request this NIU has issued, r included, counted:
-      || (c.Counter == NIU_MST_RD_RESP_RECEIVED && c.Value == ReadRequestsIssuedBy(r.Niu));
+  // c reads a counter of r.Niu and is issued after r was counted; r's NOC_RET_ADDR is r.Niu's tile
+  return (c.Counter == NIU_MST_REQS_OUTSTANDING_ID(r.TransactionId) && (c.Value & 0xFF) == 0 &&
+          OutstandingCountExact(r)) ||
+         (c.Counter == NIU_MST_RD_RESP_RECEIVED && c.Value == ReadResponsesExpected(r) && OnlyOwnReadResponses(r));
 }
+
+// Whether NIU_MST_REQS_OUTSTANDING_ID(r.TransactionId) of r.Niu counts exactly the packets still outstanding on that
+// transaction ID: since reset, or since a clear of it (NOC_CLEAR_OUTSTANDING_REQ_CNT) made while no request on the ID
+// was outstanding, every request on the ID was issued from r.Niu with its responses or acknowledgements returning to
+// r.Niu, one for each packet counted when it was issued (so no non-posted broadcast, which on Blackhole returns one per
+// receiving tile), and no more than 255 packets on the ID were outstanding at once (the counter is 8 bits wide).
+bool OutstandingCountExact(ReadRequest r);
+
+// The value NIU_MST_RD_RESP_RECEIVED of r.Niu reaches once every read request issued from r.Niu, with NOC_RET_ADDR on
+// its own tile, before the counter read has completed, modulo 2^32: since reset, NumPackets(NOC_AT_LEN_BE) for each
+// such request, every packet of an automatically split request included (Counters.md), with fewer than 2^32 of
+// those packets outstanding at once. Each packet counts at r.Niu once its data is written.
+uint32_t ReadResponsesExpected(ReadRequest r);
+
+// Whether every read response packet r.Niu has received since reset answers a request issued from r.Niu: no request
+// issued from another NIU named r.Niu's tile as its NOC_RET_ADDR on r.Niu's NoC.
+bool OnlyOwnReadResponses(ReadRequest r);
 ```
 
 A counter read issued before the read request says nothing about it, even for the same transaction ID. An access by the core that did the counter read is ordered after it by program order; an access by another agent of the tile (another RISCV core, or a Tensix instruction pushed by one) is ordered after it only through something that orders the two cores, such as a store that the other core then loads, a value pushed through a [PC buffer](../../TensixTile/BabyRISCV/PCBufs.md) that the TRISC then reads, a Tensix semaphore post that a `SEMWAIT` ahead of the access sees, or the other core leaving soft reset.
