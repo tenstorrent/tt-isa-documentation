@@ -189,7 +189,7 @@ bool IssuedAfter(const IssuedInstruction& Later, const IssuedInstruction& Earlie
   if (Later.Thread == Earlier.Thread) {
     return Later.Index > Earlier.Index;
   }
-  for (const IssuedInstruction& Wait : Issued[Later.Thread]) {
+  for (const IssuedInstruction& Wait : Before(Later)) {
     if (SawPost(Wait) && WaitMetBefore(Wait, Later)) {
       const IssuedInstruction& Post = PostSeenBy(Wait);
       if (&Post == &Earlier || IssuedAfter(Post, Earlier)) {
