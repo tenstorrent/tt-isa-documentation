@@ -276,15 +276,13 @@ bool Holds(const IssuedInstruction& Wait, const IssuedInstruction& Later) {
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> that holds Later.
 bool StallWaitBetween(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
-  return Earlier.Thread == Later.Thread &&
-         Any(Between(Earlier, Later), Wait =>
+  return Any(Between(Earlier, Later), Wait =>
                Wait.Opcode == STALLWAIT && Wait.ConditionMask.Bit[Cond] && Holds(Wait, Later));
 }
 
 // Whether, after Earlier, its thread issued a STALLWAIT on condition C<Cond> with all nine block bits that holds Later.
 bool StallWaitBlockingAllBetween(const IssuedInstruction& Earlier, uint5_t Cond, const IssuedInstruction& Later) {
-  return Earlier.Thread == Later.Thread &&
-         Any(Between(Earlier, Later), Wait =>
+  return Any(Between(Earlier, Later), Wait =>
                Wait.Opcode == STALLWAIT && Wait.ConditionMask.Bit[Cond] && Wait.BlockMask == 0x1ff);
 }
 
